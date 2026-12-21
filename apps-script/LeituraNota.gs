@@ -70,6 +70,11 @@ function analisarNota_(texto, fornecedores) {
   }
   if (!valor) { const todos = valores(t); if (todos.length) valor = Math.max.apply(null, todos); }
   if (!(valor > 0)) valor = '';
+  // Valor total dos produtos (para conferir com a soma dos itens lidos).
+  let valorProdutos = '';
+  const rp = /(?:valor|v\.?)\s+total\s+dos\s+produtos(?!\s+e\b)/ig;
+  let mp;
+  while (!valorProdutos && (mp = rp.exec(t))) { const v = valores(t.slice(mp.index, mp.index + 80))[0]; if (v > 0) valorProdutos = v; }
   // Vencimentos: datas depois da emissão (até ~400 dias), com o valor logo em seguida quando houver.
   const dt = s => { const p = s.split('/'); return new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0])); };
   const em = t.match(/emiss[aã]o\D{0,40}?(\d{2}\/\d{2}\/\d{4})/i);
@@ -88,7 +93,7 @@ function analisarNota_(texto, fornecedores) {
   const fol = t.match(/FOLHA\s*:?\s*(\d+)\s*\/\s*(\d+)/i);
   return { forn: forn, cnpj: cnpj, valor: valor, vencimentos: vencimentos, lido: t.length > 30,
     numero: num ? num[1].replace(/\D/g, '').replace(/^0+/, '') : '', folha: fol ? fol[1] + '/' + fol[2] : '',
-    linhas: linhasTabela_(t) || linhasProduto_(t), valorRotulado: !!valorRot };
+    linhas: linhasTabela_(t) || linhasProduto_(t), valorRotulado: !!valorRot, valorProdutos: valorProdutos };
 }
 
 // Linhas de produto: "quantidade + unidade" (ex.: 50,0000 UN; 2 CX) ligada à descrição mais próxima acima (ou na mesma linha).
@@ -130,10 +135,10 @@ function linhasTabela_(texto) {
         if (Math.abs(q.v * u.v - tot.v) <= 0.011 + tot.v * 0.0005) { achou = { q: q.v, k }; break; }
       }
     }
-    if (achou) { trios.push(achou.q); ultimo = k; }
+    if (achou) { trios.push({ q: achou.q, v: tot.v }); ultimo = k; }
   }
   if (trios.length !== nomes.length) return null;
-  return nomes.map((n, i) => ({ t: n.slice(0, 120), qtd: trios[i], un: 'UN' }));
+  return nomes.map((n, i) => ({ t: n.slice(0, 120), qtd: trios[i].q, un: 'UN', v: trios[i].v }));
 }
 
 function linhasProduto_(texto) {

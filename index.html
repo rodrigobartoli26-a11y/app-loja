@@ -111,11 +111,26 @@
 
     <div id="painelM" hidden>
       <div id="mRodadas" class="cartao">
-        <div class="cartao-topo"><b>Baldes rodados hoje</b><small>Massa Tradicional • uma linha por pessoa que rodou. Se ninguém rodou, deixe em branco.</small></div>
-        <div id="mRodLista"></div>
-        <button id="mRodMais" class="btn-acao" type="button">+ Outra pessoa</button>
-        <div id="mRendimento"></div>
+        <b class="passo">1. Alguém rodou massa hoje?</b>
+        <div class="opcoes" id="mRodou">
+          <button type="button" class="opcao" data-v="nao" aria-pressed="false">Não</button>
+          <button type="button" class="opcao" data-v="sim" aria-pressed="false">Sim</button>
+        </div>
+        <div id="mRodouSim" hidden>
+          <div id="mRodLista"></div>
+          <button id="mRodMais" class="btn-acao" type="button">+ Outra pessoa rodou</button>
+          <div id="mIntegral" class="rodada">
+            <span class="rot">Integral: quanto do balde?</span>
+            <div class="opcoes fracoes" id="mIntFracao"></div>
+            <div id="mIntResto" hidden>
+              <select id="mIntQuem" class="campo" aria-label="Quem rodou a Integral"></select>
+              <div class="stepper"><span class="rot">Discos de Integral</span><input id="mIntDiscos" class="campo num" inputmode="numeric" placeholder="0"></div>
+            </div>
+          </div>
+        </div>
       </div>
+      <b class="passo">2. Conte a geladeira agora</b>
+      <p class="dica">Conte tudo que tem, já com o que rodou hoje.</p>
       <div id="mLista"></div>
       <p id="mErro" class="aviso" role="alert" hidden></p>
       <button id="mEnviar" class="btn-principal" type="button">Enviar contagem das massas</button>
@@ -188,10 +203,13 @@
       <p id="rLeitura" class="info leitura" aria-live="polite" hidden></p>
     </div>
     <label for="rForn" id="rFornRot">3. Fornecedor</label>
+    <div id="rFornLido" class="travado esquerda" hidden><b id="rFornTxt"></b><button id="rFornTrocar" type="button" class="btn-link">Não é esse? Trocar</button></div>
     <select id="rForn" class="campo"></select>
     <div id="rValorBloco" hidden>
-      <label for="rValor">Valor total da nota (opcional)</label>
-      <input id="rValor" class="campo" inputmode="decimal" placeholder="0,00">
+      <label for="rValor">Total da nota</label>
+      <div id="rValorVer" class="travado esquerda"><b id="rValorTxt" class="qtd-grande"></b><button id="rValorEd" type="button" class="btn-acao">✏️ Corrigir</button></div>
+      <div id="rValorEdit" class="corrigir esquerda" hidden><input id="rValor" class="campo" inputmode="decimal" placeholder="0,00"><button id="rValorOk" type="button" class="btn-acao forte">OK</button></div>
+      <small id="rSoma" hidden></small>
     </div>
     <div id="rItensBloco" hidden>
       <label id="rItensRot">4. O que chegou</label>
@@ -231,5 +249,11 @@
 <script src="js/pendencias.js"></script>
 <script src="js/casar.js"></script>
 <script src="js/recebimento.js"></script>
+  <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">
+    <div class="confirma-caixa">
+      <p id="confirmaTxt"></p>
+      <div class="dois"><button id="confirmaNao" type="button" class="btn-acao">Cancelar</button><button id="confirmaSim" type="button" class="btn-acao forte">Apagar</button></div>
+    </div>
+  </div>
 </body>
 </html>
