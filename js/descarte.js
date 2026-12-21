@@ -53,13 +53,32 @@
 
   function limpar() {
     $('formDescarte').reset(); motivo = ''; fotoBase64 = '';
-    $('dPrevia').hidden = true; $('dMotivoOutro').hidden = true; erro('');
+    $('dPrevia').hidden = true; $('dMotivoOutro').hidden = true; $('dSugestoes').hidden = true; erro('');
     $('dMotivos').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', 'false'));
   }
 
   document.addEventListener('tela', async ev => {
     if (ev.detail !== 'descarte') return;
-    const itens = await App.carregarItens();
-    $('listaItens').innerHTML = itens.map(i => '<option value="' + String(i).replace(/"/g, '&quot;') + '">').join('');
+    itens = await App.carregarItens();
+  });
+
+  // Lista de itens na tela, logo abaixo do campo (a lista do teclado do Android era difícil de ver).
+  let itens = [];
+  const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function sugerir() {
+    const q = semAcento($('dItem').value.trim());
+    if (!q) { $('dSugestoes').hidden = true; return; }
+    const achados = itens.filter(i => semAcento(i).includes(q)).slice(0, 8);
+    $('dSugestoes').innerHTML = achados.length
+      ? achados.map(i => '<button type="button" class="sugestao">' + esc(i) + '</button>').join('')
+      : '<p class="sem-sugestao">Nenhum item com esse nome. Confira ou escreva o nome completo.</p>';
+    $('dSugestoes').hidden = false;
+  }
+  App.carregarItens().then(l => { if (!itens.length) itens = l; }); // abriu direto nesta tela
+  $('dItem').addEventListener('input', sugerir);
+  $('dSugestoes').addEventListener('click', e => {
+    const b = e.target.closest('.sugestao'); if (!b) return;
+    $('dItem').value = b.textContent; $('dSugestoes').hidden = true; $('dItem').blur();
   });
 })();
