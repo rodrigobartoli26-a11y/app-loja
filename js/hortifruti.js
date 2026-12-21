@@ -124,7 +124,7 @@
   }
   function mensagem(p) {
     const h = new Date().getHours(), oi = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-    const un = it => { const x = dados && dados.horti.find(z => z.item === it); return x ? ' ' + x.un : ''; };
+    const un = it => { const x = dados && dados.horti.find(z => z.item === it); const u = x ? String(x.un).split(' ')[0] : ''; return u && !/^un$/i.test(u) ? ' ' + u : ''; };
     return `${oi}! Pedido meu Crepe (Shopping da Ilha) – ${new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}:\n` +
       p.itens.map(i => `• ${i.item}: ${fmt(i.pedir)}${un(i.item)}`).join('\n');
   }
@@ -139,7 +139,7 @@
           <b class="qtd">${fmt(i.pedir)}</b>
           <button type="button" class="btn-passo" data-p="${n}" data-k="${k}" data-d="1" aria-label="Mais">+</button></span></div>`).join('')}
         <div class="acoes">
-          <button type="button" class="btn-acao forte" data-whats="${n}">WhatsApp</button>
+          <button type="button" class="btn-acao forte" data-whats="${n}">Enviar…</button>
           <button type="button" class="btn-acao" data-copiar="${n}">Copiar</button>
           <button type="button" class="btn-acao" data-feito="${n}">✓ Já enviei</button>
         </div></div>`).join('');
@@ -160,10 +160,17 @@
       guardarEdicao(p); return desenharPendentes();
     }
     if (b.dataset.whats !== undefined) {
-      const p = ps[b.dataset.whats];
+      // Tela de compartilhar do Android: aparecem os dois WhatsApp (normal e o do 2º número) e a pessoa escolhe o contato.
+      const p = ps[b.dataset.whats], txt = mensagem(p);
+      if (navigator.share) {
+        try { await navigator.share({ text: txt }); }
+        catch (err) { return; } // cancelou: continua aguardando
+        marcarEnviado(p); App.toast('✓ ' + nomeForn(p.forn) + ' marcado como enviado.');
+        return;
+      }
       const w = String((dados.fornecedores[p.forn] || {}).whats || '').split('/')[0].replace(/\D/g, '');
       if (!w) return App.toast('⚠ Fornecedor sem WhatsApp no Cadastro. Use Copiar.');
-      location.href = 'whatsapp://send?phone=55' + w + '&text=' + encodeURIComponent(mensagem(p));
+      location.href = 'whatsapp://send?phone=55' + w + '&text=' + encodeURIComponent(txt);
       marcarEnviado(p); App.toast('✓ ' + nomeForn(p.forn) + ' marcado como enviado.');
     } else if (b.dataset.copiar !== undefined) {
       try { await navigator.clipboard.writeText(mensagem(ps[b.dataset.copiar])); App.toast('Copiado ✓. Depois de mandar, toque em "✓ Já enviei".'); }
