@@ -7,6 +7,7 @@
     inicio: { t: 'Tela inicial', p: ['Toque no botão da tarefa que vai fazer.', 'Seu nome aparece no topo. Se não for você, toque em "Trocar".', 'Faixa preta no topo = registros guardados esperando internet. Eles vão sozinhos.'] },
     quem: { t: 'Quem está usando?', p: ['Escolha seu nome na lista.', 'Toque em Entrar.', 'Tudo o que você registrar fica com o seu nome.'] },
     hortifruti: { t: 'Hortifruti e Massas', p: ['Escolha Hortifruti ou Massas no alto.', 'Hortifruti: conte e coloque em "Tem agora". O app sugere quanto pedir; dá para mudar com − e +.', 'Massas: coloque quantos discos rodou hoje e quantos tem na geladeira.', 'Toque em Enviar. O pedido do hortifruti vai para o Rodrigo conferir antes do fornecedor.', 'Gestão: em "Aguardando envio", toque em Enviar…, escolha o WhatsApp (pode ser o do 2º número) e o contato do fornecedor.'] },
+    checklists: { t: 'Checklists', p: ['Escolha no alto: Abertura, Fechamento ou Limpeza do dia.', 'Toque em cada item quando terminar (fica ✓ amarelo).', 'Itens com 📷 precisam de foto.', 'Pode fechar o app no meio: o que marcou fica guardado.', 'No fim, toque em Concluir. Se faltou algo, escreva o motivo.'] },
     descarte: { t: 'Descarte', p: ['Digite as primeiras letras e TOQUE no item da lista.', 'Peso ou quantidade: o app mostra o campo certo para o item (kg para o que se pesa; unidade para lata, garrafa, pacote).', 'Toque no motivo.', 'Tire a foto do que vai ser descartado.', 'Toque em Enviar. Sem internet, ele fica guardado e vai sozinho depois.'] }
   };
   function abrirAjuda() {

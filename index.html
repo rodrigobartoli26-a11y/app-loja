@@ -107,6 +107,22 @@
       <button id="mEnviar" class="btn-principal" type="button">Enviar contagem das massas</button>
     </div>
   </section>
+  <!-- Tela: Checklists (abertura, fechamento, limpeza do dia) -->
+  <section id="tela-checklists" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Checklists</h1>
+    <div class="abas tres" id="cAbas" role="tablist"></div>
+    <p id="cStatus" class="info"></p>
+    <p id="cProgresso" class="secao"></p>
+    <div id="cLista"></div>
+    <input id="cFotoInput" type="file" accept="image/*" capture="environment" hidden>
+    <div id="cObsBloco" hidden>
+      <label for="cObs">Por que ficou faltando?</label>
+      <textarea id="cObs" class="campo" rows="2" placeholder="Ex.: acabou o detergente; movimento grande"></textarea>
+    </div>
+    <p id="cErro" class="aviso" role="alert" hidden></p>
+    <button id="cEnviar" class="btn-principal" type="button">Concluir checklist</button>
+  </section>
 </main>
 
 <dialog id="dlgAjuda" class="ajuda-dlg">
@@ -123,5 +139,6 @@
 <script src="js/inicio.js"></script>
 <script src="js/descarte.js"></script>
 <script src="js/hortifruti.js"></script>
+<script src="js/checklists.js"></script>
 </body>
 </html>

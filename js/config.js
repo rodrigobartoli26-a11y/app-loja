@@ -8,5 +8,49 @@ window.CONFIG = {
   // Quem vê a parte de Gestão (pedido, financeiro, equipe).
   GESTAO: ['Rodrigo', 'Supervisora'],
   MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
-  VERSAO: '0.2.6'
+  // Checklists (do Manual de Rotinas Operacionais da franquia). foto: true = precisa de foto.
+  // Provisório até a tela "Equipe e ajustes": o Rodrigo ainda vai mandar horários-limite e limpezas por dia.
+  CHECKLISTS: {
+    abertura: { nome: 'Abertura', itens: [
+      { t: 'Abrir a unidade (cadeado, lona, porta)' },
+      { t: 'Organizar mesas e cadeiras' },
+      { t: 'Ligar energia, luzes, LEDs, computador, maquininhas, celular, TVs e ar' },
+      { t: 'Conferir o troco de ontem (dinheiro para o dia seguinte)' },
+      { t: 'Sacos de lixo nas lixeiras' },
+      { t: 'Conferir insumos da produção e buscar o que falta' },
+      { t: 'Esquentar insumos (carne, frango, linguiça, bacon)' },
+      { t: 'Limpar o mobiliário' },
+      { t: 'Abastecer copos, canudos, guardanapos, palitos, sachês, pirâmide de Nutella' },
+      { t: 'Utensílios, molhos e massas embaixo das crepeiras' },
+      { t: 'Cubas com insumos no suporte e abastecidas', foto: true },
+      { t: 'PC: caixa aberto no sistema, WhatsApp Web, Promokit e iFood' },
+      { t: 'Produtos pausados/ativos nos apps conforme o estoque' },
+      { t: 'Espremer laranjas' },
+      { t: 'Ligar crepeiras e placa "aberto"', foto: true }
+    ] },
+    fechamento: { nome: 'Fechamento', itens: [
+      { t: 'Fechamento de caixa feito (botão Fechamento de caixa)' },
+      { t: 'Placa "fechado"' },
+      { t: 'Retirar cubas e guardar insumos na geladeira' },
+      { t: 'Limpar balcão, crepeiras e armários', foto: true },
+      { t: 'Limpar máquina de laranja, micro-ondas, cafeteira e geladeira' },
+      { t: 'Lavar louças e cubas' },
+      { t: 'Embalar as massas' },
+      { t: 'Guardar os frios na geladeira (requeijão, cheddar, palmito, milho, ricota, tomate seco, peito de peru)' },
+      { t: 'Retirar o lixo, limpar lixeira, vidros, mesas e cadeiras' },
+      { t: 'Envelope com dinheiro conferido e assinado (com a colega)' },
+      { t: 'Abastecer bebidas no freezer e expositor' },
+      { t: 'Contagem das massas feita (Hortifruti e Massas)' },
+      { t: 'Varrer e limpar o chão da loja e comodato' },
+      { t: 'Desligar computador, maquininhas, celular, TVs, ar, LED e equipamentos' },
+      { t: 'Mesas e cadeiras guardadas dentro do quiosque' },
+      { t: 'Unidade fechada (cadeado, lona, porta)', foto: true }
+    ] },
+    // Limpeza do dia (0 = domingo). Exemplos do manual; ajustar quando o Rodrigo mandar a lista.
+    limpezas: {
+      0: [{ t: 'Limpeza do depósito', foto: true }],
+      1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
+    }
+  },
+  VERSAO: '0.2.9'
 };

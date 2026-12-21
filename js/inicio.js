@@ -12,7 +12,7 @@
       { l: '!', t: 'Pendências', s: 'conserto, falta ou aviso', h: 'pendencias' }
     ],
     gradeRotinas: [
-      { l: '✓', t: 'Checklists', s: 'abrir, fechar e limpar', h: 'checklists' },
+      { l: '✓', t: 'Checklists', s: 'abrir, fechar e limpar', h: 'checklists', pronto: true },
       { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento' }
     ],
     gradeGestao: [
