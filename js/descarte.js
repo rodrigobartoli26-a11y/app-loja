@@ -111,6 +111,7 @@
     limpar(); location.hash = '#inicio';
   });
 
+  $('dLimpar').onclick = () => { if (confirm('Apagar tudo o que foi preenchido neste descarte?')) { limpar(); window.scrollTo(0, 0); } };
   function limpar() {
     $('formDescarte').reset(); motivo = ''; fotoBase64 = ''; delete $('dItem').dataset.escolhido; definirModo('peso');
     $('dPrevia').hidden = true; $('dMotivoOutro').hidden = true; $('dSugestoes').hidden = true; erro('');

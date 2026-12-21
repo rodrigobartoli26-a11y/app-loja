@@ -88,6 +88,7 @@
 
       <p id="dErro" class="aviso" role="alert" hidden></p>
       <button class="btn-principal" type="submit">Enviar</button>
+      <button id="dLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar tudo</button>
     </form>
   </section>
   <!-- Tela: Hortifruti e Massas (contagem diária) -->
@@ -105,12 +106,14 @@
       <div id="hLista"></div>
       <p id="hErro" class="aviso" role="alert" hidden></p>
       <button id="hEnviar" class="btn-principal" type="button">Enviar contagem</button>
+      <button id="hLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
     </div>
 
     <div id="painelM" hidden>
       <div id="mLista"></div>
       <p id="mErro" class="aviso" role="alert" hidden></p>
       <button id="mEnviar" class="btn-principal" type="button">Enviar contagem das massas</button>
+      <button id="mLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
     </div>
   </section>
   <!-- Tela: Checklists (abertura, fechamento, limpeza do dia) -->
@@ -168,6 +171,7 @@
     <div id="rCorpo" hidden>
     <div id="rFotoBloco">
       <label id="rFotoRot">2. Foto da nota</label>
+      <p id="rFotoDica" class="dica">Fotografe todas as folhas da nota, em qualquer ordem.</p>
       <div class="dois">
         <label class="btn-foto" for="rCamera">📷 Tirar foto</label>
         <label class="btn-foto" for="rArquivo">🖼️ Galeria / PDF</label>
@@ -187,10 +191,15 @@
       <label id="rItensRot">4. O que chegou</label>
       <div id="rItens"></div>
     </div>
+    <div id="rNaoRec" class="cartao" hidden>
+      <label>Na nota, não reconheci (escolha uma vez: o app aprende)</label>
+      <div id="rNaoRecLista"></div>
+    </div>
     <div id="rFotoFim"></div>
     </div>
     <p id="rErro" class="aviso" role="alert" hidden></p>
     <button id="rEnviar" class="btn-principal" type="button">Registrar recebimento</button>
+    <button id="rLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar tudo</button>
   </section>
 </main>
 

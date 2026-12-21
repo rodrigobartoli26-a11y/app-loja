@@ -111,6 +111,8 @@
     if (gestao) $('hPendentes').scrollIntoView({ block: 'start' }); else location.hash = '#inicio';
   };
 
+  $('hLimpar').onclick = () => { if (confirm('Apagar a contagem do hortifruti que está na tela?')) { tem = {}; pedir = {}; ajustado = {}; erroH(''); desenharH(); window.scrollTo(0, 0); } };
+
   // ---------- Aguardando envio (só Gestão) ----------
   function pendentes() {
     const enviados = JSON.parse(localStorage.getItem('hortiEnviados') || '[]');
@@ -238,6 +240,8 @@
     App.toast(navigator.onLine ? '✓ Massas registradas.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     location.hash = '#inicio';
   };
+
+  $('mLimpar').onclick = () => { if (confirm('Apagar a contagem das massas que está na tela?')) { massa = {}; erroM(''); desenharM(); } };
 
   // ---------- Abrir a tela ----------
   async function abrir() {
