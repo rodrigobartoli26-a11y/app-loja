@@ -1,0 +1,117 @@
+// Tela Buscar no depósito: 1) monta a lista (itens + quantidade); 2) no depósito marca o que pegou;
+// 3) Concluir → só o que foi marcado vira Baixa. Várias listas por dia; tudo fica no celular até concluir.
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const num = v => { const n = Number(String(v).replace(',', '.')); return String(v).trim() === '' || isNaN(n) ? null : n; };
+  const fmt = n => n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ',');
+  const nrm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const passo = it => { const p = (CONFIG.PASSOS || []).find(x => new RegExp(x.re, 'i').test(it)); return p ? p.passo : 1; };
+  let dados = null, listas = JSON.parse(localStorage.getItem('depListas') || '[]'), atual = null, busca = '';
+  const guardar = () => localStorage.setItem('depListas', JSON.stringify(listas));
+  const info = it => (dados && dados.itens.find(x => x.item === it)) || { item: it, un: '', local: 'Outros' };
+  const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+  function mostrar(modo) { ['dInicio', 'dMontar', 'dPegar'].forEach(id => { $(id).hidden = id !== modo; }); window.scrollTo(0, 0); }
+
+  // ---------- Início: listas abertas ----------
+  function desenharInicio() {
+    mostrar('dInicio');
+    $('dAbertas').innerHTML = listas.length ? listas.map((l, i) => {
+      const n = Object.keys(l.itens).length, ok = Object.keys(l.peguei || {}).length;
+      return `<button type="button" class="botao-lista" data-abrir="${i}"><b>Lista das ${hora(l.criada)} • ${esc(l.quem)}</b><small>${n} itens • pegou ${ok}</small></button>`;
+    }).join('') : '<p class="dica">Nenhuma lista aberta.</p>';
+  }
+  $('dNova').onclick = () => { atual = { criada: new Date().toISOString(), quem: App.usuario(), itens: {}, peguei: {} }; busca = ''; $('dBusca').value = ''; desenharMontar(); };
+  $('dAbertas').addEventListener('click', e => { const b = e.target.closest('[data-abrir]'); if (b) { atual = listas[Number(b.dataset.abrir)]; desenharPegar(); } });
+
+  // ---------- 1. Montar ----------
+  function desenharMontar() {
+    mostrar('dMontar');
+    const q = nrm(busca).trim();
+    const itens = (dados ? dados.itens : []).filter(i => !q || nrm(i.item).includes(q));
+    const escolhidos = Object.keys(atual.itens);
+    $('dResumo').textContent = escolhidos.length ? `Na lista: ${escolhidos.length} ite${escolhidos.length > 1 ? 'ns' : 'm'}` : 'Toque em + nos itens que precisa pegar.';
+    $('dItens').innerHTML = itens.map(i => {
+      const v = atual.itens[i.item];
+      return `<div class="item-cont${v ? ' feito' : ''}"><div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)} • ${esc(i.local)}${i.esperado != null ? ' • tem ~' + fmt(i.esperado) : ''}</small></div>
+        <div class="cont-acoes"><div class="linha-passo mini">
+          <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
+          <input class="campo num" inputmode="decimal" data-item="${esc(i.item)}" value="${fmt(v)}" placeholder="0" aria-label="Quantidade de ${esc(i.item)}">
+          <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="1" aria-label="Mais">+</button></div></div></div>`;
+    }).join('') || '<p class="dica">Nenhum item com esse nome.</p>';
+  }
+  $('dBusca').addEventListener('input', () => { busca = $('dBusca').value; desenharMontar(); $('dBusca').focus(); });
+  function por(it, v) { if (v > 0) atual.itens[it] = v; else delete atual.itens[it]; }
+  $('dItens').addEventListener('click', e => {
+    const b = e.target.closest('.btn-passo'); if (!b) return;
+    const it = b.dataset.item; por(it, Math.max(0, Math.round(((atual.itens[it] || 0) + Number(b.dataset.d) * passo(it)) * 100) / 100));
+    desenharMontar();
+  });
+  $('dItens').addEventListener('change', e => { const i = e.target.closest('input[data-item]'); if (i) { por(i.dataset.item, num(i.value) || 0); desenharMontar(); } });
+  $('dIr').onclick = () => {
+    if (!Object.keys(atual.itens).length) return App.toast('⚠ Coloque pelo menos 1 item.');
+    if (!listas.includes(atual)) listas.push(atual);
+    guardar(); desenharPegar();
+  };
+  $('dCancelarMontar').onclick = () => { atual = null; desenharInicio(); };
+
+  // ---------- 2. No depósito: marcar o que pegou ----------
+  function desenharPegar() {
+    mostrar('dPegar');
+    const ord = it => { const i = dados ? dados.itens.findIndex(x => x.item === it) : -1; return i < 0 ? 9999 : i; };
+    const itens = Object.keys(atual.itens).sort((a, b) => ord(a) - ord(b));
+    let local = '';
+    $('dLista').innerHTML = itens.map(it => {
+      const inf = info(it), pegou = atual.peguei[it] != null;
+      const cab = inf.local !== local ? `<h2 class="secao">${esc(local = inf.local)}</h2>` : '';
+      return cab + `<div class="pegar${pegou ? ' feito' : ''}">
+        <button type="button" class="check-grande" data-pegar="${esc(it)}" aria-pressed="${pegou}" aria-label="${pegou ? 'Peguei' : 'Ainda não peguei'}, ${esc(it)}">${pegou ? '✓' : ''}</button>
+        <span><b>${esc(it)}</b><small>${esc(inf.un)}</small></span>
+        ${pegou ? `<div class="linha-passo mini"><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="-1" aria-label="Pegou menos">−</button><b class="qtd-grande">${fmt(atual.peguei[it])}</b><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="1" aria-label="Pegou mais">+</button></div>`
+          : `<b class="qtd-grande">${fmt(atual.itens[it])}</b>`}</div>`;
+    }).join('');
+    const n = Object.keys(atual.peguei).length;
+    $('dProg').textContent = `Pegou ${n} de ${itens.length}`;
+  }
+  $('dLista').addEventListener('click', e => {
+    const c = e.target.closest('[data-pegar]'), m = e.target.closest('[data-p]');
+    if (c) { const it = c.dataset.pegar; if (atual.peguei[it] != null) delete atual.peguei[it]; else atual.peguei[it] = atual.itens[it]; guardar(); desenharPegar(); }
+    if (m) {
+      const it = m.dataset.p, v = Math.round(((atual.peguei[it] || 0) + Number(m.dataset.d) * passo(it)) * 100) / 100;
+      if (v > 0) atual.peguei[it] = v; else delete atual.peguei[it]; guardar(); desenharPegar();
+    }
+  });
+  $('dEditar').onclick = () => desenharMontar();
+  $('dEnviarTxt').onclick = async () => {
+    const txt = 'Buscar no depósito:\n' + Object.keys(atual.itens).map(it => '• ' + it + ': ' + fmt(atual.itens[it])).join('\n');
+    try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); App.toast('Copiado ✓'); } } catch (e) { /* cancelou */ }
+  };
+  $('dConcluir').onclick = async () => {
+    const pegou = Object.keys(atual.peguei), falta = Object.keys(atual.itens).filter(it => atual.peguei[it] == null);
+    if (!pegou.length) {
+      if (await App.confirmar('Nada marcado. Apagar esta lista?', 'Apagar lista')) { listas = listas.filter(l => l !== atual); guardar(); atual = null; desenharInicio(); }
+      return;
+    }
+    if (falta.length && !(await App.confirmar(`Não pegou ${falta.length} ite${falta.length > 1 ? 'ns' : 'm'} (${falta.slice(0, 3).join(', ')}${falta.length > 3 ? '…' : ''}). Concluir assim? Só sai do estoque o que marcou.`, 'Concluir'))) return;
+    await Fila.adicionar('deposito', { quem: App.usuario(), quando: new Date().toISOString(), itens: pegou.map(it => ({ item: it, qtd: atual.peguei[it] })) });
+    listas = listas.filter(l => l !== atual); guardar(); atual = null;
+    App.toast(navigator.onLine ? '✓ Baixa registrada.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
+    desenharInicio();
+  };
+  $('dApagar').onclick = async () => {
+    if (await App.confirmar('Apagar esta lista? Nada sai do estoque.')) { listas = listas.filter(l => l !== atual); guardar(); atual = null; desenharInicio(); }
+  };
+
+  async function abrir() {
+    dados = JSON.parse(localStorage.getItem('contagemDados') || 'null');
+    desenharInicio();
+    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
+      try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=contagem')).json(); if (j.ok) { dados = j; localStorage.setItem('contagemDados', JSON.stringify(j)); } } catch (e) { /* guardada */ }
+    }
+    $('dInfo').textContent = !dados ? '⚠ Sem internet e sem lista de itens guardada. Abra com internet uma vez.' : '';
+    if (!$('dMontar').hidden) desenharMontar();
+  }
+  document.addEventListener('tela', e => { if (e.detail === 'deposito') abrir(); });
+  if (!$('tela-deposito').hidden) abrir();
+})();

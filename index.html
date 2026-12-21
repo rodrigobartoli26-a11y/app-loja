@@ -60,9 +60,53 @@
     <p id="cProg" class="progresso"></p>
     <div id="cLista"></div>
     <p id="cErro" class="aviso" role="alert" hidden></p>
+    <button id="cProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
     <button id="cEnviar" class="btn-principal" type="button">Enviar contagem</button>
     <button id="cLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
   </section>
+
+  <!-- Tela: Buscar no depósito -->
+  <section id="tela-deposito" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Buscar no depósito</h1>
+    <p id="dInfo" class="info"></p>
+    <div id="dInicio">
+      <button id="dNova" class="btn-principal" type="button">+ Nova lista</button>
+      <h2 class="secao">Listas abertas</h2>
+      <div id="dAbertas"></div>
+    </div>
+    <div id="dMontar" hidden>
+      <p class="dica">1. Escolha o que precisa pegar e quanto.</p>
+      <input id="dBusca" class="campo" type="search" placeholder="🔎 Procurar item…" autocomplete="off">
+      <p id="dResumo" class="progresso"></p>
+      <div id="dItens"></div>
+      <button id="dIr" class="btn-principal" type="button">Pronto: ir ao depósito</button>
+      <button id="dCancelarMontar" class="btn-link" type="button">Voltar sem salvar</button>
+    </div>
+    <div id="dPegar" hidden>
+      <p class="dica">2. No depósito, toque no quadrado de cada item que pegar. Pegou menos? Ajuste no − / +.</p>
+      <p id="dProg" class="progresso"></p>
+      <div id="dLista"></div>
+      <button id="dConcluir" class="btn-principal" type="button">Concluir: dar baixa</button>
+      <div class="dois"><button id="dEditar" class="btn-acao" type="button">✏️ Mudar a lista</button><button id="dEnviarTxt" class="btn-acao" type="button">Enviar…</button></div>
+      <button id="dApagar" class="btn-link btn-limpar" type="button">🗑 Apagar esta lista</button>
+    </div>
+  </section>
+
+  <!-- Tela: Pedido a fornecedores (Gestão) -->
+  <section id="tela-pedido" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Pedido a fornecedores</h1>
+    <p id="pdInfo" class="info"></p>
+    <div id="pdLista"></div>
+  </section>
+  <div id="pdPrevisao" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="pdPrevTit">
+    <div class="confirma-caixa">
+      <p id="pdPrevTit">Previsão de entrega – <span id="pdPrevForn"></span></p>
+      <input id="pdPrevData" class="campo" type="date">
+      <div class="dois"><button id="pdPrevCancelar" type="button" class="btn-acao">Cancelar</button><button id="pdPrevOk" type="button" class="btn-acao forte">✓ Feito</button></div>
+    </div>
+  </div>
 
   <!-- Tela: Descarte -->
   <section id="tela-descarte" class="tela" hidden>
@@ -164,6 +208,7 @@
       <textarea id="cObs" class="campo" rows="2" placeholder="Ex.: acabou o detergente; movimento grande"></textarea>
     </div>
     <p id="cErro" class="aviso" role="alert" hidden></p>
+    <button id="cProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
     <button id="cEnviar" class="btn-principal" type="button">Concluir checklist</button>
   </section>
   <!-- Tela: Pendências (conserto, falta ou aviso) -->
@@ -261,6 +306,8 @@
 <script src="js/checklists.js"></script>
 <script src="js/pendencias.js"></script>
 <script src="js/contagem.js"></script>
+<script src="js/deposito.js"></script>
+<script src="js/pedido.js"></script>
 <script src="js/casar.js"></script>
 <script src="js/recebimento.js"></script>
   <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">

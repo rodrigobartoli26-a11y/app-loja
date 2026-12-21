@@ -1,7 +1,7 @@
 // Service worker: guarda os arquivos do app para abrir sem internet.
 // Ao publicar mudança, suba o número da versão: o celular atualiza sozinho na próxima abertura com internet.
-const VERSAO = 'loja-v0.5.0';
-const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/fila.js', 'js/app.js', 'js/inicio.js', 'js/descarte.js', 'js/hortifruti.js', 'js/pendencias.js', 'js/contagem.js', 'js/casar.js', 'js/recebimento.js', 'js/checklists.js',
+const VERSAO = 'loja-v0.6.0';
+const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/fila.js', 'js/app.js', 'js/inicio.js', 'js/descarte.js', 'js/hortifruti.js', 'js/pendencias.js', 'js/contagem.js', 'js/deposito.js', 'js/pedido.js', 'js/casar.js', 'js/recebimento.js', 'js/checklists.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.png', 'icons/icone-192.png', 'icons/icone-512.png'];
 
 // Instalação: cache 'reload' para não pegar cópia velha guardada pelo navegador.

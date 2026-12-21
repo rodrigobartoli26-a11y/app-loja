@@ -6,7 +6,7 @@
     gradeDia: [
       { l: 'C', t: 'Contagem semanal', s: 'todo domingo', h: 'contagem', pronto: true },
       { l: 'H', t: 'Hortifruti e Massas', s: 'contagem diária', h: 'hortifruti', pronto: true },
-      { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito' },
+      { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito', pronto: true },
       { l: 'R', t: 'Recebimento', s: 'chegou mercadoria ou nota', h: 'recebimento', pronto: true },
       { l: 'X', t: 'Descarte', s: 'perda, peso e motivo', h: 'descarte', pronto: true },
       { l: '!', t: 'Pendências', s: 'conserto, falta ou aviso', h: 'pendencias', pronto: true }
@@ -16,7 +16,7 @@
       { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento' }
     ],
     gradeGestao: [
-      { l: 'P', t: 'Pedido a fornecedores', s: 'sugestão e WhatsApp', h: 'pedido' },
+      { l: 'P', t: 'Pedido a fornecedores', s: 'sugestão e WhatsApp', h: 'pedido', pronto: true },
       { l: 'E', t: 'Embalagens', s: 'contagem Caixa Mix', h: 'embalagens' },
       { l: '→', t: 'Entregas', s: 'pedidos a chegar e Gabriel', h: 'entregas' },
       { l: '$', t: 'Financeiro', s: 'C6 e contas a pagar', h: 'financeiro' },

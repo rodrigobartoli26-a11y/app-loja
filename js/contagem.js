@@ -35,6 +35,20 @@
     if (!dados) return;
     const n = dados.itens.filter(i => cont[i.item] != null).length;
     $('cProg').textContent = `Contados: ${n} de ${dados.itens.length}`;
+    $('cProxima').hidden = !buscando || n === dados.itens.length;
+    $('cProxima').textContent = `Próximo que falta ▸ (${dados.itens.length - n})`;
+  }
+  // Depois de tentar enviar com falta: leva ao primeiro item sem contar e segue para o próximo.
+  let buscando = false;
+  function irFalta(depois) {
+    const faltam = dados.itens.filter(i => cont[i.item] == null);
+    buscando = faltam.length > 0; progresso();
+    if (!faltam.length) { erro(''); $('cEnviar').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    const ordem = dados.itens.map(i => i.item), i0 = depois ? ordem.indexOf(depois) : -1;
+    const alvo = faltam.find(i => ordem.indexOf(i.item) > i0) || faltam[0];
+    const box = [...document.querySelectorAll('.item-cont')].find(x => x.dataset.linha === alvo.item); if (!box) return;
+    document.querySelectorAll('.item-cont.falta').forEach(x => x.classList.remove('falta'));
+    box.classList.add('falta'); box.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
   function marcar(it) {
     const box = [...document.querySelectorAll('.item-cont')].find(x => x.dataset.linha === it); if (!box) return;
@@ -44,7 +58,7 @@
   }
   $('cLista').addEventListener('click', e => {
     const ig = e.target.closest('[data-igual]');
-    if (ig) { const it = ig.dataset.igual, d = dados.itens.find(x => x.item === it); cont[it] = d.esperado; guardar(); marcar(it); return; }
+    if (ig) { const it = ig.dataset.igual, d = dados.itens.find(x => x.item === it); cont[it] = d.esperado; guardar(); marcar(it); if (buscando) setTimeout(() => irFalta(it), 300); return; }
     const b = e.target.closest('.btn-passo'); if (!b) return;
     const it = b.dataset.item, p = passo(it);
     cont[it] = Math.max(0, Math.round(((cont[it] || 0) + Number(b.dataset.d) * p) * 100) / 100); guardar(); marcar(it);
@@ -62,15 +76,20 @@
     dados.itens.forEach(i => { if (cont[i.item] != null) valores[i.item] = cont[i.item]; });
     const n = Object.keys(valores).length, faltam = dados.itens.length - n;
     if (!n) return erro('Nenhum item contado ainda.');
-    if (faltam && !(await App.confirmar(`Faltam ${faltam} itens sem conferir. Enviar assim?`, 'Enviar assim'))) return;
+    if (faltam) { erro(`Faltam ${faltam} ite${faltam > 1 ? 'ns' : 'm'} sem contar. Vou mostrar o primeiro.`); setTimeout(() => irFalta(), 1200); return; }
     erro('');
+    if (!(await App.confirmar('Tem certeza que quer enviar a contagem? O pedido vai ser atualizado com ela.', 'Enviar'))) return;
     await Fila.adicionar('contagem', { quem: App.usuario(), quando: new Date().toISOString(), valores });
-    cont = {}; guardar(); desenhar(); window.scrollTo(0, 0);
+    cont = {}; buscando = false; guardar(); desenhar(); window.scrollTo(0, 0);
     App.toast(navigator.onLine ? '✓ Contagem enviada. O pedido já vai ser atualizado.' : '✓ Guardada no celular. Vai sozinha quando voltar a internet.');
     location.hash = '#inicio';
   };
-  $('cLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem que está na tela?')) { cont = {}; guardar(); erro(''); desenhar(); } };
+  $('cLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem que está na tela?')) { cont = {}; buscando = false; guardar(); erro(''); desenhar(); } };
 
+  $('cProxima').onclick = () => {
+    const atual = document.querySelector('.item-cont.falta');
+    irFalta(atual ? atual.dataset.linha : null);
+  };
   async function abrir() {
     dados = JSON.parse(localStorage.getItem('contagemDados') || 'null');
     $('cInfo').textContent = dados ? '' : 'Carregando a lista…';

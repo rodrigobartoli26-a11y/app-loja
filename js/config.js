@@ -7,6 +7,8 @@ window.CONFIG = {
   USUARIOS: ['Rodrigo', 'Supervisora', 'Funcionária 1', 'Funcionária 2', 'Funcionária 3', 'Funcionária 4', 'Funcionária 5'],
   // Quem vê a parte de Gestão (pedido, financeiro, equipe).
   GESTAO: ['Rodrigo', 'Supervisora'],
+  // Dias até a entrega (sugestão no Feito do Pedido; o resto = 1 dia).
+  PRAZO_ENTREGA: { 'Mateus': 1, 'Caixamix': 40 },
   // Passo do + / − na contagem (resto = 1).
   PASSOS: [
     { re: 'queijo|presunto|calabresa|bacon', passo: 2.5 },
@@ -60,5 +62,5 @@ window.CONFIG = {
       1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
     }
   },
-  VERSAO: '0.5.0'
+  VERSAO: '0.6.0'
 };
