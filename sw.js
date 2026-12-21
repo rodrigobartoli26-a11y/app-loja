@@ -1,8 +1,8 @@
 // Service worker: guarda os arquivos do app para abrir sem internet.
 // Ao publicar mudança, suba o número da versão: o celular atualiza sozinho na próxima abertura com internet.
-const VERSAO = 'loja-v0.2.0';
+const VERSAO = 'loja-v0.2.1';
 const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/fila.js', 'js/app.js', 'js/inicio.js', 'js/descarte.js',
-  'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.png'];
+  'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.png', 'icons/icone-192.png', 'icons/icone-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
