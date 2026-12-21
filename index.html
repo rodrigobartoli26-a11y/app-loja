@@ -93,6 +93,21 @@
     </div>
   </section>
 
+  <!-- Tela: Pedido a fornecedores (Gestão) -->
+  <section id="tela-pedido" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Pedido a fornecedores</h1>
+    <p id="pdInfo" class="info"></p>
+    <div id="pdLista"></div>
+  </section>
+  <div id="pdPrevisao" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="pdPrevTit">
+    <div class="confirma-caixa">
+      <p id="pdPrevTit">Previsão de entrega – <span id="pdPrevForn"></span></p>
+      <input id="pdPrevData" class="campo" type="date">
+      <div class="dois"><button id="pdPrevCancelar" type="button" class="btn-acao">Cancelar</button><button id="pdPrevOk" type="button" class="btn-acao forte">✓ Feito</button></div>
+    </div>
+  </div>
+
   <!-- Tela: Descarte -->
   <section id="tela-descarte" class="tela" hidden>
     <a href="#inicio" class="voltar">◀ Voltar</a>
@@ -292,6 +307,7 @@
 <script src="js/pendencias.js"></script>
 <script src="js/contagem.js"></script>
 <script src="js/deposito.js"></script>
+<script src="js/pedido.js"></script>
 <script src="js/casar.js"></script>
 <script src="js/recebimento.js"></script>
   <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">

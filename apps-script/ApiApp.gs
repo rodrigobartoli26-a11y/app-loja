@@ -29,6 +29,7 @@ function apiGet_(e) {
   if (a === 'pendencias') return json_(listaPendencias_());
   if (a === 'recebimento') return json_(dadosRecebimento_());
   if (a === 'contagem') return json_(dadosContagem_());
+  if (a === 'pedido') return json_(dadosPedido_());
   return json_({ ok: false, erro: 'acao desconhecida' });
 }
 
@@ -52,6 +53,8 @@ function doPost(e) {
     if (req.acao === 'recebimento') return json_(gravarRecebimento_(req.id, req.dados));
     if (req.acao === 'contagem') return json_(gravarContagem_(req.id, req.dados));
     if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
+    if (req.acao === 'pedidoSalvar') return json_(salvarPedido_(req.dados || {}));
+    if (req.acao === 'pedidoFeito') return json_(pedidoFeito_(req.id, req.dados || {}));
     return json_({ ok: false, erro: 'acao desconhecida' });
   } catch (err) {
     return json_({ ok: false, erro: String(err) });
@@ -279,6 +282,7 @@ function avisos_() {
         av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: Math.round(r.d / r.b) + ' discos por balde (normal ' + Math.round(ref) + ')', gestao: true }));
     }
   } catch (e) {}
+  try { avisosPedidos_(ss).forEach(a => av.push(a)); } catch (e) {}
   const ac = avisoChecklist_();
   if (ac) av.unshift(ac);
   const ap = avisoPendencias_();

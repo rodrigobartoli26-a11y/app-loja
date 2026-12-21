@@ -1,0 +1,97 @@
+/* ===================== PEDIDO A FORNECEDORES (tela do app, Gestão) =====================
+ * Lê a aba Pedido (mesma lógica do app antigo): C estoque, D sugerido, E ajuste, F final, H fornecedor, I item, J un, K mín, L alvo, M múlt;
+ * painel T:W (T fornecedor, W feito); AB = fornecedor só desta vez.
+ * Feito: marca W, grava o pedido na aba "Pedidos feitos" com a previsão de entrega (avisos de entrega/atraso).
+ */
+const PF_ABA = 'Pedidos feitos';
+const PF_CAB = ['Data', 'Quem', 'Fornecedor', 'Item', 'Qtd', 'Previsão de entrega', 'Status', 'ID'];
+
+function dadosPedido_() {
+  const ss = planilha_(), tz = ss.getSpreadsheetTimeZone();
+  const sh = ss.getSheetByName('Pedido');
+  const v = sh.getRange('A4:M303').getValues();
+  const curto = {}, fone = {}, todos = [];
+  ss.getSheetByName('Cadastro').getRange('K2:Q61').getValues().forEach(r => {
+    if (r[0]) { curto[r[0]] = String(r[5] || r[0]); fone[r[0]] = String(r[6] || ''); }
+    if (r[0] && r[1] !== 'Não') todos.push(r[0]);
+  });
+  const padrao = {};
+  ss.getSheetByName('Cadastro').getRange('A2:C301').getValues().forEach(r => { if (r[0]) padrao[r[0]] = r[2]; });
+  const feito = {};
+  sh.getRange('T4:W63').getValues().forEach(r => { if (r[0]) feito[r[0]] = r[3] === true; });
+  const preco = {};
+  ss.getSheetByName('Preços').getRange('A5:D300').getValues().forEach(r => { if (r[0] && typeof r[3] === 'number') preco[r[0]] = r[3]; });
+  const n = x => (typeof x === 'number' ? x : null);
+  const itens = [];
+  v.forEach(r => {
+    if (!r[8]) return;
+    itens.push({ item: String(r[8]), un: String(r[9] || ''), forn: String(r[7] || ''), padrao: String(padrao[r[8]] || r[7] || ''), est: n(r[2]),
+      sug: n(r[3]) || 0, aj: r[4] === '' ? null : n(r[4]), fin: n(r[5]) || 0, min: n(r[10]) || 0, alvo: n(r[11]) || 0,
+      mult: n(r[12]) || 1, preco: preco[r[8]] == null ? null : preco[r[8]] });
+  });
+  const forn = [];
+  todos.concat(itens.map(x => x.forn)).forEach(f => { if (f && forn.indexOf(f) < 0) forn.push(f); });
+  const dc = ss.getSheetByName('Consumo').getRange('B4').getValue();
+  return { ok: true, itens: itens, forn: forn.map(f => ({ nome: f, curto: curto[f] || f, feito: !!feito[f], fone: fone[f] || '' })),
+    dataContagem: dc instanceof Date ? Utilities.formatDate(dc, tz, 'dd/MM') : String(dc || '') };
+}
+
+// dados = { ajustes: { item: número | '' }, fornecedores: { item: fornecedor | '' } }
+function salvarPedido_(d) {
+  const tem = (o, k) => o && Object.prototype.hasOwnProperty.call(o, k);
+  const sh = planilha_().getSheetByName('Pedido');
+  const itens = sh.getRange('I4:I303').getValues();
+  const col = sh.getRange('E4:E303'), colF = sh.getRange('AB4:AB303');
+  const aj = col.getValues(), fo = colF.getValues();
+  itens.forEach((r, k) => {
+    if (!r[0]) return;
+    if (tem(d.ajustes, r[0])) { const x = d.ajustes[r[0]]; aj[k][0] = (x === '' || x === null) ? '' : Number(x); }
+    if (tem(d.fornecedores, r[0])) fo[k][0] = d.fornecedores[r[0]] || '';
+  });
+  col.setValues(aj); colF.setValues(fo);
+  return { ok: true };
+}
+
+// dados = { quem, quando, forn, feito: bool, previsao: 'aaaa-mm-dd', itens: [{item, qtd}], ajustes, fornecedores }
+function pedidoFeito_(id, d) {
+  const ss = planilha_();
+  if (d.ajustes || d.fornecedores) salvarPedido_(d);
+  const sh = ss.getSheetByName('Pedido'), t = sh.getRange('T4:T63').getValues();
+  for (let k = 0; k < t.length; k++) if (t[k][0] === d.forn) { sh.getRange(4 + k, 23).setValue(!!d.feito); break; }
+  const pf = aba_(ss, PF_ABA, PF_CAB);
+  const vals = linhas_(pf, 8);
+  if (d.feito) {
+    if (vals.some(r => r[7] === id)) return { ok: true, repetido: true };
+    const quando = d.quando ? new Date(d.quando) : new Date();
+    const prev = d.previsao ? new Date(d.previsao + 'T12:00:00') : '';
+    const linhas = (d.itens || []).filter(x => Number(x.qtd) > 0).map(x => [quando, d.quem || '', d.forn, x.item, Number(x.qtd), prev, 'Aguardando entrega', id]);
+    if (linhas.length) pf.getRange(pf.getLastRow() + 1, 1, linhas.length, 8).setValues(linhas);
+  } else {
+    // Desfez o Feito: cancela o último pedido aguardando desse fornecedor (feito hoje).
+    const hoje = hoje_(ss);
+    vals.forEach((r, k) => { if (r[2] === d.forn && r[6] === 'Aguardando entrega' && r[0] instanceof Date && hoje_(ss, r[0]) === hoje) pf.getRange(k + 2, 7).setValue('Desfeito'); });
+  }
+  return { ok: true };
+}
+
+// Recebimento com nota → pedidos aguardando desse fornecedor viram "Recebido".
+function baixarPedidos_(forn) {
+  const ss = planilha_(), pf = ss.getSheetByName(PF_ABA); if (!pf) return;
+  linhas_(pf, 8).forEach((r, k) => { if (r[2] === forn && r[6] === 'Aguardando entrega') pf.getRange(k + 2, 7).setValue('Recebido'); });
+}
+
+// Avisos: entrega prevista hoje (equipe) e pedido atrasado (Gestão).
+function avisosPedidos_(ss) {
+  const pf = ss.getSheetByName(PF_ABA), av = []; if (!pf) return av;
+  const hoje = hoje_(ss), grupos = {};
+  linhas_(pf, 8).forEach(r => {
+    if (r[6] !== 'Aguardando entrega' || !(r[5] instanceof Date)) return;
+    const k = r[2] + '|' + hoje_(ss, r[0]); (grupos[k] = grupos[k] || { forn: r[2], feito: r[0], prev: r[5], n: 0 }).n++;
+  });
+  Object.keys(grupos).forEach(k => {
+    const g = grupos[k], p = hoje_(ss, g.prev), dd = x => Utilities.formatDate(x, ss.getSpreadsheetTimeZone(), 'dd/MM');
+    if (p === hoje) av.push({ icone: 'E', titulo: 'Entrega prevista hoje: ' + g.forn, sub: g.n + ' itens • confira no Recebimento', ir: 'recebimento' });
+    else if (p < hoje) av.push({ tipo: 'critico', icone: 'E', titulo: g.forn + ' – pedido de ' + dd(g.feito) + ' não chegou', sub: 'previsto ' + dd(g.prev), gestao: true });
+  });
+  return av;
+}

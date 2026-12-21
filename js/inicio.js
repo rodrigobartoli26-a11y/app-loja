@@ -16,7 +16,7 @@
       { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento' }
     ],
     gradeGestao: [
-      { l: 'P', t: 'Pedido a fornecedores', s: 'sugestão e WhatsApp', h: 'pedido' },
+      { l: 'P', t: 'Pedido a fornecedores', s: 'sugestão e WhatsApp', h: 'pedido', pronto: true },
       { l: 'E', t: 'Embalagens', s: 'contagem Caixa Mix', h: 'embalagens' },
       { l: '→', t: 'Entregas', s: 'pedidos a chegar e Gabriel', h: 'entregas' },
       { l: '$', t: 'Financeiro', s: 'C6 e contas a pagar', h: 'financeiro' },
