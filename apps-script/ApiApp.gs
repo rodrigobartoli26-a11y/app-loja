@@ -30,6 +30,11 @@ function apiGet_(e) {
 }
 
 function doPost(e) {
+  // Leitura da nota (OCR): só lê, não grava nada; fica fora da trava para não segurar os outros envios.
+  try {
+    const r0 = JSON.parse(e.postData.contents);
+    if (r0.acao === 'lerNota') return json_(lerNota_(r0.dados || {}));
+  } catch (err) { return json_({ ok: false, erro: String(err) }); }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
