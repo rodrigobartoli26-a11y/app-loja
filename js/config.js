@@ -7,6 +7,11 @@ window.CONFIG = {
   USUARIOS: ['Rodrigo', 'Supervisora', 'Funcionária 1', 'Funcionária 2', 'Funcionária 3', 'Funcionária 4', 'Funcionária 5'],
   // Quem vê a parte de Gestão (pedido, financeiro, equipe).
   GESTAO: ['Rodrigo', 'Supervisora'],
+  // Passo do + / − na contagem (resto = 1).
+  PASSOS: [
+    { re: 'queijo|presunto|calabresa|bacon', passo: 2.5 },
+    { re: 'farinha.*25|ovo|h2o|a[cç][uú]car kg|margarina|laranja|micra', passo: 0.5 }
+  ],
   // Massa Tradicional: referência inicial de discos por balde (o app passa a usar a média real).
   DISCOS_POR_BALDE: 80,
   MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
@@ -55,5 +60,5 @@ window.CONFIG = {
       1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
     }
   },
-  VERSAO: '0.4.1'
+  VERSAO: '0.5.0'
 };

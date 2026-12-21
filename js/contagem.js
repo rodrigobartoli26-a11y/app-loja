@@ -1,0 +1,90 @@
+// Tela Contagem semanal (domingo). Não vem preenchida: cada item mostra o "esperado" e um botão "✓ igual".
+// O rascunho fica no celular (se o app fechar, nada se perde). Envio pela fila offline.
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const num = v => { const n = Number(String(v).replace(',', '.')); return String(v).trim() === '' || isNaN(n) ? null : n; };
+  const fmt = n => n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ',');
+  let dados = null, cont = JSON.parse(localStorage.getItem('contagemRascunho') || '{}');
+  const guardar = () => localStorage.setItem('contagemRascunho', JSON.stringify(cont));
+  const passo = it => { const p = (CONFIG.PASSOS || []).find(x => new RegExp(x.re, 'i').test(it)); return p ? p.passo : 1; };
+  const kAttr = it => esc(it);
+
+  function linha(i) {
+    const v = cont[i.item], feito = v != null;
+    return `<div class="item-cont${feito ? ' feito' : ''}" data-linha="${kAttr(i.item)}">
+      <div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)}${i.dica ? ' • ' + esc(i.dica) : ''}</small>
+        ${i.esperado != null ? `<small class="esperado">esperado: <b>${fmt(i.esperado)}</b></small>` : ''}</div>
+      <div class="cont-acoes">
+        ${i.esperado != null ? `<button type="button" class="btn-acao igual" data-igual="${kAttr(i.item)}" aria-label="Igual ao esperado, ${esc(i.item)}">✓ igual</button>` : ''}
+        <div class="linha-passo mini">
+          <button type="button" class="btn-passo" data-item="${kAttr(i.item)}" data-d="-1" aria-label="Menos">−</button>
+          <input class="campo num" inputmode="decimal" data-item="${kAttr(i.item)}" value="${fmt(v)}" placeholder="?" aria-label="Quantidade de ${esc(i.item)}">
+          <button type="button" class="btn-passo" data-item="${kAttr(i.item)}" data-d="1" aria-label="Mais">+</button>
+        </div></div></div>`;
+  }
+  function desenhar() {
+    if (!dados) return;
+    const locais = [];
+    dados.itens.forEach(i => { if (!locais.includes(i.local)) locais.push(i.local); });
+    $('cLista').innerHTML = locais.map(l => `<h2 class="secao">${esc(l)}</h2>${dados.locaisDica && dados.locaisDica[l] ? `<p class="dica">${esc(dados.locaisDica[l])}</p>` : ''}
+      ${dados.itens.filter(i => i.local === l).map(linha).join('')}`).join('');
+    progresso();
+  }
+  function progresso() {
+    if (!dados) return;
+    const n = dados.itens.filter(i => cont[i.item] != null).length;
+    $('cProg').textContent = `Contados: ${n} de ${dados.itens.length}`;
+  }
+  function marcar(it) {
+    const box = [...document.querySelectorAll('.item-cont')].find(x => x.dataset.linha === it); if (!box) return;
+    box.classList.toggle('feito', cont[it] != null);
+    const i = box.querySelector('input'); if (i && document.activeElement !== i) i.value = fmt(cont[it]);
+    progresso();
+  }
+  $('cLista').addEventListener('click', e => {
+    const ig = e.target.closest('[data-igual]');
+    if (ig) { const it = ig.dataset.igual, d = dados.itens.find(x => x.item === it); cont[it] = d.esperado; guardar(); marcar(it); return; }
+    const b = e.target.closest('.btn-passo'); if (!b) return;
+    const it = b.dataset.item, p = passo(it);
+    cont[it] = Math.max(0, Math.round(((cont[it] || 0) + Number(b.dataset.d) * p) * 100) / 100); guardar(); marcar(it);
+    const i = [...document.querySelectorAll('#cLista input')].find(x => x.dataset.item === it); if (i) i.value = fmt(cont[it]);
+  });
+  $('cLista').addEventListener('input', e => {
+    const i = e.target.closest('input[data-item]'); if (!i) return;
+    const v = num(i.value); if (v == null) delete cont[i.dataset.item]; else cont[i.dataset.item] = v;
+    guardar(); marcar(i.dataset.item);
+  });
+  function erro(m) { $('cErro').textContent = m; $('cErro').hidden = !m; if (m) $('cErro').scrollIntoView({ block: 'center' }); }
+  $('cEnviar').onclick = async () => {
+    if (!dados) return erro('Sem a lista de itens. Abra com internet uma vez.');
+    const valores = {};
+    dados.itens.forEach(i => { if (cont[i.item] != null) valores[i.item] = cont[i.item]; });
+    const n = Object.keys(valores).length, faltam = dados.itens.length - n;
+    if (!n) return erro('Nenhum item contado ainda.');
+    if (faltam && !(await App.confirmar(`Faltam ${faltam} itens sem conferir. Enviar assim?`, 'Enviar assim'))) return;
+    erro('');
+    await Fila.adicionar('contagem', { quem: App.usuario(), quando: new Date().toISOString(), valores });
+    cont = {}; guardar(); desenhar(); window.scrollTo(0, 0);
+    App.toast(navigator.onLine ? '✓ Contagem enviada. O pedido já vai ser atualizado.' : '✓ Guardada no celular. Vai sozinha quando voltar a internet.');
+    location.hash = '#inicio';
+  };
+  $('cLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem que está na tela?')) { cont = {}; guardar(); erro(''); desenhar(); } };
+
+  async function abrir() {
+    dados = JSON.parse(localStorage.getItem('contagemDados') || 'null');
+    $('cInfo').textContent = dados ? '' : 'Carregando a lista…';
+    desenhar();
+    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
+      try {
+        const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=contagem')).json();
+        if (j.ok) { dados = j; localStorage.setItem('contagemDados', JSON.stringify(j)); }
+      } catch (e) { /* usa a guardada */ }
+    }
+    $('cInfo').textContent = !dados ? '⚠ Sem internet e sem lista guardada. Abra com internet uma vez.'
+      : navigator.onLine ? '' : '📴 Sem internet: usando a lista guardada. A contagem fica no celular e vai depois.';
+    desenhar();
+  }
+  document.addEventListener('tela', e => { if (e.detail === 'contagem') abrir(); });
+  if (!$('tela-contagem').hidden) abrir();
+})();

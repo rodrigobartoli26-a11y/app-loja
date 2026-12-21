@@ -28,6 +28,7 @@ function apiGet_(e) {
   if (a === 'checklists') return json_(checklistsHoje_());
   if (a === 'pendencias') return json_(listaPendencias_());
   if (a === 'recebimento') return json_(dadosRecebimento_());
+  if (a === 'contagem') return json_(dadosContagem_());
   return json_({ ok: false, erro: 'acao desconhecida' });
 }
 
@@ -49,6 +50,7 @@ function doPost(e) {
     if (req.acao === 'pendencia') return json_(gravarPendencia_(req.id, req.dados));
     if (req.acao === 'pendenciaResolvida') return json_(resolverPendencia_(req.id, req.dados));
     if (req.acao === 'recebimento') return json_(gravarRecebimento_(req.id, req.dados));
+    if (req.acao === 'contagem') return json_(gravarContagem_(req.id, req.dados));
     return json_({ ok: false, erro: 'acao desconhecida' });
   } catch (err) {
     return json_({ ok: false, erro: String(err) });
