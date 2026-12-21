@@ -123,6 +123,36 @@
     <p id="cErro" class="aviso" role="alert" hidden></p>
     <button id="cEnviar" class="btn-principal" type="button">Concluir checklist</button>
   </section>
+  <!-- Tela: Recebimento (chegou mercadoria ou nota) -->
+  <section id="tela-recebimento" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Recebimento</h1>
+    <label>1. Foto da nota ou da mercadoria</label>
+    <div class="dois">
+      <label class="btn-foto" for="rCamera">📷 Tirar foto</label>
+      <label class="btn-foto" for="rArquivo">🖼️ Galeria / PDF</label>
+    </div>
+    <input id="rCamera" type="file" accept="image/*" capture="environment" hidden>
+    <input id="rArquivo" type="file" accept="image/*,application/pdf" multiple hidden>
+    <div id="rMiniaturas" class="miniaturas"></div>
+    <fieldset><legend>2. Veio com nota?</legend>
+      <div class="opcoes" id="rTipo">
+        <button type="button" class="opcao" data-v="Com nota" aria-pressed="false">Com nota</button>
+        <button type="button" class="opcao" data-v="Sem nota" aria-pressed="false">Sem nota</button>
+      </div></fieldset>
+    <label for="rForn">3. Fornecedor</label>
+    <select id="rForn" class="campo"></select>
+    <div id="rValorBloco" hidden>
+      <label for="rValor">Valor total da nota (opcional)</label>
+      <input id="rValor" class="campo" inputmode="decimal" placeholder="0,00">
+    </div>
+    <div id="rItensBloco" hidden>
+      <label id="rItensRot">4. O que chegou</label>
+      <div id="rItens"></div>
+    </div>
+    <p id="rErro" class="aviso" role="alert" hidden></p>
+    <button id="rEnviar" class="btn-principal" type="button">Registrar recebimento</button>
+  </section>
 </main>
 
 <dialog id="dlgAjuda" class="ajuda-dlg">
@@ -140,5 +170,6 @@
 <script src="js/descarte.js"></script>
 <script src="js/hortifruti.js"></script>
 <script src="js/checklists.js"></script>
+<script src="js/recebimento.js"></script>
 </body>
 </html>
