@@ -1,11 +1,12 @@
 // Service worker: guarda os arquivos do app para abrir sem internet.
 // Ao publicar mudança, suba o número da versão: o celular atualiza sozinho na próxima abertura com internet.
-const VERSAO = 'loja-v0.2.1';
+const VERSAO = 'loja-v0.2.2';
 const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/fila.js', 'js/app.js', 'js/inicio.js', 'js/descarte.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.png', 'icons/icone-192.png', 'icons/icone-512.png'];
 
+// Instalação: cache 'reload' para não pegar cópia velha guardada pelo navegador.
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k))))
@@ -16,6 +17,12 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;                       // envios (POST) vão direto, a fila cuida
   const url = new URL(req.url);
   if (url.hostname.endsWith('script.google.com') || url.hostname.endsWith('googleusercontent.com')) return;
+  // Manifesto e ícones: internet primeiro (para o celular ver logo/ícone novos ao instalar).
+  if (url.pathname.endsWith('.webmanifest') || url.pathname.includes('/icons/')) {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { const cp = r.clone(); caches.open(VERSAO).then(c => c.put(req, cp)); return r; })
+      .catch(() => caches.match(req)));
+    return;
+  }
   // Arquivos do app e fontes: cache primeiro, atualiza em segundo plano.
   e.respondWith(caches.open(VERSAO).then(async c => {
     const salvo = await c.match(req);
