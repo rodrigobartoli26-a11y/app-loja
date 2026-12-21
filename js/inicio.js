@@ -9,7 +9,7 @@
       { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito' },
       { l: 'R', t: 'Recebimento', s: 'chegou mercadoria ou nota', h: 'recebimento', pronto: true },
       { l: 'X', t: 'Descarte', s: 'perda, peso e motivo', h: 'descarte', pronto: true },
-      { l: '!', t: 'Pendências', s: 'conserto, falta ou aviso', h: 'pendencias' }
+      { l: '!', t: 'Pendências', s: 'conserto, falta ou aviso', h: 'pendencias', pronto: true }
     ],
     gradeRotinas: [
       { l: '✓', t: 'Checklists', s: 'abrir, fechar e limpar', h: 'checklists', pronto: true },

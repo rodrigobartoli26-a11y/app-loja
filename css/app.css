@@ -127,6 +127,14 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .check-linha .check-item { margin-bottom: 0; }
 .check-foto { display: flex; gap: 8px; align-items: center; margin: 4px 0 0 40px; }
 .check-foto img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; border: 2px solid var(--borda); }
+/* Pendências */
+textarea.campo { resize: vertical; font-size: 18px; }
+.selo { display: inline-block; background: var(--amarelo); color: #000; padding: 2px 8px; border-radius: 8px; font-size: 15px; margin-bottom: 6px; }
+.resolver { display: grid; gap: 6px; margin-top: 8px; }
+.resolver .campo { font-size: 16px; min-height: 44px; padding: 8px; }
+.resolvidas summary { cursor: pointer; list-style: none; }
+.resolvidas summary::before { content: "▸ "; }
+.resolvidas[open] summary::before { content: "▾ "; }
 .opcoes.quatro { grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
 .opcoes.quatro .opcao { text-align: center; font-size: 26px; padding: 8px 2px; }
 .opcoes.quatro .opcao[data-v="1"] { font-size: 17px; }

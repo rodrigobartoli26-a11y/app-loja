@@ -10,6 +10,7 @@ window.CONFIG = {
   MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
   // Checklists (do Manual de Rotinas Operacionais da franquia). foto: true = precisa de foto.
   // Provisório até a tela "Equipe e ajustes": o Rodrigo ainda vai mandar horários-limite e limpezas por dia.
+  TIPOS_PENDENCIA: ['Conserto / manutenção', 'Falta / compra', 'Limpeza', 'Equipe', 'Outro'],
   CHECKLISTS: {
     abertura: { nome: 'Abertura', itens: [
       { t: 'Abrir a unidade (cadeado, lona, porta)' },
@@ -52,5 +53,5 @@ window.CONFIG = {
       1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
     }
   },
-  VERSAO: '0.3.3'
+  VERSAO: '0.3.5'
 };
