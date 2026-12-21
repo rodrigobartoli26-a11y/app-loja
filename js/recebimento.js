@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = v => { const n = Number(String(v).replace(',', '.')); return String(v).trim() === '' || isNaN(n) ? 0 : n; };
-  let dados = null, tipo = '', arquivos = [], qtd = {}, leitura = null, valorAuto = '';
+  let dados = null, tipo = '', arquivos = [], qtd = {}, leitura = null, valorAuto = '', fornTrocar = false, valorEditando = false, soma = null;
 
   // ---------- Fotos e PDF ----------
   function lerArquivo(f) {
@@ -55,7 +55,7 @@
   }
   function recalcular() {
     const lista = arquivos.filter(a => paginas.has(a)).map(a => paginas.get(a));
-    if (tipo !== 'Com nota' || !lista.length) { leitura = null; auto = {}; naoRec = []; info(''); formulario(); return; }
+    if (tipo !== 'Com nota' || !lista.length) { leitura = null; auto = {}; naoRec = []; soma = null; info(''); formulario(); return; }
     const vistas = {}, boas = [];
     let repetidas = 0;
     lista.forEach(p => {
@@ -67,6 +67,11 @@
     const pri = c => (boas.find(r => r[c] && (!Array.isArray(r[c]) || r[c].length)) || {})[c];
     const comValor = boas.find(r => r.valor && r.valorRotulado) || boas.find(r => r.valor) || {}; // total da nota tem preferência
     leitura = boas.length ? { forn: pri('forn') || '', cnpj: pri('cnpj') || '', valor: comValor.valor || '', vencimentos: pri('vencimentos') || [] } : null;
+    // Conferência: soma dos itens lidos (valor de cada linha) x total dos produtos (ou da nota).
+    const linhasT = [].concat(...boas.map(r => r.linhas || []));
+    const somaV = linhasT.length && linhasT.every(l => l.v > 0) ? Math.round(linhasT.reduce((a, l) => a + l.v, 0) * 100) / 100 : null;
+    const ref = pri('valorProdutos') || (leitura && leitura.valor) || null;
+    soma = somaV != null && ref ? { itens: somaV, ref, prod: !!pri('valorProdutos'), ok: Math.abs(somaV - ref) <= Math.max(1, ref * 0.005) } : null;
     const nomes = ((dados && dados.fornecedores) || []).map(f => f.nome);
     if (leitura && leitura.forn && nomes.includes(leitura.forn) && !$('rForn').value) $('rForn').value = leitura.forn;
     if (leitura && leitura.valor) {
@@ -139,6 +144,12 @@
     if (tipo === 'Com nota') arquivos.forEach(a => { if (!paginas.has(a)) lerNota(a); });
     recalcular();
   });
+  $('rFornTrocar').onclick = () => { fornTrocar = true; formulario(); $('rForn').focus(); };
+  $('rValorEd').onclick = () => { valorEditando = true; formulario(); $('rValor').focus(); };
+  $('rValorOk').onclick = () => {
+    const v = num(String($('rValor').value).replace(/\.(?=\d{3}(?:\D|$))/g, '')); $('rValor').value = v ? v.toFixed(2).replace('.', ',') : ''; valorAuto = '';
+    if (v) { valorEditando = false; formulario(); }
+  };
   $('rForn').addEventListener('change', () => { qtd = {}; manual = new Set(); auto = {}; incluidos = new Set(); editando = new Set(); recalcular(); });
   function formulario() {
     $('rCorpo').hidden = !tipo;
@@ -149,7 +160,24 @@
     $('rFotoDica').hidden = !com;
     $('rFornRot').textContent = (com ? '3' : '2') + '. Fornecedor';
     if (!com) info('');
-    $('rValorBloco').hidden = !com;
+    // Com nota: fornecedor e total vêm da leitura. Só abre a lista se não reconheceu (ou se pedir para trocar).
+    const lendo = [...paginas.values()].some(p => p.estado === 'lendo'), lidas = com && arquivos.length > 0 && !lendo;
+    const reconhecido = com && leitura && leitura.forn && $('rForn').value === leitura.forn && !fornTrocar;
+    const fCurto = n => ((dados && dados.fornecedores.find(x => x.nome === n)) || {}).curto || n;
+    $('rFornLido').hidden = !com || (lidas && !reconhecido);
+    $('rFornTrocar').hidden = !reconhecido;
+    $('rFornTxt').textContent = !com ? '' : reconhecido ? '✓ ' + fCurto($('rForn').value) + ' (lido da nota)' : !arquivos.length ? 'Tire a foto da nota primeiro.' : 'Lendo a nota…';
+    $('rForn').hidden = com && !(lidas && !reconhecido);
+    $('rValorBloco').hidden = !com || !arquivos.length;
+    if (com && lidas && !$('rValor').value && !valorEditando) valorEditando = true; // não leu o total: pede para digitar
+    $('rValorVer').hidden = valorEditando; $('rValorEdit').hidden = !valorEditando;
+    $('rValorTxt').textContent = $('rValor').value ? reais(num($('rValor').value)) : (lendo ? 'lendo…' : '—');
+    $('rSoma').hidden = !com || !soma || lendo;
+    if (soma) {
+      $('rSoma').className = soma.ok ? 'lido' : 'alerta';
+      $('rSoma').textContent = soma.ok ? '✓ Soma dos itens confere com a nota (' + reais(soma.itens) + ')'
+        : '⚠ Soma dos itens lidos (' + reais(soma.itens) + ') diferente do total ' + (soma.prod ? 'dos produtos' : 'da nota') + ' (' + reais(soma.ref) + '). Pode faltar folha ou item: confira.';
+    }
     const f = $('rForn').value, itensF = (dados && dados.itens[f]) || [], todos = todosItens();
     const nota = it => {
       const a = com && auto[it.item]; if (!a) return '';
@@ -173,7 +201,7 @@
       // Com nota: só os itens lidos (e os incluídos à mão). Número travado; "Corrigir" abre o campo.
       const nomes = [...new Set([...Object.keys(auto), ...incluidos])];
       const lista = nomes.map(n => todos.find(i => i.item === n) || { item: n, un: '' });
-      $('rItensBloco').hidden = !f && !lista.length;
+      $('rItensBloco').hidden = !lidas || (!f && !lista.length);
       $('rItensRot').textContent = '4. O que chegou' + (lista.length ? ' (confira com a nota)' : '');
       $('rItens').innerHTML = (lista.length ? '' : '<p class="dica">Nenhum item lido ainda. Use "+ Incluir item" se precisar.</p>') + lista.map(it => {
         const ed = editando.has(it.item), k = esc(it.item);
@@ -184,7 +212,7 @@
               <button type="button" class="btn-acao" data-editar="${k}">✏️ Corrigir</button>
               ${incluidos.has(it.item) && !auto[it.item] ? `<button type="button" class="btn-link" data-tirar-item="${k}">Tirar</button>` : ''}</div>`}</div>`;
       }).join('');
-      $('rIncluirBloco').hidden = !f;
+      $('rIncluirBloco').hidden = !f || !lidas;
       $('rIncluirSel').innerHTML = '<option value="">Escolha o item…</option>' + opcoesDe(new Set(nomes));
       return;
     }
@@ -254,6 +282,7 @@
     if (!forn) return erro('Escolha o fornecedor.');
     if (tipo === 'Sem nota' && !itens.length) return erro('Sem nota: coloque quanto chegou de cada item.');
     if (tipo === 'Com nota' && editando.size) return erro('Toque em OK no item que está corrigindo.');
+    if (tipo === 'Com nota' && valorEditando && $('rValor').value) return erro('Toque em OK no total da nota.');
     erro('');
     await Fila.adicionar('recebimento', {
       quem: App.usuario(), quando: new Date().toISOString(), tipo, forn, valor: num($('rValor').value) || '', itens, arquivos,
@@ -263,9 +292,9 @@
     App.toast(navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     limpar(); location.hash = '#inicio';
   };
-  $('rLimpar').onclick = () => { if (confirm('Apagar as fotos e tudo o que foi preenchido?')) { limpar(); window.scrollTo(0, 0); } };
+  $('rLimpar').onclick = async () => { if (await App.confirmar('Apagar as fotos e tudo o que foi preenchido?')) { limpar(); window.scrollTo(0, 0); } };
   function limpar() {
-    tipo = ''; arquivos = []; qtd = {}; leitura = null; paginas.clear(); manual = new Set(); auto = {}; escolhas = {}; naoRec = []; incluidos = new Set(); editando = new Set(); info(''); $('rValor').value = ''; valorAuto = ''; $('rForn').value = '';
+    tipo = ''; arquivos = []; qtd = {}; leitura = null; paginas.clear(); manual = new Set(); auto = {}; escolhas = {}; naoRec = []; incluidos = new Set(); editando = new Set(); info(''); $('rValor').value = ''; valorAuto = ''; fornTrocar = false; valorEditando = false; soma = null; $('rForn').value = '';
     $('rTipo').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', 'false'));
     miniaturas(); formulario(); erro('');
   }

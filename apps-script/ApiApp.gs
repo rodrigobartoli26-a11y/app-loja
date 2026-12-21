@@ -107,7 +107,8 @@ const HORTI_FORN = ['Eco Frutas', 'Irineu Citrus', 'Ricco'];
 const HORTI_ABA = 'Hortifruti pedidos'; // Data | Quem | Fornecedor | Item | Tem agora | Pedir | Status | Enviado em | ID
 const MASSAS_ABA = 'Massas';            // Data | Quem | Item | Rodei hoje | Tem agora | Consumo do dia | ID
 const RODADAS_ABA = 'Rodadas de massa'; // Data | Registrado por | Quem rodou | Massa | Baldes | Discos | Discos por balde | ID
-const RODADAS_CAB = ['Data', 'Registrado por', 'Quem rodou', 'Massa', 'Baldes', 'Discos', 'Discos por balde', 'ID'];
+const RODADAS_CAB = ['Data', 'Registrado por', 'Quem rodou', 'Massa', 'Baldes', 'Discos', 'Discos por balde', 'ID', 'Discos Mini'];
+// Tradicional e Mini saem do mesmo balde: Discos por balde = (Discos + Discos Mini) / Baldes. Integral: outro balde (pode ser fração).
 
 function aba_(ss, nome, cab) {
   let sh = ss.getSheetByName(nome);
@@ -153,9 +154,9 @@ function dadosApp2_() {
   const rodadas = { media: null, porPessoa: {} };
   const shR = ss.getSheetByName(RODADAS_ABA);
   if (shR) {
-    const rr = linhas_(shR, 6).filter(r => Number(r[4]) > 0 && Number(r[5]) > 0).slice(-60), soma = {};
+    const rr = rendTrad_(shR).slice(-60), soma = {};
     let b = 0, dsc = 0;
-    rr.forEach(r => { b += Number(r[4]); dsc += Number(r[5]); const p = soma[r[2]] = soma[r[2]] || [0, 0]; p[0] += Number(r[4]); p[1] += Number(r[5]); });
+    rr.forEach(r => { b += r.b; dsc += r.d; const p = soma[r.quem] = soma[r.quem] || [0, 0]; p[0] += r.b; p[1] += r.d; });
     if (b) rodadas.media = dsc / b;
     Object.keys(soma).forEach(n => { rodadas.porPessoa[n] = soma[n][1] / soma[n][0]; });
   }
@@ -225,10 +226,23 @@ function gravarMassas_(id, d) {
     return [quando, d.quem, l.item, rodei, tem, consumo, id];
   });
   if (novas.length) sh.getRange(sh.getLastRow() + 1, 1, novas.length, 7).setValues(novas);
-  const rod = (d.rodadas || []).filter(r => r.quem && Number(r.baldes) > 0 && Number(r.discos) > 0)
-    .map(r => [quando, d.quem, r.quem, r.massa || 'Massa Tradicional', Number(r.baldes), Number(r.discos), Math.round(Number(r.discos) / Number(r.baldes) * 10) / 10, id]);
-  if (rod.length) { const sr = aba_(ss, RODADAS_ABA, RODADAS_CAB); sr.getRange(sr.getLastRow() + 1, 1, rod.length, 8).setValues(rod); }
+  const rod = (d.rodadas || []).filter(r => r.quem && Number(r.baldes) > 0 && (Number(r.discos) > 0 || Number(r.mini) > 0)).map(r => {
+    const b = Number(r.baldes), dc = Number(r.discos) || 0, mi = Number(r.mini) || 0;
+    return [quando, d.quem, r.quem, r.massa || 'Massa Tradicional', Math.round(b * 1000) / 1000, dc, Math.round((dc + mi) / b * 10) / 10, id, mi];
+  });
+  if (rod.length) {
+    const sr = aba_(ss, RODADAS_ABA, RODADAS_CAB);
+    if (!sr.getRange(1, 9).getValue()) sr.getRange(1, 9).setValue('Discos Mini').setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF');
+    sr.getRange(sr.getLastRow() + 1, 1, rod.length, 9).setValues(rod);
+  }
   return { ok: true };
+}
+
+// Rodadas da Tradicional (com Mini): [{ data, quem, b, d }], d = discos Tradicional + Mini.
+function rendTrad_(shR) {
+  const u = shR.getLastRow(); if (u < 2) return [];
+  return shR.getRange(2, 1, u - 1, 9).getValues().filter(r => !/integral/i.test(r[3]) && Number(r[4]) > 0)
+    .map(r => ({ data: r[0], quem: String(r[2]), b: Number(r[4]), d: (Number(r[5]) || 0) + (Number(r[8]) || 0) }));
 }
 
 // Avisos da tela inicial. gestao: true = só Rodrigo/supervisora veem.
@@ -251,6 +265,17 @@ function avisos_() {
     const nomes = pend.map(p => p.forn).filter((x, i, a) => a.indexOf(x) === i);
     av.push({ icone: 'H', titulo: 'Hortifruti aguardando envio', sub: nomes.join(' e '), ir: 'hortifruti', gestao: true });
   }
+  // Rendimento baixo da massa (só Gestão): rodadas dos últimos 2 dias abaixo de 90% da média.
+  try {
+    const shR = ss.getSheetByName(RODADAS_ABA);
+    if (shR) {
+      const rr = rendTrad_(shR), base = rr.slice(-60);
+      const B = base.reduce((a, r) => a + r.b, 0), media = B ? base.reduce((a, r) => a + r.d, 0) / B : 80;
+      const ref = base.length >= 5 ? media : 80, lim = Date.now() - 2 * 864e5;
+      rr.filter(r => r.data instanceof Date && r.data.getTime() >= lim && r.d / r.b < ref * 0.9).forEach(r =>
+        av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: Math.round(r.d / r.b) + ' discos por balde (normal ' + Math.round(ref) + ')', gestao: true }));
+    }
+  } catch (e) {}
   const ac = avisoChecklist_();
   if (ac) av.unshift(ac);
   const ap = avisoPendencias_();

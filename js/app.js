@@ -89,6 +89,14 @@
   }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  window.App = { toast, usuario, ehGestao, carregarItens, carregarDados, reduzirFoto };
+  // Pergunta do próprio app (a do navegador mostra o endereço do site).
+  function confirmar(txt, sim) {
+    return new Promise(ok => {
+      $('confirmaTxt').textContent = txt; $('confirmaSim').textContent = sim || 'Apagar'; $('confirma').hidden = false;
+      const fim = v => { $('confirma').hidden = true; $('confirmaSim').onclick = $('confirmaNao').onclick = null; ok(v); };
+      $('confirmaSim').onclick = () => fim(true); $('confirmaNao').onclick = () => fim(false);
+    });
+  }
+  window.App = { toast, confirmar, usuario, ehGestao, carregarItens, carregarDados, reduzirFoto };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar();
 })();
