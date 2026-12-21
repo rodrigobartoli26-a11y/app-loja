@@ -78,5 +78,5 @@ function json_(o) {
 // Rodar UMA vez pelo editor (Executar) se aparecer "Você não tem permissão para chamar DriveApp":
 // força o Google a pedir a permissão do Drive. Marcar todas as caixinhas e Permitir.
 function autorizarDrive() {
-  DriveApp.getRootFolder();
+  DriveApp.createFolder('teste permissao').setTrashed(true); // pede a permissão completa (criar pasta/arquivo)
 }
