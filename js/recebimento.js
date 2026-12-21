@@ -26,6 +26,11 @@
     });
   }
   async function adicionar(lista) {
+    // Com nota: a 1ª foto zera o que estava na tela (fornecedor, total, itens). Vale só o que a nota ler.
+    if (tipo === 'Com nota' && !arquivos.length && lista.length) {
+      $('rForn').value = ''; $('rValor').value = ''; valorAuto = ''; fornTrocar = false; valorEditando = false;
+      qtd = {}; manual = new Set(); auto = {}; escolhas = {}; naoRec = []; incluidos = new Set(); editando = new Set();
+    }
     for (const f of lista) {
       try { const a = await lerArquivo(f); arquivos.push(a); if (tipo === 'Com nota') lerNota(a); } catch (e) { App.toast('⚠ ' + e.message); }
     }
@@ -73,7 +78,7 @@
     const ref = pri('valorProdutos') || (leitura && leitura.valor) || null;
     soma = somaV != null && ref ? { itens: somaV, ref, prod: !!pri('valorProdutos'), ok: Math.abs(somaV - ref) <= Math.max(1, ref * 0.005) } : null;
     const nomes = ((dados && dados.fornecedores) || []).map(f => f.nome);
-    if (leitura && leitura.forn && nomes.includes(leitura.forn) && !$('rForn').value) $('rForn').value = leitura.forn;
+    if (leitura && leitura.forn && nomes.includes(leitura.forn) && !fornTrocar) $('rForn').value = leitura.forn; // a nota manda (só a pessoa trocando muda)
     if (leitura && leitura.valor) {
       const v = Number(leitura.valor).toFixed(2).replace('.', ',');
       if (!$('rValor').value || $('rValor').value === valorAuto) { $('rValor').value = v; valorAuto = v; }
