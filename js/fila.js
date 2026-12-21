@@ -30,6 +30,7 @@
     remover(id) { return tx('readwrite', s => s.delete(id)); },
 
     _enviando: false,
+    ultimoErro: '',
     async enviar() {
       if (Fila._enviando || !navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { Fila.atualizarBarra(); return; }
       Fila._enviando = true;
@@ -42,10 +43,11 @@
               method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify({ acao: reg.acao, id: reg.id, dados: reg.dados })
             });
-            const j = await r.json();
-            if (j && j.ok) await Fila.remover(reg.id);
-            else break;
-          } catch (e) { break; } // sem internet ou servidor fora: tenta de novo depois
+            const txt = await r.text();
+            let j = null; try { j = JSON.parse(txt); } catch (e) { /* planilha devolveu página de erro */ }
+            if (j && j.ok) { await Fila.remover(reg.id); Fila.ultimoErro = ''; }
+            else { Fila.ultimoErro = (j && j.erro) ? String(j.erro).slice(0, 160) : 'a planilha não respondeu certo (HTTP ' + r.status + ')'; break; }
+          } catch (e) { Fila.ultimoErro = 'sem conexão com a planilha'; break; } // tenta de novo depois
         }
       } finally { Fila._enviando = false; Fila.atualizarBarra(); }
     },
@@ -55,6 +57,11 @@
       const n = (await Fila.listar()).length;
       if (!n) { barra.hidden = true; return; }
       barra.hidden = false;
+      if (navigator.onLine && Fila.ultimoErro) {
+        barra.textContent = '⚠ ' + n + (n === 1 ? ' registro não enviado' : ' registros não enviados') +
+          ' (guardado no celular). Motivo: ' + Fila.ultimoErro + '. Tenta de novo a cada 1 minuto.';
+        return;
+      }
       barra.textContent = (navigator.onLine ? '⏳ Enviando ' : '📴 Sem internet: ') + n +
         (n === 1 ? ' registro guardado' : ' registros guardados') + (navigator.onLine ? '…' : ' no celular. Envio automático quando voltar.');
     }
