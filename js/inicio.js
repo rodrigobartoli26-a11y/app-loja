@@ -5,7 +5,7 @@
   const BOTOES = {
     gradeDia: [
       { l: 'C', t: 'Contagem semanal', s: 'todo domingo', h: 'contagem' },
-      { l: 'H', t: 'Hortifruti e Massas', s: 'contagem diária', h: 'hortifruti' },
+      { l: 'H', t: 'Hortifruti e Massas', s: 'contagem diária', h: 'hortifruti', pronto: true },
       { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito' },
       { l: 'R', t: 'Recebimento', s: 'chegou mercadoria ou nota', h: 'recebimento' },
       { l: 'X', t: 'Descarte', s: 'perda, peso e motivo', h: 'descarte', pronto: true },

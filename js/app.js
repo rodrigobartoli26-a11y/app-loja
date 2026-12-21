@@ -6,6 +6,7 @@
   const AJUDA = {
     inicio: { t: 'Tela inicial', p: ['Toque no botão da tarefa que vai fazer.', 'Seu nome aparece no topo. Se não for você, toque em "Trocar".', 'Faixa preta no topo = registros guardados esperando internet. Eles vão sozinhos.'] },
     quem: { t: 'Quem está usando?', p: ['Escolha seu nome na lista.', 'Toque em Entrar.', 'Tudo o que você registrar fica com o seu nome.'] },
+    hortifruti: { t: 'Hortifruti e Massas', p: ['Escolha Hortifruti ou Massas no alto.', 'Hortifruti: conte e coloque em "Tem agora". O app sugere quanto pedir; dá para mudar com − e +.', 'Massas: coloque quantos discos rodou hoje e quantos tem na geladeira.', 'Toque em Enviar. O pedido do hortifruti vai para o Rodrigo conferir antes do fornecedor.'] },
     descarte: { t: 'Descarte', p: ['Escolha o item (digite as primeiras letras).', 'Pese e digite o peso em kg (ex.: 0,350).', 'Toque no motivo.', 'Tire a foto do que vai ser descartado.', 'Toque em Enviar. Sem internet, ele fica guardado e vai sozinho depois.'] }
   };
   function abrirAjuda() {
@@ -57,7 +58,20 @@
     return itens;
   }
 
+  // ---------- Dados do hortifruti/massas/fornecedores (guardados no celular) ----------
+  async function carregarDados() {
+    let d = JSON.parse(localStorage.getItem('dados') || 'null');
+    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
+      try {
+        const r = await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=dados');
+        const j = await r.json();
+        if (j.ok) { d = j; localStorage.setItem('dados', JSON.stringify(d)); }
+      } catch (e) { /* usa os guardados */ }
+    }
+    return d;
+  }
+
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  window.App = { toast, usuario, ehGestao, carregarItens };
+  window.App = { toast, usuario, ehGestao, carregarItens, carregarDados };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar();
 })();
