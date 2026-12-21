@@ -94,9 +94,9 @@
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   // Pergunta do próprio app (a do navegador mostra o endereço do site).
-  function confirmar(txt, sim) {
+  function confirmar(txt, sim, nao) {
     return new Promise(ok => {
-      $('confirmaTxt').textContent = txt; $('confirmaSim').textContent = sim || 'Apagar'; $('confirma').hidden = false;
+      $('confirmaTxt').textContent = txt; $('confirmaSim').textContent = sim || 'Apagar'; $('confirmaNao').textContent = nao || 'Cancelar'; $('confirma').hidden = false;
       const fim = v => { $('confirma').hidden = true; $('confirmaSim').onclick = $('confirmaNao').onclick = null; ok(v); };
       $('confirmaSim').onclick = () => fim(true); $('confirmaNao').onclick = () => fim(false);
     });

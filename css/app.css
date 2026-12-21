@@ -125,7 +125,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .check-item[aria-pressed="true"] .caixa { border-color: #000; background: #000; color: var(--amarelo); }
 .check-linha { margin-bottom: 8px; }
 .check-linha .check-item { margin-bottom: 0; }
-.check-foto { display: flex; gap: 8px; align-items: center; margin: 4px 0 0 40px; }
+.check-foto { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 0 40px; }
 .check-foto img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; border: 2px solid var(--borda); }
 /* Pendências */
 textarea.campo { resize: vertical; font-size: 18px; }
@@ -237,3 +237,4 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .fc-baixar { display: block; text-align: center; text-decoration: none; margin-top: 10px; padding-top: 10px; }
 .fc-img { max-height: none; background: #fff; }
 .fc-grande b, .fc-total b, .fc-lin b { white-space: nowrap; }
+.confirma-caixa p { white-space: pre-line; max-height: 60vh; overflow-y: auto; }
