@@ -82,13 +82,14 @@
       if (c.fora) return; // "não é do estoque"
       if (!c.item && escolhas[l.t] === undefined) {
         // não é do fornecedor? tenta nos outros, só se bater muito bem
-        const o = Casar.casar(l, todos.filter(x => x.forn !== f), [], {});
-        if (o.item) { c = o; outro = (todos.find(x => x.item === o.item) || {}).forn || ''; }
+        // (o que já foi confirmado antes está no mapa aprendido: entra sem aviso)
+        const o = Casar.casar(l, todos.filter(x => x.forn !== f), mapa, {});
+        if (o.item) { c = o; outro = o.conhecido ? '' : (todos.find(x => x.item === o.item) || {}).forn || ''; }
       }
       if (!c.item) { naoRec.push(l); return; }
       const q = Math.round(l.qtd / (c.fator || 1) * 1000) / 1000;
       if (novoAuto[c.item]) novoAuto[c.item].dup.push(q);
-      else novoAuto[c.item] = { q, qtdNota: l.qtd, un: l.un, conhecido: c.conhecido, outro, dup: [] };
+      else novoAuto[c.item] = { q, qtdNota: l.qtd, un: l.un, conhecido: c.conhecido, outro, dup: [], texto: l.t, fator: c.fator || 1 };
     }));
     Object.keys(auto).forEach(it => { if (!manual.has(it) && !novoAuto[it]) delete qtd[it]; });
     Object.keys(novoAuto).forEach(it => { if (!manual.has(it)) qtd[it] = novoAuto[it].q; });
@@ -187,8 +188,12 @@
       $('rIncluirSel').innerHTML = '<option value="">Escolha o item…</option>' + opcoesDe(new Set(nomes));
       return;
     }
-    $('rIncluirBloco').hidden = true;
-    const itens = itensF;
+    // Sem nota: lista do fornecedor + itens de outros fornecedores incluídos à mão.
+    const extras = [...incluidos].filter(n => !itensF.some(i => i.item === n)).map(n => todos.find(i => i.item === n) || { item: n, un: '' });
+    const itens = itensF.concat(extras);
+    $('rIncluirBloco').hidden = !f;
+    $('rIncluirSel').innerHTML = '<option value="">Escolha o item…</option>' +
+      todos.filter(i => i.forn !== f && !incluidos.has(i.item)).map(i => `<option value="${esc(i.item)}">${esc(i.item)} (${esc(i.forn)})</option>`).join('');
     $('rItensBloco').hidden = !f || !itens.length;
     $('rItensRot').textContent = '3. O que chegou (obrigatório)';
     $('rItens').innerHTML = itens.map(it => `<div class="item-rec"><span>${esc(it.item)}<small>${esc(it.un)}</small></span>
@@ -222,7 +227,7 @@
   $('rIncluir').onclick = () => { $('rIncluirSel').hidden = false; $('rIncluirSel').focus(); };
   $('rIncluirSel').addEventListener('change', () => {
     const it = $('rIncluirSel').value; if (!it) return;
-    incluidos.add(it); editando.add(it); $('rIncluirSel').hidden = true; formulario();
+    incluidos.add(it); if (tipo === 'Com nota') editando.add(it); $('rIncluirSel').hidden = true; formulario();
     const i = [...$('rItens').querySelectorAll('input')].find(x => x.dataset.item === it); if (i) i.focus();
   });
   $('rNaoRecLista').addEventListener('change', e => {
@@ -231,6 +236,15 @@
   });
 
   // ---------- Registrar ----------
+  // O que a pessoa confirmou vira "aprendido": na próxima nota entra direto, sem aviso.
+  function aprender() {
+    const out = Object.keys(escolhas).filter(t => escolhas[t] && escolhas[t] !== '-').map(t => ({ texto: t, item: escolhas[t], fator: 1 }));
+    Object.keys(auto).forEach(it => {
+      const a = auto[it];
+      if (!a.conhecido && a.texto && qtd[it] > 0 && !out.some(x => x.texto === a.texto)) out.push({ texto: a.texto, item: it, fator: a.fator });
+    });
+    return out;
+  }
   function erro(m) { $('rErro').textContent = m; $('rErro').hidden = !m; if (m) $('rErro').scrollIntoView({ block: 'center' }); }
   $('rEnviar').onclick = async () => {
     const forn = $('rForn').value;
@@ -244,7 +258,7 @@
     await Fila.adicionar('recebimento', {
       quem: App.usuario(), quando: new Date().toISOString(), tipo, forn, valor: num($('rValor').value) || '', itens, arquivos,
       cnpj: tipo === 'Com nota' && leitura ? leitura.cnpj || '' : '', vencimentos: tipo === 'Com nota' && leitura ? leitura.vencimentos || [] : [],
-      aprender: tipo === 'Com nota' ? Object.keys(escolhas).filter(t => escolhas[t] && escolhas[t] !== '-').map(t => ({ texto: t, item: escolhas[t], fator: 1 })) : []
+      aprender: tipo === 'Com nota' ? aprender() : []
     });
     App.toast(navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     limpar(); location.hash = '#inicio';

@@ -160,3 +160,7 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .corrigir .campo.num { width: 90px; }
 #rIncluirBloco { display: grid; gap: 8px; margin: 10px 0; }
 #rIncluirBloco[hidden] { display: none; }
+.rodada { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.15); }
+#mRodadas { display: grid; gap: 8px; margin-bottom: 12px; }
+#mRendimento small, .rend small { display: block; }
+.stepper .qtd-grande { display: block; text-align: left; }
