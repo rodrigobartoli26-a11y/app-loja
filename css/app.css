@@ -123,6 +123,9 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .resolvidas summary { cursor: pointer; list-style: none; }
 .resolvidas summary::before { content: "▸ "; }
 .resolvidas[open] summary::before { content: "▾ "; }
+.opcoes.quatro { grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
+.opcoes.quatro .opcao { text-align: center; font-size: 26px; padding: 8px 2px; }
+.opcoes.quatro .opcao[data-v="1"] { font-size: 17px; }
 /* Recebimento */
 .miniaturas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .miniatura { position: relative; width: 84px; height: 84px; border-radius: 10px; border: 2px solid var(--borda); overflow: hidden;
