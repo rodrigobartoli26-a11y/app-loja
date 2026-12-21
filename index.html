@@ -160,21 +160,24 @@
   <section id="tela-recebimento" class="tela" hidden>
     <a href="#inicio" class="voltar">◀ Voltar</a>
     <h1>Recebimento</h1>
-    <label>1. Foto da nota ou da mercadoria</label>
-    <div class="dois">
-      <label class="btn-foto" for="rCamera">📷 Tirar foto</label>
-      <label class="btn-foto" for="rArquivo">🖼️ Galeria / PDF</label>
-    </div>
-    <input id="rCamera" type="file" accept="image/*" capture="environment" hidden>
-    <input id="rArquivo" type="file" accept="image/*,application/pdf" multiple hidden>
-    <div id="rMiniaturas" class="miniaturas"></div>
-    <p id="rLeitura" class="info leitura" aria-live="polite" hidden></p>
-    <fieldset><legend>2. Veio com nota?</legend>
+    <fieldset><legend>1. Veio com nota?</legend>
       <div class="opcoes" id="rTipo">
         <button type="button" class="opcao" data-v="Com nota" aria-pressed="false">Com nota</button>
         <button type="button" class="opcao" data-v="Sem nota" aria-pressed="false">Sem nota</button>
       </div></fieldset>
-    <label for="rForn">3. Fornecedor</label>
+    <div id="rCorpo" hidden>
+    <div id="rFotoBloco">
+      <label id="rFotoRot">2. Foto da nota</label>
+      <div class="dois">
+        <label class="btn-foto" for="rCamera">📷 Tirar foto</label>
+        <label class="btn-foto" for="rArquivo">🖼️ Galeria / PDF</label>
+      </div>
+      <input id="rCamera" type="file" accept="image/*" capture="environment" hidden>
+      <input id="rArquivo" type="file" accept="image/*,application/pdf" multiple hidden>
+      <div id="rMiniaturas" class="miniaturas"></div>
+      <p id="rLeitura" class="info leitura" aria-live="polite" hidden></p>
+    </div>
+    <label for="rForn" id="rFornRot">3. Fornecedor</label>
     <select id="rForn" class="campo"></select>
     <div id="rValorBloco" hidden>
       <label for="rValor">Valor total da nota (opcional)</label>
@@ -183,6 +186,8 @@
     <div id="rItensBloco" hidden>
       <label id="rItensRot">4. O que chegou</label>
       <div id="rItens"></div>
+    </div>
+    <div id="rFotoFim"></div>
     </div>
     <p id="rErro" class="aviso" role="alert" hidden></p>
     <button id="rEnviar" class="btn-principal" type="button">Registrar recebimento</button>

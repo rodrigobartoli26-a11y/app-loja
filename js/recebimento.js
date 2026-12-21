@@ -1,5 +1,6 @@
-// Tela Recebimento: fotos/PDF → (com internet) o Google lê a nota e pré-preenche fornecedor, valor e vencimento
-// → Com nota / Sem nota → fornecedor → itens que chegaram → Registrar. Itens viram Entrada no estoque (aba Baixas).
+// Tela Recebimento: primeiro Com nota / Sem nota.
+// Com nota: foto da nota → (com internet) o Google lê e pré-preenche fornecedor, valor e vencimento → confere → itens (opcional).
+// Sem nota: fornecedor → itens (obrigatório) → foto da mercadoria (opcional). Itens viram Entrada no estoque (aba Baixas).
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,7 +30,7 @@
       try { arquivos.push(await lerArquivo(f)); } catch (e) { App.toast('⚠ ' + e.message); }
     }
     miniaturas();
-    if (arquivos.length && !leitura && tipo !== 'Sem nota') lerNota(arquivos[0]);
+    if (arquivos.length && !leitura && tipo === 'Com nota') lerNota(arquivos[0]);
   }
 
   // ---------- Leitura da nota (OCR do Google) ----------
@@ -44,12 +45,11 @@
         body: JSON.stringify({ acao: 'lerNota', dados: { dataUrl: arq.dataUrl } }) });
       const j = await r.json();
       if (vez !== lendo || !arquivos.includes(arq)) return;
-      if (!j.ok || !j.lido) { info('⚠ Não consegui ler a nota. Preencha abaixo.'); return; }
+      if (!j.ok || !j.lido) { info('⚠ Não consegui ler a nota. Preencha abaixo.' + (j.erro ? '<br><small>Motivo: ' + esc(j.erro) + '</small>' : '')); return; }
       leitura = j; preencher(j);
     } catch (e) { if (vez === lendo) info('⚠ Não consegui ler a nota agora. Preencha abaixo.'); }
   }
   function preencher(j) {
-    if (!tipo) marcarTipo('Com nota');
     const nomes = ((dados && dados.fornecedores) || []).map(f => f.nome);
     if (j.forn && nomes.includes(j.forn) && !$('rForn').value) { $('rForn').value = j.forn; qtd = {}; }
     if (j.valor && !$('rValor').value) $('rValor').value = String(j.valor.toFixed(2)).replace('.', ',');
@@ -71,7 +71,7 @@
     const b = e.target.closest('[data-tirar]'); if (!b) return;
     const i = Number(b.dataset.tirar);
     arquivos.splice(i, 1); miniaturas();
-    if (i === 0) { leitura = null; lendo++; info(''); if (arquivos.length && tipo !== 'Sem nota') lerNota(arquivos[0]); }
+    if (i === 0) { leitura = null; lendo++; info(''); if (arquivos.length && tipo === 'Com nota') lerNota(arquivos[0]); }
   });
 
   // ---------- Tipo, fornecedor e itens ----------
@@ -86,10 +86,17 @@
   });
   $('rForn').addEventListener('change', () => { qtd = {}; formulario(); });
   function formulario() {
-    $('rValorBloco').hidden = tipo !== 'Com nota';
+    $('rCorpo').hidden = !tipo;
+    const com = tipo === 'Com nota';
+    // Com nota: a foto vem logo depois da escolha. Sem nota: vai para o fim, opcional.
+    if (com) $('rCorpo').insertBefore($('rFotoBloco'), $('rFornRot')); else $('rFotoFim').appendChild($('rFotoBloco'));
+    $('rFotoRot').textContent = com ? '2. Foto da nota' : '4. Foto da mercadoria (opcional)';
+    $('rFornRot').textContent = (com ? '3' : '2') + '. Fornecedor';
+    if (!com) info('');
+    $('rValorBloco').hidden = !com;
     const f = $('rForn').value, itens = (dados && dados.itens[f]) || [];
     $('rItensBloco').hidden = !f || !itens.length;
-    $('rItensRot').textContent = tipo === 'Sem nota' ? '4. O que chegou (obrigatório)' : '4. O que chegou (opcional: conferir com a nota)';
+    $('rItensRot').textContent = com ? '4. O que chegou (opcional: conferir com a nota)' : '3. O que chegou (obrigatório)';
     $('rItens').innerHTML = itens.map(it => `<div class="item-rec"><span>${esc(it.item)}<small>${esc(it.un)}</small></span>
       <div class="linha-passo mini">
         <button type="button" class="btn-passo" data-item="${esc(it.item)}" data-d="-1" aria-label="Menos">−</button>
@@ -109,8 +116,8 @@
   $('rEnviar').onclick = async () => {
     const forn = $('rForn').value;
     const itens = Object.keys(qtd).filter(k => qtd[k] > 0).map(k => ({ item: k, qtd: qtd[k] }));
-    if (!arquivos.length) return erro(tipo === 'Sem nota' ? 'Falta a foto da mercadoria.' : 'Falta a foto da nota.');
     if (!tipo) return erro('Diga se veio com nota ou sem nota.');
+    if (tipo === 'Com nota' && !arquivos.length) return erro('Falta a foto da nota.');
     if (!forn) return erro('Escolha o fornecedor.');
     if (tipo === 'Sem nota' && !itens.length) return erro('Sem nota: coloque quanto chegou de cada item.');
     erro('');

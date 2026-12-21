@@ -8,8 +8,10 @@
 const CNPJ_ABA = 'CNPJ fornecedores';
 const CNPJ_CAB = ['CNPJ', 'Fornecedor', 'Aprendido em'];
 // Conhecidos de antes (razão social/CNPJ → pedaço do nome do fornecedor no Cadastro).
+// CNPJ da própria loja (destinatário): nunca é o fornecedor.
+const CNPJ_LOJA = ['59715481000164'];
 const CNPJ_SEMENTE = { '45902690000102': 'caixa' };
-const RAZAO_SEMENTE = { 'M D V DE ARAUJO': 'eco frutas', 'MDV DE ARAUJO': 'eco frutas' };
+const RAZAO_SEMENTE = { 'M D V DE ARAUJO': 'eco frutas', 'MDV DE ARAUJO': 'eco frutas', 'CANTINHO DISTRIBUIDORA': 'cantinho' };
 
 function normal_(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
 function dinheiro_(t) { return Number(String(t).replace(/\./g, '').replace(',', '.')); }
@@ -24,8 +26,8 @@ function lerNota_(d) {
     parents: [pastaNotas_().getId()] }, blob, { ocrLanguage: 'pt' });
   let texto = '';
   try {
-    const r = Drive.Files.export(doc.id, 'text/plain', { alt: 'media' });
-    texto = typeof r === 'string' ? r : (r && r.getDataAsString ? r.getDataAsString('UTF-8') : String(r || ''));
+    // Texto lido pelo Google: abre o Doc temporário (serviço Documentos; autorizar uma vez com autorizarLeitura).
+    texto = DocumentApp.openById(doc.id).getBody().getText();
   } finally {
     try { DriveApp.getFileById(doc.id).setTrashed(true); } catch (e) { /* fica na pasta, sem problema */ }
   }
@@ -35,7 +37,7 @@ function lerNota_(d) {
 // Separado para poder testar sem o Google.
 function analisarNota_(texto, fornecedores) {
   const t = String(texto || ''), norm = normal_(t);
-  const cnpjs = (t.match(/\d{2}\.?\d{3}\.?\d{3}\s?\/?\s?\d{4}\s?-?\s?\d{2}/g) || []).map(c => c.replace(/\D/g, '')).filter(c => c.length === 14);
+  const cnpjs = (t.match(/\d{2}\.?\d{3}\.?\d{3}\s?\/?\s?\d{4}\s?-?\s?\d{2}/g) || []).map(c => c.replace(/\D/g, '')).filter(c => c.length === 14 && CNPJ_LOJA.indexOf(c) < 0);
   const cnpj = cnpjs[0] || '';
   const acha = pedaco => {
     const p = normal_(pedaco);
@@ -56,22 +58,30 @@ function analisarNota_(texto, fornecedores) {
       if (p.length >= 4 && (' ' + norm + ' ').indexOf(' ' + p + ' ') >= 0 && p.length > melhor.length) { melhor = p; forn = f.nome; }
     }));
   }
-  // Valor total
-  const VAL = /(\d{1,3}(?:\.\d{3})*,\d{2})/;
+  // Valor total: maior valor logo depois de um rótulo de total; senão o maior valor da nota.
+  const VALG = /(\d{1,3}(?:\.\d{3})*,\d{2})/g;
+  const valores = trecho => (trecho.match(VALG) || []).map(dinheiro_);
   let valor = '';
-  const rotulos = [/valor\s+total\s+da\s+nota/i, /valor\s+a\s+pagar/i, /total\s+a\s+pagar/i, /valor\s+total/i, /\btotal\b/i];
+  const rotulos = [/total\s+da\s+nota/ig, /valor\s+a\s+pagar/ig, /total\s+a\s+pagar/ig, /valor\s+total/ig];
   for (const r of rotulos) {
-    const m = t.match(r); if (!m) continue;
-    const v = t.slice(m.index + m[0].length, m.index + m[0].length + 120).match(VAL);
-    if (v) { valor = dinheiro_(v[1]); break; }
+    let m, achou = [];
+    while ((m = r.exec(t))) achou = achou.concat(valores(t.slice(m.index, m.index + 160)));
+    if (achou.length) { valor = Math.max.apply(null, achou); break; }
   }
-  // Vencimentos (quadro Fatura / Duplicatas)
-  const vencimentos = [];
-  const fat = t.search(/fatura|duplicata/i);
-  if (fat >= 0) {
-    const trecho = t.slice(fat, fat + 600), re = /(\d{2}\/\d{2}\/\d{4})(?:\D{0,40}?(\d{1,3}(?:\.\d{3})*,\d{2}))?/g;
+  if (!valor) { const todos = valores(t); if (todos.length) valor = Math.max.apply(null, todos); }
+  if (!(valor > 0)) valor = '';
+  // Vencimentos: datas depois da emissão (até ~400 dias), com o valor logo em seguida quando houver.
+  const dt = s => { const p = s.split('/'); return new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0])); };
+  const em = t.match(/emiss[aã]o\D{0,40}?(\d{2}\/\d{2}\/\d{4})/i);
+  const base = em ? dt(em[1]) : new Date();
+  const vencimentos = [], vistos = {};
+  if (/fatura|duplicata|venc/i.test(t)) {
+    const re = /(\d{2}\/\d{2}\/\d{4})(?:\D{0,40}?(\d{1,3}(?:\.\d{3})*,\d{2}))?/g;
     let m;
-    while ((m = re.exec(trecho)) && vencimentos.length < 6) vencimentos.push({ data: m[1], valor: m[2] ? dinheiro_(m[2]) : '' });
+    while ((m = re.exec(t)) && vencimentos.length < 6) {
+      const d = dt(m[1]), dias = (d - base) / 864e5;
+      if (dias >= 1 && dias <= 400 && !vistos[m[1]]) { vistos[m[1]] = 1; vencimentos.push({ data: m[1], valor: m[2] ? dinheiro_(m[2]) : '' }); }
+    }
   }
   return { forn: forn, cnpj: cnpj, valor: valor, vencimentos: vencimentos, lido: t.length > 30 };
 }
@@ -92,4 +102,11 @@ function aprenderCnpj_(cnpj, forn) {
   const i = rows.findIndex(r => String(r[0]).replace(/\D/g, '') === cnpj);
   if (i >= 0) { if (String(rows[i][1]) !== forn) sh.getRange(i + 2, 2, 1, 2).setValues([[forn, new Date()]]); return; }
   sh.appendRow(["'" + cnpj, forn, new Date()]);
+}
+
+// Rodar UMA vez no editor do Apps Script (▶ Executar) e clicar em Permitir: libera a leitura do texto das notas.
+function autorizarLeitura() {
+  const d = DocumentApp.create('teste de autorização (pode apagar)');
+  DriveApp.getFileById(d.getId()).setTrashed(true);
+  Logger.log('Leitura de notas autorizada.');
 }
