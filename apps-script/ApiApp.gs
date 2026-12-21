@@ -25,6 +25,7 @@ function apiGet_(e) {
   }
   if (a === 'dados') return json_(dadosApp2_());
   if (a === 'avisos') return json_({ ok: true, avisos: avisos_() });
+  if (a === 'recebimento') return json_(dadosRecebimento_());
   return json_({ ok: false, erro: 'acao desconhecida' });
 }
 
@@ -37,6 +38,7 @@ function doPost(e) {
     if (req.acao === 'horti') return json_(gravarHorti_(req.id, req.dados));
     if (req.acao === 'hortiEnviado') return json_(marcarHortiEnviado_(req.id, req.dados));
     if (req.acao === 'massas') return json_(gravarMassas_(req.id, req.dados));
+    if (req.acao === 'recebimento') return json_(gravarRecebimento_(req.id, req.dados));
     return json_({ ok: false, erro: 'acao desconhecida' });
   } catch (err) {
     return json_({ ok: false, erro: String(err) });
