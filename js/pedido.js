@@ -17,36 +17,40 @@
     dados.itens.forEach(i => { const f = fornDe(i); (g[f] = g[f] || []).push(i); });
     return dados.forn.filter(f => g[f.nome] && g[f.nome].length).map(f => ({ f, itens: g[f.nome] }));
   }
+  let trocando = null;
   function linha(i, f) {
-    const fin = finalDe(i), mud = fin !== i.sug;
-    return `<div class="ped-item${fin > 0 ? ' vai' : ''}">
-      <div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)} • tem ${i.est == null ? '?' : fmt(i.est)} • mín ${fmt(i.min)} / alvo ${fmt(i.alvo)}</small>
-        ${fornDe(i) !== i.forn || fo[i.item] ? `<small class="alerta">⇄ só desta vez: ${esc(f.curto)}</small>` : ''}</div>
-      <div class="ped-num">
-        <div class="sug"><small>sugerido</small><b>${fmt(i.sug)}</b></div>
-        <div class="linha-passo mini">
-          <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
-          <input class="campo num" inputmode="decimal" data-item="${esc(i.item)}" value="${fmt(fin)}" aria-label="Pedir de ${esc(i.item)}">
-          <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="1" aria-label="Mais">+</button></div>
-        ${mud ? `<small class="lido">✏️ ajustado</small>` : ''}
-      </div>
-      <select class="campo trocar" data-trocar="${esc(i.item)}" aria-label="Trocar fornecedor de ${esc(i.item)}">
-        <option value="">⇄ Trocar fornecedor só desta vez…</option>${dados.forn.filter(x => x.nome !== fornDe(i)).map(x => `<option value="${esc(x.nome)}">${esc(x.curto)}</option>`).join('')}
-        ${fo[i.item] ? '<option value="-">↩ Voltar ao fornecedor padrão</option>' : ''}</select></div>`;
+    const fin = finalDe(i), mud = fin !== i.sug, troc = fo[i.item];
+    return `<div class="ped-linha${fin > 0 ? ' vai' : ''}">
+      <div class="nome"><b>${esc(i.item)}</b><small>tem ${i.est == null ? '?' : fmt(i.est)} • sug. <b>${fmt(i.sug)}</b>${mud ? ' • ✏️' : ''}${troc ? ' • ⇄ ' + esc(f.curto) : ''}</small></div>
+      <button type="button" class="btn-troca" data-abrirtroca="${esc(i.item)}" aria-label="Trocar fornecedor de ${esc(i.item)}">⇄</button>
+      <div class="linha-passo mini">
+        <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
+        <input class="campo num" inputmode="decimal" data-item="${esc(i.item)}" value="${fmt(fin)}" aria-label="Pedir de ${esc(i.item)}">
+        <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="1" aria-label="Mais">+</button></div>
+      ${trocando === i.item ? `<select class="campo trocar" data-trocar="${esc(i.item)}" aria-label="Trocar fornecedor de ${esc(i.item)}">
+        <option value="">Pedir de outro fornecedor só desta vez…</option>${dados.forn.filter(x => x.nome !== fornDe(i)).map(x => `<option value="${esc(x.nome)}">${esc(x.curto)}</option>`).join('')}
+        ${troc ? '<option value="-">↩ Voltar ao fornecedor padrão</option>' : ''}</select>` : ''}</div>`;
   }
   function desenhar() {
     if (!dados) return;
     const gs = grupos(), abertos = gs.filter(g => !g.f.feito), feitos = gs.filter(g => g.f.feito);
+    const vaiDe = g => g.itens.filter(i => finalDe(i) > 0);
+    const totalDe = g => vaiDe(g).reduce((a, i) => a + (i.preco || 0) * finalDe(i), 0);
     $('pdLista').innerHTML = abertos.map(g => {
-      const vai = g.itens.filter(i => finalDe(i) > 0), resto = g.itens.filter(i => !(finalDe(i) > 0));
-      const total = vai.reduce((a, i) => a + (i.preco || 0) * finalDe(i), 0);
-      return `<div class="cartao ped-grupo"><div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vai.length} ite${vai.length === 1 ? 'm' : 'ns'} no pedido${total ? ' • ≈ ' + reais(total) : ''}</small></div>
+      const vai = vaiDe(g), resto = g.itens.filter(i => !(finalDe(i) > 0));
+      return `<div class="cartao ped-grupo"><div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vai.length} no pedido</small></div>
         ${vai.map(i => linha(i, g.f)).join('') || '<p class="dica">Nada a pedir pela sugestão.</p>'}
-        ${resto.length ? `<button type="button" class="btn-link" data-todos="${esc(g.f.nome)}">${todos[g.f.nome] ? '▴ Esconder' : '▾ Ver'} os outros ${resto.length} itens</button>${todos[g.f.nome] ? resto.map(i => linha(i, g.f)).join('') : ''}` : ''}
-        ${vai.length ? `<div class="dois"><button type="button" class="btn-acao forte" data-enviar="${esc(g.f.nome)}">${g.f.fone ? '📲 WhatsApp' : '📲 Enviar…'}</button><button type="button" class="btn-acao" data-copiar="${esc(g.f.nome)}">Copiar</button></div>` : ''}
-        <button type="button" class="btn-principal" data-feito="${esc(g.f.nome)}">✓ Feito</button></div>`;
-    }).join('') + feitos.map(g => `<button type="button" class="ped-feito" data-desfazer="${esc(g.f.nome)}">✓ ${esc(g.f.curto)} – feito (${g.itens.filter(i => finalDe(i) > 0).length} itens) <small>tocar para reabrir</small></button>`).join('');
-    $('pdInfo').textContent = 'Sugestão da contagem de ' + (dados.dataContagem || '?') + '.';
+        ${resto.length ? `<button type="button" class="btn-link" data-todos="${esc(g.f.nome)}">${todos[g.f.nome] ? '▴ Esconder' : '▾ Ver'} os outros ${resto.length} itens</button>${todos[g.f.nome] ? resto.map(i => linha(i, g.f)).join('') : ''}` : ''}</div>`;
+    }).join('');
+    // Conferir e enviar (só no fim)
+    const prontos = abertos.filter(g => vaiDe(g).length);
+    $('pdEnviar').innerHTML = (prontos.length ? '<h2 class="secao">Conferir e enviar</h2>' : '') + prontos.map(g => `<div class="cartao ped-resumo">
+        <div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vaiDe(g).length} ite${vaiDe(g).length === 1 ? "m" : "ns"}${totalDe(g) ? ' • ≈ ' + reais(totalDe(g)) : ''}</small></div>
+        <ul>${vaiDe(g).map(i => `<li>${esc(i.item)}: <b>${fmt(finalDe(i))}</b> ${esc(i.un)}</li>`).join('')}</ul>
+        <div class="dois"><button type="button" class="btn-acao forte" data-enviar="${esc(g.f.nome)}">📲 Enviar…</button><button type="button" class="btn-acao" data-copiar="${esc(g.f.nome)}">Copiar</button></div>
+        <button type="button" class="btn-principal" data-feito="${esc(g.f.nome)}">✓ Feito</button></div>`).join('') +
+      feitos.map(g => `<button type="button" class="ped-feito" data-desfazer="${esc(g.f.nome)}">✓ ${esc(g.f.curto)} – feito (${vaiDe(g).length} itens) <small>tocar para reabrir</small></button>`).join('');
+    $('pdInfo').textContent = 'Sugestão da contagem de ' + (dados.dataContagem || '?') + '. Monte as listas; no fim, confira e envie.';
   }
   const msg = f => {
     const g = grupos().find(x => x.f.nome === f), hoje = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
@@ -60,16 +64,17 @@
     return { ajustes: a, fornecedores: f };
   }
   function setar(it, v) { const i = dados.itens.find(x => x.item === it); aj[it] = v == null || v === i.sug ? null : Math.max(0, v); salvarLocal(); }
-  $('pdLista').addEventListener('click', async e => {
+  async function clique(e) {
+    const tr = e.target.closest('[data-abrirtroca]'); if (tr) { trocando = trocando === tr.dataset.abrirtroca ? null : tr.dataset.abrirtroca; desenhar(); return; }
     const b = e.target.closest('.btn-passo');
     if (b) { const i = dados.itens.find(x => x.item === b.dataset.item); setar(i.item, Math.round((finalDe(i) + Number(b.dataset.d) * (i.mult || 1)) * 100) / 100); desenhar(); return; }
     const t = e.target.closest('[data-todos]'); if (t) { todos[t.dataset.todos] = !todos[t.dataset.todos]; desenhar(); return; }
     const en = e.target.closest('[data-enviar]');
     if (en) {
       const f = dados.forn.find(x => x.nome === en.dataset.enviar), txt = msg(f.nome);
-      const fone = (f.fone.split('/')[0] || '').replace(/\D/g, '');
-      if (fone) location.href = 'whatsapp://send?phone=55' + fone + '&text=' + encodeURIComponent(txt);
-      else try { await navigator.share({ text: txt }); } catch (x) { /* cancelou */ }
+      // Lista de apps do Android: dá para escolher o WhatsApp do 2º número (o link direto sempre abre o principal).
+      if (navigator.share) { try { await navigator.share({ text: txt }); } catch (x) { /* cancelou */ } }
+      else { await navigator.clipboard.writeText(txt); App.toast('Copiado ✓ (cole no WhatsApp)'); }
       return;
     }
     const c = e.target.closest('[data-copiar]');
@@ -82,11 +87,13 @@
       await Fila.adicionar('pedidoFeito', { quem: App.usuario(), quando: new Date().toISOString(), forn: f.nome, feito: false });
       desenhar();
     }
-  });
+  }
+  $('pdLista').addEventListener('click', clique);
+  $('pdEnviar').addEventListener('click', clique);
   $('pdLista').addEventListener('change', e => {
     const i = e.target.closest('input[data-item]'); if (i) { setar(i.dataset.item, num(i.value)); desenhar(); return; }
     const s = e.target.closest('select[data-trocar]');
-    if (s && s.value) { fo[s.dataset.trocar] = s.value === '-' ? '' : s.value; salvarLocal(); desenhar(); }
+    if (s && s.value) { fo[s.dataset.trocar] = s.value === '-' ? '' : s.value; trocando = null; salvarLocal(); desenhar(); }
   });
 
   // ---------- Feito: previsão de entrega ----------
