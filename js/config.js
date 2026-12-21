@@ -60,5 +60,5 @@ window.CONFIG = {
       1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
     }
   },
-  VERSAO: '0.5.1'
+  VERSAO: '0.5.2'
 };
