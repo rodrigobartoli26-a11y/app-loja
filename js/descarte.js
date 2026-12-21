@@ -25,18 +25,22 @@
     const pk = (un + ' ' + nome).match(/(\d+(?:[.,]\d+)?)\s*(kg|g)\b/i);
     const kgEmb = pk ? Number(pk[1].replace(',', '.')) / (pk[2].toLowerCase() === 'g' ? 1000 : 1) : 0;
     const porPeso = n === 1 && (/^kg$/i.test(un.trim()) || kgEmb > 0);
-    return { n, kgEmb, un: un || 'un', padrao: porPeso ? 'peso' : 'unidade' };
+    // Hortifruti contado em "Un" (alface, rúcula, morango, tomate, banana): descarta em pedaços (¼ ½ ¾ 1).
+    const horti = det && /^un$/i.test(un.trim()) && ['Eco Frutas', 'Ricco', 'Irineu Citrus'].includes(det.f);
+    return { n, kgEmb, un: un || 'un', padrao: horti ? 'pedaco' : porPeso ? 'peso' : 'unidade' };
   }
   const ler = () => Number(String($('dPeso').value).replace(',', '.'));
   const fmt = (n, d) => String(Math.round(n * 10 ** d) / 10 ** d).replace('.', ',');
   function fracao() {
     const q = ler(); if (!(q > 0)) return null;
-    if (modo === 'unidade') return q / info.n;
+    if (modo === 'unidade' || modo === 'pedaco') return q / info.n;
     return info.kgEmb > 0 ? q / info.kgEmb : null;
   }
   function mostrarFracao() {
     const f = fracao(), q = ler();
     let t = '';
+    document.querySelectorAll('#dPedacos .opcao').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === q)));
+    if (modo === 'pedaco' && q > 0) t = `= ${fmt(q, 2)} (1 = inteiro)`;
     if (modo === 'unidade' && info.n > 1) t = q > 0 ? `= ${fmt(q, 2)} de ${info.n} = ${fmt(f, 3)} ${info.un}` : `Pacote com ${info.n}: conte só as unidades descartadas.`;
     else if (modo === 'peso' && info.kgEmb > 0 && q > 0) t = `= ${fmt(f, 3)} ${info.un}`;
     $('dFracao').textContent = t; $('dFracao').hidden = !t;
@@ -44,9 +48,11 @@
   function definirModo(m) {
     modo = m; $('dPeso').value = '';
     const temItem = !!$('dItem').dataset.escolhido;
-    $('dQtdRot').textContent = modo === 'peso' ? '2. Peso (kg)' : '2. Quantidade (unidades)';
+    $('dQtdRot').textContent = modo === 'peso' ? '2. Peso (kg)' : modo === 'pedaco' ? '2. Quanto foi? (toque no pedaço)' : '2. Quantidade (unidades)';
     $('dPeso').placeholder = modo === 'peso' ? '0,000' : '0';
-    $('dTrocarModo').textContent = modo === 'peso' ? '⇄ Trocar para unidade' : '⇄ Trocar para peso (kg)';
+    $('dPedacos').hidden = modo !== 'pedaco';
+    const volta = info.padrao === 'pedaco' ? 'pedaco' : 'unidade';
+    $('dTrocarModo').textContent = modo === 'peso' ? (volta === 'pedaco' ? '⇄ Trocar para pedaços' : '⇄ Trocar para unidade') : '⇄ Trocar para peso (kg)';
     $('dTrocarModo').hidden = !temItem;
     mostrarFracao();
   }
@@ -54,10 +60,14 @@
     $('dItem').value = nome; $('dItem').dataset.escolhido = nome;
     info = infoItem(nome); definirModo(info.padrao); erro('');
   }
-  $('dTrocarModo').onclick = () => definirModo(modo === 'peso' ? 'unidade' : 'peso');
+  $('dTrocarModo').onclick = () => definirModo(modo === 'peso' ? (info.padrao === 'pedaco' ? 'pedaco' : 'unidade') : 'peso');
+  $('dPedacos').addEventListener('click', e => {
+    const b = e.target.closest('.opcao'); if (!b) return;
+    $('dPeso').value = fmt(Number(b.dataset.v), 2); mostrarFracao();
+  });
   $('dPeso').addEventListener('input', mostrarFracao);
   document.querySelectorAll('#formDescarte .btn-passo').forEach(b => b.onclick = () => {
-    const passo = (modo === 'peso' ? 0.1 : 1) * Number(b.dataset.sinal);
+    const passo = (modo === 'peso' ? 0.1 : modo === 'pedaco' ? 0.25 : 1) * Number(b.dataset.sinal);
     const v = Math.max(0, Math.round(((ler() || 0) + passo) * 1000) / 1000);
     $('dPeso').value = modo === 'peso' ? v.toFixed(3).replace('.', ',') : fmt(v, 2);
     mostrarFracao();
@@ -94,7 +104,7 @@
     await Fila.adicionar('descarte', {
       quem: App.usuario(), item, motivo: motivoFinal, foto: fotoBase64, quando: new Date().toISOString(),
       pesoKg: modo === 'peso' ? q : '',
-      unidade: modo === 'peso' ? fmt(q, 3) + ' kg' : fmt(q, 2) + ' un',
+      unidade: modo === 'peso' ? fmt(q, 3) + ' kg' : fmt(q, 2) + (modo === 'pedaco' ? ' (1 = inteiro)' : ' un'),
       fracao: f == null ? '' : Math.round(f * 1000) / 1000
     });
     App.toast(navigator.onLine ? '✓ Descarte registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');

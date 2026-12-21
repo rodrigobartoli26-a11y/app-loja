@@ -17,10 +17,10 @@ function apiGet_(e) {
   const a = e.parameter.acao;
   if (a === 'itens') {
     const cad = planilha_().getSheetByName('Cadastro');
-    const linhas = cad.getRange(2, 1, cad.getLastRow() - 1, 2).getValues().filter(r => String(r[0]).trim());
+    const linhas = cad.getRange(2, 1, cad.getLastRow() - 1, 3).getValues().filter(r => String(r[0]).trim());
     const itens = linhas.map(r => String(r[0]).trim());
     // det: unidade de contagem (Cadastro B) para o Descarte saber se é peso ou unidade/fração.
-    const det = linhas.map(r => ({ n: String(r[0]).trim(), un: String(r[1] || '').trim() }));
+    const det = linhas.map(r => ({ n: String(r[0]).trim(), un: String(r[1] || '').trim(), f: String(r[2] || '').trim() }));
     return json_({ ok: true, itens: itens, det: det });
   }
   if (a === 'dados') return json_(dadosApp2_());

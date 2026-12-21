@@ -8,5 +8,5 @@ window.CONFIG = {
   // Quem vê a parte de Gestão (pedido, financeiro, equipe).
   GESTAO: ['Rodrigo', 'Supervisora'],
   MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
-  VERSAO: '0.2.6'
+  VERSAO: '0.2.7'
 };
