@@ -30,6 +30,7 @@ function apiGet_(e) {
   if (a === 'recebimento') return json_(dadosRecebimento_());
   if (a === 'contagem') return json_(dadosContagem_());
   if (a === 'pedido') return json_(dadosPedido_());
+  if (a === 'fechamento') return json_(dadosFechamento_());
   return json_({ ok: false, erro: 'acao desconhecida' });
 }
 
@@ -38,6 +39,7 @@ function doPost(e) {
   try {
     const r0 = JSON.parse(e.postData.contents);
     if (r0.acao === 'lerNota') return json_(lerNota_(r0.dados || {}));
+    if (r0.acao === 'lerFechamento') return json_(lerFechamento_(r0.dados || {}));
   } catch (err) { return json_({ ok: false, erro: String(err) }); }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -55,6 +57,7 @@ function doPost(e) {
     if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
     if (req.acao === 'pedidoSalvar') return json_(salvarPedido_(req.dados || {}));
     if (req.acao === 'pedidoFeito') return json_(pedidoFeito_(req.id, req.dados || {}));
+    if (req.acao === 'fechamento') return json_(gravarFechamento_(req.id, req.dados || {}));
     return json_({ ok: false, erro: 'acao desconhecida' });
   } catch (err) {
     return json_({ ok: false, erro: String(err) });
@@ -283,6 +286,7 @@ function avisos_() {
     }
   } catch (e) {}
   try { avisosPedidos_(ss).forEach(a => av.push(a)); } catch (e) {}
+  try { avisosFechamento_(ss).forEach(a => av.push(a)); } catch (e) {}
   const ac = avisoChecklist_();
   if (ac) av.unshift(ac);
   const ap = avisoPendencias_();
