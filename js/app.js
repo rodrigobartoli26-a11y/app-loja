@@ -7,6 +7,7 @@
     inicio: { t: 'Tela inicial', p: ['Toque no botão da tarefa que vai fazer.', 'Seu nome aparece no topo. Se não for você, toque em "Trocar".', 'Faixa preta no topo = registros guardados esperando internet. Eles vão sozinhos.'] },
     quem: { t: 'Quem está usando?', p: ['Escolha seu nome na lista.', 'Toque em Entrar.', 'Tudo o que você registrar fica com o seu nome.'] },
     hortifruti: { t: 'Hortifruti e Massas', p: ['Escolha Hortifruti ou Massas no alto.', 'Hortifruti: conte e coloque em "Tem agora". O app sugere quanto pedir; dá para mudar com − e +.', 'Massas: coloque quantos discos rodou hoje e quantos tem na geladeira.', 'Toque em Enviar. O pedido do hortifruti vai para o Rodrigo conferir antes do fornecedor.', 'Gestão: em "Aguardando envio", toque em Enviar…, escolha o WhatsApp (pode ser o do 2º número) e o contato do fornecedor.'] },
+    pendencias: { t: 'Pendências', p: ['Viu algo quebrado, faltando ou que precisa de aviso? Toque em "+ Nova pendência".', 'Escreva o que aconteceu, escolha o tipo e diga se é urgente.', 'Foto ajuda (opcional).', 'Urgente vai na hora para o Rodrigo por e-mail.', 'A lista mostra o que está aberto e há quantos dias. Só a Gestão marca como resolvida.'] },
     descarte: { t: 'Descarte', p: ['Digite as primeiras letras e TOQUE no item da lista.', 'Peso ou quantidade: o app mostra o campo certo para o item (kg para o que se pesa; unidade para lata, garrafa, pacote).', 'Toque no motivo.', 'Tire a foto do que vai ser descartado.', 'Toque em Enviar. Sem internet, ele fica guardado e vai sozinho depois.'] }
   };
   function abrirAjuda() {
@@ -71,7 +72,21 @@
     return d;
   }
 
+  // Foto reduzida (lado maior 1280 px, JPEG): usada por Descarte, Pendências etc.
+  function reduzirFoto(arquivo) {
+    return new Promise(ok => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src); ok(c.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = URL.createObjectURL(arquivo);
+    });
+  }
+
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  window.App = { toast, usuario, ehGestao, carregarItens, carregarDados };
+  window.App = { toast, usuario, ehGestao, carregarItens, carregarDados, reduzirFoto };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar();
 })();
