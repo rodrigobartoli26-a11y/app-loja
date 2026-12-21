@@ -74,3 +74,9 @@ function pastaDescartes_() {
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
+
+// Rodar UMA vez pelo editor (Executar) se aparecer "Você não tem permissão para chamar DriveApp":
+// força o Google a pedir a permissão do Drive. Marcar todas as caixinhas e Permitir.
+function autorizarDrive() {
+  DriveApp.createFolder('teste permissao').setTrashed(true); // pede a permissão completa (criar pasta/arquivo)
+}
