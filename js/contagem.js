@@ -27,23 +27,23 @@
     if (!dados) return;
     const locais = [];
     dados.itens.forEach(i => { if (!locais.includes(i.local)) locais.push(i.local); });
-    $('cLista').innerHTML = locais.map(l => `<h2 class="secao">${esc(l)}</h2>${dados.locaisDica && dados.locaisDica[l] ? `<p class="dica">${esc(dados.locaisDica[l])}</p>` : ''}
+    $('ctLista').innerHTML = locais.map(l => `<h2 class="secao">${esc(l)}</h2>${dados.locaisDica && dados.locaisDica[l] ? `<p class="dica">${esc(dados.locaisDica[l])}</p>` : ''}
       ${dados.itens.filter(i => i.local === l).map(linha).join('')}`).join('');
     progresso();
   }
   function progresso() {
     if (!dados) return;
     const n = dados.itens.filter(i => cont[i.item] != null).length;
-    $('cProg').textContent = `Contados: ${n} de ${dados.itens.length}`;
-    $('cProxima').hidden = !buscando || n === dados.itens.length;
-    $('cProxima').textContent = `Próximo que falta ▸ (${dados.itens.length - n})`;
+    $('ctProg').textContent = `Contados: ${n} de ${dados.itens.length}`;
+    $('ctProxima').hidden = !buscando || n === dados.itens.length;
+    $('ctProxima').textContent = `Próximo que falta ▸ (${dados.itens.length - n})`;
   }
   // Depois de tentar enviar com falta: leva ao primeiro item sem contar e segue para o próximo.
   let buscando = false;
   function irFalta(depois) {
     const faltam = dados.itens.filter(i => cont[i.item] == null);
     buscando = faltam.length > 0; progresso();
-    if (!faltam.length) { erro(''); $('cEnviar').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (!faltam.length) { erro(''); $('ctEnviar').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     const ordem = dados.itens.map(i => i.item), i0 = depois ? ordem.indexOf(depois) : -1;
     const alvo = faltam.find(i => ordem.indexOf(i.item) > i0) || faltam[0];
     const box = [...document.querySelectorAll('.item-cont')].find(x => x.dataset.linha === alvo.item); if (!box) return;
@@ -56,21 +56,21 @@
     const i = box.querySelector('input'); if (i && document.activeElement !== i) i.value = fmt(cont[it]);
     progresso();
   }
-  $('cLista').addEventListener('click', e => {
+  $('ctLista').addEventListener('click', e => {
     const ig = e.target.closest('[data-igual]');
     if (ig) { const it = ig.dataset.igual, d = dados.itens.find(x => x.item === it); cont[it] = d.esperado; guardar(); marcar(it); if (buscando) setTimeout(() => irFalta(it), 300); return; }
     const b = e.target.closest('.btn-passo'); if (!b) return;
     const it = b.dataset.item, p = passo(it);
     cont[it] = Math.max(0, Math.round(((cont[it] || 0) + Number(b.dataset.d) * p) * 100) / 100); guardar(); marcar(it);
-    const i = [...document.querySelectorAll('#cLista input')].find(x => x.dataset.item === it); if (i) i.value = fmt(cont[it]);
+    const i = [...document.querySelectorAll('#ctLista input')].find(x => x.dataset.item === it); if (i) i.value = fmt(cont[it]);
   });
-  $('cLista').addEventListener('input', e => {
+  $('ctLista').addEventListener('input', e => {
     const i = e.target.closest('input[data-item]'); if (!i) return;
     const v = num(i.value); if (v == null) delete cont[i.dataset.item]; else cont[i.dataset.item] = v;
     guardar(); marcar(i.dataset.item);
   });
-  function erro(m) { $('cErro').textContent = m; $('cErro').hidden = !m; if (m) $('cErro').scrollIntoView({ block: 'center' }); }
-  $('cEnviar').onclick = async () => {
+  function erro(m) { $('ctErro').textContent = m; $('ctErro').hidden = !m; if (m) $('ctErro').scrollIntoView({ block: 'center' }); }
+  $('ctEnviar').onclick = async () => {
     if (!dados) return erro('Sem a lista de itens. Abra com internet uma vez.');
     const valores = {};
     dados.itens.forEach(i => { if (cont[i.item] != null) valores[i.item] = cont[i.item]; });
@@ -84,15 +84,15 @@
     App.toast(navigator.onLine ? '✓ Contagem enviada. O pedido já vai ser atualizado.' : '✓ Guardada no celular. Vai sozinha quando voltar a internet.');
     location.hash = '#inicio';
   };
-  $('cLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem que está na tela?')) { cont = {}; buscando = false; guardar(); erro(''); desenhar(); } };
+  $('ctLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem que está na tela?')) { cont = {}; buscando = false; guardar(); erro(''); desenhar(); } };
 
-  $('cProxima').onclick = () => {
+  $('ctProxima').onclick = () => {
     const atual = document.querySelector('.item-cont.falta');
     irFalta(atual ? atual.dataset.linha : null);
   };
   async function abrir() {
     dados = JSON.parse(localStorage.getItem('contagemDados') || 'null');
-    $('cInfo').textContent = dados ? '' : 'Carregando a lista…';
+    $('ctInfo').textContent = dados ? '' : 'Carregando a lista…';
     desenhar();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
@@ -100,7 +100,7 @@
         if (j.ok) { dados = j; localStorage.setItem('contagemDados', JSON.stringify(j)); }
       } catch (e) { /* usa a guardada */ }
     }
-    $('cInfo').textContent = !dados ? '⚠ Sem internet e sem lista guardada. Abra com internet uma vez.'
+    $('ctInfo').textContent = !dados ? '⚠ Sem internet e sem lista guardada. Abra com internet uma vez.'
       : navigator.onLine ? '' : '📴 Sem internet: usando a lista guardada. A contagem fica no celular e vai depois.';
     desenhar();
   }

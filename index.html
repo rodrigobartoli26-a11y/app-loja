@@ -56,13 +56,13 @@
     <a href="#inicio" class="voltar">◀ Voltar</a>
     <h1>Contagem semanal</h1>
     <p class="dica">Conte o que tem agora. Se for igual ao esperado, toque em "✓ igual". Pacote aberto conta como pacote.</p>
-    <p id="cInfo" class="info"></p>
-    <p id="cProg" class="progresso"></p>
-    <div id="cLista"></div>
-    <p id="cErro" class="aviso" role="alert" hidden></p>
-    <button id="cProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
-    <button id="cEnviar" class="btn-principal" type="button">Enviar contagem</button>
-    <button id="cLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
+    <p id="ctInfo" class="info"></p>
+    <p id="ctProg" class="progresso"></p>
+    <div id="ctLista"></div>
+    <p id="ctErro" class="aviso" role="alert" hidden></p>
+    <button id="ctProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
+    <button id="ctEnviar" class="btn-principal" type="button">Enviar contagem</button>
+    <button id="ctLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
   </section>
 
   <!-- Tela: Buscar no depósito -->
@@ -147,8 +147,9 @@
       </fieldset>
 
       <label>4. Foto</label>
-      <label class="btn-foto" for="dFoto">📷 Tirar foto</label>
+      <div class="dois"><label class="btn-foto" for="dFoto">📷 Tirar foto</label><label class="btn-foto" for="dFotoGal">🖼️ Galeria</label></div>
       <input id="dFoto" type="file" accept="image/*" capture="environment" hidden>
+      <input id="dFotoGal" type="file" accept="image/*" hidden>
       <img id="dPrevia" class="previa" alt="Prévia da foto" hidden>
 
       <p id="dErro" class="aviso" role="alert" hidden></p>
@@ -211,12 +212,12 @@
     <p id="cProgresso" class="secao"></p>
     <div id="cLista"></div>
     <input id="cFotoInput" type="file" accept="image/*" capture="environment" hidden>
+    <input id="cFotoGal" type="file" accept="image/*" hidden>
     <div id="cObsBloco" hidden>
       <label for="cObs">Por que ficou faltando?</label>
       <textarea id="cObs" class="campo" rows="2" placeholder="Ex.: acabou o detergente; movimento grande"></textarea>
     </div>
     <p id="cErro" class="aviso" role="alert" hidden></p>
-    <button id="cProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
     <button id="cEnviar" class="btn-principal" type="button">Concluir checklist</button>
   </section>
   <!-- Tela: Pendências (conserto, falta ou aviso) -->
@@ -234,8 +235,9 @@
           <button type="button" class="opcao" data-v="0" aria-pressed="false">Não</button>
         </div></fieldset>
       <label>4. Foto (se ajudar)</label>
-      <label class="btn-foto" for="pFoto">📷 Tirar foto</label>
+      <div class="dois"><label class="btn-foto" for="pFoto">📷 Tirar foto</label><label class="btn-foto" for="pFotoGal">🖼️ Galeria</label></div>
       <input id="pFoto" type="file" accept="image/*" capture="environment" hidden>
+      <input id="pFotoGal" type="file" accept="image/*" hidden>
       <img id="pPrevia" class="previa" alt="Prévia da foto" hidden>
       <p id="pErro" class="aviso" role="alert" hidden></p>
       <button class="btn-principal" type="submit">Registrar</button>

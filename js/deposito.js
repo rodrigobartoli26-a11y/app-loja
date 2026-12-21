@@ -93,7 +93,11 @@
       if (await App.confirmar('Nada marcado. Apagar esta lista?', 'Apagar lista')) { listas = listas.filter(l => l !== atual); guardar(); atual = null; desenharInicio(); }
       return;
     }
-    if (falta.length && !(await App.confirmar(`Não pegou ${falta.length} ite${falta.length > 1 ? 'ns' : 'm'} (${falta.slice(0, 3).join(', ')}${falta.length > 3 ? '…' : ''}). Concluir assim? Só sai do estoque o que marcou.`, 'Concluir'))) return;
+    // Conferência antes da baixa: mostra o que vai sair do estoque e o que não pegou. "Voltar" deixa corrigir na lista.
+    const fmt = q => String(q).replace('.', ',');
+    const txt = 'Vai sair do estoque:\n' + pegou.map(it => '• ' + it + ' – ' + fmt(atual.peguei[it])).join('\n') +
+      (falta.length ? '\n\nNão pegou (fica no estoque):\n' + falta.map(it => '• ' + it).join('\n') : '') + '\n\nEstá certo?';
+    if (!(await App.confirmar(txt, '✓ OK, dar baixa', '◀ Voltar e corrigir'))) return;
     await Fila.adicionar('deposito', { quem: App.usuario(), quando: new Date().toISOString(), itens: pegou.map(it => ({ item: it, qtd: atual.peguei[it] })) });
     listas = listas.filter(l => l !== atual); guardar(); atual = null;
     App.toast(navigator.onLine ? '✓ Baixa registrada.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
