@@ -123,3 +123,12 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .resolvidas summary { cursor: pointer; list-style: none; }
 .resolvidas summary::before { content: "▸ "; }
 .resolvidas[open] summary::before { content: "▾ "; }
+/* Recebimento */
+.miniaturas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.miniatura { position: relative; width: 84px; height: 84px; border-radius: 10px; border: 2px solid var(--borda); overflow: hidden;
+  display: grid; place-items: center; background: #000; font-size: 15px; text-align: center; }
+.miniatura img { width: 100%; height: 100%; object-fit: cover; }
+.miniatura button { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; border-radius: 50%; border: 0;
+  background: var(--amarelo); color: #000; font: inherit; font-size: 18px; line-height: 1; }
+.item-rec { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #555; }
+.item-rec small { display: block; color: var(--creme); font-weight: 600; font-size: 14px; }

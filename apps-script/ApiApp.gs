@@ -26,6 +26,7 @@ function apiGet_(e) {
   if (a === 'dados') return json_(dadosApp2_());
   if (a === 'avisos') return json_({ ok: true, avisos: avisos_() });
   if (a === 'pendencias') return json_(listaPendencias_());
+  if (a === 'recebimento') return json_(dadosRecebimento_());
   return json_({ ok: false, erro: 'acao desconhecida' });
 }
 
@@ -40,6 +41,7 @@ function doPost(e) {
     if (req.acao === 'massas') return json_(gravarMassas_(req.id, req.dados));
     if (req.acao === 'pendencia') return json_(gravarPendencia_(req.id, req.dados));
     if (req.acao === 'pendenciaResolvida') return json_(resolverPendencia_(req.id, req.dados));
+    if (req.acao === 'recebimento') return json_(gravarRecebimento_(req.id, req.dados));
     return json_({ ok: false, erro: 'acao desconhecida' });
   } catch (err) {
     return json_({ ok: false, erro: String(err) });

@@ -9,5 +9,5 @@ window.CONFIG = {
   GESTAO: ['Rodrigo', 'Supervisora'],
   MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
   TIPOS_PENDENCIA: ['Conserto / manutenção', 'Falta / compra', 'Limpeza', 'Equipe', 'Outro'],
-  VERSAO: '0.2.8'
+  VERSAO: '0.3.2'
 };
