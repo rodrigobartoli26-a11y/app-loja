@@ -14,12 +14,15 @@
  */
 
 function apiGet_(e) {
-  if (e.parameter.acao === 'itens') {
+  const a = e.parameter.acao;
+  if (a === 'itens') {
     const cad = planilha_().getSheetByName('Cadastro');
     const itens = cad.getRange(2, 1, cad.getLastRow() - 1, 1).getValues()
       .map(r => String(r[0]).trim()).filter(String);
     return json_({ ok: true, itens: itens });
   }
+  if (a === 'dados') return json_(dadosApp2_());
+  if (a === 'avisos') return json_({ ok: true, avisos: avisos_() });
   return json_({ ok: false, erro: 'acao desconhecida' });
 }
 
@@ -29,6 +32,9 @@ function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents);
     if (req.acao === 'descarte') return json_(gravarDescarte_(req.id, req.dados));
+    if (req.acao === 'horti') return json_(gravarHorti_(req.id, req.dados));
+    if (req.acao === 'hortiEnviado') return json_(marcarHortiEnviado_(req.id, req.dados));
+    if (req.acao === 'massas') return json_(gravarMassas_(req.id, req.dados));
     return json_({ ok: false, erro: 'acao desconhecida' });
   } catch (err) {
     return json_({ ok: false, erro: String(err) });
@@ -73,6 +79,143 @@ function pastaDescartes_() {
 
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ===================== HORTIFRUTI E MASSAS (tela do app) ===================== */
+const HORTI_FORN = ['Eco Frutas', 'Irineu Citrus', 'Ricco'];
+const HORTI_ABA = 'Hortifruti pedidos'; // Data | Quem | Fornecedor | Item | Tem agora | Pedir | Status | Enviado em | ID
+const MASSAS_ABA = 'Massas';            // Data | Quem | Item | Rodei hoje | Tem agora | Consumo do dia | ID
+
+function aba_(ss, nome, cab) {
+  let sh = ss.getSheetByName(nome);
+  if (!sh) {
+    sh = ss.insertSheet(nome);
+    sh.appendRow(cab);
+    sh.getRange(1, 1, 1, cab.length).setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function linhas_(sh, n) { const u = sh.getLastRow(); return u > 1 ? sh.getRange(2, 1, u - 1, n).getValues() : []; }
+function hoje_(ss, d) { return Utilities.formatDate(d || new Date(), ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd'); }
+
+function dadosApp2_() {
+  const ss = planilha_();
+  const cad = ss.getSheetByName('Cadastro').getRange('A2:Q301').getValues();
+  const forn = {};
+  cad.forEach(r => { if (r[10]) forn[String(r[10])] = { curto: String(r[15] || r[10]), whats: String(r[16] || '') }; });
+
+  // Última contagem do hortifruti (aba Baixas, Tipo Hortifruti) e das massas (aba Massas).
+  const ultH = {};
+  linhas_(ss.getSheetByName('Baixas'), 5).forEach(r => { if (r[4] === 'Hortifruti') ultH[r[2]] = { q: r[3], d: r[0] }; });
+  const ultM = {}, consumo = {};
+  const shM = ss.getSheetByName(MASSAS_ABA);
+  if (shM) linhas_(shM, 6).forEach(r => {
+    ultM[r[2]] = { q: r[4], d: r[0] };
+    if (r[5] !== '' && Number(r[5]) >= 0) (consumo[r[2]] = consumo[r[2]] || []).push(Number(r[5]));
+  });
+  const dt = d => d instanceof Date ? d.toISOString() : '';
+
+  const horti = cad.filter(r => r[0] && HORTI_FORN.indexOf(String(r[2])) >= 0).map(r => ({
+    item: String(r[0]), un: String(r[1] || 'un'), forn: String(r[2]), min: Number(r[3]) || 0, alvo: Number(r[4]) || 0,
+    mult: Number(String(r[5]).replace(',', '.')) || 1, ultima: ultH[r[0]] ? ultH[r[0]].q : null, ultimaData: ultH[r[0]] ? dt(ultH[r[0]].d) : ''
+  }));
+  const massas = cad.filter(r => r[0] && String(r[2]) === 'Interno' && /^Massa/i.test(r[0])).map(r => {
+    const c = (consumo[r[0]] || []).slice(-14);
+    return { item: String(r[0]), min: Number(r[3]) || 0, alvo: Number(r[4]) || 0,
+      ultima: ultM[r[0]] ? ultM[r[0]].q : null, ultimaData: ultM[r[0]] ? dt(ultM[r[0]].d) : '',
+      consumoMedio: c.length ? Math.round(c.reduce((a, b) => a + b, 0) / c.length) : null, dias: c.length };
+  });
+  return { ok: true, horti: horti, massas: massas, fornecedores: forn, pendentes: hortiPendentes_(ss) };
+}
+
+function hortiPendentes_(ss) {
+  const sh = ss.getSheetByName(HORTI_ABA); if (!sh) return [];
+  const out = {};
+  linhas_(sh, 9).forEach(r => {
+    if (r[6] !== 'Aguardando envio') return;
+    const k = r[8] + '|' + r[2];
+    out[k] = out[k] || { id: r[8], data: r[0] instanceof Date ? r[0].toISOString() : '', quem: r[1], forn: r[2], itens: [] };
+    out[k].itens.push({ item: r[3], tem: r[4], pedir: r[5] });
+  });
+  return Object.keys(out).map(k => out[k]);
+}
+
+// dados = { quem, quando, gestao, contagem: {item: tem}, pedir: {item: qtd} }
+function gravarHorti_(id, d) {
+  const ss = planilha_();
+  const sh = aba_(ss, HORTI_ABA, ['Data', 'Quem', 'Fornecedor', 'Item', 'Tem agora', 'Pedir', 'Status', 'Enviado em', 'ID']);
+  if (linhas_(sh, 9).some(r => r[8] === id)) return { ok: true, repetido: true };
+  const quando = d.quando ? new Date(d.quando) : new Date();
+  const cad = ss.getSheetByName('Cadastro').getRange('A2:C301').getValues();
+  const fornDe = {}; cad.forEach(r => { if (r[0]) fornDe[r[0]] = r[2]; });
+
+  const baixas = Object.keys(d.contagem || {}).map(it => [quando, d.quem, it, Number(d.contagem[it]) || 0, 'Hortifruti']);
+  if (baixas.length) { const bx = ss.getSheetByName('Baixas'); bx.getRange(bx.getLastRow() + 1, 1, baixas.length, 5).setValues(baixas); }
+
+  const ped = Object.keys(d.pedir || {}).filter(it => Number(d.pedir[it]) > 0)
+    .map(it => [quando, d.quem, fornDe[it] || '', it, Number(d.contagem[it]) || 0, Number(d.pedir[it]), 'Aguardando envio', '', id]);
+  if (ped.length) sh.getRange(sh.getLastRow() + 1, 1, ped.length, 9).setValues(ped);
+
+  if (ped.length && !d.gestao) {
+    const txt = ped.map(r => '• ' + r[2] + ' – ' + r[3] + ': tem ' + r[4] + ', pedir ' + r[5]).join('\n');
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Hortifruti aguardando envio – ' + d.quem,
+      'Contagem do hortifruti de ' + d.quem + '. Abra o app (Hortifruti e Massas) para conferir e enviar:\n\n' + txt);
+  }
+  return { ok: true, pedidos: ped.length };
+}
+
+// dados = { forn, pedir: {item: qtd final} } — marca o pedido daquele fornecedor como enviado.
+function marcarHortiEnviado_(id, d) {
+  const ss = planilha_();
+  const sh = ss.getSheetByName(HORTI_ABA); if (!sh) return { ok: true };
+  const vals = linhas_(sh, 9);
+  vals.forEach((r, i) => {
+    if (r[8] !== d.idPedido || r[2] !== d.forn || r[6] !== 'Aguardando envio') return;
+    const q = d.pedir && d.pedir[r[3]] !== undefined ? Number(d.pedir[r[3]]) : r[5];
+    sh.getRange(i + 2, 6, 1, 3).setValues([[q, 'Enviado', new Date()]]);
+  });
+  return { ok: true };
+}
+
+// dados = { quem, quando, linhas: [{ item, rodei, tem }] }
+function gravarMassas_(id, d) {
+  const ss = planilha_();
+  const sh = aba_(ss, MASSAS_ABA, ['Data', 'Quem', 'Item', 'Rodei hoje', 'Tem agora', 'Consumo do dia', 'ID']);
+  const vals = linhas_(sh, 7);
+  if (vals.some(r => r[6] === id)) return { ok: true, repetido: true };
+  const ult = {}; vals.forEach(r => { ult[r[2]] = Number(r[4]) || 0; });
+  const quando = d.quando ? new Date(d.quando) : new Date();
+  const novas = (d.linhas || []).map(l => {
+    const rodei = Number(l.rodei) || 0, tem = Number(l.tem) || 0;
+    const consumo = ult[l.item] !== undefined ? ult[l.item] + rodei - tem : '';
+    return [quando, d.quem, l.item, rodei, tem, consumo, id];
+  });
+  if (novas.length) sh.getRange(sh.getLastRow() + 1, 1, novas.length, 7).setValues(novas);
+  return { ok: true };
+}
+
+// Avisos da tela inicial. gestao: true = só Rodrigo/supervisora veem.
+function avisos_() {
+  const ss = planilha_();
+  const av = [];
+  try {
+    const crit = ss.getSheetByName('Estoque agora').getRange('A5:G40').getValues()
+      .filter(r => r[0] && r[6] === 'ABAIXO DO MÍNIMO').map(r => r[0]);
+    if (crit.length) av.push({ tipo: 'critico', icone: '!', titulo: 'Estoque crítico: ' + crit.slice(0, 3).join(', ') + (crit.length > 3 ? ' e mais ' + (crit.length - 3) : ''), sub: 'abaixo do mínimo' });
+  } catch (e) { /* aba pode não existir */ }
+
+  const agora = new Date(), h = Number(Utilities.formatDate(agora, ss.getSpreadsheetTimeZone(), 'H'));
+  const shM = ss.getSheetByName(MASSAS_ABA);
+  const contouHoje = shM && linhas_(shM, 1).some(r => r[0] instanceof Date && hoje_(ss, r[0]) === hoje_(ss, agora));
+  if (!contouHoje && h >= 16) av.push({ tipo: h >= 20 ? 'critico' : '', icone: 'M', titulo: h >= 20 ? 'Massas não contadas hoje' : 'Contagem das massas pendente', sub: h >= 20 ? 'passou das 20h' : 'até as 20h', ir: 'hortifruti' });
+
+  const pend = hortiPendentes_(ss);
+  if (pend.length) {
+    const nomes = pend.map(p => p.forn).filter((x, i, a) => a.indexOf(x) === i);
+    av.push({ icone: 'H', titulo: 'Hortifruti aguardando envio', sub: nomes.join(' e '), ir: 'hortifruti', gestao: true });
+  }
+  return av;
 }
 
 // Rodar UMA vez pelo editor (Executar) se aparecer "Você não tem permissão para chamar DriveApp":

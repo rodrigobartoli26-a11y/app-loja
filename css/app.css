@@ -87,3 +87,30 @@ fieldset { border: 0; padding: 0; margin: 0; }
   background: #000; color: var(--texto); border: 0; border-bottom: 1px solid #555; }
 .sugestao:active, .sugestao:focus-visible { background: var(--amarelo); color: #000; }
 .sem-sugestao { margin: 0; padding: 12px; color: var(--creme); font-weight: 600; }
+/* Hortifruti e Massas */
+.abas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.aba { border-radius: var(--raio); font: inherit; font-size: 19px; padding: 12px; min-height: 52px; background: var(--bloco); color: var(--texto); border: 2px solid transparent; }
+.aba[aria-selected="true"] { background: var(--amarelo); color: #000; }
+.aba[aria-selected="true"]::before { content: "✓ "; }
+.info { color: var(--creme); font-weight: 600; margin: 6px 0; }
+.info:empty { display: none; }
+.cartao { border-radius: var(--raio); background: var(--bloco); padding: 12px; margin-bottom: 10px; }
+.cartao.destaque { border: 2px solid var(--amarelo); }
+.cartao-topo { display: flex; flex-direction: column; margin-bottom: 8px; }
+.cartao-topo b { font-size: 19px; }
+.cartao-topo small, .nota { color: var(--creme); font-weight: 600; font-size: 15px; }
+.nota { display: block; margin-top: 4px; }
+.nota.forte { color: var(--amarelo); font-weight: 800; }
+.dois { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rot { display: block; font-size: 15px; margin-bottom: 4px; }
+.linha-passo { display: grid; grid-template-columns: 44px 1fr 44px; gap: 4px; }
+.linha-passo .btn-passo { font-size: 26px; min-height: 52px; background: #000; border: 2px solid var(--borda); }
+.campo.num { text-align: center; padding: 8px 4px; font-size: 22px; min-width: 0; }
+.pend-linha { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #555; }
+.pend-linha small { color: var(--creme); font-weight: 600; }
+.linha-passo.mini { grid-template-columns: 40px 44px 40px; align-items: center; }
+.linha-passo.mini .btn-passo { min-height: 40px; font-size: 22px; }
+.qtd { text-align: center; font-size: 20px; }
+.acoes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
+.btn-acao { border-radius: var(--raio); font: inherit; font-size: 16px; min-height: 48px; padding: 6px; background: #000; color: var(--texto); border: 2px solid var(--borda); }
+.btn-acao.forte { background: var(--amarelo); color: #000; border-color: var(--amarelo); }
