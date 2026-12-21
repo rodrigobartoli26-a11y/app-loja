@@ -51,6 +51,19 @@
     <p class="rodape" id="rodape"></p>
   </section>
 
+  <!-- Tela: Contagem semanal -->
+  <section id="tela-contagem" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Contagem semanal</h1>
+    <p class="dica">Conte o que tem agora. Se for igual ao esperado, toque em "✓ igual". Pacote aberto conta como pacote.</p>
+    <p id="cInfo" class="info"></p>
+    <p id="cProg" class="progresso"></p>
+    <div id="cLista"></div>
+    <p id="cErro" class="aviso" role="alert" hidden></p>
+    <button id="cEnviar" class="btn-principal" type="button">Enviar contagem</button>
+    <button id="cLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
+  </section>
+
   <!-- Tela: Descarte -->
   <section id="tela-descarte" class="tela" hidden>
     <a href="#inicio" class="voltar">◀ Voltar</a>
@@ -247,6 +260,7 @@
 <script src="js/hortifruti.js"></script>
 <script src="js/checklists.js"></script>
 <script src="js/pendencias.js"></script>
+<script src="js/contagem.js"></script>
 <script src="js/casar.js"></script>
 <script src="js/recebimento.js"></script>
   <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">

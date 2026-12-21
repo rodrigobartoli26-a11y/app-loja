@@ -175,3 +175,11 @@ textarea.campo { resize: vertical; font-size: 18px; }
 #mRodouSim { display: grid; gap: 8px; }
 #mRodouSim[hidden] { display: none; }
 .cartao .opcao:not([aria-pressed="true"]) { background: #272B12; border: 2px solid rgba(255,255,255,.35); }
+.item-cont { display: grid; gap: 8px; padding: 12px; margin: 8px 0; background: var(--bloco); border-radius: var(--raio); border: 2px solid transparent; }
+.item-cont.feito { border-color: var(--amarelo); }
+.item-cont.feito .nome > b::before { content: "✓ "; color: var(--amarelo); }
+.item-cont .nome small { display: block; }
+.item-cont .esperado { color: var(--amarelo); }
+.cont-acoes { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.progresso { font-weight: 700; position: sticky; top: 0; }
+.cont-acoes .linha-passo { margin-left: auto; }

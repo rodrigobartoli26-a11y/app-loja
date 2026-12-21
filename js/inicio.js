@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const BOTOES = {
     gradeDia: [
-      { l: 'C', t: 'Contagem semanal', s: 'todo domingo', h: 'contagem' },
+      { l: 'C', t: 'Contagem semanal', s: 'todo domingo', h: 'contagem', pronto: true },
       { l: 'H', t: 'Hortifruti e Massas', s: 'contagem diária', h: 'hortifruti', pronto: true },
       { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito' },
       { l: 'R', t: 'Recebimento', s: 'chegou mercadoria ou nota', h: 'recebimento', pronto: true },
