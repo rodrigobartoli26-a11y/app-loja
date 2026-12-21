@@ -245,3 +245,7 @@ textarea.campo { resize: vertical; font-size: 18px; }
 #tela-contagem .esperado b { font-size: 28px; color: var(--amarelo); }
 #tela-contagem .btn-acao.igual { font-size: 19px; min-height: 52px; padding: 6px 12px; }
 .ped-img { width: 100%; margin-bottom: 8px; }
+/* Entregas */
+.ent-itens { margin: 4px 0 8px; padding-left: 20px; display: grid; gap: 2px; }
+.ent-falta { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.15); }
+.ent-falta span { color: #fff; }

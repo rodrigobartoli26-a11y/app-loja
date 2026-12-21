@@ -109,6 +109,21 @@
     </div>
   </div>
 
+  <!-- Tela: Entregas (Gestão) -->
+  <section id="tela-entregas" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Entregas</h1>
+    <p class="dica">Pedidos feitos que ainda não chegaram e o que veio faltando na nota.</p>
+    <div id="enLista"></div>
+  </section>
+  <div id="enDlg" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="enDataTit">
+    <div class="confirma-caixa">
+      <p id="enDataTit"></p>
+      <input id="enData" class="campo" type="date">
+      <div class="dois"><button id="enCancelar" type="button" class="btn-acao">Voltar</button><button id="enOk" type="button" class="btn-acao forte">✓ Salvar data</button></div>
+    </div>
+  </div>
+
   <!-- Tela: Embalagens (Gestão) -->
   <section id="tela-embalagens" class="tela" hidden>
     <a href="#inicio" class="voltar">◀ Voltar</a>
@@ -333,6 +348,7 @@
 <script src="js/recebimento.js"></script>
 <script src="js/fechamento.js"></script>
 <script src="js/embalagens.js"></script>
+<script src="js/entregas.js"></script>
   <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">
     <div class="confirma-caixa">
       <p id="confirmaTxt"></p>
