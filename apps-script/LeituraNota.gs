@@ -83,7 +83,43 @@ function analisarNota_(texto, fornecedores) {
       if (dias >= 1 && dias <= 400 && !vistos[m[1]]) { vistos[m[1]] = 1; vencimentos.push({ data: m[1], valor: m[2] ? dinheiro_(m[2]) : '' }); }
     }
   }
-  return { forn: forn, cnpj: cnpj, valor: valor, vencimentos: vencimentos, lido: t.length > 30 };
+  // Nº da nota e folha (para não contar a mesma folha duas vezes) e linhas de produto.
+  const num = t.match(/N[°ºo]\.?\s*:?\s*(\d{3}\.\d{3}\.\d{3}|\d{4,9})/i);
+  const fol = t.match(/FOLHA\s*:?\s*(\d+)\s*\/\s*(\d+)/i);
+  return { forn: forn, cnpj: cnpj, valor: valor, vencimentos: vencimentos, lido: t.length > 30,
+    numero: num ? num[1].replace(/\D/g, '').replace(/^0+/, '') : '', folha: fol ? fol[1] + '/' + fol[2] : '',
+    linhas: linhasProduto_(t) };
+}
+
+// Linhas de produto: "quantidade + unidade" (ex.: 50,0000 UN; 2 CX) ligada à descrição mais próxima acima (ou na mesma linha).
+const UNID = 'UN|UND|UNID|CX|CXA|PC|PCT|PT|PAC|KG|FD|FDO|DZ|LT|L|GL|GF|SC|BD|BDJ|FR|RL|BL|BJ|SAC|PCTE';
+const CABECALHO = /\b(CST|CFOP|QTD|QUANT|VLR|VALOR|UNIT|ICMS|IPI|PIS|COFINS|NCM|PRODUTO|SERVI[CÇ]O|C[OÓ]DIGO|DESCRI|TOTAL|BASE|AL[IÍ]Q|CBS|IBS|PESO|FRETE|CNPJ|INSCRI|DANFE|FOLHA|SERIE|S[EÉ]RIE|CHAVE|PROTOCOLO|ENDERE|MUNIC|BAIRRO|DATA|HORA|FATURA|DUPLICATA|VENC|TRANSPORT|RAZ[AÃ]O|ESP[EÉ]CIE|MARCA|NUMERA|INFORMA|RESERVADO|DADOS|DESTINAT|EMITENTE|NATUREZA|CONSULTA|DESCONTO|SEGURO|DESPESAS|OUTRAS)\b/i;
+function linhasProduto_(texto) {
+  const L = String(texto || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  // Quantidade: "50,0000 UN" / "10 UN" (com espaço; "1KG" grudado é peso da descrição) ou "CX 2 89,90" (unidade antes).
+  const reQU = new RegExp('(?:^|\\s)(\\d{1,5}(?:\\.\\d{3})*(?:,\\d{1,4})?)\\s+(' + UNID + ')\\b', 'gi');
+  const reUQ = new RegExp('\\b(' + UNID + ')\\s+(\\d{1,5}(?:,\\d{1,4})?)\\s+\\d', 'i');
+  const desc = x => /[A-Za-zÀ-ú]{3,}/.test(x) && !CABECALHO.test(x) && (x.match(/[A-Za-zÀ-ú]/g) || []).length >= 4;
+  const limpa = x => x.replace(/^\d{5,}\s+/, '').replace(/\s+\d{4}\.\d{2}\.\d{2}.*$/, '').replace(/\s+\d{3,}\/\d{3,}.*$/, '').replace(/\s+/g, ' ').trim();
+  const usadas = {}, out = [];
+  L.forEach((x, i) => {
+    if (CABECALHO.test(x) && !/\d+,\d{4}/.test(x)) return; // linha de cabeçalho (ex.: PESO BRUTO 12,000 KG)
+    let m, ult = null;
+    reQU.lastIndex = 0;
+    while ((m = reQU.exec(x))) if (/,/.test(m[1]) || !/^[1-7]\d{3}$/.test(m[1])) ult = { idx: m.index, q: m[1], un: m[2] }; // 4 dígitos 5102 = CFOP
+    const u = x.match(reUQ);
+    if (u && (!ult || !/,/.test(ult.q))) ult = { idx: u.index, q: u[2], un: u[1] };
+    if (!ult) return;
+    const q = /,/.test(ult.q) ? Number(ult.q.replace(/\./g, '').replace(',', '.')) : Number(ult.q.replace(/\./g, ''));
+    if (!(q > 0) || q > 100000) return;
+    let d = '';
+    const antes = limpa(x.slice(0, ult.idx));
+    if (desc(antes)) { d = antes; usadas[i] = 1; }
+    for (let k = i - 1; !d && k >= Math.max(0, i - 5); k--) if (!usadas[k] && desc(L[k]) && !reQU.test(L[k])) { d = limpa(L[k]); usadas[k] = 1; }
+    reQU.lastIndex = 0;
+    if (d) out.push({ t: d.slice(0, 120), qtd: q, un: ult.un.toUpperCase() });
+  });
+  return out.slice(0, 80);
 }
 
 function cnpjAprendidos_() {

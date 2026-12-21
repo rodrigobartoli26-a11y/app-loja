@@ -149,3 +149,8 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .item-rec small { display: block; color: var(--creme); font-weight: 600; font-size: 14px; }
 /* Recebimento: resultado da leitura da nota */
 .info.leitura { background: var(--bloco, #3A3F1E); border-left: 6px solid var(--amarelo, #FFB62C); border-radius: var(--raio); padding: 10px 12px; line-height: 1.45; }
+.dica { color: var(--creme); font-size: .95rem; margin: 0 0 8px; }
+.item-rec small.lido { display: block; color: var(--amarelo); font-weight: 700; }
+.item-rec small.alerta, .nao-rec b { display: block; color: #fff; font-weight: 800; }
+.nao-rec { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.15); }
+.nao-rec span { color: #fff; font-weight: 600; }

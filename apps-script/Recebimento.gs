@@ -13,7 +13,31 @@ function dadosRecebimento_() {
   const forn = [], itens = {};
   cad.forEach(r => { if (r[10]) forn.push({ nome: String(r[10]), curto: String(r[15] || r[10]) }); });
   cad.forEach(r => { if (r[0] && r[2]) (itens[String(r[2])] = itens[String(r[2])] || []).push({ item: String(r[0]), un: String(r[1] || '') }); });
-  return { ok: true, fornecedores: forn, itens: itens };
+  return { ok: true, fornecedores: forn, itens: itens, mapa: mapaNota_() };
+}
+
+// Descrição na nota → item do Cadastro (+ fator), aprendido de: aba Preços (lançamentos N:W) e aba "Itens da nota" (app).
+// Fator = quantas unidades da nota formam 1 unidade do Cadastro.
+const ITN_ABA = 'Itens da nota';
+const ITN_CAB = ['Fornecedor', 'Descrição na nota', 'Item (Cadastro)', 'Fator', 'Aprendido em'];
+function mapaNota_() {
+  const ss = planilha_(), m = [];
+  const pr = ss.getSheetByName('Preços');
+  if (pr && pr.getLastRow() >= 5) pr.getRange(5, 14, pr.getLastRow() - 4, 10).getValues().forEach(r => {
+    if (r[3] && r[4]) m.push({ d: String(r[4]), item: String(r[3]), f: Number(r[9]) || 1 });
+  });
+  const it = ss.getSheetByName(ITN_ABA);
+  if (it) linhas_(it, 4).forEach(r => { if (r[1] && r[2]) m.push({ d: String(r[1]), item: String(r[2]), f: Number(r[3]) || 1 }); });
+  return m;
+}
+function aprenderItens_(forn, lista) {
+  if (!lista || !lista.length) return;
+  const sh = aba_(planilha_(), ITN_ABA, ITN_CAB);
+  const ja = {};
+  linhas_(sh, 3).forEach(r => { ja[String(r[1]).toLowerCase() + '|' + r[2]] = 1; });
+  const novos = lista.filter(a => a.texto && a.item && !ja[String(a.texto).toLowerCase() + '|' + a.item])
+    .map(a => [forn, String(a.texto), String(a.item), Number(a.fator) || 1, new Date()]);
+  if (novos.length) sh.getRange(sh.getLastRow() + 1, 1, novos.length, 5).setValues(novos);
 }
 
 // dados = { quem, quando, tipo: 'Com nota'|'Sem nota', forn, valor, itens: [{item, qtd}], arquivos: [{nome, dataUrl}] }
@@ -44,6 +68,7 @@ function gravarRecebimento_(id, d) {
     (d.vencimentos || []).map(v => v.data + (v.valor ? ' R$ ' + Number(v.valor).toFixed(2).replace('.', ',') : '')).join('; '),
     d.cnpj ? "'" + String(d.cnpj).replace(/\D/g, '') : '']);
   if (d.tipo === 'Com nota' && d.cnpj) aprenderCnpj_(d.cnpj, d.forn);
+  if (d.tipo === 'Com nota') aprenderItens_(d.forn, d.aprender);
   return { ok: true };
 }
 
