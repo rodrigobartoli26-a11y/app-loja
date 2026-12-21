@@ -155,3 +155,8 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .nao-rec { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.15); }
 .nao-rec span { color: #fff; font-weight: 600; }
 .btn-limpar { display: block; margin: 10px auto 0; }
+.travado, .corrigir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.qtd-grande { font-size: 28px; min-width: 48px; text-align: right; color: #fff; }
+.corrigir .campo.num { width: 90px; }
+#rIncluirBloco { display: grid; gap: 8px; margin: 10px 0; }
+#rIncluirBloco[hidden] { display: none; }
