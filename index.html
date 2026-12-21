@@ -113,6 +113,33 @@
       <button id="mEnviar" class="btn-principal" type="button">Enviar contagem das massas</button>
     </div>
   </section>
+  <!-- Tela: Pendências (conserto, falta ou aviso) -->
+  <section id="tela-pendencias" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Pendências</h1>
+    <button id="pNovaBtn" class="btn-principal" type="button">+ Nova pendência</button>
+    <form id="formPend" class="cartao" novalidate hidden>
+      <label for="pOque">1. O que aconteceu?</label>
+      <textarea id="pOque" class="campo" rows="3" placeholder="Ex.: chapa 2 não esquenta; acabou o gás; torneira pingando"></textarea>
+      <fieldset><legend>2. Tipo</legend><div class="opcoes" id="pTipos"></div></fieldset>
+      <fieldset><legend>3. É urgente?</legend>
+        <div class="opcoes" id="pUrg">
+          <button type="button" class="opcao" data-v="1" aria-pressed="false">Sim, urgente</button>
+          <button type="button" class="opcao" data-v="0" aria-pressed="false">Não</button>
+        </div></fieldset>
+      <label>4. Foto (se ajudar)</label>
+      <label class="btn-foto" for="pFoto">📷 Tirar foto</label>
+      <input id="pFoto" type="file" accept="image/*" capture="environment" hidden>
+      <img id="pPrevia" class="previa" alt="Prévia da foto" hidden>
+      <p id="pErro" class="aviso" role="alert" hidden></p>
+      <button class="btn-principal" type="submit">Registrar</button>
+      <button id="pCancelar" class="btn-link" type="button">Cancelar</button>
+    </form>
+    <p id="pInfo" class="info"></p>
+    <h2 class="secao" id="pTitAbertas">Abertas</h2>
+    <div id="pAbertas"></div>
+    <details class="resolvidas"><summary class="secao">Resolvidas recentes</summary><div id="pResolvidas"></div></details>
+  </section>
   <!-- Tela: Recebimento (chegou mercadoria ou nota) -->
   <section id="tela-recebimento" class="tela" hidden>
     <a href="#inicio" class="voltar">◀ Voltar</a>
@@ -160,6 +187,7 @@
 <script src="js/inicio.js"></script>
 <script src="js/descarte.js"></script>
 <script src="js/hortifruti.js"></script>
+<script src="js/pendencias.js"></script>
 <script src="js/recebimento.js"></script>
 </body>
 </html>
