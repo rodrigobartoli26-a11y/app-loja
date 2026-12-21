@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFB62C">
+<title>meu Crepe – Loja</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topo">
+  <div class="logo">meu Crepe</div>
+  <div class="usuario">
+    <span id="nomeUsuario">—</span>
+    <button id="btnTrocar" class="btn-topo" type="button">Trocar</button>
+    <button id="btnAjuda" class="btn-topo ajuda" type="button" aria-label="Ajuda">?</button>
+  </div>
+</header>
+
+<div id="barraFila" class="barra-fila" hidden></div>
+
+<main id="app">
+  <!-- Tela: quem está usando? (provisória até o login com PIN) -->
+  <section id="tela-quem" class="tela" hidden>
+    <h1>Quem está usando?</h1>
+    <select id="selQuem" class="campo"></select>
+    <button id="btnEntrar" class="btn-principal" type="button">Entrar</button>
+  </section>
+
+  <!-- Tela inicial -->
+  <section id="tela-inicio" class="tela" hidden>
+    <h2>Dia a dia</h2>
+    <div class="grade">
+      <a class="botao" href="#descarte"><span class="ico">🗑️</span><b>Descarte</b><small>perda, peso e motivo</small></a>
+      <span class="botao em-breve"><span class="ico">📦</span><b>Contagem semanal</b><small>em breve</small></span>
+      <span class="botao em-breve"><span class="ico">🥬</span><b>Hortifruti e Massas</b><small>em breve</small></span>
+      <span class="botao em-breve"><span class="ico">🚚</span><b>Recebimento</b><small>em breve</small></span>
+    </div>
+  </section>
+
+  <!-- Tela: Descarte -->
+  <section id="tela-descarte" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Descarte</h1>
+    <form id="formDescarte" novalidate>
+      <label for="dItem">1. Item</label>
+      <input id="dItem" class="campo" list="listaItens" autocomplete="off" placeholder="Digite e escolha o item" required>
+      <datalist id="listaItens"></datalist>
+
+      <label for="dPeso">2. Peso (kg)</label>
+      <div class="linha-peso">
+        <button type="button" class="btn-passo" data-passo="-0.1">−</button>
+        <input id="dPeso" class="campo peso" inputmode="decimal" placeholder="0,000" required>
+        <button type="button" class="btn-passo" data-passo="0.1">+</button>
+      </div>
+
+      <fieldset>
+        <legend>3. Motivo</legend>
+        <div class="opcoes" id="dMotivos"></div>
+        <input id="dMotivoOutro" class="campo" placeholder="Qual motivo?" hidden>
+      </fieldset>
+
+      <label>4. Foto</label>
+      <label class="btn-foto" for="dFoto">📷 Tirar foto</label>
+      <input id="dFoto" type="file" accept="image/*" capture="environment" hidden>
+      <img id="dPrevia" class="previa" alt="Prévia da foto" hidden>
+
+      <p id="dErro" class="aviso" role="alert" hidden></p>
+      <button class="btn-principal" type="submit">Enviar</button>
+    </form>
+  </section>
+</main>
+
+<dialog id="dlgAjuda" class="ajuda-dlg">
+  <h2 id="ajudaTitulo">Ajuda</h2>
+  <ol id="ajudaPassos"></ol>
+  <button class="btn-principal" type="button" onclick="this.closest('dialog').close()">Entendi</button>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="js/config.js"></script>
+<script src="js/fila.js"></script>
+<script src="js/app.js"></script>
+<script src="js/descarte.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+// Configuração PÚBLICA do app. NÃO colocar senha, token, Client ID/Secret nem dados bancários aqui:
+// este arquivo fica visível para qualquer pessoa no GitHub Pages.
+window.CONFIG = {
+  // URL do App da Web do Apps Script (Implantar > Nova implantação > App da Web). Preencher após implantar.
+  APPS_SCRIPT_URL: '',
+  // Lista provisória até o login com PIN (manual seção 4). Nomes das funcionárias: pendente.
+  USUARIOS: ['Rodrigo', 'Supervisora', 'Funcionária 1', 'Funcionária 2', 'Funcionária 3', 'Funcionária 4', 'Funcionária 5'],
+  MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
+  VERSAO: '0.1.0'
+};

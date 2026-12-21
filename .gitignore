@@ -1,0 +1,45 @@
+# ===== SEGREDOS: nunca vão para o repositório =====
+# Credenciais ficam SOMENTE em GitHub > Settings > Secrets and variables > Actions.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.jks
+*secret*
+*Secret*
+*credential*
+*credenciais*
+*token*.json
+client_id*
+client_secret*
+service-account*.json
+.clasp.json
+.clasprc.json
+
+# ===== Dados da empresa (extratos, notas, planilhas) =====
+*.ofx
+*.csv
+*.xlsx
+*.xlsm
+*.xls
+*.pdf
+dados/
+saida/
+tmp/
+
+# ===== Sistema / editores / dependências =====
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
