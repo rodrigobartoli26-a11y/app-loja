@@ -75,9 +75,20 @@ function pedidoFeito_(id, d) {
 }
 
 // Recebimento com nota → pedidos aguardando desse fornecedor viram "Recebido".
-function baixarPedidos_(forn) {
+// Recebimento do fornecedor: confere item a item com o que foi pedido (conciliação pedido × nota).
+// Chegou tudo → "Recebido". Chegou menos → "Faltou" (aparece em Entregas). Sem itens na nota → todos "Recebido".
+function baixarPedidos_(forn, itens) {
   const ss = planilha_(), pf = ss.getSheetByName(PF_ABA); if (!pf) return;
-  linhas_(pf, 8).forEach((r, k) => { if (r[2] === forn && r[6] === 'Aguardando entrega') pf.getRange(k + 2, 7).setValue('Recebido'); });
+  const veio = {}; (itens || []).forEach(it => { veio[it.item] = (veio[it.item] || 0) + (Number(it.qtd) || 0); });
+  const temItens = Object.keys(veio).length > 0;
+  if (pf.getRange('I1').getValue() === '') pf.getRange('I1').setValue('Chegou (qtd)');
+  linhas_(pf, 8).forEach((r, k) => {
+    if (r[2] !== forn || (r[6] !== 'Aguardando entrega' && r[6] !== 'Chegou, falta nota')) return;
+    if (!temItens) { pf.getRange(k + 2, 7).setValue('Recebido'); return; }
+    const q = veio[r[3]] || 0, pedido = Number(r[4]) || 0;
+    const usado = Math.min(q, pedido); veio[r[3]] = q - usado;
+    pf.getRange(k + 2, 7, 1, 3).setValues([[usado >= pedido - 1e-9 ? 'Recebido' : 'Faltou', r[5], usado]]);
+  });
 }
 
 // Avisos: entrega prevista hoje (equipe) e pedido atrasado (Gestão).
@@ -85,13 +96,15 @@ function avisosPedidos_(ss) {
   const pf = ss.getSheetByName(PF_ABA), av = []; if (!pf) return av;
   const hoje = hoje_(ss), grupos = {};
   linhas_(pf, 8).forEach(r => {
+    if (r[6] === 'Chegou, falta nota') { const k2 = 'nota|' + r[2]; if (!grupos[k2]) { grupos[k2] = 1; av.push({ icone: 'N', titulo: 'Mandar a nota: ' + r[2], sub: 'a mercadoria chegou sem a nota no app', ir: 'recebimento' }); } return; }
     if (r[6] !== 'Aguardando entrega' || !(r[5] instanceof Date)) return;
     const k = r[2] + '|' + hoje_(ss, r[0]); (grupos[k] = grupos[k] || { forn: r[2], feito: r[0], prev: r[5], n: 0 }).n++;
   });
   Object.keys(grupos).forEach(k => {
+    if (k.indexOf('nota|') === 0) return;
     const g = grupos[k], p = hoje_(ss, g.prev), dd = x => Utilities.formatDate(x, ss.getSpreadsheetTimeZone(), 'dd/MM');
     if (p === hoje) av.push({ icone: 'E', titulo: 'Entrega prevista hoje: ' + g.forn, sub: g.n + ' itens • confira no Recebimento', ir: 'recebimento' });
-    else if (p < hoje) av.push({ tipo: 'critico', icone: 'E', titulo: g.forn + ' – pedido de ' + dd(g.feito) + ' não chegou', sub: 'previsto ' + dd(g.prev), gestao: true });
+    else if (p < hoje) av.push({ tipo: 'critico', icone: 'E', titulo: g.forn + ' – pedido de ' + dd(g.feito) + ' não chegou', sub: 'previsto ' + dd(g.prev) + ' • veja em Entregas', ir: 'entregas', gestao: true });
   });
   return av;
 }

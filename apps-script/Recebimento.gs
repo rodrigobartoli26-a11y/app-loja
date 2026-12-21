@@ -69,7 +69,7 @@ function gravarRecebimento_(id, d) {
     d.cnpj ? "'" + String(d.cnpj).replace(/\D/g, '') : '']);
   if (d.tipo === 'Com nota' && d.cnpj) aprenderCnpj_(d.cnpj, d.forn);
   if (d.tipo === 'Com nota') aprenderItens_(d.forn, d.aprender);
-  if (d.forn) try { baixarPedidos_(d.forn); } catch (e) {}
+  if (d.forn) try { baixarPedidos_(d.forn, itens); } catch (e) {}
   return { ok: true };
 }
 

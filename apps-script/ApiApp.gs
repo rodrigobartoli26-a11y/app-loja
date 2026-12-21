@@ -32,6 +32,7 @@ function apiGet_(e) {
   if (a === 'pedido') return json_(dadosPedido_());
   if (a === 'fechamento') return json_(dadosFechamento_());
   if (a === 'embalagens') return json_(dadosEmbalagens_());
+  if (a === 'entregas') return json_(dadosEntregas_());
   return json_({ ok: false, erro: 'acao desconhecida' });
 }
 
@@ -58,6 +59,7 @@ function doPost(e) {
     if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
     if (req.acao === 'pedidoSalvar') return json_(salvarPedido_(req.dados || {}));
     if (req.acao === 'pedidoFeito') return json_(pedidoFeito_(req.id, req.dados || {}));
+    if (req.acao === 'entrega') return json_(acaoEntrega_(req.id, req.dados || {}));
     if (req.acao === 'embalagens') return json_(gravarEmbalagens_(req.id, req.dados || {}));
     if (req.acao === 'fechamento') return json_(gravarFechamento_(req.id, req.dados || {}));
     return json_({ ok: false, erro: 'acao desconhecida' });
