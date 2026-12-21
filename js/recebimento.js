@@ -204,6 +204,7 @@
     App.toast(navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     limpar(); location.hash = '#inicio';
   };
+  $('rLimpar').onclick = () => { if (confirm('Apagar as fotos e tudo o que foi preenchido?')) { limpar(); window.scrollTo(0, 0); } };
   function limpar() {
     tipo = ''; arquivos = []; qtd = {}; leitura = null; paginas.clear(); manual = new Set(); auto = {}; escolhas = {}; naoRec = []; info(''); $('rValor').value = ''; $('rForn').value = '';
     $('rTipo').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', 'false'));

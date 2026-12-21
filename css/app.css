@@ -154,3 +154,4 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .item-rec small.alerta, .nao-rec b { display: block; color: #fff; font-weight: 800; }
 .nao-rec { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.15); }
 .nao-rec span { color: #fff; font-weight: 600; }
+.btn-limpar { display: block; margin: 10px auto 0; }
