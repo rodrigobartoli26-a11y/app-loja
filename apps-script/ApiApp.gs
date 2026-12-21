@@ -25,6 +25,7 @@ function apiGet_(e) {
   }
   if (a === 'dados') return json_(dadosApp2_());
   if (a === 'avisos') return json_({ ok: true, avisos: avisos_() });
+  if (a === 'checklists') return json_(checklistsHoje_());
   if (a === 'pendencias') return json_(listaPendencias_());
   if (a === 'recebimento') return json_(dadosRecebimento_());
   return json_({ ok: false, erro: 'acao desconhecida' });
@@ -39,6 +40,7 @@ function doPost(e) {
     if (req.acao === 'horti') return json_(gravarHorti_(req.id, req.dados));
     if (req.acao === 'hortiEnviado') return json_(marcarHortiEnviado_(req.id, req.dados));
     if (req.acao === 'massas') return json_(gravarMassas_(req.id, req.dados));
+    if (req.acao === 'checklist') return json_(gravarChecklist_(req.id, req.dados));
     if (req.acao === 'pendencia') return json_(gravarPendencia_(req.id, req.dados));
     if (req.acao === 'pendenciaResolvida') return json_(resolverPendencia_(req.id, req.dados));
     if (req.acao === 'recebimento') return json_(gravarRecebimento_(req.id, req.dados));
@@ -229,6 +231,8 @@ function avisos_() {
     const nomes = pend.map(p => p.forn).filter((x, i, a) => a.indexOf(x) === i);
     av.push({ icone: 'H', titulo: 'Hortifruti aguardando envio', sub: nomes.join(' e '), ir: 'hortifruti', gestao: true });
   }
+  const ac = avisoChecklist_();
+  if (ac) av.unshift(ac);
   const ap = avisoPendencias_();
   if (ap) av.push(ap);
   return av;
