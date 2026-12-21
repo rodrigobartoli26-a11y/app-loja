@@ -14,11 +14,15 @@
 </head>
 <body>
 <header class="topo">
-  <div class="logo">meu Crepe</div>
-  <div class="usuario">
-    <span id="nomeUsuario">—</span>
-    <button id="btnTrocar" class="btn-topo" type="button">Trocar</button>
-    <button id="btnAjuda" class="btn-topo ajuda" type="button" aria-label="Ajuda">?</button>
+  <img class="logo" src="icons/logo.png" alt="meu Crepe">
+  <div class="topo-dir">
+    <b>Shopping da Ilha</b>
+    <span id="hoje"></span>
+    <div class="usuario">
+      <span id="nomeUsuario">—</span>
+      <button id="btnTrocar" class="btn-topo" type="button">Trocar</button>
+      <button id="btnAjuda" class="btn-topo ajuda" type="button" aria-label="Ajuda">?</button>
+    </div>
   </div>
 </header>
 
@@ -32,15 +36,18 @@
     <button id="btnEntrar" class="btn-principal" type="button">Entrar</button>
   </section>
 
-  <!-- Tela inicial -->
+  <!-- Tela inicial (padrão aprovado: prévia A7) -->
   <section id="tela-inicio" class="tela" hidden>
-    <h2>Dia a dia</h2>
-    <div class="grade">
-      <a class="botao" href="#descarte"><span class="ico">🗑️</span><b>Descarte</b><small>perda, peso e motivo</small></a>
-      <span class="botao em-breve"><span class="ico">📦</span><b>Contagem semanal</b><small>em breve</small></span>
-      <span class="botao em-breve"><span class="ico">🥬</span><b>Hortifruti e Massas</b><small>em breve</small></span>
-      <span class="botao em-breve"><span class="ico">🚚</span><b>Recebimento</b><small>em breve</small></span>
+    <div id="avisos" class="avisos"></div>
+    <h2 class="secao">Dia a dia</h2>
+    <div class="grade" id="gradeDia"></div>
+    <h2 class="secao">Rotinas da loja</h2>
+    <div class="grade" id="gradeRotinas"></div>
+    <div id="blocoGestao" hidden>
+      <h2 class="secao">Gestão (senha)</h2>
+      <div class="grade" id="gradeGestao"></div>
     </div>
+    <p class="rodape" id="rodape"></p>
   </section>
 
   <!-- Tela: Descarte -->
@@ -87,6 +94,7 @@
 <script src="js/config.js"></script>
 <script src="js/fila.js"></script>
 <script src="js/app.js"></script>
+<script src="js/inicio.js"></script>
 <script src="js/descarte.js"></script>
 </body>
 </html>
