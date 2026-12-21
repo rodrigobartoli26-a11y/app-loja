@@ -17,7 +17,7 @@
     ],
     gradeGestao: [
       { l: 'P', t: 'Pedido a fornecedores', s: 'sugestão e WhatsApp', h: 'pedido', pronto: true },
-      { l: 'E', t: 'Embalagens', s: 'contagem Caixa Mix', h: 'embalagens' },
+      { l: 'E', t: 'Embalagens', s: 'contagem Caixa Mix', h: 'embalagens', pronto: true },
       { l: '→', t: 'Entregas', s: 'pedidos a chegar e Gabriel', h: 'entregas' },
       { l: '$', t: 'Financeiro', s: 'C6 e contas a pagar', h: 'financeiro' },
       { l: '≡', t: 'Equipe e ajustes', s: 'nomes, PIN e horários', h: 'equipe' }
