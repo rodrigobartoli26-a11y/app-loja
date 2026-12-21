@@ -115,6 +115,9 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .btn-acao { border-radius: var(--raio); font: inherit; font-size: 16px; min-height: 48px; padding: 6px; background: #000; color: var(--texto); border: 2px solid var(--borda); }
 .btn-acao.forte { background: var(--amarelo); color: #000; border-color: var(--amarelo); }
 .btn-link { display: inline-block; margin-top: 8px; font: inherit; font-size: 16px; background: none; color: var(--amarelo); border: 0; padding: 8px 0; text-decoration: underline; }
+.opcoes.quatro { grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
+.opcoes.quatro .opcao { text-align: center; font-size: 26px; padding: 8px 2px; }
+.opcoes.quatro .opcao[data-v="1"] { font-size: 17px; }
 /* Recebimento */
 .miniaturas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .miniatura { position: relative; width: 84px; height: 84px; border-radius: 10px; border: 2px solid var(--borda); overflow: hidden;
