@@ -183,3 +183,11 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .cont-acoes { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .progresso { font-weight: 700; position: sticky; top: 0; }
 .cont-acoes .linha-passo { margin-left: auto; }
+.botao-lista { display: grid; gap: 4px; width: 100%; text-align: left; padding: 14px; margin: 8px 0; background: var(--bloco); color: var(--texto); border: 2px solid rgba(255,255,255,.35); border-radius: var(--raio); font: inherit; }
+.pegar { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; margin: 8px 0; background: var(--bloco); border-radius: var(--raio); border: 2px solid transparent; }
+.pegar.feito { border-color: var(--amarelo); }
+.pegar span small { display: block; }
+.check-grande { width: 52px; height: 52px; border-radius: 12px; border: 3px solid #fff; background: #000; color: #000; font-size: 30px; font-weight: 800; }
+.check-grande[aria-pressed="true"] { background: var(--amarelo); border-color: var(--amarelo); }
+#dBusca { margin: 8px 0; }
+.pegar .linha-passo { display: flex; gap: 6px; align-items: center; } .pegar .linha-passo .qtd-grande { min-width: 44px; text-align: center; }

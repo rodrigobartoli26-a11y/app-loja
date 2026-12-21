@@ -51,6 +51,7 @@ function doPost(e) {
     if (req.acao === 'pendenciaResolvida') return json_(resolverPendencia_(req.id, req.dados));
     if (req.acao === 'recebimento') return json_(gravarRecebimento_(req.id, req.dados));
     if (req.acao === 'contagem') return json_(gravarContagem_(req.id, req.dados));
+    if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
     return json_({ ok: false, erro: 'acao desconhecida' });
   } catch (err) {
     return json_({ ok: false, erro: String(err) });
