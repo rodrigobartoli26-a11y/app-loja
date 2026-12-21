@@ -1,0 +1,58 @@
+/* Visual aprovado (manual seção 3): oliva escuro, blocos oliva, topo amarelo reto, Baloo 2.
+   Alto contraste. NUNCA indicar estado só por cor: sempre ícone + palavra. Tudo reto. */
+:root {
+  --fundo: #272B12;
+  --bloco: #3A3F1E;
+  --amarelo: #FFB62C;
+  --texto: #FFFFFF;
+  --borda: #FFFFFF;
+}
+[hidden] { display: none !important; }
+::placeholder { color: #C8C8C8; opacity: 1; }
+* { box-sizing: border-box; border-radius: 0 !important; }
+html, body { margin: 0; background: var(--fundo); color: var(--texto);
+  font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 700; font-size: 18px; }
+.topo { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center;
+  gap: 8px; padding: 10px 12px; background: var(--amarelo); color: #000; }
+.logo { font-size: 24px; font-weight: 800; }
+.usuario { display: flex; align-items: center; gap: 6px; }
+#nomeUsuario { font-weight: 800; }
+.btn-topo { font: inherit; font-weight: 800; background: #000; color: var(--amarelo); border: 2px solid #000;
+  padding: 4px 10px; min-height: 40px; }
+.btn-topo.ajuda { min-width: 44px; font-size: 24px; line-height: 1; } /* "?" amarelo no preto: o emoji ❓ vermelho tem pouco contraste */
+.barra-fila { background: #000; color: var(--amarelo); padding: 8px 12px; border-bottom: 2px solid var(--amarelo); }
+main { padding: 14px; max-width: 640px; margin: 0 auto; }
+h1, h2 { margin: 6px 0 14px; font-weight: 800; }
+.grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.botao { display: flex; flex-direction: column; gap: 2px; padding: 14px; min-height: 110px; background: var(--bloco);
+  color: var(--texto); text-decoration: none; border: 2px solid var(--borda); }
+.botao .ico { font-size: 30px; }
+.botao b { font-size: 19px; }
+.botao small { font-weight: 500; }
+.botao.em-breve { opacity: .55; border-style: dashed; }
+label, legend { display: block; margin: 16px 0 6px; font-weight: 800; font-size: 19px; }
+fieldset { border: 0; padding: 0; margin: 0; }
+.campo { width: 100%; font: inherit; font-size: 20px; padding: 12px; background: #000; color: var(--texto);
+  border: 2px solid var(--borda); min-height: 52px; }
+.campo:focus, .btn-principal:focus-visible, .btn-passo:focus-visible { outline: 4px solid var(--amarelo); outline-offset: 2px; }
+.linha-peso { display: grid; grid-template-columns: 64px 1fr 64px; gap: 8px; }
+.peso { text-align: center; font-size: 26px; }
+.btn-passo { font: inherit; font-size: 30px; background: var(--bloco); color: var(--texto); border: 2px solid var(--borda); }
+.opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.opcao { font: inherit; padding: 12px 8px; min-height: 52px; background: var(--bloco); color: var(--texto);
+  border: 2px solid var(--borda); text-align: left; }
+.opcao[aria-pressed="true"] { background: var(--amarelo); color: #000; border-color: var(--amarelo); }
+.opcao[aria-pressed="true"]::before { content: "✓ "; }
+.btn-foto { display: block; text-align: center; padding: 14px; background: var(--bloco); border: 2px dashed var(--borda); cursor: pointer; }
+.previa { display: block; width: 100%; max-height: 260px; object-fit: contain; margin-top: 8px; border: 2px solid var(--borda); }
+.btn-principal { display: block; width: 100%; margin-top: 22px; padding: 14px; font: inherit; font-size: 22px; font-weight: 800;
+  background: var(--amarelo); color: #000; border: 2px solid var(--amarelo); min-height: 58px; }
+.btn-principal:disabled { opacity: .5; }
+.aviso { background: #000; color: var(--amarelo); border: 2px solid var(--amarelo); padding: 10px; }
+.aviso::before { content: "⚠ "; }
+.voltar { color: var(--amarelo); text-decoration: none; display: inline-block; padding: 6px 0; }
+.toast { position: fixed; left: 12px; right: 12px; bottom: 16px; padding: 14px; background: #000; color: var(--texto);
+  border: 3px solid var(--amarelo); font-size: 19px; z-index: 10; }
+.ajuda-dlg { background: var(--bloco); color: var(--texto); border: 3px solid var(--amarelo); max-width: 520px; width: 92%; }
+.ajuda-dlg::backdrop { background: rgba(0,0,0,.7); }
+.ajuda-dlg li { margin-bottom: 8px; }

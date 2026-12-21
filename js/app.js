@@ -1,0 +1,61 @@
+// Navegação, usuário no topo, ajuda ❓ e instalação offline.
+(function () {
+  const $ = id => document.getElementById(id);
+
+  // ---------- Ajuda ❓ (3 a 5 passos por tela, funciona sem internet) ----------
+  const AJUDA = {
+    inicio: { t: 'Tela inicial', p: ['Toque no botão da tarefa que vai fazer.', 'Seu nome aparece no topo. Se não for você, toque em "Trocar".', 'Faixa preta no topo = registros guardados esperando internet. Eles vão sozinhos.'] },
+    quem: { t: 'Quem está usando?', p: ['Escolha seu nome na lista.', 'Toque em Entrar.', 'Tudo o que você registrar fica com o seu nome.'] },
+    descarte: { t: 'Descarte', p: ['Escolha o item (digite as primeiras letras).', 'Pese e digite o peso em kg (ex.: 0,350).', 'Toque no motivo.', 'Tire a foto do que vai ser descartado.', 'Toque em Enviar. Sem internet, ele fica guardado e vai sozinho depois.'] }
+  };
+  function abrirAjuda() {
+    const tela = (location.hash || '#inicio').slice(1);
+    const a = AJUDA[usuario() ? tela : 'quem'] || AJUDA.inicio;
+    $('ajudaTitulo').textContent = '❓ ' + a.t;
+    $('ajudaPassos').innerHTML = a.p.map(x => '<li>' + x + '</li>').join('');
+    $('dlgAjuda').showModal();
+  }
+
+  // ---------- Usuário (provisório até login com PIN) ----------
+  function usuario() { return localStorage.getItem('usuario') || ''; }
+  function mostrarUsuario() { $('nomeUsuario').textContent = usuario() || ''; $('btnTrocar').hidden = !usuario(); }
+  $('selQuem').innerHTML = '<option value="">Escolha seu nome…</option>' + CONFIG.USUARIOS.map(n => '<option>' + n + '</option>').join('');
+  $('btnEntrar').onclick = () => {
+    if (!$('selQuem').value) return toast('⚠ Escolha seu nome.');
+    localStorage.setItem('usuario', $('selQuem').value); mostrarUsuario(); location.hash = '#inicio'; rota();
+  };
+  $('btnTrocar').onclick = () => { localStorage.removeItem('usuario'); mostrarUsuario(); rota(); };
+  $('btnAjuda').onclick = abrirAjuda;
+
+  // ---------- Rotas simples por # ----------
+  function rota() {
+    document.querySelectorAll('.tela').forEach(s => s.hidden = true);
+    const tela = usuario() ? ((location.hash || '#inicio').slice(1)) : 'quem';
+    const el = $('tela-' + tela) || $('tela-inicio');
+    el.hidden = false;
+    document.dispatchEvent(new CustomEvent('tela', { detail: tela }));
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', rota);
+
+  // ---------- Aviso curto ----------
+  let tt;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 3500); }
+
+  // ---------- Lista de itens (guardada no celular para funcionar offline) ----------
+  async function carregarItens() {
+    let itens = JSON.parse(localStorage.getItem('itens') || '[]');
+    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
+      try {
+        const r = await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=itens');
+        const j = await r.json();
+        if (j.ok && Array.isArray(j.itens)) { itens = j.itens; localStorage.setItem('itens', JSON.stringify(itens)); }
+      } catch (e) { /* usa a lista guardada */ }
+    }
+    return itens;
+  }
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  window.App = { toast, usuario, carregarItens };
+  mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar();
+})();

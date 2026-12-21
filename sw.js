@@ -1,0 +1,25 @@
+// Service worker: guarda os arquivos do app para abrir sem internet.
+// Ao publicar mudança, suba o número da versão: o celular atualiza sozinho na próxima abertura com internet.
+const VERSAO = 'loja-v0.1.0';
+const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/fila.js', 'js/app.js', 'js/descarte.js',
+  'manifest.webmanifest', 'icons/icon.svg'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;                       // envios (POST) vão direto, a fila cuida
+  const url = new URL(req.url);
+  if (url.hostname.endsWith('script.google.com') || url.hostname.endsWith('googleusercontent.com')) return;
+  // Arquivos do app e fontes: cache primeiro, atualiza em segundo plano.
+  e.respondWith(caches.open(VERSAO).then(async c => {
+    const salvo = await c.match(req);
+    const rede = fetch(req).then(r => { if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone()); return r; }).catch(() => salvo);
+    return salvo || rede;
+  }));
+});

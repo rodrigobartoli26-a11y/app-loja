@@ -1,0 +1,14 @@
+{
+  "name": "meu Crepe – Loja",
+  "short_name": "meu Crepe",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#272B12",
+  "theme_color": "#FFB62C",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
