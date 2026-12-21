@@ -12,7 +12,8 @@
 
   let dados = null, aba = 'H';
   let tem = {}, pedir = {}, ajustado = {};          // contagem do hortifruti em andamento
-  let massa = {};                                    // { item: { rodei, tem } }
+  let massa = {};
+  let rodadas = [{}];                                 // [{ quem, baldes, discos }] Massa Tradicional                                    // { item: { rodei, tem } }
 
   // ---------- Abas ----------
   function trocarAba(a) {
@@ -188,6 +189,59 @@
   }
 
   // ---------- Massas ----------
+  const ehTrad = m => /tradicional/i.test(m.item);
+  const rodOk = r => r.quem && r.baldes > 0 && r.discos > 0;
+  const totalDiscos = () => rodadas.filter(rodOk).reduce((a, r) => a + r.discos, 0);
+  function desenharRod() {
+    const quem = CONFIG.USUARIOS || [];
+    $('mRodLista').innerHTML = rodadas.map((r, i) => `<div class="rodada">
+      <select class="campo" data-rod="${i}" data-campo="quem" aria-label="Quem rodou"><option value="">Quem rodou?</option>${quem.map(n => `<option${n === r.quem ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <div class="dois">
+        <div class="stepper"><span class="rot">Baldes</span><input class="campo num" inputmode="decimal" data-rod="${i}" data-campo="baldes" value="${fmt(r.baldes)}" placeholder="0"></div>
+        <div class="stepper"><span class="rot">Discos que saíram</span><input class="campo num" inputmode="numeric" data-rod="${i}" data-campo="discos" value="${fmt(r.discos)}" placeholder="0"></div>
+      </div>
+      <div class="rend" data-rend="${i}">${rendLinha(r)}</div>
+      ${rodadas.length > 1 ? `<button type="button" class="btn-link" data-rod-tirar="${i}">Tirar esta linha</button>` : ''}</div>`).join('');
+    $('mRendimento').innerHTML = rendTotal();
+  }
+  function rendLinha(r) {
+    if (!(r.baldes > 0 && r.discos > 0)) return '';
+    const v = r.discos / r.baldes, inf = (dados && dados.rodadas) || {};
+    const ref = inf.media || CONFIG.DISCOS_POR_BALDE || 80; // compara com a média de todas: mostra quem foge do padrão
+    let h = `<small class="nota">Rendimento: <b>${fmt(Math.round(v))}</b> discos por balde</small>`;
+    if (v < ref * 0.9) h += `<small class="nota forte">⚠ Abaixo do normal (${fmt(Math.round(ref))} por balde): massa demais por disco?</small>`;
+    return h;
+  }
+  function rendTotal() {
+    const ok = rodadas.filter(rodOk), inf = (dados && dados.rodadas) || {};
+    const media = inf.media ? `Média até hoje: ${fmt(Math.round(inf.media))} discos por balde` : `Referência: ${fmt(CONFIG.DISCOS_POR_BALDE || 80)} discos por balde`;
+    const pessoas = Object.keys(inf.porPessoa || {}).map(n => `${esc(n)} ${fmt(Math.round(inf.porPessoa[n]))}`).join(' • ');
+    return (ok.length ? `<small class="nota">Hoje: <b>${fmt(totalDiscos())}</b> discos de Tradicional em ${fmt(ok.reduce((a, r) => a + r.baldes, 0))} balde(s). Já entram no "Rodei hoje".</small>` : '') +
+      `<small class="nota">${media}${pessoas ? ' (' + pessoas + ')' : ''}</small>`;
+  }
+  $('mRodLista').addEventListener('change', e => {
+    const s = e.target.closest('select[data-rod]'); if (!s) return;
+    rodadas[s.dataset.rod].quem = s.value; atualizarRod(Number(s.dataset.rod));
+  });
+  $('mRodLista').addEventListener('input', e => {
+    const i = e.target.closest('input[data-rod]'); if (!i) return;
+    rodadas[i.dataset.rod][i.dataset.campo] = num(i.value); atualizarRod(Number(i.dataset.rod));
+  });
+  $('mRodLista').addEventListener('click', e => {
+    const b = e.target.closest('[data-rod-tirar]'); if (!b) return;
+    rodadas.splice(Number(b.dataset.rodTirar), 1); desenharRod(); desenharM();
+  });
+  $('mRodMais').onclick = () => { rodadas.push({}); desenharRod(); };
+  function atualizarRod(i) {
+    const box = document.querySelector(`[data-rend="${i}"]`); if (box) box.innerHTML = rendLinha(rodadas[i]);
+    $('mRendimento').innerHTML = rendTotal();
+    // "Rodei hoje" da Tradicional = soma das rodadas
+    const m = dados && dados.massas.find(ehTrad); if (!m) return;
+    massa[m.item] = massa[m.item] || {}; massa[m.item].rodei = totalDiscos() || null;
+    const campo = document.querySelector('[data-rodei-trad]'); if (campo) campo.textContent = fmt(totalDiscos() || 0);
+    const al = [...document.querySelectorAll('.alerta-massa')].find(x => x.dataset.alerta === m.item);
+    if (al) al.innerHTML = alertaMassa(m);
+  }
   function consumoDe(m) {
     const v = massa[m.item] || {};
     if (v.tem == null || m.ultima == null || m.ultima === '') return null;
@@ -212,7 +266,8 @@
       return `<div class="cartao">
         <div class="cartao-topo"><b>${esc(m.item)}</b><small>${ult} • mín ${fmt(m.min)} / alvo ${fmt(m.alvo)}</small></div>
         <div class="dois">
-          <div class="stepper"><span class="rot">Rodei hoje</span><input class="campo num" inputmode="numeric" data-massa="${esc(m.item)}" data-campo="rodei" value="${fmt(v.rodei)}" placeholder="0"></div>
+          ${ehTrad(m) ? `<div class="stepper"><span class="rot">Rodei hoje</span><b class="qtd-grande" data-rodei-trad>${fmt(totalDiscos() || 0)}</b><small class="dica">soma dos baldes</small></div>`
+            : `<div class="stepper"><span class="rot">Rodei hoje</span><input class="campo num" inputmode="numeric" data-massa="${esc(m.item)}" data-campo="rodei" value="${fmt(v.rodei)}" placeholder="0"></div>`}
           <div class="stepper"><span class="rot">Tem agora</span><input class="campo num" inputmode="numeric" data-massa="${esc(m.item)}" data-campo="tem" value="${fmt(v.tem)}" placeholder="?"></div>
         </div>
         <div class="alerta-massa" data-alerta="${esc(m.item)}">${alertaMassa(m)}</div></div>`;
@@ -230,29 +285,32 @@
     if (!dados) return erroM('Sem lista das massas. Abra com internet uma vez.');
     const faltam = dados.massas.filter(m => !massa[m.item] || massa[m.item].tem == null).map(m => m.item);
     if (faltam.length) return erroM('Falta "Tem agora" de: ' + faltam.join(', ') + '.');
+    const meia = rodadas.filter(r => (r.quem || r.baldes || r.discos) && !rodOk(r));
+    if (meia.length) return erroM('Baldes rodados: preencha quem rodou, baldes e discos (ou tire a linha).');
     erroM('');
     const linhas = dados.massas.map(m => ({ item: m.item, rodei: massa[m.item].rodei || 0, tem: massa[m.item].tem }));
-    await Fila.adicionar('massas', { quem: App.usuario(), quando: new Date().toISOString(), linhas });
+    await Fila.adicionar('massas', { quem: App.usuario(), quando: new Date().toISOString(), linhas,
+      rodadas: rodadas.filter(rodOk).map(r => ({ quem: r.quem, massa: (dados.massas.find(ehTrad) || {}).item || 'Massa Tradicional', baldes: r.baldes, discos: r.discos })) });
     // Já mostra a nova contagem como "última" (mesmo sem internet).
     dados.massas.forEach(m => { m.ultima = massa[m.item].tem; m.ultimaData = new Date().toISOString(); });
     localStorage.setItem('dados', JSON.stringify(dados));
-    massa = {}; desenharM();
+    massa = {}; rodadas = [{}]; desenharRod(); desenharM();
     App.toast(navigator.onLine ? '✓ Massas registradas.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     location.hash = '#inicio';
   };
 
-  $('mLimpar').onclick = () => { if (confirm('Apagar a contagem das massas que está na tela?')) { massa = {}; erroM(''); desenharM(); } };
+  $('mLimpar').onclick = () => { if (confirm('Apagar a contagem das massas que está na tela?')) { massa = {}; rodadas = [{}]; erroM(''); desenharRod(); desenharM(); } };
 
   // ---------- Abrir a tela ----------
   async function abrir() {
     dados = JSON.parse(localStorage.getItem('dados') || 'null');
     $('hInfo').textContent = dados ? '' : 'Carregando a lista…';
-    desenharH(); desenharM();
+    desenharH(); desenharRod(); desenharM();
     const novo = await App.carregarDados();
     if (novo) dados = novo;
     $('hInfo').textContent = !dados ? '⚠ Sem internet e sem lista guardada. Abra com internet uma vez.'
       : navigator.onLine ? '' : '📴 Sem internet: usando a lista guardada. A contagem fica no celular e vai depois.';
-    desenharH(); desenharM();
+    desenharH(); desenharRod(); desenharM();
   }
   document.addEventListener('tela', e => { if (e.detail === 'hortifruti') abrir(); });
   if (!$('tela-hortifruti').hidden) abrir();

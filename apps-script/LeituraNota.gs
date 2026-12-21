@@ -61,12 +61,12 @@ function analisarNota_(texto, fornecedores) {
   // Valor total: maior valor logo depois de um rótulo de total; senão o maior valor da nota.
   const VALG = /(\d{1,3}(?:\.\d{3})*,\d{2})/g;
   const valores = trecho => (trecho.match(VALG) || []).map(dinheiro_);
-  let valor = '';
-  const rotulos = [/total\s+da\s+nota/ig, /valor\s+a\s+pagar/ig, /total\s+a\s+pagar/ig, /valor\s+total/ig];
+  let valor = '', valorRot = false;
+  const rotulos = [/valor\s+total\s+da\s+nota/ig, /v\.?\s*total\s+da\s+nota/ig, /total\s+da\s+nota/ig, /valor\s+a\s+pagar/ig, /total\s+a\s+pagar/ig];
   for (const r of rotulos) {
     let m, achou = [];
     while ((m = r.exec(t))) achou = achou.concat(valores(t.slice(m.index, m.index + 160)));
-    if (achou.length) { valor = Math.max.apply(null, achou); break; }
+    if (achou.length) { valor = Math.max.apply(null, achou); valorRot = true; break; }
   }
   if (!valor) { const todos = valores(t); if (todos.length) valor = Math.max.apply(null, todos); }
   if (!(valor > 0)) valor = '';
@@ -88,12 +88,54 @@ function analisarNota_(texto, fornecedores) {
   const fol = t.match(/FOLHA\s*:?\s*(\d+)\s*\/\s*(\d+)/i);
   return { forn: forn, cnpj: cnpj, valor: valor, vencimentos: vencimentos, lido: t.length > 30,
     numero: num ? num[1].replace(/\D/g, '').replace(/^0+/, '') : '', folha: fol ? fol[1] + '/' + fol[2] : '',
-    linhas: linhasProduto_(t) };
+    linhas: linhasTabela_(t) || linhasProduto_(t), valorRotulado: !!valorRot };
 }
 
 // Linhas de produto: "quantidade + unidade" (ex.: 50,0000 UN; 2 CX) ligada à descrição mais próxima acima (ou na mesma linha).
 const UNID = 'UN|UND|UNID|CX|CXA|PC|PCT|PT|PAC|KG|FD|FDO|DZ|LT|L|GL|GF|SC|BD|BDJ|FR|RL|BL|BJ|SAC|PCTE';
 const CABECALHO = /\b(CST|CFOP|QTD|QUANT|VLR|VALOR|UNIT|ICMS|IPI|PIS|COFINS|NCM|PRODUTO|SERVI[CÇ]O|C[OÓ]DIGO|DESCRI|TOTAL|BASE|AL[IÍ]Q|CBS|IBS|PESO|FRETE|CNPJ|INSCRI|DANFE|FOLHA|SERIE|S[EÉ]RIE|CHAVE|PROTOCOLO|ENDERE|MUNIC|BAIRRO|DATA|HORA|FATURA|DUPLICATA|VENC|TRANSPORT|RAZ[AÃ]O|ESP[EÉ]CIE|MARCA|NUMERA|INFORMA|RESERVADO|DADOS|DESTINAT|EMITENTE|NATUREZA|CONSULTA|DESCONTO|SEGURO|DESPESAS|OUTRAS)\b/i;
+// DANFE lido "em pedaços" (ex.: Mateus): nomes com código ("392170-ACUC CRISTAL 1KG") numa parte e números em outra.
+// Cada produto tem quantidade × preço unitário = total: acha esses trios, na ordem, e liga com os nomes na mesma ordem.
+// Só usa se o nº de trios for igual ao nº de nomes (senão devolve null e vale o outro leitor).
+function linhasTabela_(texto) {
+  const t = String(texto || ''), ini = t.search(/DADOS\s+DOS\s+PRODUTOS/i);
+  if (ini < 0) return null;
+  const sec = t.slice(ini);
+  const nomes = [];
+  sec.split(/\r?\n/).forEach(l => {
+    const m = l.match(/(?:^|\s)(\d{4,7})\s*-?\s*([A-ZÀ-Ú][A-ZÀ-Ú0-9 .,\/()'%-]{3,}?)(?=\s+CST\b|\s*\[|\s*\(N|$)/);
+    if (m && !/%|\b(NCM|CFOP|CST|ICMS|IBS|CBS|MUN)\b/.test(m[2]) && /[A-ZÀ-Ú]{3,}/.test(m[2])) nomes.push(m[2].replace(/\s+/g, ' ').trim());
+  });
+  if (!nomes.length) return null;
+  // Números em ordem (sem percentuais, CNPJ, datas, chaves).
+  const toks = [];
+  const re = /(\d{1,3}(?:\.\d{3})*,\d{2,4}|\d+\.\d{2}(?![\d.])|\d+(?:,\d+)?)(%?)/g;
+  sec.replace(/\d{2}\/\d{2}\/\d{4}/g, ' ').replace(/[\d.]+\/[\d-]+/g, ' ').replace(/\d{5}-\d{3}/g, ' ').split(/\r?\n/).forEach(l => {
+    let m; re.lastIndex = 0;
+    while ((m = re.exec(l))) if (!m[2]) {
+      const ponto = /^\d+\.\d{2}$/.test(m[1]); // OCR às vezes troca vírgula por ponto (41.88)
+      const s2 = ponto ? m[1].replace('.', ',') : m[1];
+      toks.push({ s: s2, v: Number(s2.replace(/\./g, '').replace(',', '.')), dec: /,/.test(s2) });
+    }
+  });
+  const trios = [];
+  let ultimo = -1;
+  for (let k = 0; k < toks.length; k++) {
+    const tot = toks[k]; if (!tot.dec || !/,\d{2}$/.test(tot.s) || tot.v <= 0) continue;
+    let achou = null;
+    for (let j = k - 1; j > ultimo && j >= k - 4 && !achou; j--) {
+      const u = toks[j]; if (!u.dec || u.v <= 0) continue;
+      for (let i = j - 1; i > ultimo && i >= j - 4; i--) {
+        const q = toks[i]; if (q.v <= 0 || q.v > 10000) continue;
+        if (Math.abs(q.v * u.v - tot.v) <= 0.011 + tot.v * 0.0005) { achou = { q: q.v, k }; break; }
+      }
+    }
+    if (achou) { trios.push(achou.q); ultimo = k; }
+  }
+  if (trios.length !== nomes.length) return null;
+  return nomes.map((n, i) => ({ t: n.slice(0, 120), qtd: trios[i], un: 'UN' }));
+}
+
 function linhasProduto_(texto) {
   const L = String(texto || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   // Quantidade: "50,0000 UN" / "10 UN" (com espaço; "1KG" grudado é peso da descrição) ou "CX 2 89,90" (unidade antes).

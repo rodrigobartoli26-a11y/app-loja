@@ -7,6 +7,8 @@ window.CONFIG = {
   USUARIOS: ['Rodrigo', 'Supervisora', 'Funcionária 1', 'Funcionária 2', 'Funcionária 3', 'Funcionária 4', 'Funcionária 5'],
   // Quem vê a parte de Gestão (pedido, financeiro, equipe).
   GESTAO: ['Rodrigo', 'Supervisora'],
+  // Massa Tradicional: referência inicial de discos por balde (o app passa a usar a média real).
+  DISCOS_POR_BALDE: 80,
   MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
   // Checklists (do Manual de Rotinas Operacionais da franquia). foto: true = precisa de foto.
   // Provisório até a tela "Equipe e ajustes": o Rodrigo ainda vai mandar horários-limite e limpezas por dia.
@@ -53,5 +55,5 @@ window.CONFIG = {
       1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
     }
   },
-  VERSAO: '0.3.8'
+  VERSAO: '0.4.0'
 };

@@ -110,6 +110,12 @@
     </div>
 
     <div id="painelM" hidden>
+      <div id="mRodadas" class="cartao">
+        <div class="cartao-topo"><b>Baldes rodados hoje</b><small>Massa Tradicional • uma linha por pessoa que rodou. Se ninguém rodou, deixe em branco.</small></div>
+        <div id="mRodLista"></div>
+        <button id="mRodMais" class="btn-acao" type="button">+ Outra pessoa</button>
+        <div id="mRendimento"></div>
+      </div>
       <div id="mLista"></div>
       <p id="mErro" class="aviso" role="alert" hidden></p>
       <button id="mEnviar" class="btn-principal" type="button">Enviar contagem das massas</button>
@@ -191,6 +197,10 @@
       <label id="rItensRot">4. O que chegou</label>
       <div id="rItens"></div>
     </div>
+    <div id="rIncluirBloco" hidden>
+      <button id="rIncluir" class="btn-acao" type="button">+ Incluir item</button>
+      <select id="rIncluirSel" class="campo" hidden></select>
+    </div>
     <div id="rNaoRec" class="cartao" hidden>
       <label>Na nota, não reconheci (escolha uma vez: o app aprende)</label>
       <div id="rNaoRecLista"></div>
@@ -219,6 +229,7 @@
 <script src="js/hortifruti.js"></script>
 <script src="js/checklists.js"></script>
 <script src="js/pendencias.js"></script>
+<script src="js/casar.js"></script>
 <script src="js/recebimento.js"></script>
 </body>
 </html>

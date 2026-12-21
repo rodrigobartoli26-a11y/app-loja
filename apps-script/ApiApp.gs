@@ -106,6 +106,8 @@ function json_(o) {
 const HORTI_FORN = ['Eco Frutas', 'Irineu Citrus', 'Ricco'];
 const HORTI_ABA = 'Hortifruti pedidos'; // Data | Quem | Fornecedor | Item | Tem agora | Pedir | Status | Enviado em | ID
 const MASSAS_ABA = 'Massas';            // Data | Quem | Item | Rodei hoje | Tem agora | Consumo do dia | ID
+const RODADAS_ABA = 'Rodadas de massa'; // Data | Registrado por | Quem rodou | Massa | Baldes | Discos | Discos por balde | ID
+const RODADAS_CAB = ['Data', 'Registrado por', 'Quem rodou', 'Massa', 'Baldes', 'Discos', 'Discos por balde', 'ID'];
 
 function aba_(ss, nome, cab) {
   let sh = ss.getSheetByName(nome);
@@ -147,7 +149,17 @@ function dadosApp2_() {
       ultima: ultM[r[0]] ? ultM[r[0]].q : null, ultimaData: ultM[r[0]] ? dt(ultM[r[0]].d) : '',
       consumoMedio: c.length ? Math.round(c.reduce((a, b) => a + b, 0) / c.length) : null, dias: c.length };
   });
-  return { ok: true, horti: horti, massas: massas, fornecedores: forn, pendentes: hortiPendentes_(ss) };
+  // Rendimento (discos por balde) dos últimos 60 registros: média geral e por pessoa.
+  const rodadas = { media: null, porPessoa: {} };
+  const shR = ss.getSheetByName(RODADAS_ABA);
+  if (shR) {
+    const rr = linhas_(shR, 6).filter(r => Number(r[4]) > 0 && Number(r[5]) > 0).slice(-60), soma = {};
+    let b = 0, dsc = 0;
+    rr.forEach(r => { b += Number(r[4]); dsc += Number(r[5]); const p = soma[r[2]] = soma[r[2]] || [0, 0]; p[0] += Number(r[4]); p[1] += Number(r[5]); });
+    if (b) rodadas.media = dsc / b;
+    Object.keys(soma).forEach(n => { rodadas.porPessoa[n] = soma[n][1] / soma[n][0]; });
+  }
+  return { ok: true, horti: horti, massas: massas, rodadas: rodadas, fornecedores: forn, pendentes: hortiPendentes_(ss) };
 }
 
 function hortiPendentes_(ss) {
@@ -213,6 +225,9 @@ function gravarMassas_(id, d) {
     return [quando, d.quem, l.item, rodei, tem, consumo, id];
   });
   if (novas.length) sh.getRange(sh.getLastRow() + 1, 1, novas.length, 7).setValues(novas);
+  const rod = (d.rodadas || []).filter(r => r.quem && Number(r.baldes) > 0 && Number(r.discos) > 0)
+    .map(r => [quando, d.quem, r.quem, r.massa || 'Massa Tradicional', Number(r.baldes), Number(r.discos), Math.round(Number(r.discos) / Number(r.baldes) * 10) / 10, id]);
+  if (rod.length) { const sr = aba_(ss, RODADAS_ABA, RODADAS_CAB); sr.getRange(sr.getLastRow() + 1, 1, rod.length, 8).setValues(rod); }
   return { ok: true };
 }
 
