@@ -42,7 +42,7 @@
       <button type="button" class="check-item" data-i="${i}" aria-pressed="${!!r.ok[i]}">
         <span class="caixa">${r.ok[i] ? '✓' : ''}</span><span>${esc(it.t)}${it.foto ? ' 📷' : ''}</span></button>
       ${it.foto ? `<div class="check-foto">${r.fotos[i] ? `<img src="${r.fotos[i]}" alt="Foto">` : ''}
-        <button type="button" class="btn-acao" data-foto="${i}">${r.fotos[i] ? '📷 Trocar' : '📷 Tirar foto'}</button><button type="button" class="btn-acao" data-gal="${i}">🖼️ Galeria</button></div>` : ''}
+        <button type="button" class="btn-acao" data-foto="${i}">${r.fotos[i] ? '📷 Trocar' : '📷 Tirar foto'}</button></div>` : ''}
     </div>`).join('');
     $('cObsBloco').hidden = n === def.itens.length;
     erro('');
@@ -50,13 +50,11 @@
   $('cLista').addEventListener('click', e => {
     const f = e.target.closest('[data-foto]');
     if (f) { fotoAlvo = Number(f.dataset.foto); $('cFotoInput').value = ''; $('cFotoInput').click(); return; }
-    const g = e.target.closest('[data-gal]');
-    if (g) { fotoAlvo = Number(g.dataset.gal); $('cFotoGal').value = ''; $('cFotoGal').click(); return; }
     const b = e.target.closest('.check-item'); if (!b) return;
     const r = rascunho(), i = b.dataset.i;
     r.ok[i] = !r.ok[i]; salvar(r); desenhar();
   });
-  ['cFotoInput', 'cFotoGal'].forEach(id => $(id).addEventListener('change', async e => {
+  ['cFotoInput'].forEach(id => $(id).addEventListener('change', async e => {
     const arq = e.target.files[0]; if (!arq || fotoAlvo < 0) return;
     const r = rascunho(); r.fotos[fotoAlvo] = await reduzir(arq); r.ok[fotoAlvo] = true; salvar(r); desenhar();
   }));

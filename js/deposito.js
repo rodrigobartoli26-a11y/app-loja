@@ -9,7 +9,8 @@
   const passo = it => { const p = (CONFIG.PASSOS || []).find(x => new RegExp(x.re, 'i').test(it)); return p ? p.passo : 1; };
   let dados = null, listas = JSON.parse(localStorage.getItem('depListas') || '[]'), atual = null, busca = '';
   const guardar = () => localStorage.setItem('depListas', JSON.stringify(listas));
-  const info = it => (dados && dados.itens.find(x => x.item === it)) || { item: it, un: '', local: 'Outros' };
+  const lista = () => dados ? (dados.itensDeposito || dados.itens) : [];
+  const info = it => (dados && lista().find(x => x.item === it)) || { item: it, un: '', local: 'Outros' };
   const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
   function mostrar(modo) { ['dInicio', 'dMontar', 'dPegar'].forEach(id => { $(id).hidden = id !== modo; }); window.scrollTo(0, 0); }
@@ -29,7 +30,7 @@
   function desenharMontar() {
     mostrar('dMontar');
     const q = nrm(busca).trim();
-    const itens = (dados ? dados.itens : []).filter(i => !q || nrm(i.item).includes(q));
+    const itens = lista().filter(i => !q || nrm(i.item).includes(q));
     const escolhidos = Object.keys(atual.itens);
     $('dResumo').textContent = escolhidos.length ? `Na lista: ${escolhidos.length} ite${escolhidos.length > 1 ? 'ns' : 'm'}` : 'Toque em + nos itens que precisa pegar.';
     $('dItens').innerHTML = itens.map(i => {
@@ -59,7 +60,7 @@
   // ---------- 2. No depósito: marcar o que pegou ----------
   function desenharPegar() {
     mostrar('dPegar');
-    const ord = it => { const i = dados ? dados.itens.findIndex(x => x.item === it) : -1; return i < 0 ? 9999 : i; };
+    const ord = it => { const i = dados ? lista().findIndex(x => x.item === it) : -1; return i < 0 ? 9999 : i; };
     const itens = Object.keys(atual.itens).sort((a, b) => ord(a) - ord(b));
     let local = '';
     $('dLista').innerHTML = itens.map(it => {

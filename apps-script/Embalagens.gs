@@ -1,8 +1,8 @@
 /**
  * Embalagens (Gestão): contagem das embalagens da franquia (Caixa Mix, Leal, Copozan) em PACOTES.
  * Mesmo cálculo da planilha "Pedido de Embalagens" da franquia, na aba "Embalagens" (A:L, linhas 5 a 40).
- * "Chegou desde a última contagem" vem sozinho das entradas do Recebimento (aba Baixas, Tipo Entrada);
- * Rodrigo só confere e conta o estoque atual. Grava com aoReceberEmbalagens_ do Código.gs.
+ * "Chegou desde a última contagem" vem sozinho das notas (aba Preços) ou do Recebimento (aba Baixas);
+ * é só informativo: Rodrigo conta o estoque atual. Grava com aoReceberEmbalagens_ do Código.gs.
  */
 const EMB_INI = 5, EMB_FIM = 40;
 // Nome na aba Embalagens → nome do item no Cadastro (como o Recebimento grava a entrada).
@@ -21,15 +21,27 @@ function dadosEmbalagens_() {
   if (!sh) return { ok: false, erro: 'Aba Embalagens não encontrada.' };
   const d2 = sh.getRange('D2').getValue();
   const desde = d2 instanceof Date ? d2 : null;
-  // Entradas (pacotes) desde a última contagem, pelo Recebimento.
-  const chegou = {};
+  // Chegou desde a última contagem (em pacotes = unidade do Cadastro):
+  // 1º as notas lançadas na aba Preços (N data, Q item do Cadastro, Z qtd em un. do Cadastro);
+  // se o item não tiver nota lá, usa as entradas do Recebimento do app (aba Baixas, Tipo Entrada).
+  const porNota = {}, porApp = {};
+  const shP = ss.getSheetByName('Preços');
+  if (shP && desde && shP.getLastRow() >= 5) {
+    shP.getRange(5, 14, shP.getLastRow() - 4, 13).getValues().forEach(r => {
+      if (!(r[0] instanceof Date) || r[0] <= desde || !r[3]) return;
+      porNota[r[3]] = (porNota[r[3]] || 0) + (Number(r[12]) || 0);
+    });
+  }
   const shB = ss.getSheetByName('Baixas');
   if (shB && desde && shB.getLastRow() > 1) {
     shB.getRange(2, 1, shB.getLastRow() - 1, 5).getValues().forEach(r => {
       if (String(r[4]) !== 'Entrada' || !(r[0] instanceof Date) || r[0] <= desde) return;
-      chegou[r[2]] = (chegou[r[2]] || 0) + (Number(r[3]) || 0);
+      porApp[r[2]] = (porApp[r[2]] || 0) + (Number(r[3]) || 0);
     });
   }
+  const chegou = {};
+  Object.keys(porApp).forEach(k => { chegou[k] = porApp[k]; });
+  Object.keys(porNota).forEach(k => { chegou[k] = porNota[k]; });
   const itens = sh.getRange(EMB_INI, 1, EMB_FIM - EMB_INI + 1, 12).getValues().filter(r => String(r[0]).trim()).map(r => {
     const porPct = Number(r[11]) || 1, cad = EMB_CADASTRO[r[0]] || '';
     return { item: r[0], medida: String(r[1]), forn: String(r[2]), porPct: porPct,
