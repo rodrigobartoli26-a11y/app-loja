@@ -147,3 +147,5 @@ textarea.campo { resize: vertical; font-size: 18px; }
   background: var(--amarelo); color: #000; font: inherit; font-size: 18px; line-height: 1; }
 .item-rec { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #555; }
 .item-rec small { display: block; color: var(--creme); font-weight: 600; font-size: 14px; }
+/* Recebimento: resultado da leitura da nota */
+.info.leitura { background: var(--bloco, #3A3F1E); border-left: 6px solid var(--amarelo, #FFB62C); border-radius: var(--raio); padding: 10px 12px; line-height: 1.45; }

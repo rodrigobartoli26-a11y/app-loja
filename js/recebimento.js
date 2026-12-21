@@ -1,10 +1,10 @@
-// Tela Recebimento (fase 1): fotos/PDF → Com nota / Sem nota → fornecedor → itens que chegaram → Registrar.
-// Itens viram Entrada no estoque (aba Baixas). Leitura automática da nota (OCR) fica para a fase 2.
+// Tela Recebimento: fotos/PDF → (com internet) o Google lê a nota e pré-preenche fornecedor, valor e vencimento
+// → Com nota / Sem nota → fornecedor → itens que chegaram → Registrar. Itens viram Entrada no estoque (aba Baixas).
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = v => { const n = Number(String(v).replace(',', '.')); return String(v).trim() === '' || isNaN(n) ? 0 : n; };
-  let dados = null, tipo = '', arquivos = [], qtd = {};
+  let dados = null, tipo = '', arquivos = [], qtd = {}, leitura = null, lendo = 0;
 
   // ---------- Fotos e PDF ----------
   function lerArquivo(f) {
@@ -29,6 +29,36 @@
       try { arquivos.push(await lerArquivo(f)); } catch (e) { App.toast('⚠ ' + e.message); }
     }
     miniaturas();
+    if (arquivos.length && !leitura && tipo !== 'Sem nota') lerNota(arquivos[0]);
+  }
+
+  // ---------- Leitura da nota (OCR do Google) ----------
+  function info(html) { $('rLeitura').innerHTML = html; $('rLeitura').hidden = !html; }
+  const reais = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
+  async function lerNota(arq) {
+    if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { info('📵 Sem internet: escolha o fornecedor na lista.'); return; }
+    const vez = ++lendo;
+    info('🔎 Lendo a nota…');
+    try {
+      const r = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ acao: 'lerNota', dados: { dataUrl: arq.dataUrl } }) });
+      const j = await r.json();
+      if (vez !== lendo || !arquivos.includes(arq)) return;
+      if (!j.ok || !j.lido) { info('⚠ Não consegui ler a nota. Preencha abaixo.'); return; }
+      leitura = j; preencher(j);
+    } catch (e) { if (vez === lendo) info('⚠ Não consegui ler a nota agora. Preencha abaixo.'); }
+  }
+  function preencher(j) {
+    if (!tipo) marcarTipo('Com nota');
+    const nomes = ((dados && dados.fornecedores) || []).map(f => f.nome);
+    if (j.forn && nomes.includes(j.forn) && !$('rForn').value) { $('rForn').value = j.forn; qtd = {}; }
+    if (j.valor && !$('rValor').value) $('rValor').value = String(j.valor.toFixed(2)).replace('.', ',');
+    formulario();
+    const curto = j.forn && ((dados.fornecedores.find(f => f.nome === j.forn) || {}).curto || j.forn);
+    const venc = (j.vencimentos || []).map(v => v.data + (v.valor ? ' (' + reais(v.valor) + ')' : '')).join(', ');
+    info('📄 <b>Lido da nota. Confira:</b><br>' +
+      (curto ? '✓ Fornecedor: ' + esc(curto) : '⚠ Fornecedor não reconhecido' + (j.cnpj ? ' (CNPJ ' + esc(j.cnpj) + '). Escolha na lista: o app aprende para a próxima.' : '. Escolha na lista.')) +
+      (j.valor ? '<br>✓ Valor: ' + reais(j.valor) : '') + (venc ? '<br>✓ Vencimento: ' + esc(venc) : ''));
   }
   $('rCamera').addEventListener('change', () => { adicionar([...$('rCamera').files]); $('rCamera').value = ''; });
   $('rArquivo').addEventListener('change', () => { adicionar([...$('rArquivo').files]); $('rArquivo').value = ''; });
@@ -39,14 +69,20 @@
   }
   $('rMiniaturas').addEventListener('click', e => {
     const b = e.target.closest('[data-tirar]'); if (!b) return;
-    arquivos.splice(Number(b.dataset.tirar), 1); miniaturas();
+    const i = Number(b.dataset.tirar);
+    arquivos.splice(i, 1); miniaturas();
+    if (i === 0) { leitura = null; lendo++; info(''); if (arquivos.length && tipo !== 'Sem nota') lerNota(arquivos[0]); }
   });
 
   // ---------- Tipo, fornecedor e itens ----------
+  function marcarTipo(v) {
+    $('rTipo').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === v)));
+    tipo = v; formulario();
+  }
   $('rTipo').addEventListener('click', e => {
     const b = e.target.closest('.opcao'); if (!b) return;
-    $('rTipo').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    tipo = b.dataset.v; formulario();
+    marcarTipo(b.dataset.v);
+    if (tipo === 'Com nota' && arquivos.length && !leitura) lerNota(arquivos[0]);
   });
   $('rForn').addEventListener('change', () => { qtd = {}; formulario(); });
   function formulario() {
@@ -79,13 +115,14 @@
     if (tipo === 'Sem nota' && !itens.length) return erro('Sem nota: coloque quanto chegou de cada item.');
     erro('');
     await Fila.adicionar('recebimento', {
-      quem: App.usuario(), quando: new Date().toISOString(), tipo, forn, valor: num($('rValor').value) || '', itens, arquivos
+      quem: App.usuario(), quando: new Date().toISOString(), tipo, forn, valor: num($('rValor').value) || '', itens, arquivos,
+      cnpj: tipo === 'Com nota' && leitura ? leitura.cnpj || '' : '', vencimentos: tipo === 'Com nota' && leitura ? leitura.vencimentos || [] : []
     });
     App.toast(navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     limpar(); location.hash = '#inicio';
   };
   function limpar() {
-    tipo = ''; arquivos = []; qtd = {}; $('rValor').value = ''; $('rForn').value = '';
+    tipo = ''; arquivos = []; qtd = {}; leitura = null; lendo++; info(''); $('rValor').value = ''; $('rForn').value = '';
     $('rTipo').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', 'false'));
     miniaturas(); formulario(); erro('');
   }

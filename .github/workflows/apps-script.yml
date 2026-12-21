@@ -47,6 +47,13 @@ jobs:
           clasp pull
           echo "Arquivos no ar:"; ls
           for f in "$GITHUB_WORKSPACE"/apps-script/*; do cp "$f" . ; echo "Atualizado: $(basename "$f")"; done
+          # Liga o serviço avançado "Drive" (v3) usado na leitura de notas (OCR). Não pede permissão nova: o app já usa o Drive.
+          node -e '
+            const fs = require("fs"); const m = JSON.parse(fs.readFileSync("appsscript.json", "utf8"));
+            m.dependencies = m.dependencies || {}; const s = m.dependencies.enabledAdvancedServices = m.dependencies.enabledAdvancedServices || [];
+            if (!s.some(x => x.serviceId === "drive")) s.push({ userSymbol: "Drive", serviceId: "drive", version: "v3" });
+            fs.writeFileSync("appsscript.json", JSON.stringify(m, null, 2));
+            console.log("appsscript.json:", JSON.stringify(m.dependencies));'
           clasp push --force
           clasp update-deployment "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
           echo "Publicado. A URL do App da Web não mudou."
