@@ -60,12 +60,14 @@
       <input id="dItem" class="campo" autocomplete="off" placeholder="Digite e escolha o item" required>
       <div id="dSugestoes" class="sugestoes" hidden></div>
 
-      <label for="dPeso">2. Peso (kg)</label>
+      <label for="dPeso" id="dQtdRot">2. Peso (kg)</label>
       <div class="linha-peso">
-        <button type="button" class="btn-passo" data-passo="-0.1">−</button>
+        <button type="button" class="btn-passo" data-sinal="-1" aria-label="Menos">−</button>
         <input id="dPeso" class="campo peso" inputmode="decimal" placeholder="0,000" required>
-        <button type="button" class="btn-passo" data-passo="0.1">+</button>
+        <button type="button" class="btn-passo" data-sinal="1" aria-label="Mais">+</button>
       </div>
+      <p id="dFracao" class="nota" hidden></p>
+      <button type="button" id="dTrocarModo" class="btn-link" hidden>⇄ Trocar para unidade</button>
 
       <fieldset>
         <legend>3. Motivo</legend>

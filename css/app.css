@@ -114,3 +114,4 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .acoes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
 .btn-acao { border-radius: var(--raio); font: inherit; font-size: 16px; min-height: 48px; padding: 6px; background: #000; color: var(--texto); border: 2px solid var(--borda); }
 .btn-acao.forte { background: var(--amarelo); color: #000; border-color: var(--amarelo); }
+.btn-link { display: inline-block; margin-top: 8px; font: inherit; font-size: 16px; background: none; color: var(--amarelo); border: 0; padding: 8px 0; text-decoration: underline; }

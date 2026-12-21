@@ -1,4 +1,4 @@
-// Tela Descarte (manual 6.5): item → peso → motivo → foto → Enviar. Grava quem fez.
+// Tela Descarte (manual 6.5): item da lista → peso OU unidades (fração do pacote) → motivo → foto → Enviar. Grava quem fez.
 (function () {
   const $ = id => document.getElementById(id);
   let motivo = '', fotoBase64 = '';
@@ -12,10 +12,55 @@
     $('dMotivoOutro').hidden = motivo !== 'Outro';
   });
 
-  const lerPeso = () => Number(String($('dPeso').value).replace(',', '.'));
-  const mostrarPeso = n => $('dPeso').value = n.toFixed(3).replace('.', ',');
-  document.querySelectorAll('.btn-passo').forEach(b => b.onclick = () => {
-    mostrarPeso(Math.max(0, (lerPeso() || 0) + Number(b.dataset.passo)));
+  // ---------- Peso ou unidade (pelo item escolhido) ----------
+  // Pacote com N unidades (nome "c/6" ou Cadastro "pacote 6un", "cartela 30"): conta em unidades → fração = qtd ÷ N.
+  // Cadastro "kg" ou peso no nome/unidade: pesa em kg (fração = kg ÷ peso da embalagem, se houver).
+  // Resto (garrafa, frasco, Un...): conta em unidades da própria embalagem.
+  let modo = 'peso', info = { n: 1, kgEmb: 0, un: '' };
+  function infoItem(nome) {
+    const det = JSON.parse(localStorage.getItem('itensDet') || '[]').find(x => x.n === nome);
+    const un = det ? det.un : '';
+    const m = nome.match(/c\/\s*(\d+)/i) || un.match(/(\d+)\s*un\b/i) || un.match(/(?:pacote|cartela|pct|caixa|cx)\D*?(\d+)(?![\d.,]|\s*(?:k?g|ml|l)\b)/i);
+    const n = m ? Number(m[1]) : 1;
+    const pk = (un + ' ' + nome).match(/(\d+(?:[.,]\d+)?)\s*(kg|g)\b/i);
+    const kgEmb = pk ? Number(pk[1].replace(',', '.')) / (pk[2].toLowerCase() === 'g' ? 1000 : 1) : 0;
+    const porPeso = n === 1 && (/^kg$/i.test(un.trim()) || kgEmb > 0);
+    return { n, kgEmb, un: un || 'un', padrao: porPeso ? 'peso' : 'unidade' };
+  }
+  const ler = () => Number(String($('dPeso').value).replace(',', '.'));
+  const fmt = (n, d) => String(Math.round(n * 10 ** d) / 10 ** d).replace('.', ',');
+  function fracao() {
+    const q = ler(); if (!(q > 0)) return null;
+    if (modo === 'unidade') return q / info.n;
+    return info.kgEmb > 0 ? q / info.kgEmb : null;
+  }
+  function mostrarFracao() {
+    const f = fracao(), q = ler();
+    let t = '';
+    if (modo === 'unidade' && info.n > 1) t = q > 0 ? `= ${fmt(q, 2)} de ${info.n} = ${fmt(f, 3)} ${info.un}` : `Pacote com ${info.n}: conte só as unidades descartadas.`;
+    else if (modo === 'peso' && info.kgEmb > 0 && q > 0) t = `= ${fmt(f, 3)} ${info.un}`;
+    $('dFracao').textContent = t; $('dFracao').hidden = !t;
+  }
+  function definirModo(m) {
+    modo = m; $('dPeso').value = '';
+    const temItem = !!$('dItem').dataset.escolhido;
+    $('dQtdRot').textContent = modo === 'peso' ? '2. Peso (kg)' : '2. Quantidade (unidades)';
+    $('dPeso').placeholder = modo === 'peso' ? '0,000' : '0';
+    $('dTrocarModo').textContent = modo === 'peso' ? '⇄ Trocar para unidade' : '⇄ Trocar para peso (kg)';
+    $('dTrocarModo').hidden = !temItem;
+    mostrarFracao();
+  }
+  function escolherItem(nome) {
+    $('dItem').value = nome; $('dItem').dataset.escolhido = nome;
+    info = infoItem(nome); definirModo(info.padrao); erro('');
+  }
+  $('dTrocarModo').onclick = () => definirModo(modo === 'peso' ? 'unidade' : 'peso');
+  $('dPeso').addEventListener('input', mostrarFracao);
+  document.querySelectorAll('#formDescarte .btn-passo').forEach(b => b.onclick = () => {
+    const passo = (modo === 'peso' ? 0.1 : 1) * Number(b.dataset.sinal);
+    const v = Math.max(0, Math.round(((ler() || 0) + passo) * 1000) / 1000);
+    $('dPeso').value = modo === 'peso' ? v.toFixed(3).replace('.', ',') : fmt(v, 2);
+    mostrarFracao();
   });
 
   // Foto reduzida (lado maior 1280 px, JPEG) para caber na fila do celular e enviar rápido.
@@ -37,22 +82,27 @@
 
   $('formDescarte').addEventListener('submit', async e => {
     e.preventDefault();
-    const item = $('dItem').value.trim(), peso = lerPeso();
+    const item = $('dItem').value.trim(), q = ler();
     const motivoFinal = motivo === 'Outro' ? 'Outro: ' + $('dMotivoOutro').value.trim() : motivo;
     if (!item) return erro('Falta o item.');
-    if (!(peso > 0)) return erro('Falta o peso (em kg, ex.: 0,350).');
+    if (itens.length && $('dItem').dataset.escolhido !== item) return erro('Escolha o item na lista: digite as primeiras letras e TOQUE no nome.');
+    if (!(q > 0)) return erro(modo === 'peso' ? 'Falta o peso (em kg, ex.: 0,350).' : 'Falta a quantidade (ex.: 1).');
     if (!motivo || (motivo === 'Outro' && !$('dMotivoOutro').value.trim())) return erro('Falta o motivo.');
     if (!fotoBase64) return erro('Falta a foto.');
     erro('');
+    const f = fracao();
     await Fila.adicionar('descarte', {
-      quem: App.usuario(), item, pesoKg: peso, motivo: motivoFinal, foto: fotoBase64, quando: new Date().toISOString()
+      quem: App.usuario(), item, motivo: motivoFinal, foto: fotoBase64, quando: new Date().toISOString(),
+      pesoKg: modo === 'peso' ? q : '',
+      unidade: modo === 'peso' ? fmt(q, 3) + ' kg' : fmt(q, 2) + ' un',
+      fracao: f == null ? '' : Math.round(f * 1000) / 1000
     });
     App.toast(navigator.onLine ? '✓ Descarte registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     limpar(); location.hash = '#inicio';
   });
 
   function limpar() {
-    $('formDescarte').reset(); motivo = ''; fotoBase64 = '';
+    $('formDescarte').reset(); motivo = ''; fotoBase64 = ''; delete $('dItem').dataset.escolhido; definirModo('peso');
     $('dPrevia').hidden = true; $('dMotivoOutro').hidden = true; $('dSugestoes').hidden = true; erro('');
     $('dMotivos').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', 'false'));
   }
@@ -76,9 +126,12 @@
     $('dSugestoes').hidden = false;
   }
   App.carregarItens().then(l => { if (!itens.length) itens = l; }); // abriu direto nesta tela
-  $('dItem').addEventListener('input', sugerir);
+  $('dItem').addEventListener('input', () => {
+    if ($('dItem').dataset.escolhido && $('dItem').value !== $('dItem').dataset.escolhido) { delete $('dItem').dataset.escolhido; $('dTrocarModo').hidden = true; }
+    sugerir();
+  });
   $('dSugestoes').addEventListener('click', e => {
     const b = e.target.closest('.sugestao'); if (!b) return;
-    $('dItem').value = b.textContent; $('dSugestoes').hidden = true; $('dItem').blur();
+    escolherItem(b.textContent); $('dSugestoes').hidden = true; $('dItem').blur();
   });
 })();

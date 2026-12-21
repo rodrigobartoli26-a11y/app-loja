@@ -17,9 +17,11 @@ function apiGet_(e) {
   const a = e.parameter.acao;
   if (a === 'itens') {
     const cad = planilha_().getSheetByName('Cadastro');
-    const itens = cad.getRange(2, 1, cad.getLastRow() - 1, 1).getValues()
-      .map(r => String(r[0]).trim()).filter(String);
-    return json_({ ok: true, itens: itens });
+    const linhas = cad.getRange(2, 1, cad.getLastRow() - 1, 2).getValues().filter(r => String(r[0]).trim());
+    const itens = linhas.map(r => String(r[0]).trim());
+    // det: unidade de contagem (Cadastro B) para o Descarte saber se é peso ou unidade/fração.
+    const det = linhas.map(r => ({ n: String(r[0]).trim(), un: String(r[1] || '').trim() }));
+    return json_({ ok: true, itens: itens, det: det });
   }
   if (a === 'dados') return json_(dadosApp2_());
   if (a === 'avisos') return json_({ ok: true, avisos: avisos_() });
@@ -43,7 +45,7 @@ function doPost(e) {
   }
 }
 
-// Aba "Descartes": Data | Quem | Item | Peso (kg) | Motivo | Foto | ID
+// Aba "Descartes": Data | Quem | Item | Peso (kg) | Motivo | Foto | ID | Unidade | Fração da embalagem
 function gravarDescarte_(id, d) {
   const ss = planilha_();
   let sh = ss.getSheetByName('Descartes');
@@ -52,6 +54,10 @@ function gravarDescarte_(id, d) {
     sh.appendRow(['Data', 'Quem', 'Item', 'Peso (kg)', 'Motivo', 'Foto', 'ID']);
     sh.getRange('A1:G1').setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF');
     sh.setFrozenRows(1);
+  }
+  if (sh.getRange('H1').getValue() === '') {
+    sh.getRange('H1:I1').setValues([['Unidade', 'Fração da embalagem']])
+      .setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF');
   }
   // Mesmo envio chegando 2x (internet caiu no meio): não duplica.
   const n = sh.getLastRow();
@@ -65,7 +71,10 @@ function gravarDescarte_(id, d) {
       dataTxt + ' Descarte ' + d.item + '.jpg');
     link = pastaDescartes_().createFile(blob).getUrl();
   }
-  sh.appendRow([quando, d.quem, d.item, Number(d.pesoKg), d.motivo, link, id]);
+  // Por peso: Peso (kg) preenchido. Por unidade: Peso vazio, Unidade = "1 un" e Fração = parte da unidade do Cadastro (1 lata de pack c/6 = 0,167).
+  const peso = d.pesoKg !== undefined && d.pesoKg !== null && d.pesoKg !== '' ? Number(d.pesoKg) : '';
+  const fracao = d.fracao !== undefined && d.fracao !== null && d.fracao !== '' ? Number(d.fracao) : '';
+  sh.appendRow([quando, d.quem, d.item, peso, d.motivo, link, id, d.unidade || '', fracao]);
   return { ok: true };
 }
 
