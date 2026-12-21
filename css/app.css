@@ -215,3 +215,25 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .btn-troca { width: 36px; height: 36px; border-radius: 10px; background: #000; color: #fff; border: 2px solid rgba(255,255,255,.5); font-size: 18px; }
 .ped-resumo ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .ped-linha .linha-passo { display: flex; gap: 4px; align-items: center; }
+/* Fechamento de caixa */
+.fc-foto.feito { border: 2px solid var(--amarelo); }
+.fc-mini { display: block; width: 100%; max-height: 160px; object-fit: cover; border-radius: 10px; margin-bottom: 8px; border: 2px solid var(--borda); }
+.fc-sem { width: 100%; margin-top: 8px; }
+.fc-ced { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.15); }
+.fc-ced > .campo.num { width: 130px; }
+.fc-ced .linha-passo.mini { grid-template-columns: 44px 64px 44px; }
+.fc-total { font-size: 20px; margin: 8px 0; text-align: right; }
+.fc-total b, .fc-grande b { color: var(--amarelo); }
+.fc-grande { font-size: 22px; margin: 6px 0; }
+.fc-lin { display: grid; grid-template-columns: 1fr 104px 104px; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.15); }
+.fc-lin > span:first-child { font-size: 16px; }
+.fc-lin .campo.num { font-size: 17px; min-height: 44px; padding: 6px 4px; }
+.fc-lin .campo[readonly] { background: transparent; border-color: transparent; color: #fff; }
+.fc-lin b { text-align: center; font-size: 17px; }
+.fc-cab { border-top: 0; font-size: 15px; color: var(--creme); } .fc-cab span { text-align: center; } .fc-cab span:first-child { text-align: left; }
+.fc-dif { grid-column: 1 / -1; text-align: right; color: var(--amarelo); font-weight: 800; font-size: 15px; }
+.fc-dif:empty { display: none; }
+.fc-tot { background: #000; border-radius: 10px; padding: 8px 6px; }
+.fc-baixar { display: block; text-align: center; text-decoration: none; margin-top: 10px; padding-top: 10px; }
+.fc-img { max-height: none; background: #fff; }
+.fc-grande b, .fc-total b, .fc-lin b { white-space: nowrap; }

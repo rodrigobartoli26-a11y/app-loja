@@ -9,6 +9,8 @@ window.CONFIG = {
   GESTAO: ['Rodrigo', 'Supervisora'],
   // Dias até a entrega (sugestão no Feito do Pedido; o resto = 1 dia).
   PRAZO_ENTREGA: { 'Mateus': 1, 'Caixamix': 40 },
+  // Fechamento de caixa: diferença (sistema × real) a partir da qual a Gestão recebe aviso.
+  FECH_TOLERANCIA: 20,
   // Passo do + / − na contagem (resto = 1).
   PASSOS: [
     { re: 'queijo|presunto|calabresa|bacon', passo: 2.5 },
@@ -62,5 +64,5 @@ window.CONFIG = {
       1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
     }
   },
-  VERSAO: '0.6.1'
+  VERSAO: '0.7.0'
 };

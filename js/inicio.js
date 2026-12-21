@@ -13,7 +13,7 @@
     ],
     gradeRotinas: [
       { l: '✓', t: 'Checklists', s: 'abrir, fechar e limpar', h: 'checklists', pronto: true },
-      { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento' }
+      { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento', pronto: true }
     ],
     gradeGestao: [
       { l: 'P', t: 'Pedido a fornecedores', s: 'sugestão e WhatsApp', h: 'pedido', pronto: true },
