@@ -11,8 +11,14 @@ function dadosContagem_() {
   cad.getRange('K2:L61').getValues().forEach(r => { if (r[0] && r[1] === 'Não') fora[r[0]] = 1; });
   const LOC = typeof LOCAL !== 'undefined' ? LOCAL : {}, DIC = typeof DICA !== 'undefined' ? DICA : {};
   const ORD = (typeof LOCAIS_ORDEM !== 'undefined' ? LOCAIS_ORDEM : []).concat(['Outros']);
-  const itens = linhas.filter(r => r[9] !== 'Rodrigo' && r[6] !== 'Não' && !fora[r[2]] && HORTI_FORN.indexOf(String(r[2])) < 0 &&
-      LOC[r[0]] !== 'Hortifruti' && !(String(r[2]) === 'Interno' && /^Massa/i.test(r[0])))
+  const naoHortiMassa = r => HORTI_FORN.indexOf(String(r[2])) < 0 && LOC[r[0]] !== 'Hortifruti' && !(String(r[2]) === 'Interno' && /^Massa/i.test(r[0]));
+  const entraContagem = r => r[9] !== 'Rodrigo' && r[6] !== 'Não' && !fora[r[2]] && naoHortiMassa(r);
+  const mapa = (r, i) => ({ item: String(r[0]), un: String(r[1] || ''), local: LOC[r[0]] || 'Outros', i: i,
+      dica: DIC[r[0]] || (/c\/ ?\d+/i.test(r[0]) ? 'Conte PACOTES (' + r[0].match(/c\/ ?\d+/i)[0] + '), não unidades soltas' : '') });
+  // Buscar no depósito: TODOS os itens (inclui embalagens e o que o Rodrigo conta), menos hortifruti e massas.
+  const itensDeposito = linhas.filter(naoHortiMassa).map(mapa)
+    .sort((a, b) => (ORD.indexOf(a.local) - ORD.indexOf(b.local)) || (a.i - b.i)).map(x => { delete x.i; return x; });
+  const itens = linhas.filter(entraContagem)
     .map((r, i) => ({ item: String(r[0]), un: String(r[1] || ''), local: LOC[r[0]] || 'Outros', i: i,
       dica: DIC[r[0]] || (/c\/ ?\d+/i.test(r[0]) ? 'Conte PACOTES (' + r[0].match(/c\/ ?\d+/i)[0] + '), não unidades soltas' : '') }))
     .sort((a, b) => (ORD.indexOf(a.local) - ORD.indexOf(b.local)) || (a.i - b.i));
@@ -34,7 +40,7 @@ function dadosContagem_() {
     it.esperado = Math.max(0, Math.round((ult[it.item] + (mov[it.item] || 0)) * 100) / 100);
     delete it.i;
   });
-  return { ok: true, itens: itens, desde: desde instanceof Date ? desde.toISOString() : '',
+  return { ok: true, itens: itens, itensDeposito: itensDeposito, desde: desde instanceof Date ? desde.toISOString() : '',
     locaisDica: typeof LOCAL_DICA !== 'undefined' ? LOCAL_DICA : {} };
 }
 

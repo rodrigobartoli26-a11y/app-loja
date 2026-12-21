@@ -14,7 +14,7 @@
     const v = cont[i.item], feito = v != null;
     return `<div class="item-cont${feito ? ' feito' : ''}" data-linha="${kAttr(i.item)}">
       <div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)}${i.dica ? ' • ' + esc(i.dica) : ''}</small>
-        ${i.esperado != null ? `<small class="esperado">esperado: <b>${fmt(i.esperado)}</b></small>` : ''}</div>
+        ${i.esperado != null ? `<span class="esperado">Quantidade esperada: <b>${fmt(i.esperado)}</b></span>` : ''}</div>
       <div class="cont-acoes">
         ${i.esperado != null ? `<button type="button" class="btn-acao igual" data-igual="${kAttr(i.item)}" aria-label="Igual ao esperado, ${esc(i.item)}">✓ igual</button>` : ''}
         <div class="linha-passo mini">

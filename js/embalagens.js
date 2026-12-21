@@ -23,11 +23,11 @@
     let forn = '';
     $('emLista').innerHTML = dados.itens.map(i => {
       const cab = i.forn !== forn ? `<h2 class="secao">${esc(forn = i.forn)}</h2>` : '';
-      const ch = r.chegou[i.item] != null ? r.chegou[i.item] : i.chegou, feito = r.atual[i.item] != null;
+      const feito = r.atual[i.item] != null;
       return cab + `<div class="item-cont${feito ? ' feito' : ''}" data-linha="${k(i.item)}">
         <div class="nome"><b>${esc(i.item)}</b><small>${esc(i.medida)}${i.porPct > 1 ? ' · 1 pacote = ' + i.porPct + ' un' : ''}</small>
           <small class="esperado">última: <b>${fmt(i.ultima)}</b> pct${i.dias != null ? ' · ' + (i.dias < 60 ? '⚠ ' : '') + i.dias + ' dias em estoque' : ''}</small></div>
-        <div class="cont-acoes"><span>Chegou desde ${desde || 'a última'}${i.chegou ? ' <small class="nota">(pelas notas: ' + fmt(i.chegou) + ')</small>' : ''}</span>${stepper('chegou', i.item, ch)}</div>
+        <small class="nota">Chegou desde ${desde || 'a última contagem'} (pelas notas): <b>${i.chegou ? fmt(i.chegou) + ' pct' : 'nada'}</b></small>
         <div class="cont-acoes"><span><b>Tem agora</b></span>${stepper('atual', i.item, r.atual[i.item])}</div></div>`;
     }).join('');
     progresso();
@@ -63,7 +63,7 @@
     erro('');
     if (!await App.confirmar('Enviar a contagem de embalagens? A aba Embalagens é atualizada e chega o e-mail com o que comprar.', 'Enviar')) return;
     const chegou = {};
-    dados.itens.forEach(i => { const v = r.chegou[i.item] != null ? r.chegou[i.item] : i.chegou; if (v) chegou[i.item] = v; });
+    dados.itens.forEach(i => { if (i.chegou) chegou[i.item] = i.chegou; });
     await Fila.adicionar('embalagens', { quem: App.usuario(), atual: r.atual, chegou });
     r = { atual: {}, chegou: {} }; guardar();
     App.toast(navigator.onLine ? '✓ Contagem enviada. O e-mail com o que comprar chega em seguida.' : '✓ Guardada no celular. Vai sozinha quando voltar a internet.');

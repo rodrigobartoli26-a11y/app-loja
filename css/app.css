@@ -238,3 +238,10 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .fc-img { max-height: none; background: #fff; }
 .fc-grande b, .fc-total b, .fc-lin b { white-space: nowrap; }
 .confirma-caixa p { white-space: pre-line; max-height: 60vh; overflow-y: auto; }
+/* Contagem: esperado bem visível (pedido do Rodrigo, equipe lê com dificuldade) */
+#tela-contagem .item-cont .nome > b { font-size: 21px; }
+#tela-contagem .item-cont .nome small { font-size: 16px; }
+#tela-contagem .esperado { display: inline-block; margin-top: 6px; padding: 4px 12px; background: #000; color: #fff; border: 2px solid var(--amarelo); border-radius: 10px; font-size: 18px; }
+#tela-contagem .esperado b { font-size: 28px; color: var(--amarelo); }
+#tela-contagem .btn-acao.igual { font-size: 19px; min-height: 52px; padding: 6px 12px; }
+.ped-img { width: 100%; margin-bottom: 8px; }
