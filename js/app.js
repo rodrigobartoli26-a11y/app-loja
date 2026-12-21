@@ -18,7 +18,9 @@
 
   // ---------- Usuário (provisório até login com PIN) ----------
   function usuario() { return localStorage.getItem('usuario') || ''; }
-  function mostrarUsuario() { $('nomeUsuario').textContent = usuario() || ''; $('btnTrocar').hidden = !usuario(); }
+  // Gestão (Rodrigo e supervisora) vê a seção Gestão e os avisos de gestão. Senha/PIN: próxima etapa.
+  function ehGestao() { return (CONFIG.GESTAO || []).includes(usuario()); }
+  function mostrarUsuario() { $('nomeUsuario').textContent = usuario() ? usuario() + (ehGestao() ? ' (Gestão)' : '') : ''; $('btnTrocar').hidden = !usuario(); }
   $('selQuem').innerHTML = '<option value="">Escolha seu nome…</option>' + CONFIG.USUARIOS.map(n => '<option>' + n + '</option>').join('');
   $('btnEntrar').onclick = () => {
     if (!$('selQuem').value) return toast('⚠ Escolha seu nome.');
@@ -56,6 +58,6 @@
   }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  window.App = { toast, usuario, carregarItens };
+  window.App = { toast, usuario, ehGestao, carregarItens };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar();
 })();

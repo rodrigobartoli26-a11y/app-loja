@@ -5,6 +5,8 @@ window.CONFIG = {
   APPS_SCRIPT_URL: '',
   // Lista provisória até o login com PIN (manual seção 4). Nomes das funcionárias: pendente.
   USUARIOS: ['Rodrigo', 'Supervisora', 'Funcionária 1', 'Funcionária 2', 'Funcionária 3', 'Funcionária 4', 'Funcionária 5'],
+  // Quem vê a parte de Gestão (pedido, financeiro, equipe).
+  GESTAO: ['Rodrigo', 'Supervisora'],
   MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
-  VERSAO: '0.1.0'
+  VERSAO: '0.2.0'
 };

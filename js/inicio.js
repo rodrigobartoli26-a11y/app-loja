@@ -1,0 +1,76 @@
+// Tela inicial: avisos no topo + botões em 3 seções (Dia a dia, Rotinas, Gestão).
+// Botões "pronto: false" aparecem no lugar certo, marcados "EM BREVE", até a tela ficar pronta.
+(function () {
+  const $ = id => document.getElementById(id);
+  const BOTOES = {
+    gradeDia: [
+      { l: 'C', t: 'Contagem semanal', s: 'todo domingo', h: 'contagem' },
+      { l: 'H', t: 'Hortifruti e Massas', s: 'contagem diária', h: 'hortifruti' },
+      { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito' },
+      { l: 'R', t: 'Recebimento', s: 'chegou mercadoria ou nota', h: 'recebimento' },
+      { l: 'X', t: 'Descarte', s: 'perda, peso e motivo', h: 'descarte', pronto: true },
+      { l: '!', t: 'Pendências', s: 'conserto, falta ou aviso', h: 'pendencias' }
+    ],
+    gradeRotinas: [
+      { l: '✓', t: 'Checklists', s: 'abrir, fechar e limpar', h: 'checklists' },
+      { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento' }
+    ],
+    gradeGestao: [
+      { l: 'P', t: 'Pedido a fornecedores', s: 'sugestão e WhatsApp', h: 'pedido' },
+      { l: 'E', t: 'Embalagens', s: 'contagem Caixa Mix', h: 'embalagens' },
+      { l: '→', t: 'Entregas', s: 'pedidos a chegar e Gabriel', h: 'entregas' },
+      { l: '$', t: 'Financeiro', s: 'C6 e contas a pagar', h: 'financeiro' },
+      { l: '≡', t: 'Equipe e ajustes', s: 'nomes, PIN e horários', h: 'equipe' }
+    ]
+  };
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function montar() {
+    Object.keys(BOTOES).forEach(id => {
+      $(id).innerHTML = BOTOES[id].map(b => b.pronto
+        ? `<a class="botao" href="#${b.h}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span></a>`
+        : `<button type="button" class="botao em-breve" data-nome="${esc(b.t)}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small><em>EM BREVE</em></span></button>`
+      ).join('');
+    });
+    document.querySelectorAll('.botao.em-breve').forEach(b =>
+      b.onclick = () => App.toast('🛠 ' + b.dataset.nome + ': tela em construção.'));
+  }
+
+  // Avisos: vêm da planilha (acao=avisos) e ficam guardados para abrir sem internet.
+  // Formato: [{ tipo: 'critico'|'normal', icone: '!', titulo: '...', sub: '...', gestao: true|false, ir: 'hortifruti' }]
+  async function carregarAvisos() {
+    let av = JSON.parse(localStorage.getItem('avisos') || '[]');
+    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
+      try {
+        const r = await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=avisos');
+        const j = await r.json();
+        if (j.ok && Array.isArray(j.avisos)) { av = j.avisos; localStorage.setItem('avisos', JSON.stringify(av)); }
+      } catch (e) { /* usa os guardados */ }
+    }
+    const gestao = App.ehGestao();
+    $('avisos').innerHTML = av.filter(a => gestao || !a.gestao).map(a =>
+      `<a class="aviso-topo ${a.tipo === 'critico' ? 'critico' : ''}" href="#${esc(a.ir || 'inicio')}">
+        <span class="ico">${esc(a.icone || '!')}</span>
+        <span class="txt"><b>${esc(a.titulo)}</b><small>${esc(a.sub || '')}</small></span></a>`).join('');
+  }
+
+  function hoje() {
+    const d = new Date();
+    const t = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '');
+    $('hoje').textContent = t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
+  function rodape() {
+    $('rodape').textContent = navigator.onLine ? '● Online • tudo salvo no celular' : '○ Sem internet • registros guardados no celular';
+  }
+  window.addEventListener('online', rodape); window.addEventListener('offline', rodape);
+
+  function atualizar() {
+    $('blocoGestao').hidden = !App.ehGestao();
+    hoje(); rodape(); carregarAvisos();
+  }
+  document.addEventListener('tela', e => { if (e.detail === 'inicio') atualizar(); });
+  montar();
+  // app.js já abriu a tela antes deste arquivo carregar: atualiza agora se a inicial estiver aberta.
+  if (!$('tela-inicio').hidden) atualizar();
+})();
