@@ -1,6 +1,7 @@
 /**
  * Vencimentos das notas → Contas a pagar (planilha "Lançamentos pendentes – meu Crepe", aba "Contas à Pagar").
  * O Recebimento lê o vencimento da nota (Fatura/Duplicatas). Em Entregas, a Gestão confere/corrige e toca em
+ * (SUB CATEGORIA fica em branco: uma nota mistura categorias; Claude preenche ao lançar a nota item a item.)
  * Confirmar: só então entra (coluna L da aba Recebimentos marca o que já foi; em Contas a pagar a coluna I "Nota a lançar" continua para o lançamento da nota). Revisão do Rodrigo. Sem duplicar (ORIGEM = "App Recebimento <id> p<n>").
  */
 const LANC_ID = '1xHAAL4Y6EAopSuq313raN-hwhj9RleFiPhErrTYn0jg';
@@ -50,7 +51,7 @@ function confirmarVencimento_(id, d) {
     if (origens.indexOf(origem) >= 0) return;
     const desc = r[4] + ' – nota recebida em ' + Utilities.formatDate(r[1], ss.getSpreadsheetTimeZone(), 'dd/MM') + (parc.length > 1 ? ' (parcela ' + (i + 1) + '/' + parc.length + ')' : '');
     const lin = cp.getLastRow() + 1;
-    cp.getRange(lin, 1, 1, 10).setValues([['SDI', r[1], new Date(p.data + 'T12:00:00'), desc, d.categoria || '', Number(p.valor), '', '', origem, '']]);
+    cp.getRange(lin, 1, 1, 10).setValues([['SDI', r[1], new Date(p.data + 'T12:00:00'), desc, '', Number(p.valor), '', '', origem, '']]);
     // STATUS (H) é fórmula na planilha? Copia a da linha de cima.
     const f = cp.getRange(lin - 1, 8).getFormulaR1C1(); if (f) cp.getRange(lin, 8).setFormulaR1C1(f);
     cp.getRange(lin - 1, 1, 1, 10).copyTo(cp.getRange(lin, 1, 1, 10), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
