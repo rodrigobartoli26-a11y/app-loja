@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let tipo = '', urgente = null, foto = '', lista = { abertas: [], resolvidas: [], lembretes: [] };
-  const FREQ = ['Toda semana', 'A cada 15 dias', 'Todo mês', 'A cada 2 meses', 'A cada 3 meses', 'A cada 6 meses', 'Todo ano', 'Uma vez só'];
+  const FREQ = ['Toda semana', 'A cada 15 dias', 'Todo mês', 'A cada 2 meses', 'A cada 3 meses', 'A cada 5 meses', 'A cada 6 meses', 'Todo ano', 'Uma vez só'];
   const dm = iso => String(iso).slice(0, 10).split('-').reverse().join('/');
 
   // ---------- Formulário ----------
@@ -86,12 +86,14 @@
   });
 
   // ---------- Lembretes automáticos (só o Rodrigo) ----------
-  let freq = '', editandoL = '';
+  let freq = '', so = false, editandoL = '';
+  $('lQuem').addEventListener('click', e => { const b = e.target.closest('.opcao'); if (b) { marcar('lQuem', b); so = b.dataset.v === '1'; } });
   $('lFreq').innerHTML = FREQ.map(t => `<button type="button" class="opcao" aria-pressed="false">${t}</button>`).join('');
   $('lFreq').addEventListener('click', e => { const b = e.target.closest('.opcao'); if (b) { marcar('lFreq', b); freq = b.textContent; } });
   function erroL(m) { $('lErro').textContent = m; $('lErro').hidden = !m; }
   function abrirL(l) {
-    editandoL = l ? l.id : ''; freq = l ? l.freq : ''; erroL('');
+    editandoL = l ? l.id : ''; freq = l ? l.freq : ''; so = !!(l && l.soGestao); erroL('');
+    marcar('lQuem', $('lQuem').querySelector('[data-v="' + (so ? 1 : 0) + '"]'));
     $('lOque').value = l ? l.oque : ''; $('lProxima').value = l ? l.proxima : '';
     $('lFreq').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x.textContent === freq)));
     $('formLemb').hidden = false; $('pLembNovo').hidden = true; $('formLemb').scrollIntoView({ block: 'start' });
@@ -102,7 +104,7 @@
   function lembretes() {
     $('pLembretes').hidden = !App.ehDono();
     const l = lista.lembretes || [];
-    $('pLembLista').innerHTML = l.length ? l.map(x => `<div class="cartao" data-lemb="${esc(x.id)}"><div class="cartao-topo"><b>${esc(x.oque)}</b><small>${esc(x.freq)} • próxima: ${dm(x.proxima)}${x.ultima ? ' • última: ' + dm(x.ultima) : ''}</small></div>
+    $('pLembLista').innerHTML = l.length ? l.map(x => `<div class="cartao" data-lemb="${esc(x.id)}"><div class="cartao-topo"><b>${esc(x.oque)}</b><small>${x.soGestao ? '🔒 Só Gestão • ' : ''}${esc(x.freq)} • próxima: ${dm(x.proxima)}${x.ultima ? ' • última: ' + dm(x.ultima) : ''}</small></div>
       <div class="dois"><button type="button" class="btn-acao" data-l="editar">✏️ Mudar</button><button type="button" class="btn-acao" data-l="apagar">🗑 Apagar</button></div></div>`).join('') : '<p class="info">Nenhum lembrete ainda.</p>';
   }
   async function admL(d, msg) {
@@ -122,8 +124,8 @@
     if (!freq) return erroL('Escolha de quanto em quanto tempo.');
     if (!proxima) return erroL('Escolha a próxima data.');
     erroL('');
-    if (!await App.confirmar('Tem certeza que quer salvar este lembrete?\n\n' + oque + '\n' + freq + ', próxima em ' + dm(proxima), '✓ Salvar', 'Voltar')) return;
-    if (await admL({ op: 'salvar', id: editandoL, oque, freq, proxima }, 'Lembrete salvo.')) fecharL();
+    if (!await App.confirmar('Tem certeza que quer salvar este lembrete?\n\n' + oque + '\n' + freq + ', próxima em ' + dm(proxima) + '\n' + (so ? 'Só a Gestão vê' : 'Toda a equipe vê'), '✓ Salvar', 'Voltar')) return;
+    if (await admL({ op: 'salvar', id: editandoL, oque, freq, proxima, soGestao: so }, 'Lembrete salvo.')) fecharL();
   });
   $('pLembLista').addEventListener('click', async e => {
     const b = e.target.closest('[data-l]'); if (!b) return;
@@ -131,14 +133,15 @@
     if (b.dataset.l === 'editar') return abrirL(l);
     if (await App.confirmar('Apagar o lembrete "' + l.oque + '"? O que já foi feito continua no histórico.', '🗑 Apagar', 'Voltar')) admL({ op: 'apagar', id: l.id }, 'Lembrete apagado.');
   });
-  function receber(j) { lista = { abertas: j.abertas || [], resolvidas: j.resolvidas || [], lembretes: j.lembretes || [] }; localStorage.setItem('pendencias', JSON.stringify(lista)); }
+  function receber(j) { lista = { abertas: j.abertas || [], resolvidas: j.resolvidas || [], lembretes: j.lembretes || [] }; // O que é só da Gestão não fica guardado no celular.
+    const pub = l => l.filter(x => !x.soGestao); localStorage.setItem('pendencias', JSON.stringify({ abertas: pub(lista.abertas), resolvidas: lista.resolvidas, lembretes: pub(lista.lembretes) })); }
 
   async function carregar() {
     lista = JSON.parse(localStorage.getItem('pendencias') || '{"abertas":[],"resolvidas":[]}');
     desenhar();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
-        const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=pendencias')).json();
+        const j = App.ehDono() ? await App.ler('pendencias') : await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=pendencias')).json();
         if (j.ok) receber(j);
       } catch (e) { /* usa a lista guardada */ }
     }

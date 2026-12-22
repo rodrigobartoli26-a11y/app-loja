@@ -37,11 +37,12 @@ function resolverPendencia_(id, d) {
 }
 
 // Lista para o app: abertas (urgentes primeiro, mais antigas primeiro) + 15 últimas resolvidas.
-function listaPendencias_() {
+// dono = true (Gestão com PIN): inclui os lembretes marcados "Só Gestão". Sem isso eles nunca saem na resposta.
+function listaPendencias_(dono) {
   const sh = planilha_().getSheetByName(PEND_ABA);
-  const lemb = lembretes_(), hoje = hoje_(planilha_());
+  const lemb = lembretes_().filter(l => dono || !l.soGestao), hoje = hoje_(planilha_());
   const vencidos = lemb.filter(l => l.proxima <= hoje).map(l => ({ id: l.id + '|' + l.proxima, lembrete: l.id, aberta: l.proxima + 'T12:00:00.000Z', quem: '', oque: l.oque,
-    tipo: 'Lembrete', freq: l.freq, urgente: false, foto: '', status: 'Aberta' }));
+    tipo: 'Lembrete', freq: l.freq, soGestao: l.soGestao, urgente: false, foto: '', status: 'Aberta' }));
   if (!sh) return { ok: true, abertas: vencidos, resolvidas: [], lembretes: lemb };
   const iso = v => v instanceof Date ? v.toISOString() : '';
   const todas = linhas_(sh, 11).filter(r => r[0]).map(r => ({
@@ -54,17 +55,17 @@ function listaPendencias_() {
 }
 
 /* ---------- Lembretes automáticos (só a Gestão cria e muda) ----------
- * Aba "Lembretes": ID | O quê | Frequência | Próxima | Ativo | Criado por | Última vez
+ * Aba "Lembretes": ID | O quê | Frequência | Próxima | Ativo | Criado por | Última vez | Só Gestão
  * Na data, o lembrete entra sozinho na lista de abertas. Ao marcar como feito, vira uma pendência resolvida
  * (histórico) e a próxima data é calculada pela frequência. */
 const LEMB_ABA = 'Lembretes';
-const LEMB_CAB = ['ID', 'O quê', 'Frequência', 'Próxima', 'Ativo', 'Criado por', 'Última vez'];
-const LEMB_FREQ = { 'Uma vez só': null, 'Toda semana': { d: 7 }, 'A cada 15 dias': { d: 15 }, 'Todo mês': { m: 1 }, 'A cada 2 meses': { m: 2 }, 'A cada 3 meses': { m: 3 }, 'A cada 6 meses': { m: 6 }, 'Todo ano': { m: 12 } };
+const LEMB_CAB = ['ID', 'O quê', 'Frequência', 'Próxima', 'Ativo', 'Criado por', 'Última vez', 'Só Gestão'];
+const LEMB_FREQ = { 'Uma vez só': null, 'Toda semana': { d: 7 }, 'A cada 15 dias': { d: 15 }, 'Todo mês': { m: 1 }, 'A cada 2 meses': { m: 2 }, 'A cada 3 meses': { m: 3 }, 'A cada 5 meses': { m: 5 }, 'A cada 6 meses': { m: 6 }, 'Todo ano': { m: 12 } };
 
 function lembData_(v) { return v instanceof Date ? hoje_(planilha_(), v) : String(v).slice(0, 10); }
 function lembretes_() {
   const sh = planilha_().getSheetByName(LEMB_ABA); if (!sh) return [];
-  return linhas_(sh, 7).map((r, i) => ({ id: String(r[0]), oque: String(r[1]), freq: String(r[2]), proxima: lembData_(r[3]), ativo: r[4] === 'Sim', ultima: r[6] ? lembData_(r[6]) : '', lin: i + 2 }))
+  return linhas_(sh, 8).map((r, i) => ({ id: String(r[0]), oque: String(r[1]), freq: String(r[2]), proxima: lembData_(r[3]), ativo: r[4] === 'Sim', ultima: r[6] ? lembData_(r[6]) : '', soGestao: r[7] === 'Sim', lin: i + 2 }))
     .filter(l => l.id && l.ativo && /^\d{4}-\d{2}-\d{2}$/.test(l.proxima)).sort((a, b) => a.proxima.localeCompare(b.proxima));
 }
 // 'aaaa-mm-dd' + período. Mês mais curto: fica no último dia (31/01 + 1 mês = 28/02).
@@ -87,14 +88,15 @@ function lembreteAdm_(d) {
   if (!eu || eu.papel !== 'Gestão') return { ok: false, sessao: true, erro: 'Entre de novo com o PIN da Gestão.' };
   const sh = aba_(planilha_(), LEMB_ABA, LEMB_CAB), l = d.id ? lembretes_().find(x => x.id === String(d.id)) : null;
   if (d.id && !l) return { ok: false, erro: 'Lembrete não encontrado.' };
-  if (d.op === 'apagar') { if (l) sh.getRange(l.lin, 5).setValue('Não'); return listaPendencias_(); }
+  if (d.op === 'apagar') { if (l) sh.getRange(l.lin, 5).setValue('Não'); return listaPendencias_(true); }
   const oque = String(d.oque || '').replace(/^[=+\-@\s]+/, '').trim().slice(0, 120);
   if (oque.length < 3) return { ok: false, erro: 'Escreva o que é para fazer.' };
   if (!(d.freq in LEMB_FREQ)) return { ok: false, erro: 'Escolha de quanto em quanto tempo.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.proxima))) return { ok: false, erro: 'Escolha a data.' };
-  if (l) sh.getRange(l.lin, 2, 1, 3).setValues([[oque, d.freq, d.proxima]]);
-  else sh.appendRow(['l' + Date.now(), oque, d.freq, d.proxima, 'Sim', eu.nome, '']);
-  return listaPendencias_();
+  const so = d.soGestao ? 'Sim' : 'Não';
+  if (l) { sh.getRange(l.lin, 2, 1, 3).setValues([[oque, d.freq, d.proxima]]); sh.getRange(l.lin, 8).setValue(so); }
+  else sh.appendRow(['l' + Date.now(), oque, d.freq, d.proxima, 'Sim', eu.nome, '', so]);
+  return listaPendencias_(true);
 }
 
 // d = { lembrete, prevista, quem, quando, obs }
@@ -106,8 +108,15 @@ function lembreteFeito_(id, d) {
   const quando = d.quando ? new Date(d.quando) : new Date(), feito = hoje_(ss, quando), prox = lembProxima_(l.proxima, feito, l.freq), sh = ss.getSheetByName(LEMB_ABA);
   if (prox) sh.getRange(l.lin, 4).setValue(prox); else sh.getRange(l.lin, 5).setValue('Não');
   sh.getRange(l.lin, 7).setValue(feito);
-  pend.appendRow([id, new Date(l.proxima + 'T12:00:00Z'), 'Lembrete automático', l.oque, 'Lembrete', 'Não', '', 'Resolvida', quando, d.quem || '', d.obs || '']);
+  // "Só Gestão" não vira pendência resolvida, porque essa lista a equipe vê. Fica a data em "Última vez".
+  if (!l.soGestao) pend.appendRow([id, new Date(l.proxima + 'T12:00:00Z'), 'Lembrete automático', l.oque, 'Lembrete', 'Não', '', 'Resolvida', quando, d.quem || '', d.obs || '']);
   return { ok: true, proxima: prox };
+}
+
+// Tela inicial, só para a Gestão: lembretes "Só Gestão" que chegaram na data.
+function avisosLembretes_(ss) {
+  const hoje = hoje_(ss);
+  return lembretes_().filter(l => l.soGestao && l.proxima <= hoje).map(l => ({ tipo: 'critico', icone: '!', titulo: 'Lembrete: ' + l.oque, sub: 'toque para abrir e marcar como feito', ir: 'pendencias', gestao: true, dono: true }));
 }
 
 // Aviso da tela inicial.
