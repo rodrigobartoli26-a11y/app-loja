@@ -28,7 +28,7 @@ function dadosItens_() {
 }
 
 // Todo envio precisa da entrada pelo PIN. O token vem no pacote (fila do app) ou nos dados (telas da Gestão, que conferem de novo quem é).
-const SO_GESTAO_ENVIA = ['hortiEnviado', 'hortiCancelar', 'pendenciaResolvida', 'recebimentoConferir', 'pedidoSalvar', 'pedidoFeito', 'entrega', 'embalagens', 'ciente'];
+const SO_GESTAO_ENVIA = ['excluir', 'hortiEnviado', 'hortiCancelar', 'pendenciaResolvida', 'recebimentoConferir', 'pedidoSalvar', 'pedidoFeito', 'entrega', 'embalagens', 'ciente'];
 function podeEnviar_(r) {
   const p = pessoaDoToken_(r.token || (r.dados || {}).token);
   return !!p && (SO_GESTAO_ENVIA.indexOf(r.acao) < 0 || p.papel !== 'Equipe');
@@ -85,6 +85,7 @@ function doPost(e) {
     }
     if (req.acao === 'conta') return json_(contaPagar_(req.id, req.dados || {}));
     if (req.acao === 'entrega') return json_(acaoEntrega_(req.id, req.dados || {}));
+    if (req.acao === 'excluir') return json_(excluirLancamento_(req.id, req.dados || {}));
     if (req.acao === 'embalagens') return json_(gravarEmbalagens_(req.id, req.dados || {}));
     if (req.acao === 'fechamento') return json_(gravarFechamento_(req.id, req.dados || {}));
     return json_({ ok: false, erro: 'acao desconhecida' });

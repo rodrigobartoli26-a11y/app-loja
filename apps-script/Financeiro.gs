@@ -27,7 +27,10 @@ function lerComPin_(d) {
   if (d.que === 'ajustes') return lerAjustes_();
   if (d.que === 'resultado') return guardado_('resultado', dadosResultado_, r => r.franquia);
   if (d.que === 'vencimentos') return dadosVencimentos_();
-  if (d.que === 'historico') return historico_(d.data);
+  if (d.que === 'historico') { // excluir é só da Gestão: a Supervisora não recebe nem os botões nem a lista do que foi excluído
+    const h = historico_(d.data); if (papel === 'Gestão') return h;
+    h.excluidos = []; if (h.fechamento) delete h.fechamento.del; h.grupos.forEach(g => g.itens.forEach(x => { delete x.del; })); return h;
+  }
   if (d.que === 'itens') return dadosItens_();
   if (d.que === 'dados') return dadosApp2_();
   if (d.que === 'checklists') return checklistsHoje_();
