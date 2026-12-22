@@ -96,12 +96,12 @@ function analisarNota_(texto, fornecedores) {
   const fol = t.match(/FOLHA\s*:?\s*(\d+)\s*\/\s*(\d+)/i);
   return { forn: forn, cnpj: cnpj, valor: valor, vencimentos: vencimentos, lido: t.length > 30, dataNota: dataNota ? dataNota.split('/').reverse().join('-') : '',
     numero: num ? num[1].replace(/\D/g, '').replace(/^0+/, '') : '', folha: fol ? fol[1] + '/' + fol[2] : '',
-    linhas: linhasTabela_(t) || linhasProduto_(t), valorRotulado: !!valorRot, valorProdutos: valorProdutos };
+    linhas: linhasTabela_(t) || linhasLista_(t) || linhasProduto_(t), valorRotulado: !!valorRot, valorProdutos: valorProdutos };
 }
 
 // Linhas de produto: "quantidade + unidade" (ex.: 50,0000 UN; 2 CX) ligada à descrição mais próxima acima (ou na mesma linha).
 const UNID = 'UN|UND|UNID|CX|CXA|PC|PCT|PT|PAC|KG|FD|FDO|DZ|LT|L|GL|GF|SC|BD|BDJ|FR|RL|BL|BJ|SAC|PCTE';
-const CABECALHO = /\b(CST|CFOP|QTD|QUANT|VLR|VALOR|UNIT|ICMS|IPI|PIS|COFINS|NCM|PRODUTO|SERVI[CÇ]O|C[OÓ]DIGO|DESCRI|TOTAL|BASE|AL[IÍ]Q|CBS|IBS|PESO|FRETE|CNPJ|INSCRI|DANFE|FOLHA|SERIE|S[EÉ]RIE|CHAVE|PROTOCOLO|ENDERE|MUNIC|BAIRRO|DATA|HORA|FATURA|DUPLICATA|VENC|TRANSPORT|RAZ[AÃ]O|ESP[EÉ]CIE|MARCA|NUMERA|INFORMA|RESERVADO|DADOS|DESTINAT|EMITENTE|NATUREZA|CONSULTA|DESCONTO|SEGURO|DESPESAS|OUTRAS)\b/i;
+const CABECALHO = /\b(CST|CFOP|QTD|QUANT|VLR|VALOR|UNIT|ICMS|IPI|PIS|COFINS|NCM|PRODUTO|SERVI[CÇ]O|C[OÓ]DIGO|DESCRI|TOTAL|BASE|AL[IÍ]Q|CBS|IBS|PESO|FRETE|CNPJ|INSCRI|DANFE|FOLHA|SERIE|S[EÉ]RIE|CHAVE|PROTOCOLO|ENDERE|MUNIC|BAIRRO|DATA|HORA|FATURA|DUPLICATA|VENC|TRANSPORT|RAZ[AÃ]O|ESP[EÉ]CIE|MARCA|NUMERA|INFORMA|RESERVADO|DADOS|DESTINAT|EMITENTE|NATUREZA|CONSULTA|DESCONTO|SEGURO|DESPESAS|OUTRAS|SUBTOTAL|QTDE|LOTE|PARCELA)\b/i;
 // DANFE lido "em pedaços" (ex.: Mateus): nomes com código ("392170-ACUC CRISTAL 1KG") numa parte e números em outra.
 // Cada produto tem quantidade × preço unitário = total: acha esses trios, na ordem, e liga com os nomes na mesma ordem.
 // Só usa se o nº de trios for igual ao nº de nomes (senão devolve null e vale o outro leitor).
@@ -142,6 +142,35 @@ function linhasTabela_(texto) {
   }
   if (trios.length !== nomes.length) return null;
   return nomes.map((n, i) => ({ t: n.slice(0, 120), qtd: trios[i].q, un: 'UN', v: trios[i].v }));
+}
+
+// Lista em colunas lida fora de ordem (ex.: Dona da Fruta): "código / NOME", "4,00 UN" e "9,90 / 69,30" podem sair longe um do outro,
+// às vezes misturados com o boleto que está na mesma foto. Junta na ordem: 1º nome com 1ª quantidade, e para cada quantidade procura
+// "preço / subtotal" que dá a conta certa. Só vale se TODOS os itens fecharem (senão devolve null e vale o outro leitor).
+function linhasLista_(texto) {
+  let L = String(texto || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const nomes = [], qtds = [], nums = [], ini = L.findIndex(x => /^(c[oó]digo\s+)?produtos?$/i.test(x));
+  if (ini < 0) return null;
+  L = L.slice(ini + 1); const fim = L.findIndex(x => /^(parcela|observa)/i.test(x)); if (fim > 0) L = L.slice(0, fim);
+  const reQ = new RegExp('^(\\d{1,5}(?:\\.\\d{3})*(?:,\\d{1,4})?)\\s+(' + UNID + ')$', 'i');
+  const ehNome = x => /[A-Za-zÀ-ú]{3,}/.test(x) && !CABECALHO.test(x) && !/:|\d,\d{2}/.test(x) && !reQ.test(x);
+  L.forEach((x, i) => {
+    const m = x.match(reQ), c = x.match(/^\d{1,6}\s+(.+)$/);
+    if (m) qtds.push({ q: dinheiro_(m[1]), un: m[2].toUpperCase() });
+    else if (c && ehNome(c[1])) nomes.push(c[1]);
+    else if (i && /^\d{1,6}$/.test(L[i - 1]) && ehNome(x)) nomes.push(x);
+    if (/^\d{1,3}(?:\.\d{3})*,\d{2,4}$/.test(x)) nums.push(dinheiro_(x));
+  });
+  if (nomes.length < 2 || nomes.length !== qtds.length) return null;
+  const usado = {}, out = [];
+  for (let i = 0; i < qtds.length; i++) {
+    const q = qtds[i].q; let k = -1;
+    for (let j = 0; j + 1 < nums.length && k < 0; j++) if (!usado[j] && !usado[j + 1] && nums[j] > 0 && Math.abs(q * nums[j] - nums[j + 1]) <= 0.011 + nums[j + 1] * 0.0005) k = j;
+    if (k < 0) return null;
+    usado[k] = usado[k + 1] = 1;
+    out.push({ t: nomes[i].slice(0, 120), qtd: q, un: qtds[i].un, v: nums[k + 1] });
+  }
+  return out;
 }
 
 function linhasProduto_(texto) {
