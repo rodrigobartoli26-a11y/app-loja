@@ -306,10 +306,10 @@
       <input id="dItem" class="campo" autocomplete="off" placeholder="Digite e escolha o item" required>
       <div id="dSugestoes" class="sugestoes" hidden></div>
 
-      <label for="dPeso" id="dQtdRot">2. Peso (kg)</label>
+      <label for="dPeso" id="dQtdRot">2. Peso</label>
       <div class="linha-peso">
         <button type="button" class="btn-passo" data-sinal="-1" aria-label="Menos">−</button>
-        <input id="dPeso" class="campo peso" inputmode="decimal" placeholder="0,000" required>
+        <label class="campo peso com-un" for="dPeso"><input id="dPeso" inputmode="decimal" placeholder="0,000" required><span id="dUn">kg</span></label>
         <button type="button" class="btn-passo" data-sinal="1" aria-label="Mais">+</button>
       </div>
       <div id="dPedacos" class="opcoes quatro" hidden>
