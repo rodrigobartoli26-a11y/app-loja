@@ -88,8 +88,9 @@
     if (criando && primeiro !== pin) { primeiro = digitos = ''; erroQ('Os dois não ficaram iguais. Comece de novo.'); desenharQuem(); return; }
     ocupado = true; geracao++; $('qTxt').textContent = '⏳ Conferindo…';
     let j;
-    // Quem já entrou neste celular: confere aqui mesmo, sem esperar a internet. A planilha confirma depois, por trás.
-    if (!criando && lerPins()[p.id]) { const l = await conferirSemInternet(p, pin); if (l.ok) { ocupado = false; digitos = primeiro = ''; entrou(l, p, pin); confirmarDepois(p, pin); return; } j = l; }
+    // Quem já entrou neste celular: confere aqui mesmo, sem esperar a internet. A planilha confirma por trás.
+    // confirmarDepois vem antes de entrou: a tela que abre já espera essa confirmação para pedir os dados.
+    if (!criando && lerPins()[p.id]) { const l = await conferirSemInternet(p, pin); if (l.ok) { ocupado = false; digitos = primeiro = ''; confirmarDepois(p, pin); entrou(l, p); return; } j = l; }
     if (j && !navigator.onLine) { /* fica a resposta do celular */ }
     else if (!navigator.onLine) j = criando ? { ok: false, erro: 'Sem internet. O 1º acesso precisa de internet.' } : await conferirSemInternet(p, pin);
     else {
@@ -98,18 +99,19 @@
     }
     if (j.ok && j.token) await lembrar(p.id, pin);
     ocupado = false; digitos = primeiro = ''; geracao++;
-    if (j.ok) return entrou(j, p);
+    if (j.ok) { falta = null; return entrou(j, p); }
     if (j.criar || j.temPin) { marcarPin(p.id, !!j.temPin); criando = !j.temPin; }
     erroQ(j.erro || 'Não deu certo. Tente de novo.'); desenharQuem();
   }
   function marcarPin(id, tem) { const x = eq.pessoas.find(q => q.id === id); if (x) x.temPin = tem; if (alvo) alvo.temPin = tem; localStorage.setItem('equipe', JSON.stringify(eq)); }
   function entrou(j, p) { marcarPin(p.id, true); alvo = null; App.entrar(Object.assign({}, j.pessoa, { token: j.token || '' })); location.hash = '#inicio'; App.rota(); }
-  let confirmando = Promise.resolve();
-  App.confirmado = () => confirmando;
+  let confirmando = Promise.resolve(), falta = null; // falta = { p, pin }: a internet falhou na hora de confirmar (só na memória)
+  App.confirmado = () => { if (falta && navigator.onLine && (App.sessao() || {}).id === falta.p.id) confirmarDepois(falta.p, falta.pin); return confirmando; };
   function confirmarDepois(p, pin) {
-    if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
+    falta = { p, pin }; if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
+    falta = null;
     confirmando = (async () => {
-      let j; try { j = await post('entrar', { id: p.id, pin }); } catch (e) { return; }
+      let j; try { j = await post('entrar', { id: p.id, pin }); } catch (e) { const s = App.sessao(); if (s && s.id === p.id && !s.token) falta = { p, pin }; return; }
       const s = App.sessao(); if (!s || s.id !== p.id) return;
       if (j.ok) { geracao++; App.entrar(Object.assign({}, s, j.pessoa, { token: j.token })); return; }
       if (j.errado || j.criar) { // PIN trocado ou zerado em outro lugar: o deste celular não vale mais
