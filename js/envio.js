@@ -43,40 +43,37 @@
     t(itens.length + ' ite' + (itens.length === 1 ? 'm' : 'ns') + (op.fim || ' · Obrigado!'), 60, y + 56, F(700, 28));
     return cv.toDataURL('image/jpeg', 0.9);
   }
-  // Contagem de embalagens para o e-mail: quanto tem, para quantos dias dá e quanto pedir. itens: { grupo, item, tem, dias, pedir }
+  // Contagem de embalagens para o e-mail: quanto tem, para quantos dias dá e quanto pedir. itens: { grupo, item, cada, tem, dias, pedir }
+  // (tem e pedir já com a unidade: "300 pacotes")
   function imagemContagem(itens, op) {
     const nGrupos = itens.filter((i, k) => !k || itens[k - 1].grupo !== i.grupo).length;
-    const W = 1080, L = 64, H = 260 + (itens.length + nGrupos) * L + 90, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const c = cv.getContext('2d'), F = (w, n) => w + ' ' + n + 'px "Baloo 2", system-ui, sans-serif', X = [680, 840, 1010];
+    const W = 1080, L = 64, A = 84, H = 260 + itens.length * A + nGrupos * L + 90, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d'), F = (w, n) => w + ' ' + n + 'px "Baloo 2", system-ui, sans-serif', X = [690, 820, 1020];
     const t = (s, x, y, f, cor, al) => { c.font = f; c.fillStyle = cor || '#000'; c.textAlign = al || 'left'; c.fillText(s, x, y); };
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
     cabecalho(c, W, op.titulo, 'Shopping da Ilha · ' + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }));
     c.fillStyle = '#17181B'; c.fillRect(40, 180, W - 80, 56);
-    t('Em pacotes', 60, 219, F(700, 28), '#fff'); ['Tem', 'Dias', 'Pedir'].forEach((s, k) => t(s, X[k], 219, F(700, 28), '#fff', 'right'));
+    t('Item', 60, 219, F(700, 28), '#fff'); ['Tem', 'Dias', 'Pedir'].forEach((s, k) => t(s, X[k], 219, F(700, 28), '#fff', 'right'));
     let y = 236;
     itens.forEach((i, k) => {
       if (!k || itens[k - 1].grupo !== i.grupo) { c.fillStyle = '#FFB62C'; c.fillRect(40, y, W - 80, L); t(i.grupo.toUpperCase(), 60, y + 43, F(700, 30)); y += L; }
-      if (k % 2) { c.fillStyle = '#EFEFEF'; c.fillRect(40, y, W - 80, L); }
-      t(i.item, 60, y + 43, F(500, 30)); t(fmt(i.tem), X[0], y + 44, F(800, 36), '#000', 'right');
-      t(i.dias == null ? '–' : (i.dias < 60 ? '⚠ ' : '') + i.dias, X[1], y + 43, F(i.dias != null && i.dias < 60 ? 800 : 500, 30), '#000', 'right');
-      t(i.pedir > 0 ? fmt(i.pedir) : '–', X[2], y + 44, F(800, 36), '#000', 'right'); y += L;
+      if (k % 2) { c.fillStyle = '#EFEFEF'; c.fillRect(40, y, W - 80, A); }
+      t(i.item, 60, y + 38, F(600, 30)); t(i.cada, 60, y + 70, F(500, 24), '#333'); t(i.tem, X[0], y + 52, F(800, 31), '#000', 'right');
+      t(i.dias == null ? '–' : (i.dias < 60 ? '⚠ ' : '') + i.dias, X[1], y + 52, F(i.dias != null && i.dias < 60 ? 800 : 500, 30), '#000', 'right');
+      t(i.pedir || '–', X[2], y + 52, F(800, 31), '#000', 'right'); y += A;
     });
     c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeRect(40, 180, W - 80, y - 180);
     t(op.fim, 60, y + 56, F(700, 28));
     return cv.toDataURL('image/jpeg', 0.9);
   }
-  // Lista de apps do Android: dá para escolher o WhatsApp do 2º número (o link direto sempre abre o principal).
-  async function enviarTexto(itens) {
-    const txt = texto(itens);
-    if (navigator.share) { try { await navigator.share({ text: txt }); } catch (x) { /* cancelou */ } }
-    else copiar(itens);
-  }
   async function copiar(itens) {
     try { await navigator.clipboard.writeText(texto(itens)); App.toast('Copiado ✓ (cole no WhatsApp)'); } catch (x) { App.toast('⚠ Não consegui copiar.'); }
   }
+  // Lista de apps do Android: dá para escolher o WhatsApp do 2º número (o link direto sempre abre o principal).
   // Devolve true se a imagem foi para a lista de apps (ou salva), false se a pessoa cancelou ou deu erro.
-  async function enviarImagem(curto, itens, op) {
-    const url = imagem(curto, itens, op), nome = ((op && op.nome) || 'Pedido ' + curto) + ' ' + new Date().toLocaleDateString('sv-SE') + '.jpg';
+  const enviarImagem = (curto, itens, op) => compartilhar(imagem(curto, itens, op), ((op && op.nome) || 'Pedido ' + curto) + ' ' + new Date().toLocaleDateString('sv-SE'));
+  async function compartilhar(url, nome) {
+    nome += '.jpg';
     try {
       const arq = new File([await (await fetch(url)).blob()], nome, { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [arq] })) await navigator.share({ files: [arq] });
@@ -96,12 +93,12 @@
       $('pdPrevOk').onclick = () => { if ($('pdPrevData').value) fim($('pdPrevData').value); };
     });
   }
-  const botoes = chave => `<button type="button" class="btn-acao forte ped-img" data-imagem="${chave}">🖼️ Enviar como imagem…</button>
-        <div class="dois"><button type="button" class="btn-acao" data-enviar="${chave}">📲 Enviar texto…</button><button type="button" class="btn-acao" data-copiar="${chave}">Copiar texto</button></div>
-        <button type="button" class="btn-principal" data-feito="${chave}">✓ Feito</button>`;
+  const botoes = chave => `<button type="button" class="btn-acao forte ped-img" data-imagem="${chave}">📲 Enviar imagem…</button>
+        <button type="button" class="btn-principal" data-feito="${chave}">✓ Feito</button>
+        <button type="button" class="btn-link" data-copiar="${chave}">Copiar como texto</button>`;
   // Fornecedor já feito: reabre só enquanto nada chegou.
   const feito = (chave, curto, n, travado) => travado
     ? `<div class="ped-feito travado">🔒 ${curto} – já chegou <small>Não dá para reabrir. Para desfazer a chegada: Gestão → Entregas.</small></div>`
     : `<button type="button" class="ped-feito" data-desfazer="${chave}">✓ ${curto} – feito (${n} ite${n === 1 ? 'm' : 'ns'}) <small>tocar para reabrir</small></button>`;
-  window.Envio = { cabecalho, imagem, imagemContagem, texto, enviarTexto, copiar, enviarImagem, previsao, botoes, feito };
+  window.Envio = { cabecalho, imagem, imagemContagem, texto, copiar, enviarImagem, compartilhar, previsao, botoes, feito };
 })();

@@ -88,7 +88,7 @@ function gravarEmbalagens_(id, d) {
   } else aoReceberEmbalagens_(ss, nv);
   props.setProperty('EMB_' + id, '1');
   // A contagem já está gravada: falha no e-mail não pode fazer o celular mandar de novo.
-  if (img) try { enviarEmailLista_('Contagem de embalagens – ' + (d.quem || ''), 'Quanto tem, para quantos dias dá e quanto pedir, em pacotes. Para ajustar e enviar aos fornecedores, abra Embalagens no app.', img, 'Contagem de embalagens'); } catch (e) { console.error(e); }
+  if (img) try { enviarEmailLista_('Contagem de embalagens – ' + (d.quem || ''), 'Quanto tem, para quantos dias dá e quanto pedir. Para ajustar e enviar aos fornecedores, abra Embalagens no app.', img, 'Contagem de embalagens'); } catch (e) { console.error(e); }
   return { ok: true };
 }
 

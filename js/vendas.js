@@ -59,13 +59,14 @@
   }
 
   function desenhar() {
-    $('vdNav').hidden = !dados;
+    $('vdNav').hidden = !dados; $('vdRel').hidden = true;
     if (!dados) { $('vdCorpo').innerHTML = ''; return; }
     const p = periodo(), [ini, fim] = p, l = dados.dias.filter(v => v.d >= ini && v.d <= fim);
     ['D', 'S', 'M'].forEach(m => $('vd' + m).setAttribute('aria-selected', m === modo));
     $('vdNome').textContent = nome(p); $('vdDepois').disabled = fim >= dados.hoje;
     $('vdAntes').disabled = !dados.dias.length || ini <= dados.dias[0].d;
     if (!l.length) { $('vdCorpo').innerHTML = '<p class="info">Nenhum fechamento de caixa ' + (modo === 'D' ? 'neste dia' : 'neste período') + '.</p>'; return; }
+    $('vdRel').hidden = false;
     const soma = {}; FORMAS.forEach(([k]) => { soma[k] = l.reduce((s, v) => s + v[k], 0); });
     const tot = total(soma), media = tot / l.length;
     // Dias que já passaram e não têm fechamento (hoje ainda pode não ter). Só conta depois do primeiro fechamento feito no app.
@@ -80,6 +81,7 @@
   $('vdNav').addEventListener('click', e => {
     const a = e.target.closest('.aba'); if (a) { modo = a.id.slice(2); return desenhar(); }
   });
+  $('vdRel').onclick = () => Relatorio.enviar('RELATÓRIO DE VENDAS', $('vdNome').textContent, $('vdCorpo'));
   const andar = n => { const [a, b] = periodo(); ref = n < 0 ? mais(a, -1) : mais(b, 1); if (ref > dados.hoje) ref = dados.hoje; desenhar(); };
   $('vdAntes').onclick = () => andar(-1); $('vdDepois').onclick = () => andar(1);
   $('vdCorpo').addEventListener('click', e => { const b = e.target.closest('.vd-item'); if (!b) return; modo = b.dataset.m; ref = b.dataset.d; desenhar(); window.scrollTo(0, 0); });

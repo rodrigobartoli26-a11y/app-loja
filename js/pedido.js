@@ -82,7 +82,6 @@
     const b = e.target.closest('.btn-passo');
     if (b) { const i = dados.itens.find(x => x.item === b.dataset.item); setar(i.item, Math.round((finalDe(i) + Number(b.dataset.d) * (i.mult || 1)) * 100) / 100); desenhar(); return; }
     const t = e.target.closest('[data-todos]'); if (t) { todos[t.dataset.todos] = !todos[t.dataset.todos]; desenhar(); return; }
-    const en = e.target.closest('[data-enviar]'); if (en) return Envio.enviarTexto(itensDe(en.dataset.enviar));
     const im = e.target.closest('[data-imagem]'); if (im) return Envio.enviarImagem(curtoDe(im.dataset.imagem), itensDe(im.dataset.imagem));
     const c = e.target.closest('[data-copiar]'); if (c) return Envio.copiar(itensDe(c.dataset.copiar));
     const fe = e.target.closest('[data-feito]');

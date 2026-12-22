@@ -188,6 +188,7 @@
     <div id="fiContas">
     <p id="fiInfo" class="info" role="status"></p>
     <a id="fiConferir" class="aviso-topo" href="#entregas" hidden></a>
+    <button type="button" class="btn-acao btn-rel" id="fiRel" hidden>📲 Enviar relatório em imagem…</button>
     <div id="fiLista"></div>
     <button type="button" class="btn-principal" id="fiNova" hidden>+ Incluir conta</button>
     <form id="fiForm" class="cartao destaque" hidden novalidate>
@@ -218,6 +219,7 @@
         <div class="abas tres" role="tablist"><button id="vdD" class="aba" type="button" role="tab" aria-selected="true">Dia</button><button id="vdS" class="aba" type="button" role="tab" aria-selected="false">Semana</button><button id="vdM" class="aba" type="button" role="tab" aria-selected="false">Mês</button></div>
         <div class="hi-data"><button id="vdAntes" class="btn-acao" type="button" aria-label="Período anterior">◀</button><b id="vdNome" class="vd-nome" aria-live="polite"></b><button id="vdDepois" class="btn-acao" type="button" aria-label="Próximo período">▶</button></div>
       </div>
+      <button type="button" class="btn-acao btn-rel" id="vdRel" hidden>📲 Enviar relatório em imagem…</button>
       <div id="vdCorpo"></div>
     </div>
     <div id="fiResultado" hidden>
@@ -226,6 +228,7 @@
         <div class="abas" role="tablist" id="rsTipo"><button id="rsM" class="aba" type="button" role="tab" aria-selected="true">Mês</button><button id="rsS" class="aba" type="button" role="tab" aria-selected="false">Semana</button></div>
         <div class="hi-data"><button id="rsAntes" class="btn-acao" type="button" aria-label="Período anterior">◀</button><b id="rsNome" class="vd-nome" aria-live="polite"></b><button id="rsDepois" class="btn-acao" type="button" aria-label="Próximo período">▶</button></div>
       </div>
+      <div id="rsRelArea"><button type="button" class="btn-acao btn-rel" id="rsRel">📲 Enviar relatório em imagem…</button></div>
       <div id="rsCorpo"></div>
     </div>
   </section>
@@ -532,6 +535,7 @@
 <script src="js/contagem.js"></script>
 <script src="js/deposito.js"></script>
 <script src="js/envio.js"></script>
+<script src="js/relatorio.js"></script>
 <script src="js/pedido.js"></script>
 <script src="js/casar.js"></script>
 <script src="js/recebimento.js"></script>

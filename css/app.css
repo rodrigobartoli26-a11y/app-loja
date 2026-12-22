@@ -545,3 +545,6 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 @media (max-height: 480px) { .cab-tela { position: static; } } /* celular deitado: sobra pouco espaço */
 /* Caixa do dia já fechado: só a data e o aviso ficam na tela */
 .so-data > :not(#fcDataRot, #fcData, #fcJa) { display: none; } #fcJa { margin-top: 12px; } #fcJa b { font-size: 19px; } #fcJa p { margin: 8px 0; }
+
+/* Relatórios do Financeiro em imagem */
+.btn-rel { width: 100%; margin: 6px 0 10px; }
