@@ -336,6 +336,7 @@ function avisosGerais_() {
     }
   } catch (e) { falhou = true; console.error(e); }
   [avisosPedidos_, avisosLembretes_, avisosContas_, avisosFechamento_, avisosEmbalagens_].forEach(fn => junta(fn));
+  junta(avisosContagem_, true);
   junta(avisosConferir_, true);
   const ac = avisoChecklist_();
   if (ac) av.unshift(ac);
