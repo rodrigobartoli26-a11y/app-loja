@@ -36,7 +36,7 @@ function lerComPin_(d) {
   if (d.que === 'pedido') return dadosPedido_();
   if (d.que === 'embalagens') return dadosEmbalagens_();
   if (d.que === 'entregas') { const e = dadosEntregas_(); if (papel === 'Equipe') e.conferir = []; return e; }
-  return dadosFechamento_();
+  return dadosFechamento_(papel !== 'Equipe' && ISO_.test(String(d.data || '')) ? d.data : '');
 }
 // Contas demoradas (Vendas, CMV e DRE) ficam prontas por 10 minutos no Google, nunca no celular. Qualquer envio do app apaga (mudouAlgo_).
 // Mudança feita direto na planilha aparece em até 10 minutos. serve(r): só guarda resposta completa.

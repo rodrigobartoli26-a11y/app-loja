@@ -186,8 +186,24 @@
     if (!ultimo || !ultimo.id || !ultimo.dados) return '';
     return '<div class="cartao fc-ult"><b>Último enviado: ' + dm(ultimo.data) + '</b><p class="nota">Total ' + reais(ultimo.dados.totalDia || 0) + (ultimo.quem ? ' · ' + esc(ultimo.quem) : '') + '</p><button type="button" class="btn-acao" id="fcCorrigir">✏️ Errou? Corrigir este fechamento</button></div>';
   }
-  function corrigir() {
-    const u = ultimo, d = u.dados, v = x => virgula(Number(x) || 0);
+  // ---------- Um caixa por dia ----------
+  let fechados = [], mandado = null; // dias com caixa fechado, da planilha; mandado = o último enviado por este celular
+  const jaFechado = () => st.corrige ? null : fechados.find(x => x.d === st.data) || (ultimo && ultimo.data === st.data ? { d: ultimo.data, q: ultimo.quem } : null);
+  function travaDia() {
+    const ja = enviado ? null : jaFechado(), pode = ja && (App.ehGestao() || (ultimo && ultimo.data === ja.d));
+    $('fcCorpo').classList.toggle('so-data', !!ja); const e = $('fcJa'); if (!e) return; e.hidden = !ja;
+    e.innerHTML = !ja ? '' : '<b>⛔ O caixa de ' + dm(ja.d) + ' já foi fechado' + (ja.q ? ' por ' + esc(ja.q) : '') + '.</b><p>Só pode um fechamento por dia. ' +
+      (pode ? 'Se algo estava errado, corrija o que já foi enviado.' : 'Se algo estava errado, fale com a Gestão.') + ' Se o caixa é de outro dia, mude a data em cima.</p>' +
+      (pode ? '<button type="button" class="btn-acao forte" id="fcCorrigirDia">✏️ Corrigir o caixa de ' + dm(ja.d) + '</button>' : '');
+  }
+  async function corrigirDia() {
+    if (ultimo && ultimo.data === st.data && ultimo.dados) return corrigir(ultimo);
+    if (!navigator.onLine) return App.toast('⚠ Precisa de internet para corrigir esse dia.');
+    let j; try { j = await App.ler('fechamento', { data: st.data }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); }
+    if (j.ok && j.ultimo && j.ultimo.data === st.data) corrigir(j.ultimo); else if (!j.sessao) App.toast('⚠ Não achei esse fechamento na planilha.');
+  }
+  function corrigir(u) {
+    const d = u.dados, v = x => virgula(Number(x) || 0);
     st = novo(); enviado = null;
     Object.assign(st, { corrige: u.id, fechouQuem: u.quem || '', antes: u.antes || 0, data: u.data, hoje: Object.assign({}, d.cedulasHoje),
       mov: d.saidas || d.acrescimos ? 'Sim' : '', saidas: d.saidas ? v(d.saidas) : '', acrescimos: d.acrescimos ? v(d.acrescimos) : '', just: d.justificativa || '',
@@ -204,9 +220,10 @@
   }
   function tela() {
     if (enviado) return telaEnviado();
+    $('fcCorpo').classList.remove('so-data');
     const lendo = Object.values(st.fotos).some(f => f.estado === 'lendo');
     $('fcCorpo').innerHTML = '<div id="fcTopo">' + topo() + '</div>' +
-      '<label for="fcData">Data do caixa</label><input id="fcData" class="campo" type="date" max="' + hojeISO() + '" value="' + st.data + '"><p id="fcRetro" class="aviso" role="alert" hidden></p><div id="fcDatas" class="aviso" role="alert" hidden></div>' +
+      '<label for="fcData" id="fcDataRot">Data do caixa</label><input id="fcData" class="campo" type="date" max="' + hojeISO() + '" value="' + st.data + '"><div id="fcJa" class="aviso" role="alert" hidden></div><p id="fcRetro" class="aviso" role="alert" hidden></p><div id="fcDatas" class="aviso" role="alert" hidden></div>' +
       '<label>1. Fotos dos relatórios</label><p class="dica">Uma foto de cada, bem de perto e reta. Com internet o app lê sozinho.</p>' +
       FOTOS.map(f => '<div class="cartao fc-foto' + (st.fotos[f.k] || (f.k === 'ifood' && st.semIfood) ? ' feito' : '') + '"><div class="cartao-topo"><b>' + f.t + '</b><small>' + f.s + '</small></div>' +
         (st.recusa[f.k] ? '<p class="aviso fc-err fc-recusa">⛔ ' + esc(st.recusa[f.k]) + '</p>' : '') +
@@ -275,6 +292,7 @@
     $('fcAbBox').hidden = !abErrada();
     t('fcAbAviso', abErrada() ? 'ABERTURA DIFERENTE: ficou ' + reais(ficou()) + ' no fechamento anterior, e o Degust mostra ' + reais(num(st.abDegust)) + '.' : '');
     if (!st.corrige) $('fcTopo').hidden = !emBranco();
+    travaDia();
     guardar();
   }
 
@@ -304,7 +322,8 @@
     else if (b.id === 'fcSemIfood') { st.semIfood = !st.semIfood; tela(); }
     else if (b.id === 'fcSepara') { st.separei = !st.separei; st.manual = {}; tela(); $('fcSepara').scrollIntoView({ block: 'center' }); }
     else if (b.id === 'fcVer') { st.ver = !st.ver; tela(); }
-    else if (b.id === 'fcCorrigir') corrigir();
+    else if (b.id === 'fcCorrigir') corrigir(ultimo);
+    else if (b.id === 'fcCorrigirDia') corrigirDia();
     else if (b.id === 'fcCancelar') { st = novo(); tela(); window.scrollTo(0, 0); }
     else if (b.id === 'fcFechar') fechar();
     else if (b.id === 'fcLimpar') { if (await App.confirmar('Apagar este fechamento do celular?', 'Apagar')) { st = novo(); localStorage.removeItem(RASCUNHO); tela(); } }
@@ -313,6 +332,7 @@
   // ---------- Fechar ----------
   // Cada erro: { t: texto, s: seletores do que destacar, n: true quando o número é digitado em "Corrigir números" }.
   function falta() {
+    const ja = jaFechado(); if (ja) return [{ t: 'mudar a data: o caixa de ' + dm(ja.d) + ' já foi fechado', s: ['#fcData'] }];
     const c = contas(), f = [], erro = (t, s, n) => f.push({ t, s: [].concat(s), n: !!n });
     const cartaoFoto = k => '[data-foto="' + k + '"]';
     if (st.data > hojeISO()) erro('corrigir a data, que está no futuro', '#fcData');
@@ -402,8 +422,9 @@
     enviado = { imagem, nome: st.data + ' Fechamento de caixa - ' + totalTexto + (corr ? ' (corrigido)' : '') + '.jpg', total: totalTexto, corr: !!corr, data: st.data, fotos: pacote };
     fotosEnviadas = { id: corr || id, fotos: pacote };
     const leve = Object.assign({}, dados); delete leve.fotos; delete leve.imagem; leve.abDegust = num(st.abDegust); leve.abJust = st.abJust.trim(); // fica no celular para poder corrigir, mesmo sem internet
-    ultimo = { id: corr || id, data: st.data, seguinte: c.seguinte, quem: quemFechou, antes, dados: leve };
-    localStorage.setItem('fechUltimo', JSON.stringify(ultimo));
+    mandado = { id: corr || id, data: st.data, seguinte: c.seguinte, quem: quemFechou, antes, dados: leve };
+    if (!ultimo || ultimo.data <= mandado.data) { ultimo = mandado; localStorage.setItem('fechUltimo', JSON.stringify(ultimo)); }
+    if (!fechados.some(x => x.d === st.data)) { fechados.push({ d: st.data, q: quemFechou }); localStorage.setItem('fechDias', JSON.stringify(fechados)); }
     st = novo(); localStorage.removeItem(RASCUNHO);
     telaEnviado(); window.scrollTo(0, 0);
   }
@@ -431,7 +452,7 @@
       } catch (e) { if (e.name !== 'AbortError') App.toast('⚠ Não deu para compartilhar. Use "Salvar no celular".'); }
     };
     $('fcBaixar').onclick = () => { baixar(pac); App.toast('✓ Salvando ' + pac.length + (pac.length === 1 ? ' imagem.' : ' imagens.')); };
-    $('fcCorrigir2').onclick = corrigir;
+    $('fcCorrigir2').onclick = () => corrigir(mandado || ultimo);
     $('fcNovo').onclick = () => { enviado = null; tela(); };
   }
 
@@ -502,7 +523,7 @@
 
   // ---------- Ao abrir a tela ----------
   async function abrir() {
-    try { ultimo = JSON.parse(localStorage.getItem('fechUltimo') || 'null'); } catch (err) {}
+    try { ultimo = JSON.parse(localStorage.getItem('fechUltimo') || 'null'); fechados = JSON.parse(localStorage.getItem('fechDias') || '[]'); } catch (err) {}
     tela();
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
     try {
@@ -511,6 +532,7 @@
       const j = await App.ler('fechamento');
       if (!j.ok || await Fila.pendente(['fechamento'])) return;
       ultimo = j.ultimo; localStorage.setItem('fechUltimo', JSON.stringify(ultimo));
+      if (Array.isArray(j.fechados)) { fechados = j.fechados; localStorage.setItem('fechDias', JSON.stringify(fechados)); }
       if (!enviado) { if (!st.corrige) $('fcTopo').innerHTML = topo(); calcular(); }
     } catch (err) {}
   }
