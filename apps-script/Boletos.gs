@@ -3,7 +3,7 @@
  * Lê prints da "Central de Boletos" do C6 pelo OCR do Google e compara com "Contas à Pagar" (Lançamentos pendentes).
  * Aqui só lê e confere. Quem grava é contaPagar_ (op 'boletos'), depois de a pessoa escolher e confirmar.
  */
-const BOL_ORIGEM = CP_MANUAL + 'C6 ';
+const BOL_ORIGEM = 'App manual C6 '; // começa com CP_MANUAL (Financeiro.gs), escrito aqui porque este arquivo carrega antes
 // Textos da própria tela do C6, que não são nome de fornecedor.
 const BOL_TELA = /^(CENTRAL DE BOLETOS|A PAGAR|VENCIDOS|OCULTOS|FILTROS|OCULTAR BOLETOS|PAGAR|PAGAR VARIOS|DESOCULTAR|A PAGAR VENCIDOS|VENCIDOS OCULTOS|A PAGAR VENCIDOS OCULTOS)$/;
 
