@@ -10,7 +10,8 @@
   }
   const agendar = () => { clearTimeout(espera); espera = setTimeout(mostrar, 150); }; // pedido rápido não faz o topo piscar
   window.fetch = async function (url, op) {
-    if (!CONFIG.APPS_SCRIPT_URL || !String((url && url.url) || url).startsWith(CONFIG.APPS_SCRIPT_URL)) return original(url, op);
+    const u = String((url && url.url) || url);
+    if (!CONFIG.APPS_SCRIPT_URL || !u.startsWith(CONFIG.APPS_SCRIPT_URL) || u.endsWith('acao=preparar')) return original(url, op); // 'preparar' roda por trás
     abertos++; agendar();
     try { const r = await original(url, op); falhou = !r.ok; return r; }
     catch (e) { falhou = true; throw e; }

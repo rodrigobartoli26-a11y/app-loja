@@ -111,16 +111,22 @@
     falta = { p, pin }; if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
     falta = null;
     confirmando = (async () => {
-      let j; try { j = await post('entrar', { id: p.id, pin }); } catch (e) { const s = App.sessao(); if (s && s.id === p.id && !s.token) falta = { p, pin }; return; }
+      let j; try { j = await post('entrar', { id: p.id, pin, avisos: true }); } catch (e) { const s = App.sessao(); if (s && s.id === p.id && !s.token) falta = { p, pin }; return; }
       const s = App.sessao(); if (!s || s.id !== p.id) return;
-      if (j.ok) { geracao++; App.entrar(Object.assign({}, s, j.pessoa, { token: j.token })); return; }
+      if (j.ok) { geracao++; if (Array.isArray(j.avisos)) App.avisosJa = { quem: p.id, em: Date.now(), avisos: j.avisos }; App.entrar(Object.assign({}, s, j.pessoa, { token: j.token })); return; }
       if (j.errado || j.criar) { // PIN trocado ou zerado em outro lugar: o deste celular não vale mais
         const pins = lerPins(); delete pins[p.id]; localStorage.setItem('pins', JSON.stringify(pins)); marcarPin(p.id, !j.criar);
         App.sair(); App.toast('⚠ O seu PIN mudou. Entre de novo.');
       }
     })();
   }
-  async function abrirQuem() { alvo = null; grupo = ''; digitos = primeiro = ''; erroQ(''); desenharQuem(); await atualizar();
+  // Enquanto a pessoa digita o PIN, a planilha já vai montando os avisos (no máximo a cada 4 minutos).
+  let preparouEm = 0;
+  function preparar() {
+    if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL || Date.now() - preparouEm < 24e4) return;
+    preparouEm = Date.now(); fetch(CONFIG.APPS_SCRIPT_URL + '?acao=preparar').catch(() => {});
+  }
+  async function abrirQuem() { alvo = null; grupo = ''; digitos = primeiro = ''; erroQ(''); desenharQuem(); preparar(); await atualizar();
     if (alvo && !digitos && !primeiro && !ocupado) { const x = eq.pessoas.find(p => p.id === alvo.id); if (x && x.ativo) { alvo = x; criando = !x.temPin; } } // a lista nova pode dizer que o PIN já existe
     desenharQuem(); }
 

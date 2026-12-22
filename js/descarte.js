@@ -121,6 +121,7 @@
 
   document.addEventListener('tela', async ev => {
     if (ev.detail !== 'descarte') return;
+    itens = JSON.parse(localStorage.getItem('itens') || '[]'); // já pode escolher enquanto atualiza
     itens = await App.carregarItens();
   });
 

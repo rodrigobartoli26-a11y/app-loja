@@ -31,7 +31,7 @@ function lerNota_(d) {
   } finally {
     try { DriveApp.getFileById(doc.id).setTrashed(true); } catch (e) { /* fica na pasta, sem problema */ }
   }
-  return Object.assign({ ok: true }, analisarNota_(texto, dadosRecebimento_().fornecedores));
+  return Object.assign({ ok: true }, analisarNota_(texto, fornecedores_()));
 }
 
 // Separado para poder testar sem o Google.

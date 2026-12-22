@@ -10,10 +10,11 @@ const CP_COLS = 11, CP_NA_ABA = 'Não autorizadas', CP_MANUAL = 'App manual ';
 
 /* ---------- Tudo que o app lê: só com a entrada pelo PIN ---------- */
 // d = { token, que, data }
+const avisosPara_ = p => avisos_(p).filter(a => a.dono ? p.papel === 'Gestão' : a.gestao ? p.papel === 'Gestão' || p.papel === 'Supervisora' : true);
 function lerComPin_(d) {
   const p = pessoaDoToken_(d.token), papel = p ? p.papel : '';
   if (d.que === 'avisos') {
-    return { ok: true, semPin: !p, avisos: !p ? [] : avisos_(p).filter(a => a.dono ? papel === 'Gestão' : a.gestao ? papel === 'Gestão' || papel === 'Supervisora' : true) };
+    return { ok: true, semPin: !p, avisos: !p ? [] : avisosPara_(p) };
   }
   const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], ajustes: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
     fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS }[d.que];
@@ -22,9 +23,9 @@ function lerComPin_(d) {
   if (d.que === 'financeiro') return dadosFinanceiro_();
   if (d.que === 'boletos') return { ok: true, itens: conferirBoletos_(bolLimpos_(d.itens)) };
   if (d.que === 'pendencias') return listaPendencias_(papel === 'Gestão');
-  if (d.que === 'vendas') return dadosVendas_();
+  if (d.que === 'vendas') return guardado_('vendas', dadosVendas_, () => true);
   if (d.que === 'ajustes') return lerAjustes_();
-  if (d.que === 'resultado') return dadosResultado_();
+  if (d.que === 'resultado') return guardado_('resultado', dadosResultado_, r => r.franquia);
   if (d.que === 'vencimentos') return dadosVencimentos_();
   if (d.que === 'historico') return historico_(d.data);
   if (d.que === 'itens') return dadosItens_();
@@ -37,6 +38,16 @@ function lerComPin_(d) {
   if (d.que === 'entregas') { const e = dadosEntregas_(); if (papel === 'Equipe') e.conferir = []; return e; }
   return dadosFechamento_();
 }
+// Contas demoradas (Vendas, CMV e DRE) ficam prontas por 10 minutos no Google, nunca no celular. Qualquer envio do app apaga (mudouAlgo_).
+// Mudança feita direto na planilha aparece em até 10 minutos. serve(r): só guarda resposta completa.
+function guardado_(nome, conta, serve, seg) {
+  const cache = CacheService.getScriptCache(), k = ['PRONTO', nome, hoje_(planilha_()), cache.get('MUDOU') || '0'].join('_'), g = cache.get(k);
+  if (g) return JSON.parse(g);
+  const r = conta();
+  try { if (r.ok && serve(r)) cache.put(k, JSON.stringify(r), seg || 600); } catch (e) { /* passou do tamanho: calcula sempre */ }
+  return r;
+}
+function mudouAlgo_() { try { CacheService.getScriptCache().put('MUDOU', Utilities.getUuid(), 21600); } catch (e) { /* vale até 10 minutos */ } }
 function semPin_() { return { ok: false, sessao: true, erro: 'Entre de novo com o seu PIN.' }; }
 function ehDonoToken_(t) { const p = pessoaDoToken_(t); return p && p.papel === 'Gestão' ? p : null; }
 

@@ -51,7 +51,9 @@
     if (!tem) return;
     let certo = false;
     try {
-      const j = await App.ler('avisos');
+      await App.confirmado(); // a confirmação do PIN já traz os avisos
+      const ja = App.avisosJa; App.avisosJa = null;
+      const j = ja && ja.quem === quem && Date.now() - ja.em < 6e4 ? { ok: true, avisos: ja.avisos } : await App.ler('avisos');
       if (minha === vezAv && j.ok && Array.isArray(j.avisos)) {
         av = j.avisos; certo = true; buscouEm = Date.now();
         localStorage.setItem('avisos', JSON.stringify(av.filter(a => !a.dono))); localStorage.setItem('avisosDia', dia); // contas a pagar não ficam guardadas no celular
