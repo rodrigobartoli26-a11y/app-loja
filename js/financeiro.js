@@ -29,7 +29,7 @@
     const g = [['Vencidas', []], ['Hoje e próximos 7 dias', []], ['Depois', []], ['Sem vencimento', []]];
     dados.abertas.forEach(c => { const n = c.venc ? dias(dados.hoje, c.venc) : null; g[n === null ? 3 : n < 0 ? 0 : n <= 7 ? 1 : 2][1].push(c); });
     const total = l => reais(l.reduce((s, c) => s + c.valor, 0));
-    $('fiLista').innerHTML = dados.abertas.length ? g.filter(x => x[1].length).map(([t, l]) => '<h2 class="secao fi-cab"><span>' + t + ' (' + l.length + ')</span><b>' + total(l) + '</b></h2>' + l.map(c => cartao(c, 'ab')).join('')).join('')
+    $('fiLista').innerHTML = dados.abertas.length ? g.filter(x => x[1].length).map(([t, l]) => '<h2 class="secao fi-cab"><span>' + t + ' (' + l.length + ')</span><b>' + total(l) + '</b></h2><div class="fi-grupo">' + l.map(c => cartao(c, 'ab')).join('') + '</div>').join('')
       : '<p class="info">✓ Nenhuma conta em aberto.</p>';
     $('fiConferir').hidden = !dados.conferir;
     $('fiConferir').innerHTML = '<span class="ico">→</span><span class="txt"><b>' + dados.conferir + (dados.conferir === 1 ? ' nota' : ' notas') + ' com vencimento para conferir</b><small>toque para ver em Entregas</small></span>';
