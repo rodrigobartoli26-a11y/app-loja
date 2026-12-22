@@ -25,10 +25,18 @@ function dadosItens_() {
   return { ok: true, itens: det.map(x => x.n), det: det };
 }
 
+// Todo envio precisa da entrada pelo PIN. O token vem no pacote (fila do app) ou nos dados (telas da Gestão, que conferem de novo quem é).
+const SO_GESTAO_ENVIA = ['hortiEnviado', 'pendenciaResolvida', 'recebimentoConferir', 'pedidoSalvar', 'pedidoFeito', 'entrega', 'embalagens'];
+function podeEnviar_(r) {
+  const p = pessoaDoToken_(r.token || (r.dados || {}).token);
+  return !!p && (SO_GESTAO_ENVIA.indexOf(r.acao) < 0 || p.papel !== 'Equipe');
+}
+
 function doPost(e) {
   // Leitura da nota (OCR): só lê, não grava nada; fica fora da trava para não segurar os outros envios.
   try {
     const r0 = JSON.parse(e.postData.contents);
+    if (['ler', 'entrar', 'vencimento'].indexOf(r0.acao) < 0 && !podeEnviar_(r0)) return json_(semPin_()); // esses três conferem sozinhos
     if (r0.acao === 'lerNota') return json_(lerNota_(r0.dados || {}));
     if (r0.acao === 'ler') return json_(lerComPin_(r0.dados || {}));
     if (r0.acao === 'lerBoletos') return json_(lerBoletos_(r0.dados || {}));

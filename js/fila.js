@@ -40,12 +40,15 @@
         for (const reg of itens) {
           try {
             // text/plain evita a checagem CORS (preflight) que o Apps Script não responde.
-            const r = await fetch(CONFIG.APPS_SCRIPT_URL, {
-              method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({ acao: reg.acao, id: reg.id, dados: reg.dados, token: reg.token || (window.App ? App.token() : '') }) // quem registrou
-            });
-            const txt = await r.text();
-            let j = null; try { j = JSON.parse(txt); } catch (e) { /* planilha devolveu página de erro */ }
+            const mandar = async token => {
+              const r = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: reg.acao, id: reg.id, dados: reg.dados, token }) });
+              const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch (e) { /* planilha devolveu página de erro */ }
+              return { r, j };
+            };
+            // Vai com a entrada de quem registrou. Se ela venceu, tenta com a de quem está usando agora.
+            const agora = window.App ? App.token() : ''; let { r, j } = await mandar(reg.token || agora);
+            if (j && j.sessao && agora && reg.token && agora !== reg.token) ({ r, j } = await mandar(agora));
+            if (j && j.sessao) { Fila.ultimoErro = 'falta entrar com o PIN' + (window.App && App.usuario() && !App.ehGestao() ? ' da Gestão' : ''); continue; } // não segura os outros registros
             if (j && j.ok) { await Fila.remover(reg.id); Fila.ultimoErro = ''; foi++; }
             else { Fila.ultimoErro = (j && j.erro) ? String(j.erro).slice(0, 160) : 'a planilha não respondeu certo (HTTP ' + r.status + ')'; break; }
           } catch (e) { Fila.ultimoErro = 'sem conexão com a planilha'; break; } // tenta de novo depois
