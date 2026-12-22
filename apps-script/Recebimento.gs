@@ -139,6 +139,7 @@ function gravarRecebimento_(id, d) {
   else if (d.decisao !== 'somar') {
     if (rep) porque = 'Nota repetida: nº ' + d.numero + ' já lançada em ' + Utilities.formatDate(rep[1], ss.getSpreadsheetTimeZone(), 'dd/MM');
     else if (d.tipo === 'Sem nota') porque = 'Sem nota: ' + (d.semNotaMotivo || 'sem motivo');
+    else if (Number(d.difere)) porque = 'Soma dos itens não bate com a nota: ' + (d.difere > 0 ? 'faltam' : 'sobram') + ' R$ ' + Math.abs(d.difere).toFixed(2).replace('.', ',');
     else if (!plano.achou) porque = 'Não achei pedido desta compra';
     if (porque) conf = 'Esperando';
   }
