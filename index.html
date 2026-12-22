@@ -18,7 +18,7 @@
   <img class="logo" src="icons/logo.png" alt="meu Crepe">
   <div class="topo-dir">
     <b>Shopping da Ilha</b>
-    <span id="hoje"></span>
+    <span class="topo-dia"><span id="conexao" class="conexao" role="status"></span><span id="hoje"></span></span>
     <div class="usuario">
       <span id="nomeUsuario">—</span>
       <button id="btnTrocar" class="btn-topo" type="button">Trocar</button>
@@ -73,7 +73,6 @@
       <h2 class="secao">Gestão</h2>
       <div class="grade" id="gradeGestao"></div>
     </div>
-    <p class="rodape" id="rodape"></p>
   </section>
 
   <!-- Tela: Contagem semanal -->
@@ -488,6 +487,7 @@
 <div id="toast" class="toast" role="status" hidden></div>
 
 <script src="js/config.js"></script>
+<script src="js/status.js"></script>
 <script src="js/fila.js"></script>
 <script src="js/app.js"></script>
 <script src="js/equipe.js"></script>

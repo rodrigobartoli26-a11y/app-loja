@@ -321,11 +321,28 @@ function avisos_() {
   try { avisosDeposito_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosEmbalagens_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosConferir_(ss).forEach(a => av.unshift(a)); } catch (e) {}
+  try { avisosPreco_(ss).forEach(a => av.push(a)); } catch (e) {}
   const ac = avisoChecklist_();
   if (ac) av.unshift(ac);
   const ap = avisoPendencias_();
   if (ap) av.push(ap);
   return av;
+}
+
+// Preço que subiu mais de 5% em relação à compra anterior (coluna Y da aba "Preços", já calculada lá). Só Gestão.
+// Olha as notas dos últimos 21 dias, porque elas são lançadas depois da compra; vale a mais nova de cada item.
+const PRECO_SOBE = 0.05, PRECO_DIAS = 21;
+function avisosPreco_(ss) {
+  const sh = ss.getSheetByName('Preços'), n = sh ? sh.getLastRow() - 4 : 0; if (n < 1) return [];
+  const lim = Date.now() - PRECO_DIAS * 864e5, ult = {};
+  sh.getRange(5, 14, n, 12).getValues().forEach(r => { // N Data, O Fornecedor, Q Item, X Preço un. Cadastro, Y Var. vs compra anterior
+    if (r[0] instanceof Date && r[0].getTime() >= lim && r[3] && (!ult[r[3]] || r[0] >= ult[r[3]].d)) ult[r[3]] = { d: r[0], forn: r[1], preco: Number(r[10]), sobe: typeof r[11] === 'number' ? r[11] : 0 };
+  });
+  const rs = v => 'R$ ' + v.toFixed(2).replace('.', ',');
+  const l = Object.keys(ult).filter(i => ult[i].sobe > PRECO_SOBE && ult[i].preco > 0).sort((a, b) => ult[b].sobe - ult[a].sobe);
+  if (!l.length) return [];
+  return [{ icone: '$', titulo: 'Preço subiu: ' + l.length + (l.length === 1 ? ' item' : ' itens'), gestao: true, dono: true,
+    sub: l.map(i => i + ' (' + ult[i].forn + ') de ' + rs(ult[i].preco / (1 + ult[i].sobe)) + ' para ' + rs(ult[i].preco) + ', +' + Math.round(ult[i].sobe * 100) + '%').join('; ') }];
 }
 
 // Rodar UMA vez pelo editor (Executar) se aparecer "Você não tem permissão para chamar DriveApp":
