@@ -495,3 +495,44 @@ body:has(#tela-inicio:not([hidden])) main { flex: 1; width: 100%; display: flex;
 #tela-inicio .botao small { margin-top: 2px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #tela-inicio.muitos .botao small { display: none; }
 #tela-inicio .av-cab { padding: 5px 0 2px; } #tela-inicio .av-linha { min-height: 46px; padding: 3px 0; } #tela-inicio .av-linha .txt b, #tela-inicio .av-linha .txt small { line-height: 1.15; } #tela-inicio .av-mais { min-height: 38px; }
 @media (max-height: 740px) { #tela-inicio .botao small { display: none; } }
+.av-acoes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 2px 0 8px; } .av-acoes .btn-acao { display: grid; place-items: center; text-decoration: none; min-height: 44px; }
+.av-itens { padding: 0 0 8px; } .av-itens > div { display: grid; grid-template-columns: minmax(0, 1fr) 84px 56px; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: 16px; line-height: 1.2; }
+.av-itens b, .av-itens .cab span + span { text-align: right; } .av-itens b { color: var(--vermelho); font-size: 18px; font-weight: 800; white-space: nowrap; } .av-itens span + b + span { text-align: right; }
+.av-itens .cab { border: 0; font-size: 14px; color: var(--creme); } .av-itens .cab span:last-child { text-align: right; }
+
+/* Telas de dentro mais compactas (22/12). As de uso da equipe ficam um pouco maiores que as da Gestão; a Contagem continua grande.
+   Nada de tocar com menos de 40px de altura e nenhum texto menor que 14px. */
+main:has(> .tela:not(#tela-inicio, #tela-quem):not([hidden])) { padding: 8px 12px 14px; }
+.tela h1 { font-size: 27px; line-height: 1.15; margin: 2px 0 10px; } .tela h2:not(.secao) { font-size: 22px; margin: 4px 0 10px; }
+.tela .voltar { padding: 4px 0; font-size: 17px; }
+.tela .secao { margin: 14px 0 6px; font-size: 15px; }
+.tela label, .tela legend { margin: 12px 0 4px; font-size: 18px; }
+.tela .campo { min-height: 46px; padding: 8px 10px; font-size: 18px; }
+.tela .opcao { min-height: 46px; padding: 8px; font-size: 17px; }
+.tela .aba { min-height: 44px; padding: 6px 4px; font-size: 17px; }
+.tela .btn-principal { min-height: 50px; padding: 9px; margin-top: 16px; font-size: 19px; }
+.tela .btn-acao { min-height: 44px; } .tela .btn-foto { padding: 10px; }
+.tela .cartao { padding: 10px; margin-bottom: 8px; } .tela .cartao-topo { margin-bottom: 6px; } .tela .cartao-topo b { font-size: 18px; }
+.tela .grupo-cab { padding: 10px 12px; margin-top: 8px; font-size: 18px; } .tela .grupo-cab small { font-size: 15px; }
+.tela .linha-passo .btn-passo { min-height: 46px; font-size: 24px; } .tela .linha-passo.mini .btn-passo { min-height: 40px; }
+.tela .check-item { min-height: 50px; padding: 9px 10px; }
+.tela .botao-lista { padding: 10px 12px; margin: 6px 0; }
+:is(#tela-financeiro, #tela-equipe, #tela-pedido, #tela-embalagens, #tela-historico, #tela-entregas) :is(.btn-acao, .campo, .aba) { min-height: 40px; }
+:is(#tela-financeiro, #tela-equipe, #tela-pedido, #tela-embalagens, #tela-historico, #tela-entregas) .btn-principal { min-height: 46px; font-size: 18px; }
+:is(#tela-financeiro, #tela-equipe, #tela-historico) :is(.hi-data button, .aba, .campo) { font-size: 16px; } #tela-financeiro .hi-data .btn-acao { min-height: 40px; }
+#tela-financeiro .secao { font-size: 16px; margin: 10px 0 6px; } #tela-financeiro .fi-cab b { font-size: 17px; }
+#tela-financeiro .fi-linha { padding: 8px 12px; } #tela-financeiro .fi-linha > b { font-size: 17px; line-height: 1.2; } #tela-financeiro .fi-linha small { font-size: 14px; }
+#tela-financeiro .vd-item { min-height: 42px; padding: 6px 12px; font-size: 16px; margin-bottom: 6px; }
+#tela-financeiro .rs-topo strong { font-size: 26px; } #tela-financeiro .rs-topo > div + div strong { font-size: 20px; } #tela-financeiro .rs-topo small { font-size: 14px; }
+#tela-financeiro .rs-frase { font-size: 17px; margin: 4px 0; } #tela-financeiro .rs-cat { padding: 7px 0; } #tela-financeiro .rs-dre:not(.dentro, .cab) { padding: 7px 0; font-size: 16px; } #tela-financeiro button.rs-dre { min-height: 42px; }
+#tela-financeiro .rs-dre.dentro { font-size: 15px; padding-block: 3px; } #tela-financeiro .rs-dre.fim { font-size: 18px; }
+:is(#tela-financeiro, #tela-historico) .hi-fech { padding: 10px 12px; } :is(#tela-financeiro, #tela-historico) .hi-fech .linha { font-size: 16px; padding: 3px 0; } :is(#tela-financeiro, #tela-historico) .hi-fech .grande { font-size: 22px; }
+#tela-historico .hi-item { padding: 8px 10px; margin: 6px 0; } #tela-historico .hi-item pre { font-size: 15px; }
+#tela-equipe .aj-item { min-height: 54px; padding: 6px 12px; grid-template-columns: 34px minmax(0, 1fr) auto; } #tela-equipe .aj-item.sem-ico { grid-template-columns: minmax(0, 1fr) auto; } #tela-equipe .aj-item .ico { width: 34px; height: 34px; font-size: 16px; } #tela-equipe .aj-item b { font-size: 17px; } #tela-equipe .aj-item small { font-size: 14px; }
+#tela-equipe .q-nome { min-height: 46px; } #tela-equipe .eq-nome { min-height: 42px; } #tela-equipe .eq-nome b { font-size: 17px; }
+/* Contagem: a mais usada pela equipe, continua com letras e botões grandes. */
+#tela-contagem .campo, #tela-contagem .linha-passo .btn-passo, #tela-contagem .btn-acao { min-height: 50px; } #tela-contagem .btn-principal { min-height: 56px; font-size: 21px; }
+.confirma-caixa { padding: 16px; gap: 12px; } .confirma-caixa p { font-size: 18px; line-height: 1.35; } .confirma-caixa h2 { font-size: 23px; }
+.tela :is(p, li, small, label, legend, .botao-lista, .check-item, .opcao, .aba, .grupo-cab, .linha, .rs-dre, .pend-linha) { line-height: 1.32; }
+.tela .cartao.fi-conta { padding: 0; } .tela .fi-grupo .cartao.fi-conta { margin: 0; }
+.tela fieldset { margin-top: 12px; } .tela fieldset legend { margin-top: 0; } .tela .nome b { line-height: 1.2; }

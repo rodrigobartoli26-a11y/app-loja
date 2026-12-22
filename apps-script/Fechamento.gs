@@ -253,6 +253,6 @@ function avisosFechamento_(ss) {
   }).map(r => {
     const data = r[0] instanceof Date ? hoje_(ss, r[0]) : String(r[0]);
     const al = String(r[27]).split(' | '), corr = al.find(a => /^corrigido por/.test(a)), outros = al.filter(a => a !== corr);
-    return { icone: '$', titulo: 'Caixa ' + data.slice(8, 10) + '/' + data.slice(5, 7) + (String(r[FECH_ID + 1]) && outros.length ? ' (já corrigido)' : '') + ': ' + (outros[0] || corr), sub: 'fechado por ' + r[1] + (corr && outros.length ? ' • ' + corr : ''), ir: 'historico', gestao: true };
+    return { icone: '$', titulo: 'Caixa ' + data.slice(8, 10) + '/' + data.slice(5, 7) + (String(r[FECH_ID + 1]) && outros.length ? ' (já corrigido)' : '') + ': ' + (outros[0] || corr), sub: 'fechado por ' + r[1] + (corr && outros.length ? ' • ' + corr : ''), ir: 'historico', gestao: true, ciente: [ciChave_('caixa', [data, r[27]])] };
   });
 }
