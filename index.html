@@ -194,7 +194,7 @@
     <form id="fiForm" class="cartao destaque" hidden novalidate>
       <label for="fiOque">O que é</label><input id="fiOque" class="campo" maxlength="120" autocomplete="off" placeholder="Ex.: Aluguel de janeiro">
       <label for="fiValor">Valor (R$)</label><input id="fiValor" class="campo num" inputmode="decimal" autocomplete="off" placeholder="0,00">
-      <label for="fiVenc">Vencimento</label><input id="fiVenc" class="campo" type="date">
+      <label for="fiVenc">Vencimento</label><input id="fiVenc" class="campo" type="date" data-vazio>
       <p class="nota">Sem data de vencimento? Deixe em branco.</p>
       <p id="fiErro" class="aviso" role="alert" hidden></p>
       <div class="dois"><button type="button" class="btn-acao" id="fiCancelar">Cancelar</button><button type="submit" class="btn-acao forte">✓ Incluir</button></div>
@@ -534,6 +534,7 @@
 <script src="js/pendencias.js"></script>
 <script src="js/contagem.js"></script>
 <script src="js/deposito.js"></script>
+<script src="js/escolher.js"></script>
 <script src="js/envio.js"></script>
 <script src="js/relatorio.js"></script>
 <script src="js/pedido.js"></script>
