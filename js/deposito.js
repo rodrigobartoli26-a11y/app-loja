@@ -10,7 +10,9 @@
   let dados = null, listas = JSON.parse(localStorage.getItem('depListas') || '[]'), atual = null, busca = '';
   const guardar = () => localStorage.setItem('depListas', JSON.stringify(listas));
   const lista = () => dados ? (dados.itensDeposito || dados.itens) : [];
-  const info = it => (dados && lista().find(x => x.item === it)) || { item: it, un: '', local: 'Outros' };
+  const outros = () => dados ? (dados.outrosDeposito || []) : [];
+  const info = it => (dados && (lista().find(x => x.item === it) || outros().find(x => x.item === it))) || { item: it, un: '', local: 'Outros itens' };
+  let abertos = {}; // grupos (locais) abertos na tela de montar
   const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
   function mostrar(modo) { ['dInicio', 'dMontar', 'dPegar'].forEach(id => { $(id).hidden = id !== modo; }); window.scrollTo(0, 0); }
@@ -23,25 +25,43 @@
       return `<button type="button" class="botao-lista" data-abrir="${i}"><b>Lista das ${hora(l.criada)} • ${esc(l.quem)}</b><small>${n} itens • pegou ${ok}</small></button>`;
     }).join('') : '<p class="dica">Nenhuma lista aberta.</p>';
   }
-  $('dNova').onclick = () => { atual = { criada: new Date().toISOString(), quem: App.usuario(), itens: {}, peguei: {} }; busca = ''; $('dBusca').value = ''; desenharMontar(); };
+  $('dNova').onclick = () => { atual = { criada: new Date().toISOString(), quem: App.usuario(), itens: {}, peguei: {} }; busca = ''; abertos = {}; $('dBusca').value = ''; desenharMontar(); };
   $('dAbertas').addEventListener('click', e => { const b = e.target.closest('[data-abrir]'); if (b) { atual = listas[Number(b.dataset.abrir)]; desenharPegar(); } });
 
   // ---------- 1. Montar ----------
-  function desenharMontar() {
-    mostrar('dMontar');
-    const q = nrm(busca).trim();
-    const itens = lista().filter(i => !q || nrm(i.item).includes(q));
-    const escolhidos = Object.keys(atual.itens);
-    $('dResumo').textContent = escolhidos.length ? `Na lista: ${escolhidos.length} ite${escolhidos.length > 1 ? 'ns' : 'm'}` : 'Toque em + nos itens que precisa pegar.';
-    $('dItens').innerHTML = itens.map(i => {
-      const v = atual.itens[i.item];
-      return `<div class="item-cont${v ? ' feito' : ''}"><div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)} • ${esc(i.local)}${i.esperado != null ? ' • tem ~' + fmt(i.esperado) : ''}</small></div>
+  function linhaItem(i) {
+    const v = atual.itens[i.item];
+    return `<div class="item-cont${v ? ' feito' : ''}"><div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)}${i.min != null && !isNaN(i.min) ? ' • mínimo no quiosque: ' + fmt(i.min) : ''}</small></div>
         <div class="cont-acoes"><div class="linha-passo mini">
           <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
           <input class="campo num" inputmode="decimal" data-item="${esc(i.item)}" value="${fmt(v)}" placeholder="0" aria-label="Quantidade de ${esc(i.item)}">
           <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="1" aria-label="Mais">+</button></div></div></div>`;
-    }).join('') || '<p class="dica">Nenhum item com esse nome.</p>';
   }
+  // Sem busca: grupos por local (Caixa, Geladeira…) que abrem e fecham ao tocar no nome. Com busca: lista corrida (inclui itens fora da lista).
+  function desenharMontar() {
+    mostrar('dMontar');
+    const q = nrm(busca).trim();
+    const escolhidos = Object.keys(atual.itens);
+    $('dResumo').textContent = escolhidos.length ? `Na lista: ${escolhidos.length} ite${escolhidos.length > 1 ? 'ns' : 'm'}` : 'Toque no nome do lugar para abrir. Depois toque em + nos itens.';
+    if (q) {
+      const achou = lista().concat(outros()).filter(i => nrm(i.item).includes(q));
+      $('dItens').innerHTML = achou.map(linhaItem).join('') || '<p class="dica">Nenhum item com esse nome.</p>';
+      return;
+    }
+    const grupos = [];
+    lista().forEach(i => { let g = grupos.find(x => x.local === i.local); if (!g) grupos.push(g = { local: i.local, itens: [] }); g.itens.push(i); });
+    $('dItens').innerHTML = grupos.map(g => {
+      const n = g.itens.filter(i => atual.itens[i.item]).length, ab = !!abertos[g.local];
+      return `<button type="button" class="grupo-cab${ab ? ' aberto' : ''}${n ? ' tem' : ''}" data-grupo="${esc(g.local)}" aria-expanded="${ab}">
+          <span class="seta" aria-hidden="true">${ab ? '▾' : '▸'}</span><b>${esc(g.local)}</b><small>${n ? '✓ ' + n + ' na lista' : g.itens.length + (g.itens.length > 1 ? ' itens' : ' item')}</small></button>` +
+        (ab ? `<div class="grupo-corpo">${g.itens.map(linhaItem).join('')}<button type="button" class="btn-link grupo-fechar" data-grupo="${esc(g.local)}">▴ Fechar ${esc(g.local)}</button></div>` : '');
+    }).join('');
+  }
+  $('dItens').addEventListener('click', e => {
+    const g = e.target.closest('[data-grupo]'); if (!g) return;
+    const k = g.dataset.grupo; abertos[k] = !abertos[k]; desenharMontar();
+    if (!abertos[k]) { const c = [...$('dItens').querySelectorAll('.grupo-cab')].find(b => b.dataset.grupo === k); if (c) c.scrollIntoView({ block: 'start' }); }
+  });
   $('dBusca').addEventListener('input', () => { busca = $('dBusca').value; desenharMontar(); $('dBusca').focus(); });
   function por(it, v) { if (v > 0) atual.itens[it] = v; else delete atual.itens[it]; }
   $('dItens').addEventListener('click', e => {

@@ -109,6 +109,23 @@
     </div>
   </div>
 
+  <!-- Tela: Histórico do dia (Gestão) -->
+  <section id="tela-historico" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Histórico do dia</h1>
+    <div class="hi-data">
+      <button id="hiAntes" class="btn-acao" type="button" aria-label="Dia anterior">◀</button>
+      <input id="hiData" class="campo" type="date" aria-label="Data">
+      <button id="hiDepois" class="btn-acao" type="button" aria-label="Dia seguinte">▶</button>
+    </div>
+    <p id="hiInfo" class="info"></p>
+    <h2 class="secao">Fechamento de caixa</h2>
+    <div id="hiFech"></div>
+    <h2 class="secao">O que foi lançado</h2>
+    <p class="dica">Toque no nome para ver os detalhes.</p>
+    <div id="hiGrupos"></div>
+  </section>
+
   <!-- Tela: Entregas (Gestão) -->
   <section id="tela-entregas" class="tela" hidden>
     <a href="#inicio" class="voltar">◀ Voltar</a>
@@ -351,6 +368,7 @@
 <script src="js/fechamento.js"></script>
 <script src="js/embalagens.js"></script>
 <script src="js/entregas.js"></script>
+<script src="js/historico.js"></script>
   <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">
     <div class="confirma-caixa">
       <p id="confirmaTxt"></p>
