@@ -25,17 +25,16 @@ function apiGet_(e) {
   }
   if (a === 'equipe') return json_(dadosEquipe_());
   if (a === 'dados') return json_(dadosApp2_());
-  if (a === 'avisos') return json_({ ok: true, avisos: avisos_() });
+  if (a === 'avisos') return json_(lerComPin_({ que: 'avisos' })) /* sem PIN: só os avisos da equipe */;
   if (a === 'checklists') return json_(checklistsHoje_());
   if (a === 'pendencias') return json_(listaPendencias_());
   if (a === 'recebimento') return json_(dadosRecebimento_());
   if (a === 'contagem') return json_(dadosContagem_());
   if (a === 'pedido') return json_(dadosPedido_());
-  if (a === 'fechamento') return json_(dadosFechamento_());
   if (a === 'embalagens') return json_(dadosEmbalagens_());
   if (a === 'entregas') return json_(dadosEntregas_());
-  if (a === 'vencimentos') return json_(dadosVencimentos_());
-  if (a === 'historico') return json_(historico_(e.parameter.data));
+  // Vendas, caixa e contas não saem por aqui: só por POST 'ler' com a entrada do PIN (Financeiro.gs).
+  if (['fechamento', 'vencimentos', 'historico', 'financeiro'].indexOf(a) >= 0) return json_(semPin_());
   return json_({ ok: false, erro: 'acao desconhecida' });
 }
 
@@ -44,6 +43,7 @@ function doPost(e) {
   try {
     const r0 = JSON.parse(e.postData.contents);
     if (r0.acao === 'lerNota') return json_(lerNota_(r0.dados || {}));
+    if (r0.acao === 'ler') return json_(lerComPin_(r0.dados || {}));
     if (r0.acao === 'lerFechamento') return json_(lerFechamento_(r0.dados || {}));
   } catch (err) { return json_({ ok: false, erro: String(err) }); }
   const lock = LockService.getScriptLock();
@@ -68,7 +68,12 @@ function doPost(e) {
     if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
     if (req.acao === 'pedidoSalvar') return json_(salvarPedido_(req.dados || {}));
     if (req.acao === 'pedidoFeito') return json_(pedidoFeito_(req.id, req.dados || {}));
-    if (req.acao === 'vencimento') return json_(confirmarVencimento_(req.id, req.dados || {}));
+    if (req.acao === 'vencimento') {
+      // Envio de versão antiga do app (sem a entrada do PIN): não grava e sai da fila; a nota continua em "Vencimentos para conferir".
+      if ((req.dados || {}).token === undefined) return json_({ ok: true, ignorado: true });
+      return json_(ehDonoToken_(req.dados.token) ? confirmarVencimento_(req.id, req.dados) : semPin_());
+    }
+    if (req.acao === 'conta') return json_(contaPagar_(req.id, req.dados || {}));
     if (req.acao === 'entrega') return json_(acaoEntrega_(req.id, req.dados || {}));
     if (req.acao === 'embalagens') return json_(gravarEmbalagens_(req.id, req.dados || {}));
     if (req.acao === 'fechamento') return json_(gravarFechamento_(req.id, req.dados || {}));
@@ -308,6 +313,7 @@ function avisos_() {
     }
   } catch (e) {}
   try { avisosPedidos_(ss).forEach(a => av.push(a)); } catch (e) {}
+  try { avisosContas_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosFechamento_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosDeposito_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosEmbalagens_(ss).forEach(a => av.push(a)); } catch (e) {}

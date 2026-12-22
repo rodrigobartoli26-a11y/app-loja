@@ -7,7 +7,7 @@
 const EQ_ABA = 'Equipe';
 const EQ_CAB = ['Nome', 'Papel', 'Ativo', 'PIN', 'ID'];
 const EQ_PAPEIS = ['Equipe', 'Supervisora', 'Gestão'];
-const EQ_TENTATIVAS = 5, EQ_ESPERA_MIN = 10, EQ_SESSAO_H = 12;
+const EQ_TENTATIVAS = 5, EQ_ESPERA_MIN = 10, EQ_SESSAO_H = 12, EQ_SESSAO_EQUIPE_H = 30 * 24; // a equipe não sai sozinha do app
 const AJ_PADRAO = { aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false };
 
 function abaEquipe_() {
@@ -42,7 +42,7 @@ function segredo_() {
 }
 function assinar_(txt) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(txt, segredo_())); }
 function tokenDe_(p) {
-  const corpo = p.id + '.' + (Date.now() + EQ_SESSAO_H * 36e5);
+  const corpo = p.id + '.' + (Date.now() + (p.papel === 'Equipe' ? EQ_SESSAO_EQUIPE_H : EQ_SESSAO_H) * 36e5);
   return corpo + '.' + assinar_('sessao|' + corpo);
 }
 // Devolve a pessoa (ativa) do token, ou null.

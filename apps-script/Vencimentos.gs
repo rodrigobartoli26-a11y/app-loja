@@ -15,10 +15,10 @@ function vencData_(t) { const m = String(t).match(/(\d{2})\/(\d{2})\/(\d{2,4})/)
 
 function dadosVencimentos_() {
   const ss = planilha_(), sh = ss.getSheetByName(REC_ABA);
-  const lanc = SpreadsheetApp.openById(LANC_ID), cp = lanc.getSheetByName('Contas à Pagar');
+  const x = abaContas_(), lanc = x.lanc, cp = x.cp, jaTem = contas_(lanc, cp);
   const categorias = lanc.getSheetByName('Listas').getRange('A7:A60').getValues().map(r => String(r[0]).trim()).filter(Boolean);
   const ultimaCat = {};
-  if (cp.getLastRow() > 1) cp.getRange(2, 4, cp.getLastRow() - 1, 2).getValues().forEach(r => { if (r[0] && r[1]) ultimaCat[String(r[0]).toLowerCase()] = r[1]; });
+  jaTem.forEach(c => { if (c.oque && c.cat) ultimaCat[c.oque.toLowerCase()] = c.cat; });
   const catDe = forn => { const f = String(forn).toLowerCase(); let c = '';
     Object.keys(ultimaCat).forEach(k => { if (k.indexOf(f) === 0) c = ultimaCat[k]; }); return c || CATEG_FORN[forn] || ''; };
   const lista = [];
@@ -43,18 +43,14 @@ function confirmarVencimento_(id, d) {
   const r = linhas[k];
   cabRec_(sh);
   if (d.semBoleto) { sh.getRange(k + 2, 12).setValue('Sem boleto'); return { ok: true }; }
-  const cp = SpreadsheetApp.openById(LANC_ID).getSheetByName('Contas à Pagar');
-  const origens = cp.getLastRow() > 1 ? cp.getRange(2, 9, cp.getLastRow() - 1, 1).getValues().map(x => String(x[0])) : [];
-  const parc = (d.parcelas || []).filter(p => p.data && Number(p.valor) > 0);
+  const x = abaContas_(), na = x.lanc.getSheetByName(CP_NA_ABA);
+  const origens = contas_(x.lanc, x.cp).concat(na ? contas_(x.lanc, na) : []).map(c => c.origem);
+  const parc = (d.parcelas || []).filter(p => ISO_.test(p.data || '') && Number(p.valor) > 0);
   parc.forEach((p, i) => {
     const origem = 'App Recebimento ' + d.rec + ' p' + (i + 1);
     if (origens.indexOf(origem) >= 0) return;
     const desc = r[4] + ' – nota recebida em ' + Utilities.formatDate(r[1], ss.getSpreadsheetTimeZone(), 'dd/MM') + (parc.length > 1 ? ' (parcela ' + (i + 1) + '/' + parc.length + ')' : '');
-    const lin = cp.getLastRow() + 1;
-    cp.getRange(lin, 1, 1, 10).setValues([['SDI', r[1], new Date(p.data + 'T12:00:00'), desc, '', Number(p.valor), '', '', origem, '']]);
-    // STATUS (H) é fórmula na planilha? Copia a da linha de cima.
-    const f = cp.getRange(lin - 1, 8).getFormulaR1C1(); if (f) cp.getRange(lin, 8).setFormulaR1C1(f);
-    cp.getRange(lin - 1, 1, 1, 10).copyTo(cp.getRange(lin, 1, 1, 10), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    novaConta_(x.lanc, x.cp, ['SDI', dataLanc_(x.lanc, hoje_(ss, r[1])), dataLanc_(x.lanc, p.data), desc, '', Number(p.valor), '', '', origem, '', '']);
   });
   sh.getRange(k + 2, 12).setValue('Vencimento lançado');
   return { ok: true, lancadas: parc.length };

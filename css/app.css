@@ -390,3 +390,15 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .hi-st { display: inline-block; background: #000; color: #fff; border-radius: 8px; padding: 4px 10px; margin-top: 6px; font-size: 17px; font-weight: 800; }
 .hi-item.alerta .hi-st { background: var(--amarelo); color: #000; }
 .fc-recusa::before { content: none; }
+
+/* Financeiro › Contas a pagar */
+.fi-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.fi-cab b { color: #fff; font-size: 19px; white-space: nowrap; letter-spacing: 0; }
+.fi-conta { padding: 0; } .fi-conta.vencida { border: 2px solid var(--amarelo); }
+.fi-linha { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; padding: 12px; font: inherit; color: var(--texto); background: none; border: 0; text-align: left; border-radius: var(--raio); }
+.fi-linha > b { font-size: 18px; line-height: 1.25; } .fi-linha .v { white-space: nowrap; font-size: 19px; }
+.fi-linha small { color: var(--creme); font-size: 16px; font-weight: 700; } .fi-linha small.alerta { color: var(--amarelo); }
+.fi-linha .abre { text-align: right; } .fi-linha:focus-visible { outline: 4px solid #fff; }
+.fi-conta .eq-acoes { padding: 0 12px 12px; margin: 0; }
+/* Celular estreito: os botões da tela inicial não passam da borda. */
+@media (max-width: 395px) { .grade { gap: 8px; } .botao { padding: 12px 8px; gap: 8px; } .botao .ico { flex-basis: 30px; height: 30px; font-size: 16px; } .botao b { font-size: 17px; } }

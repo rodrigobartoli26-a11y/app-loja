@@ -56,7 +56,7 @@
     $('hiInfo').textContent = 'Carregando…';
     const meu = ++pedido;
     try {
-      const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=historico&data=' + dia)).json();
+      const j = await App.ler('historico', { data: dia });
       if (meu !== pedido) return;
       if (!j.ok) throw new Error(j.erro);
       dados = j; localStorage.setItem('historico', JSON.stringify({ [dia]: j }));

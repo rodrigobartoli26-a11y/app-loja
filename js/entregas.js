@@ -126,21 +126,29 @@
     if (e.target.dataset.vmais) { v.parc.push({ data: '', valor: '' }); desenharVenc(); return; }
     if (e.target.dataset.vsem) {
       if (!await App.confirmar(v.forn + ': nota sem boleto (pago na hora)? Não entra em Contas a pagar.', 'Sem boleto', 'Voltar')) return;
-      await Fila.adicionar('vencimento', { rec: v.id, semBoleto: true });
+      if (!await gravarVenc({ rec: v.id, semBoleto: true })) return;
     } else if (e.target.dataset.vok) {
       const parc = v.parc.filter(p => p.data && num(p.valor) > 0);
       if (!parc.length) return App.toast('⚠ Coloque a data e o valor do vencimento.');
       if (!await App.confirmar('Lançar em Contas a pagar?\n' + parc.map(p => '• ' + ddmm(p.data) + '/' + p.data.slice(0, 4) + ' – ' + reais(num(p.valor))).join('\n') + '\n' + v.forn, '✓ Confirmar', 'Voltar')) return;
-      await Fila.adicionar('vencimento', { rec: v.id, parcelas: parc.map(p => ({ data: p.data, valor: num(p.valor) })) });
+      if (!await gravarVenc({ rec: v.id, parcelas: parc.map(p => ({ data: p.data, valor: num(p.valor) })) })) return;
     } else return;
     venc.itens = venc.itens.filter(x => x !== v); desenharVenc();
-    App.toast(navigator.onLine ? '✓ Registrado.' : '✓ Guardado. Vai sozinho quando voltar a internet.');
+    App.toast('✓ Registrado.');
   });
+  // Contas a pagar só grava com internet e com o PIN conferido na planilha.
+  async function gravarVenc(d) {
+    if (!navigator.onLine) { App.toast('⚠ Precisa de internet para lançar em Contas a pagar.'); return false; }
+    App.toast('⏳ Salvando…');
+    let j; try { j = await App.comPin('vencimento', d); } catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; }
+    if (!j.ok && !j.sessao) App.toast('⚠ ' + (j.erro || 'Não consegui salvar.'));
+    return !!j.ok;
+  }
 
   async function abrir() {
     if (!App.ehDono()) { venc = null; desenharVenc(); } // contas a pagar: só o Rodrigo
     if (App.ehDono() && navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
-      fetch(CONFIG.APPS_SCRIPT_URL + '?acao=vencimentos').then(r => r.json()).then(j => { if (j.ok) { venc = j; desenharVenc(); } }).catch(() => {});
+      App.ler('vencimentos').then(j => { if (j.ok) { venc = j; desenharVenc(); } }).catch(() => {});
     }
     if (!App.ehGestao()) { location.hash = '#inicio'; return; }
     dados = JSON.parse(localStorage.getItem('entDados') || 'null'); desenhar();

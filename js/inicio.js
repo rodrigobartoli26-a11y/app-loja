@@ -20,7 +20,7 @@
       { l: 'E', t: 'Embalagens', s: 'contagem Caixa Mix', h: 'embalagens', pronto: true },
       { l: '→', t: 'Entregas', s: 'pedidos que vão chegar', h: 'entregas', pronto: true },
       { l: '◷', t: 'Histórico do dia', s: 'tudo que foi lançado', h: 'historico', pronto: true },
-      { l: '$', t: 'Financeiro', s: 'C6 e contas a pagar', h: 'financeiro', dono: true },
+      { l: '$', t: 'Financeiro', s: 'contas a pagar', h: 'financeiro', pronto: true, dono: true },
       { l: '≡', t: 'Equipe e ajustes', s: 'nomes, PIN e horários', h: 'equipe', pronto: true, dono: true }
     ]
   };
@@ -45,14 +45,16 @@
     let av = JSON.parse(localStorage.getItem('avisos') || '[]');
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
-        const r = await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=avisos');
-        const j = await r.json();
-        if (minha === vezAv && j.ok && Array.isArray(j.avisos)) { av = j.avisos; localStorage.setItem('avisos', JSON.stringify(av)); }
+        const j = await App.ler('avisos');
+        if (minha === vezAv && j.ok && Array.isArray(j.avisos)) {
+          av = j.avisos; localStorage.setItem('avisos', JSON.stringify(av.filter(a => !a.dono))); // contas a pagar não ficam guardadas no celular
+          if (j.semPin && App.ehGestao()) av = [{ icone: '!', titulo: 'Entre de novo com o seu PIN', sub: 'toque em "Trocar" para ver os avisos da Gestão', gestao: true }].concat(av);
+        }
       } catch (e) { /* usa os guardados */ }
     }
     if (minha !== vezAv) return; // já há uma busca mais nova
     const gestao = App.ehGestao();
-    $('avisos').innerHTML = av.filter(a => gestao || !a.gestao).map(a =>
+    $('avisos').innerHTML = av.filter(a => (gestao || !a.gestao) && (!a.dono || App.ehDono())).map(a =>
       `<a class="aviso-topo ${a.tipo === 'critico' ? 'critico' : ''}" href="#${esc(a.ir || 'inicio')}">
         <span class="ico">${esc(a.icone || '!')}</span>
         <span class="txt"><b>${esc(a.titulo)}</b><small>${esc(a.sub || '')}</small></span></a>`).join('');

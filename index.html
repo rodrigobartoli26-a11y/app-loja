@@ -166,6 +166,32 @@
     <div id="hiGrupos"></div>
   </section>
 
+  <!-- Tela: Financeiro › Contas a pagar (só Gestão) -->
+  <section id="tela-financeiro" class="tela" hidden>
+    <a href="#inicio" class="voltar">◀ Voltar</a>
+    <h1>Contas a pagar</h1>
+    <p id="fiInfo" class="info" role="status"></p>
+    <a id="fiConferir" class="aviso-topo" href="#entregas" hidden></a>
+    <div id="fiLista"></div>
+    <button type="button" class="btn-principal" id="fiNova" hidden>+ Incluir conta</button>
+    <form id="fiForm" class="cartao destaque" hidden novalidate>
+      <label for="fiOque">O que é</label><input id="fiOque" class="campo" maxlength="120" autocomplete="off" placeholder="Ex.: Aluguel de janeiro">
+      <label for="fiValor">Valor (R$)</label><input id="fiValor" class="campo num" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      <label for="fiVenc">Vencimento</label><input id="fiVenc" class="campo" type="date">
+      <p class="nota">Sem data de vencimento? Deixe em branco.</p>
+      <p id="fiErro" class="aviso" role="alert" hidden></p>
+      <div class="dois"><button type="button" class="btn-acao" id="fiCancelar">Cancelar</button><button type="submit" class="btn-acao forte">✓ Incluir</button></div>
+    </form>
+    <div id="fiGuardadas"></div>
+  </section>
+  <div id="fiDlg" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="fiDlgTxt">
+    <div class="confirma-caixa">
+      <p id="fiDlgTxt"></p>
+      <label for="fiData">Dia do pagamento</label><input id="fiData" class="campo" type="date">
+      <div class="dois"><button id="fiVoltar" type="button" class="btn-acao">Voltar</button><button id="fiOk" type="button" class="btn-acao forte">✓ Foi pago</button></div>
+    </div>
+  </div>
+
   <!-- Tela: Entregas (Gestão) -->
   <section id="tela-entregas" class="tela" hidden>
     <a href="#inicio" class="voltar">◀ Voltar</a>
@@ -447,6 +473,7 @@
 <script src="js/embalagens.js"></script>
 <script src="js/entregas.js"></script>
 <script src="js/historico.js"></script>
+<script src="js/financeiro.js"></script>
   <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">
     <div class="confirma-caixa">
       <h2 id="confirmaTit" hidden></h2>

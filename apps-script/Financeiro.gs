@@ -1,0 +1,136 @@
+/**
+ * Financeiro › Contas a pagar. Só a Gestão (Rodrigo), sempre com a entrada pelo PIN conferida aqui no servidor.
+ * Lê e grava só na planilha "Lançamentos pendentes – meu Crepe" (aba "Contas à Pagar"). A planilha da franquia (.xlsm) não é tocada.
+ *  - Pago: preenche DATA PGTO (G) e "COMO FOI PAGO" (K). Quando os bancos estiverem ligados, o robô preenche os mesmos campos.
+ *  - Não autorizado: a linha sai de "Contas à Pagar" e vai para a aba "Não autorizadas" (dá para voltar).
+ *  - Incluir conta: linha nova com ORIGEM "App manual <id>".
+ */
+const CP_COLS = 11, CP_NA_ABA = 'Não autorizadas', CP_MANUAL = 'App manual ';
+
+/* ---------- Leituras que mostram dinheiro: só com a entrada pelo PIN ---------- */
+// d = { token, que, data }
+function lerComPin_(d) {
+  const p = pessoaDoToken_(d.token), papel = p ? p.papel : '';
+  if (d.que === 'avisos') {
+    return { ok: true, semPin: !p, avisos: avisos_().filter(a => a.dono ? papel === 'Gestão' : a.gestao ? papel === 'Gestão' || papel === 'Supervisora' : true) };
+  }
+  const quem = { financeiro: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], fechamento: EQ_PAPEIS }[d.que];
+  if (!quem) return { ok: false, erro: 'acao desconhecida' };
+  if (quem.indexOf(papel) < 0) return semPin_();
+  if (d.que === 'financeiro') return dadosFinanceiro_();
+  if (d.que === 'vencimentos') return dadosVencimentos_();
+  if (d.que === 'historico') return historico_(d.data);
+  return dadosFechamento_();
+}
+function semPin_() { return { ok: false, sessao: true, erro: 'Entre de novo com o seu PIN.' }; }
+function ehDonoToken_(t) { const p = pessoaDoToken_(t); return p && p.papel === 'Gestão' ? p : null; }
+
+/* ---------- Planilha ---------- */
+function abaContas_() { const l = SpreadsheetApp.openById(LANC_ID); return { lanc: l, cp: l.getSheetByName('Contas à Pagar') }; }
+// Data 'yyyy-mm-dd' como a planilha guarda (meia-noite no fuso dela).
+function dataLanc_(lanc, iso) { return Utilities.parseDate(iso, lanc.getSpreadsheetTimeZone(), 'yyyy-MM-dd'); }
+const ISO_ = /^\d{4}-\d{2}-\d{2}$/;
+// Linhas preenchidas. A fórmula do STATUS já vem pronta até o fim da aba, então getLastRow() não serve para achar a última conta.
+function contas_(lanc, sh) {
+  const iso = v => v instanceof Date ? Utilities.formatDate(v, lanc.getSpreadsheetTimeZone(), 'yyyy-MM-dd') : '';
+  const vistos = {}, out = [];
+  linhas_(sh, CP_COLS).forEach((r, i) => {
+    if (!String(r[3]).trim() && r[5] === '') return;
+    const c = { lin: i + 2, venc: iso(r[2]), oque: String(r[3]).trim(), cat: String(r[4]), valor: Math.round((Number(r[5]) || 0) * 100) / 100,
+      pago: iso(r[6]), temPgto: r[6] !== '', origem: String(r[8]), como: String(r[10] || '') };
+    // Sem ID na planilha: a conta é reconhecida pelo próprio conteúdo, para nunca marcar a linha errada se a ordem mudar.
+    const base = [iso(r[1]), c.venc, c.oque, c.valor, c.origem].join('|');
+    vistos[base] = (vistos[base] || 0) + 1;
+    c.chave = base + '#' + vistos[base];
+    out.push(c);
+  });
+  return out;
+}
+// Grava uma conta logo depois da última preenchida. vals = colunas A a K; H (status) fica com a fórmula.
+function novaConta_(lanc, cp, vals) {
+  const l = contas_(lanc, cp), lin = l.length ? l[l.length - 1].lin + 1 : 2;
+  cp.getRange(lin, 1, 1, 7).setValues([vals.slice(0, 7)]);
+  cp.getRange(lin, 9, 1, 3).setValues([[vals[8] || '', vals[9] || '', vals[10] || '']]);
+  if (lin > 2) {
+    const f = cp.getRange(lin - 1, 8).getFormulaR1C1(); if (f) cp.getRange(lin, 8).setFormulaR1C1(f);
+    cp.getRange(lin - 1, 1, 1, 10).copyTo(cp.getRange(lin, 1, 1, 10), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+  }
+}
+function abaNaoAut_(lanc) {
+  return lanc.getSheetByName(CP_NA_ABA) ? lanc.getSheetByName(CP_NA_ABA)
+    : aba_(lanc, CP_NA_ABA, ['UNID', 'RECEBIMENTO', 'VENCIMENTO', 'DETALHADO', 'SUB CATEGORIA', 'VALOR', 'DATA PGTO', 'MARCADO POR', 'ORIGEM (arquivo)', 'NA VERSÃO', 'MARCADO EM']);
+}
+
+/* ---------- Tela ---------- */
+function dadosFinanceiro_() {
+  const x = abaContas_(), ss = planilha_(), todas = contas_(x.lanc, x.cp), hoje = hoje_(ss), na = x.lanc.getSheetByName(CP_NA_ABA);
+  const lim = hoje_(ss, new Date(Date.now() - 30 * 864e5));
+  const pub = c => ({ chave: c.chave, venc: c.venc, oque: c.oque, valor: c.valor, pago: c.pago, como: c.como, manual: c.origem.indexOf(CP_MANUAL) === 0 });
+  const venc = (a, b) => (a.venc || '9999').localeCompare(b.venc || '9999') || b.valor - a.valor;
+  let conferir = 0; try { conferir = dadosVencimentos_().itens.length; } catch (e) {}
+  return { ok: true, hoje: hoje, conferir: conferir,
+    abertas: todas.filter(c => !c.temPgto).sort(venc).map(pub),
+    pagas: todas.filter(c => c.pago && c.pago >= lim).sort((a, b) => b.pago.localeCompare(a.pago)).map(pub),
+    naoAut: na ? contas_(x.lanc, na).reverse().slice(0, 30).map(pub) : [] };
+}
+
+// d = { token, op: 'pago'|'desfazer'|'naoAutorizada'|'voltar'|'incluir'|'apagar', chave, data, oque, valor, venc }. Devolve a lista já atualizada.
+function contaPagar_(id, d) {
+  const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
+  const x = abaContas_(), ss = planilha_(), hoje = hoje_(ss);
+  const agora = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm');
+  const sumiu = { ok: false, mudou: true, erro: 'Essa conta mudou na planilha. Atualizei a lista: tente de novo.' };
+  const pronto = () => { SpreadsheetApp.flush(); return dadosFinanceiro_(); };
+  if (d.op === 'incluir') {
+    const oque = String(d.oque || '').replace(/^[=+\-@\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 120), valor = Math.round(Number(d.valor) * 100) / 100;
+    if (!oque || !(valor > 0) || (d.venc && !ISO_.test(d.venc))) return { ok: false, erro: 'Confira a descrição, o valor e o vencimento.' };
+    // Mesmo envio chegando 2x: não duplica.
+    if (!contas_(x.lanc, x.cp).some(c => c.origem === CP_MANUAL + id))
+      novaConta_(x.lanc, x.cp, ['SDI', dataLanc_(x.lanc, hoje), d.venc ? dataLanc_(x.lanc, d.venc) : '', oque, '', valor, '', '', CP_MANUAL + id, '', '']);
+    return pronto();
+  }
+  if (d.op === 'voltar') {
+    const na = abaNaoAut_(x.lanc), c = contas_(x.lanc, na).find(k => k.chave === d.chave); if (!c) return sumiu;
+    const r = na.getRange(c.lin, 1, 1, CP_COLS).getValues()[0];
+    novaConta_(x.lanc, x.cp, r.slice(0, 7).concat(['', r[8], r[9], '']));
+    na.deleteRow(c.lin);
+    return pronto();
+  }
+  const c = contas_(x.lanc, x.cp).find(k => k.chave === d.chave); if (!c) return sumiu;
+  if (d.op === 'pago') {
+    if (!ISO_.test(d.data || '') || d.data > hoje) return { ok: false, erro: 'A data do pagamento não pode ser depois de hoje.' };
+    if (c.temPgto) return pronto(); // já marcada (reenvio)
+    if (!x.cp.getRange(1, CP_COLS).getValue()) x.cp.getRange(1, CP_COLS).setValue('COMO FOI PAGO');
+    x.cp.getRange(c.lin, 7).setValue(dataLanc_(x.lanc, d.data)).setNumberFormat('dd/mm/yyyy');
+    x.cp.getRange(c.lin, CP_COLS).setValue('Marcado no app por ' + eu.nome + ' em ' + agora);
+    return pronto();
+  }
+  if (d.op === 'desfazer') {
+    x.cp.getRange(c.lin, 7).setValue(''); x.cp.getRange(c.lin, CP_COLS).setValue('');
+    return pronto();
+  }
+  if (c.temPgto) return sumiu;
+  if (d.op === 'naoAutorizada') {
+    const na = abaNaoAut_(x.lanc), r = x.cp.getRange(c.lin, 1, 1, CP_COLS).getValues()[0];
+    na.appendRow(r.slice(0, 7).concat([eu.nome, r[8], r[9], agora]));
+    x.cp.deleteRow(c.lin);
+    return pronto();
+  }
+  if (d.op === 'apagar') { // só conta incluída à mão no app
+    if (c.origem.indexOf(CP_MANUAL) !== 0) return { ok: false, erro: 'Só dá para apagar conta incluída à mão.' };
+    x.cp.deleteRow(c.lin);
+    return pronto();
+  }
+  return { ok: false, erro: 'acao desconhecida' };
+}
+
+// Tela inicial (só Gestão): o que venceu e o que vence hoje.
+function avisosContas_(ss) {
+  const x = abaContas_(), hoje = hoje_(ss), ab = contas_(x.lanc, x.cp).filter(c => !c.temPgto && c.venc && c.venc <= hoje);
+  if (!ab.length) return [];
+  const at = ab.filter(c => c.venc < hoje), hj = ab.length - at.length, t = [];
+  if (at.length) t.push(at.length + (at.length === 1 ? ' vencida' : ' vencidas'));
+  if (hj) t.push(hj + (hj === 1 ? ' vence hoje' : ' vencem hoje'));
+  const total = ab.reduce((s, c) => s + c.valor, 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
+  return [{ tipo: 'critico', icone: '$', titulo: 'Contas a pagar: ' + t.join(' e '), sub: 'total R$ ' + total, ir: 'financeiro', gestao: true, dono: true }];
+}
