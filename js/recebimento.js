@@ -218,7 +218,7 @@
   $('rTemNota').onclick = () => trocarNota('Com nota');
   // Outra foto: joga fora a leitura e abre a câmera. A foto nova zera a tela (adicionar).
   $('rOutraFoto').onclick = () => { arquivos = []; paginas.clear(); miniaturas(); recalcular(); $('rCamera').click(); };
-  $('rFornTrocar').onclick = () => { fornTrocar = true; formulario(); $('rForn').focus(); };
+  $('rFornTrocar').onclick = () => { fornTrocar = true; formulario(); Escolher.abrir($('rForn')); };
   $('rValorEd').onclick = () => { valorEditando = true; formulario(); $('rValor').focus(); };
   $('rValorOk').onclick = () => {
     const v = num(String($('rValor').value).replace(/\.(?=\d{3}(?:\D|$))/g, '')); $('rValor').value = v ? v.toFixed(2).replace('.', ',') : ''; valorAuto = '';
@@ -362,7 +362,7 @@
     const i = e.target.closest('input[data-item]'); if (!i || tipo === 'Com nota') return; // com nota: só vale ao tocar OK
     manual.add(i.dataset.item); qtd[i.dataset.item] = num(i.value) * porCx(i.dataset.item); mostrarPedido();
   });
-  $('rIncluir').onclick = () => { $('rIncluirSel').hidden = false; $('rIncluirSel').focus(); };
+  $('rIncluir').onclick = () => { $('rIncluirSel').hidden = false; Escolher.abrir($('rIncluirSel')); };
   $('rIncluirSel').addEventListener('change', () => {
     const it = $('rIncluirSel').value; if (!it) return;
     incluidos.add(it); if (tipo === 'Com nota') editando.add(it); $('rIncluirSel').hidden = true; formulario();

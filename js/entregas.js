@@ -111,7 +111,7 @@
         const parc = v.parc || (v.parc = v.venc.length ? v.venc.map(p => ({ data: p.data, valor: virg(p.valor !== '' ? p.valor : (v.venc.length === 1 ? v.valor : '')) })) : [{ data: '', valor: virg(v.valor) }]);
         return `<div class="cartao destaque" data-rec="${esc(v.id)}"><div class="cartao-topo"><b>${esc(v.forn)} – nota de ${ddmm(v.data)}</b>
           <small>${v.valor ? 'total ' + reais(v.valor) + ' · ' : ''}${v.venc.length ? '✓ vencimento lido da nota' : '⚠ a nota não trouxe vencimento: preencha'}${v.arquivos ? ` · <a href="${esc(v.arquivos)}" target="_blank" rel="noopener" class="btn-link">ver nota</a>` : ''}</small></div>
-          ${parc.map((p, i) => `<div class="ven-linha"><input class="campo" type="date" data-vd="${i}" value="${esc(p.data)}" aria-label="Vencimento ${i + 1}"><input class="campo num" inputmode="decimal" data-vv="${i}" value="${esc(p.valor)}" placeholder="0,00" aria-label="Valor ${i + 1}"></div>`).join('')}
+          ${parc.map((p, i) => `<div class="ven-linha"><input class="campo" type="date" data-vazio data-vd="${i}" value="${esc(p.data)}" aria-label="Vencimento ${i + 1}"><input class="campo num" inputmode="decimal" data-vv="${i}" value="${esc(p.valor)}" placeholder="0,00" aria-label="Valor ${i + 1}"></div>`).join('')}
           <button type="button" class="btn-link" data-vmais="1">+ parcela</button>
           <button type="button" class="btn-principal" data-vok="1">✓ Confirmar → Contas a pagar</button>
           <button type="button" class="btn-link btn-limpar" data-vsem="1">Sem boleto (pago na hora)</button></div>`;

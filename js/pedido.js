@@ -78,7 +78,7 @@
   }
   function setar(it, v) { const i = dados.itens.find(x => x.item === it); aj[it] = v == null || v === i.sug ? null : Math.max(0, v); salvarLocal(); }
   async function clique(e) {
-    const tr = e.target.closest('[data-abrirtroca]'); if (tr) { trocando = trocando === tr.dataset.abrirtroca ? null : tr.dataset.abrirtroca; desenhar(); return; }
+    const tr = e.target.closest('[data-abrirtroca]'); if (tr) { trocando = trocando === tr.dataset.abrirtroca ? null : tr.dataset.abrirtroca; desenhar(); const s = trocando && $('pdLista').querySelector('select[data-trocar]'); if (s) Escolher.abrir(s); return; }
     const b = e.target.closest('.btn-passo');
     if (b) { const i = dados.itens.find(x => x.item === b.dataset.item); setar(i.item, Math.round((finalDe(i) + Number(b.dataset.d) * (i.mult || 1)) * 100) / 100); desenhar(); return; }
     const t = e.target.closest('[data-todos]'); if (t) { todos[t.dataset.todos] = !todos[t.dataset.todos]; desenhar(); return; }
