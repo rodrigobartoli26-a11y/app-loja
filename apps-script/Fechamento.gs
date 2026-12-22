@@ -13,7 +13,18 @@ const FECH_CAB = ['Data', 'Registrado por', 'Abertura (fundo)', 'Dinheiro contad
   'Dinheiro ref. vendas', 'Sistema crédito', 'Sistema débito', 'Sistema dinheiro', 'Sistema pix', 'Sistema vale',
   'Real crédito', 'Real débito', 'Real dinheiro', 'Real pix', 'Real vale', 'Total balcão sistema', 'Total balcão real',
   'Diferença', 'Delivery iFood', 'Total vendas do dia', 'Envelope depósito', 'Caixa dia seguinte',
-  'Cédulas do dia', 'Cédulas dia seguinte', 'Alertas', 'Obs', 'Fotos', 'Imagem', 'ID'];
+  'Cédulas do dia', 'Cédulas dia seguinte', 'Alertas', 'Obs', 'Fotos', 'Imagem', 'ID', 'Correções'];
+const FECH_ID = 31; // posição da coluna ID (a partir de 0)
+
+// Aba do fechamento já com a coluna "Correções" (criada depois). criar = false: devolve null se a aba não existe.
+function abaFech_(ss, criar) {
+  const sh = criar ? aba_(ss, FECH_ABA, FECH_CAB) : ss.getSheetByName(FECH_ABA);
+  if (!sh) return null;
+  if (sh.getMaxColumns() < FECH_CAB.length) sh.insertColumnsAfter(sh.getMaxColumns(), FECH_CAB.length - sh.getMaxColumns());
+  const cab = sh.getRange(1, FECH_CAB.length);
+  if (cab.getValue() === '') cab.setValue('Correções').setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF');
+  return sh;
+}
 
 // ---------- Leitura (OCR) ----------
 // d = { tipo: 'degust'|'getnet'|'c6'|'ifood', dataUrl }
@@ -144,18 +155,30 @@ function analisarFechamento_(tipo, texto) {
 
 // ---------- Último fechamento (para conferir a abertura de hoje) ----------
 function dadosFechamento_() {
-  const ss = planilha_(), sh = ss.getSheetByName(FECH_ABA);
+  const ss = planilha_(), sh = abaFech_(ss);
   if (!sh || sh.getLastRow() < 2) return { ok: true, ultimo: null };
-  const r = sh.getRange(sh.getLastRow(), 1, 1, FECH_CAB.length).getValues()[0];
+  const vals = linhas_(sh, FECH_CAB.length), r = vals[vals.length - 1], n = v => Number(v) || 0;
   const data = r[0] instanceof Date ? hoje_(ss, r[0]) : String(r[0]);
-  return { ok: true, ultimo: { data: data, seguinte: Number(r[24]) || 0, quem: r[1] } };
+  // dados: tudo o que a tela precisa para corrigir o último fechamento (menos as fotos).
+  return { ok: true, ultimo: { data: data, seguinte: n(r[24]), quem: r[1], id: String(r[FECH_ID]), antes: vals.length > 1 ? n(vals[vals.length - 2][24]) : 0,
+    dados: { abertura: n(r[2]), contado: n(r[3]), acrescimos: n(r[4]), saidas: n(r[5]), justificativa: String(r[6]),
+      sistema: { credito: n(r[8]), debito: n(r[9]), dinheiro: n(r[10]), pix: n(r[11]), vale: n(r[12]) },
+      real: { credito: n(r[13]), debito: n(r[14]), dinheiro: n(r[15]), pix: n(r[16]), vale: n(r[17]) },
+      delivery: n(r[21]), totalDia: n(r[22]), cedulasHoje: lerCedulas_(r[25]), cedulasAmanha: lerCedulas_(r[26]), obs: String(r[28]) } } };
+}
+// "3× R$50, moedas R$ 4,50" → { 50: 3, moedas: '4,50' }
+function lerCedulas_(t) {
+  const o = {};
+  String(t || '').replace(/(\d+)×\s*R\$(\d+)/g, (m, q, v) => { o[v] = Number(q); return m; });
+  const mo = String(t || '').match(/moedas R\$ ([\d.,]+)/); if (mo) o.moedas = mo[1];
+  return o;
 }
 
 // ---------- Gravar ----------
 function gravarFechamento_(id, d) {
   const ss = planilha_();
-  const sh = aba_(ss, FECH_ABA, FECH_CAB);
-  if (linhas_(sh, FECH_CAB.length).some(r => r[FECH_CAB.length - 1] === id)) return { ok: true, repetido: true };
+  const sh = abaFech_(ss, true), linhas = linhas_(sh, FECH_CAB.length);
+  if (linhas.some(r => r[FECH_ID] === id || String(r[FECH_ID + 1]).indexOf('[' + id + ']') >= 0)) return { ok: true, repetido: true };
   const pasta = pastaFechamentos_();
   const salvar = (dataUrl, nome) => {
     const partes = String(dataUrl || '').split(',');
@@ -163,15 +186,28 @@ function gravarFechamento_(id, d) {
     const mime = (partes[0].match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
     return pasta.createFile(Utilities.newBlob(Utilities.base64Decode(partes[1]), mime, nome)).getUrl();
   };
-  const fotos = (d.fotos || []).map(f => f.tipo + ': ' + salvar(f.dataUrl, d.data + ' Fechamento ' + f.tipo + '.jpg')).join('\n');
-  const imagem = d.imagem ? salvar(d.imagem, d.data + ' Fechamento de caixa - ' + d.totalTexto + '.jpg') : '';
+  const fotos = (d.fotos || []).map(f => f.tipo + ': ' + salvar(f.dataUrl, d.data + ' Fechamento ' + f.tipo + (d.corrige ? ' corrigido' : '') + '.jpg')).join('\n');
+  const imagem = d.imagem ? salvar(d.imagem, d.data + ' Fechamento de caixa - ' + d.totalTexto + (d.corrige ? ' (corrigido)' : '') + '.jpg') : '';
   const s = d.sistema || {}, re = d.real || {}, n = v => Number(v) || 0;
-  const ced = c => Object.keys(c || {}).filter(k => n(c[k])).map(k => (k === 'moedas' ? 'moedas R$ ' + c[k] : c[k] + '× R$' + k)).join(', ');
-  sh.appendRow([d.data, d.quem, n(d.abertura), n(d.contado), n(d.acrescimos), n(d.saidas), d.justificativa || '',
+  const ced = c => Object.keys(c || {}).filter(k => k === 'moedas' || n(c[k])).map(k => (k === 'moedas' ? 'moedas R$ ' + c[k] : c[k] + '× R$' + k)).join(', ');
+  const nova = [d.data, d.quem, n(d.abertura), n(d.contado), n(d.acrescimos), n(d.saidas), d.justificativa || '',
     n(d.refVendas), n(s.credito), n(s.debito), n(s.dinheiro), n(s.pix), n(s.vale),
     n(re.credito), n(re.debito), n(re.dinheiro), n(re.pix), n(re.vale), n(d.totalSistema), n(d.totalReal),
     n(d.diferenca), n(d.delivery), n(d.totalDia), n(d.envelope), n(d.seguinte),
-    ced(d.cedulasHoje), ced(d.cedulasAmanha), (d.alertas || []).join(' | '), d.obs || '', fotos, imagem, id]);
+    ced(d.cedulasHoje), ced(d.cedulasAmanha), (d.alertas || []).join(' | '), d.obs || '', fotos, imagem, id, ''];
+  // Correção: atualiza a mesma linha e deixa escrito quem corrigiu, o motivo e o que mudou (antes → depois).
+  const pos = d.corrige ? linhas.findIndex(r => r[FECH_ID] === d.corrige) : -1;
+  if (pos >= 0) {
+    const v = linhas[pos], br = x => n(x).toFixed(2).replace('.', ','), mudou = [];
+    for (let k = 2; k <= 24; k++) if (k !== 6 && Math.abs(n(v[k]) - n(nova[k])) > 0.004) mudou.push(FECH_CAB[k] + ' ' + br(v[k]) + ' → ' + br(nova[k]));
+    nova[1] = v[1]; nova[FECH_ID] = v[FECH_ID];
+    nova[27] = (d.alertas || []).concat(['corrigido por ' + d.quem + ': ' + (d.motivo || '')]).join(' | ');
+    nova[29] = [v[29], fotos].filter(Boolean).join('\n');
+    nova[30] = imagem || v[30];
+    nova[FECH_ID + 1] = [v[FECH_ID + 1], Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm') + ' ' + d.quem + ' – ' + (d.motivo || '') +
+      '. Mudou: ' + (mudou.join('; ') || 'nenhum valor') + (v[30] ? '. Imagem antiga: ' + v[30] : '') + ' [' + id + ']'].filter(Boolean).join('\n');
+    sh.getRange(pos + 2, 1, 1, nova.length).setValues([nova]);
+  } else sh.appendRow(nova);
   return { ok: true, imagem: imagem };
 }
 
@@ -184,7 +220,7 @@ function pastaFechamentos_() {
 
 // ---------- Aviso para a Gestão: fechamento com diferença ou alerta (últimos 2 dias) ----------
 function avisosFechamento_(ss) {
-  const sh = ss.getSheetByName(FECH_ABA);
+  const sh = abaFech_(ss);
   if (!sh || sh.getLastRow() < 2) return [];
   const ini = Math.max(2, sh.getLastRow() - 3);
   const linhas = sh.getRange(ini, 1, sh.getLastRow() - ini + 1, FECH_CAB.length).getValues();

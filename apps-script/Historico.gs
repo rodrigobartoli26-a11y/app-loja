@@ -21,7 +21,7 @@ function historico_(dataTxt) {
 
   // Fechamento de caixa (o último do dia, se lançaram mais de um)
   let fechamento = null;
-  if (typeof FECH_ABA !== 'undefined') aba(FECH_ABA, FECH_CAB.length).forEach(r => {
+  if (typeof FECH_ABA !== 'undefined') aba(FECH_ABA, 32).forEach(r => {
     if (!ehDia(r[0])) return;
     fechamento = { quem: r[1], totalDia: r[22], balcaoSistema: r[18], balcaoReal: r[19], diferenca: r[20], delivery: r[21],
       envelope: r[23], seguinte: r[24], alertas: String(r[27] || ''), obs: String(r[28] || ''),
