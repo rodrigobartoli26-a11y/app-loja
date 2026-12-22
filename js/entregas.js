@@ -69,8 +69,54 @@
   $('enCancelar').onclick = () => { $('enDlg').hidden = true; alvo = null; };
   $('enOk').onclick = () => { if (!$('enData').value) return; $('enDlg').hidden = true; alvo.data = $('enData').value; enviar(alvo); alvo = null; };
 
+  // ---------- Vencimentos das notas → Contas a pagar (só entra depois do ✓ Confirmar) ----------
+  let venc = null;
+  const reais = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
+  const virg = v => v === '' || v == null ? '' : Number(v).toFixed(2).replace('.', ',');
+  const num = v => { const t = String(v || '').trim(); const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return isNaN(n) ? 0 : n; };
+  function desenharVenc() {
+    if (!venc || !venc.itens.length) { $('enVenc').innerHTML = ''; return; }
+    const opc = c => '<option value="">Categoria…</option>' + venc.categorias.map(x => `<option${x === c ? ' selected' : ''}>${esc(x)}</option>`).join('');
+    $('enVenc').innerHTML = '<h2 class="secao">Vencimentos para conferir</h2><p class="dica">Lido das notas lançadas no Recebimento. Só entra em Contas a pagar depois do ✓ Confirmar.</p>' +
+      venc.itens.map(v => {
+        const parc = v.parc || (v.parc = v.venc.length ? v.venc.map(p => ({ data: p.data, valor: virg(p.valor !== '' ? p.valor : (v.venc.length === 1 ? v.valor : '')) })) : [{ data: '', valor: virg(v.valor) }]);
+        return `<div class="cartao destaque" data-rec="${esc(v.id)}"><div class="cartao-topo"><b>${esc(v.forn)} – nota de ${ddmm(v.data)}</b>
+          <small>${v.valor ? 'total ' + reais(v.valor) + ' · ' : ''}${v.venc.length ? '✓ vencimento lido da nota' : '⚠ a nota não trouxe vencimento: preencha'}${v.arquivos ? ` · <a href="${esc(v.arquivos)}" target="_blank" rel="noopener" class="btn-link">ver nota</a>` : ''}</small></div>
+          ${parc.map((p, i) => `<div class="ven-linha"><input class="campo" type="date" data-vd="${i}" value="${esc(p.data)}" aria-label="Vencimento ${i + 1}"><input class="campo num" inputmode="decimal" data-vv="${i}" value="${esc(p.valor)}" placeholder="0,00" aria-label="Valor ${i + 1}"></div>`).join('')}
+          <button type="button" class="btn-link" data-vmais="1">+ parcela</button>
+          <select class="campo" data-vcat="1" aria-label="Categoria">${opc(v.cat != null ? v.cat : v.categoria)}</select>
+          <button type="button" class="btn-principal" data-vok="1">✓ Confirmar → Contas a pagar</button>
+          <button type="button" class="btn-link btn-limpar" data-vsem="1">Sem boleto (pago na hora)</button></div>`;
+      }).join('');
+  }
+  $('enVenc').addEventListener('input', e => {
+    const c = e.target.closest('[data-rec]'); if (!c) return; const v = venc.itens.find(x => x.id === c.dataset.rec);
+    if (e.target.dataset.vd != null) v.parc[e.target.dataset.vd].data = e.target.value;
+    if (e.target.dataset.vv != null) v.parc[e.target.dataset.vv].valor = e.target.value;
+    if (e.target.dataset.vcat) v.cat = e.target.value;
+  });
+  $('enVenc').addEventListener('click', async e => {
+    const c = e.target.closest('[data-rec]'); if (!c) return; const v = venc.itens.find(x => x.id === c.dataset.rec);
+    if (e.target.dataset.vmais) { v.parc.push({ data: '', valor: '' }); desenharVenc(); return; }
+    if (e.target.dataset.vsem) {
+      if (!await App.confirmar(v.forn + ': nota sem boleto (pago na hora)? Não entra em Contas a pagar.', 'Sem boleto', 'Voltar')) return;
+      await Fila.adicionar('vencimento', { rec: v.id, semBoleto: true });
+    } else if (e.target.dataset.vok) {
+      const parc = v.parc.filter(p => p.data && num(p.valor) > 0), cat = v.cat != null ? v.cat : v.categoria;
+      if (!parc.length) return App.toast('⚠ Coloque a data e o valor do vencimento.');
+      if (!cat) return App.toast('⚠ Escolha a categoria.');
+      if (!await App.confirmar('Lançar em Contas a pagar?\n' + parc.map(p => '• ' + ddmm(p.data) + '/' + p.data.slice(0, 4) + ' – ' + reais(num(p.valor))).join('\n') + '\n' + v.forn + ' · ' + cat, '✓ Confirmar', 'Voltar')) return;
+      await Fila.adicionar('vencimento', { rec: v.id, categoria: cat, parcelas: parc.map(p => ({ data: p.data, valor: num(p.valor) })) });
+    } else return;
+    venc.itens = venc.itens.filter(x => x !== v); desenharVenc();
+    App.toast(navigator.onLine ? '✓ Registrado.' : '✓ Guardado. Vai sozinho quando voltar a internet.');
+  });
+
   document.addEventListener('tela', async e => {
     if (e.detail !== 'entregas') return;
+    if (App.ehGestao() && navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
+      fetch(CONFIG.APPS_SCRIPT_URL + '?acao=vencimentos').then(r => r.json()).then(j => { if (j.ok) { venc = j; desenharVenc(); } }).catch(() => {});
+    }
     if (!App.ehGestao()) { location.hash = '#inicio'; return; }
     dados = JSON.parse(localStorage.getItem('entDados') || 'null'); desenhar();
     if (!dados) $('enLista').innerHTML = '<p class="info">Carregando…</p>';
