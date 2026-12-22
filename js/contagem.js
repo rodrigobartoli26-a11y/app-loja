@@ -13,9 +13,9 @@
   function linha(i) {
     const v = cont[i.item], feito = v != null;
     return `<div class="item-cont${feito ? ' feito' : ''}" data-linha="${kAttr(i.item)}">
-      <div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)}${i.dica ? ' • ' + esc(i.dica) : ''}</small>
-        ${i.esperado != null ? `<span class="esperado">Quantidade esperada: <b>${fmt(i.esperado)}</b></span>` : ''}</div>
+      <div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)}${i.dica ? ' • ' + esc(i.dica) : ''}</small></div>
       <div class="cont-acoes">
+        ${i.esperado != null ? `<span class="esperado">Esperado <b>${fmt(i.esperado)}</b></span>` : ''}
         ${i.esperado != null ? `<button type="button" class="btn-acao igual" data-igual="${kAttr(i.item)}" aria-label="Igual ao esperado, ${esc(i.item)}">✓ igual</button>` : ''}
         <div class="linha-passo mini">
           <button type="button" class="btn-passo" data-item="${kAttr(i.item)}" data-d="-1" aria-label="Menos">−</button>
