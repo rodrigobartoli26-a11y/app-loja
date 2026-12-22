@@ -32,19 +32,11 @@ function dadosRecebimento_() {
     tritura: triturados_(ss), foramGabriel: ss.getSheetByName(REC_ABA) ? foramGabriel_(ss, linhas_(ss.getSheetByName(REC_ABA), REC_CAB.length)) : [],
     pedidos: pedidosAbertos_(ss), recentes: recebimentosRecentes_(ss) };
 }
-// Pedidos que ainda esperam nota (a tela mostra se achou) e hortifruti já enviado ao fornecedor nos últimos dias.
+// Pedidos que ainda esperam nota (a tela mostra se achou), com o hortifruti já enviado ao fornecedor.
 function pedidosAbertos_(ss) {
-  const pf = ss.getSheetByName(PF_ABA), lista = pf ? pedidosEmAberto_(ss, linhas_(pf, 8)).map(o => ({ forn: o.forn, data: o.data, espera: o.espera, itens: o.itens })) : [];
-  return lista.concat(hortiEnviados_(ss));
+  const pf = ss.getSheetByName(PF_ABA);
+  return pf ? pedidosEmAberto_(ss, linhas_(pf, 8)).map(o => ({ forn: o.forn, data: o.data, espera: o.espera, itens: o.itens })) : [];
 }
-const HORTI_DIAS = 3; // hortifruti chega logo: nota até 3 dias depois do envio é desse pedido
-function hortiEnviados_(ss) {
-  const sh = ss.getSheetByName(HORTI_ABA); if (!sh) return [];
-  const vistos = {}, lim = Date.now() - 20 * 864e5;
-  linhas_(sh, 9).forEach(r => { if (r[6] === 'Enviado' && r[0] instanceof Date && r[0].getTime() > lim) vistos[r[2] + '|' + hoje_(ss, r[0])] = { forn: r[2], data: hoje_(ss, r[0]), horti: true, itens: [] }; });
-  return Object.keys(vistos).map(k => vistos[k]);
-}
-function hortiDaNota_(ss, forn, dia) { return hortiEnviados_(ss).some(o => o.forn === forn && o.data <= dia && diasEntre_(o.data, dia) <= HORTI_DIAS); }
 // Mesma nota já lançada: mesmo fornecedor e número, e também a mesma data ou o mesmo valor (o número pode ser lido errado).
 function notaRepetida_(ss, linhas, d) {
   if (!d.numero) return null;
@@ -147,7 +139,7 @@ function gravarRecebimento_(id, d) {
   else if (d.decisao !== 'somar') {
     if (rep) porque = 'Nota repetida: nº ' + d.numero + ' já lançada em ' + Utilities.formatDate(rep[1], ss.getSpreadsheetTimeZone(), 'dd/MM');
     else if (d.tipo === 'Sem nota') porque = 'Sem nota: ' + (d.semNotaMotivo || 'sem motivo');
-    else if (!plano.achou && !hortiDaNota_(ss, d.forn, dia)) porque = 'Não achei pedido desta compra';
+    else if (!plano.achou) porque = 'Não achei pedido desta compra';
     if (porque) conf = 'Esperando';
   }
   const tudo = !!conf; // nada entra e o pedido não baixa
