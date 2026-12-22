@@ -1,4 +1,5 @@
-// Financeiro › Vendas (só Gestão). Soma os fechamentos de caixa por dia, semana (segunda a domingo) e mês. Só leitura; nada fica no celular.
+// Financeiro › Vendas (só Gestão). Soma os fechamentos de caixa por dia, semana (segunda a domingo) e mês. Só leitura; nada fica gravado no celular.
+// Lê ao abrir o Financeiro, antes de tocar na aba. Enquanto a Gestão usa o app, fica na memória para abrir na hora (igual a Contas e Resultado).
 (function () {
   const $ = id => document.getElementById(id);
   const reais = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
@@ -11,7 +12,8 @@
   const segunda = s => mais(s, -((dt(s).getUTCDay() + 6) % 7));
   const fimMes = s => { const d = dt(s.slice(0, 7) + '-01'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return iso(d); };
   const total = v => FORMAS.reduce((s, [k]) => s + v[k], 0);
-  let dados = null, modo = 'D', ref = '', pedido = 0;
+  let dados = null, modo = 'D', ref = '', pedido = 0, dono = '';
+  const ultimo = () => dados.dias.length ? dados.dias[dados.dias.length - 1].d : dados.hoje; // abre no último dia fechado
 
   function periodo() {
     if (modo === 'D') return [ref, ref];
@@ -88,23 +90,28 @@
 
   async function carregar() {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('vdInfo').textContent = '⚠ Sem internet. As vendas não ficam guardadas no celular.'; return; }
-    const meu = ++pedido; $('vdInfo').textContent = '⏳ Carregando…';
+    const meu = ++pedido, quem = (App.sessao() || {}).id; if (!dados) $('vdInfo').textContent = '⏳ Carregando da planilha…';
     try {
-      const j = await App.ler('vendas'); if (meu !== pedido || $('tela-financeiro').hidden) return;
+      const j = await App.ler('vendas'); if (meu !== pedido) return;
       if (!j.ok) throw new Error(j.erro);
-      dados = j; $('vdInfo').textContent = '';
-      ref = dados.dias.length ? dados.dias[dados.dias.length - 1].d : dados.hoje; // abre no último dia fechado
-      desenhar();
-    } catch (e) { if (meu === pedido) $('vdInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
+      const igual = dados && JSON.stringify(dados) === JSON.stringify(j), noFim = !dados || (modo === 'D' && ref === ultimo());
+      dados = j; dono = quem; $('vdInfo').textContent = ''; if (noFim) ref = ultimo();
+      if (!igual) desenhar();
+    } catch (e) { if (meu === pedido) $('vdInfo').textContent = '⚠ Não consegui ' + (dados ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
   function aba(k) { // C = contas, V = vendas, R = CMV e D = DRE (resultado.js)
     ['C', 'V', 'R', 'D'].forEach(x => $('fiAba' + x).setAttribute('aria-selected', x === k));
     $('fiContas').hidden = k !== 'C'; $('fiVendas').hidden = k !== 'V'; $('fiResultado').hidden = k !== 'R' && k !== 'D';
-    if (k === 'V' && !dados) carregar();
     if (k === 'R' || k === 'D') document.dispatchEvent(new CustomEvent('abaResultado', { detail: k }));
   }
   ['C', 'V', 'R', 'D'].forEach(k => { $('fiAba' + k).onclick = () => aba(k); });
-  // Saiu ou entrou na tela: apaga as vendas da memória e volta para Contas a pagar.
-  document.addEventListener('tela', () => { pedido++; dados = null; modo = 'D'; $('vdInfo').textContent = ''; desenhar(); aba('C'); });
+  document.addEventListener('tela', e => {
+    pedido++; modo = 'D'; $('vdInfo').textContent = '';
+    if (!App.ehDono() || (App.sessao() || {}).id !== dono) dados = null; // saiu ou trocou de pessoa: apaga da memória
+    else if (dados) ref = ultimo();
+    aba('C');
+    if (e.detail !== 'financeiro') { $('vdCorpo').innerHTML = ''; return; }
+    desenhar(); if (App.ehDono()) carregar();
+  });
   desenhar();
 })();
