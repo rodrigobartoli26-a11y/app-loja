@@ -33,15 +33,21 @@
       ${x.sub ? `<pre>${esc(x.sub)}</pre>` : ''}
       ${(x.links || []).length ? `<div class="hi-links">${x.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">📷 ${esc(l.t)}</a>`).join('')}</div>` : ''}</div>`;
   }
+  // Os desfeitos ficam recolhidos numa linha só; tocar abre.
+  function desfeitos(g) {
+    const l = g.itens.filter(x => x.desfeito), ab = abertos['desf-' + g.id]; if (!l.length) return '';
+    return `<button type="button" class="hi-verdesf" data-desf="${esc(g.id)}" aria-expanded="${!!ab}"><span aria-hidden="true">${ab ? '▾' : '▸'} ✕</span> ${l.length} desfeito${l.length > 1 ? 's' : ''}</button>` + (ab ? l.map(item).join('') : '');
+  }
   function desenharGrupos() {
     $('hiGrupos').innerHTML = dados.grupos.map(g => {
       const n = g.itens.filter(x => !x.desfeito).length, desf = g.itens.length - n, ab = g.itens.length && abertos[g.id], al = g.itens.filter(x => x.alerta).length;
       return `<button type="button" class="grupo-cab${ab ? ' aberto' : ''}${al ? ' tem' : ''}" data-g="${esc(g.id)}" aria-expanded="${!!ab}" ${g.itens.length ? '' : 'disabled'}>
           <span class="seta" aria-hidden="true">${g.itens.length ? (ab ? '▾' : '▸') : '–'}</span><b>${esc(g.titulo)}</b><small>${n || desf ? [n || '', al ? '⚠ ' + al : '', desf ? desf + ' desfeito' + (desf > 1 ? 's' : '') : ''].filter(Boolean).join(' • ') : 'nada'}</small></button>` +
-        (ab ? `<div class="grupo-corpo">${g.itens.map(item).join('')}<button type="button" class="btn-link grupo-fechar" data-g="${esc(g.id)}">▴ Fechar ${esc(g.titulo)}</button></div>` : '');
+        (ab ? `<div class="grupo-corpo">${g.itens.filter(x => !x.desfeito).map(item).join('')}${desfeitos(g)}<button type="button" class="btn-link grupo-fechar" data-g="${esc(g.id)}">▴ Fechar ${esc(g.titulo)}</button></div>` : '');
     }).join('');
   }
   $('hiGrupos').addEventListener('click', e => {
+    const d = e.target.closest('[data-desf]'); if (d) { const k = 'desf-' + d.dataset.desf; abertos[k] = !abertos[k]; return desenharGrupos(); }
     const b = e.target.closest('[data-g]'); if (!b) return;
     const k = b.dataset.g; abertos[k] = !abertos[k]; desenharGrupos();
     if (!abertos[k]) { const c = $('hiGrupos').querySelector(`.grupo-cab[data-g="${k}"]`); if (c) c.scrollIntoView({ block: 'start' }); }

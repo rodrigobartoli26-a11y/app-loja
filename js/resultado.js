@@ -1,5 +1,5 @@
 // Financeiro › CMV e DRE (só Gestão). CMV: gasto do mês por categoria contra a meta. DRE: mês pela cópia da franquia, semana pela conta do app.
-// Só leitura; nada fica no celular.
+// Só leitura; nada fica gravado no celular. Enquanto a Gestão está usando o app, o último resultado fica na memória, para abrir na hora.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,7 +17,7 @@
   const soma = (l, f) => l.reduce((s, x) => s + f(x), 0);
   const nomeCat = c => c.charAt(0) + c.slice(1).toLowerCase();
   const pct1 = v => (Math.round(v * 1000) / 10).toFixed(1).replace('.', ',') + '%';
-  let dados = null, aba = 'R', modo = 'M', ref = '', pedido = 0, abertos = {};
+  let dados = null, aba = 'R', modo = 'M', ref = '', pedido = 0, abertos = {}, dono = '', lendo = null;
 
   const periodo = () => aba === 'D' && modo === 'S' ? [segunda(ref), mais(segunda(ref), 6)] : [ref.slice(0, 7) + '-01', fimMes(ref)];
   const entre = (l, a, b) => l.filter(x => x.d >= a && x.d <= b);
@@ -36,7 +36,7 @@
     }
     if (!base) return '<p class="info">Sem vendas para calcular o limite deste mês.</p>';
     const gasto = {}, pago = {}; compras.forEach(c => { gasto[c.c] = (gasto[c.c] || 0) + c.v; if (c.pago) pago[c.c] = true; });
-    const cats = dados.metas.map(m => ({ c: m.c, p: m.p, lim: base * m.p, g: gasto[m.c] || 0 })).sort((a, b) => b.g / b.lim - a.g / a.lim || b.lim - a.lim);
+    const cats = dados.metas.map(m => ({ c: m.c, p: m.p, lim: base * m.p, g: gasto[m.c] || 0 })).sort((a, b) => b.p - a.p); // ordem fixa: a que mais pesa no CMV primeiro
     const total = soma(cats, c => c.lim), comprou = soma(compras, c => c.v), embal = gasto.EMBALAGENS || 0, resta = total - comprou, sem = dif(dados.hoje, fim) + 1;
     const real = soma(vendas, v => v.b), meta = total / base;
     const barra = (p, m) => { const max = Math.max(p, m) * 1.08; return '<div class="rs-barra" aria-hidden="true"><i style="width:' + (p / max * 100).toFixed(1) + '%"></i><u style="left:' + (m / max * 100).toFixed(1) + '%"></u></div>'; };
@@ -56,23 +56,29 @@
   }
 
   /* ---------- DRE do mês: mesmas divisões da franquia, mais as taxas ---------- */
+  // Ordem das linhas igual em todos os meses: CMV pela meta, o resto pelo total de todos os meses.
+  function ordem(bloco) {
+    const t = {}; Object.keys(dados.dre).forEach(m => { const o = dados.dre[m][bloco]; Object.keys(o).forEach(k => { t[k] = (t[k] || 0) + o[k]; }); });
+    const peso = k => { const m = bloco === 'cmv' && dados.metas.find(x => x.c === k); return m ? 1e12 + m.p : t[k] || 0; };
+    return (a, b) => peso(b) - peso(a);
+  }
   function dre(ini) {
     const d = dados.dre[ini.slice(0, 7)], todo = o => soma(Object.keys(o), k => o[k]);
     if (!d || !todo(d.vendas)) return '<p class="info">Nenhuma venda lançada neste mês na cópia da franquia.</p>';
     const vendas = todo(d.vendas), taxas = soma(TAXA, k => (d.vendas[k] || 0) * (dados.taxas[k] || 0)), semTaxa = TAXA.some(k => d.vendas[k] && dados.taxas[k] === undefined);
     const cmv = todo(d.cmv), fixo = todo(d.fixo), varia = todo(d.variavel), franquia = vendas - cmv - fixo - varia, res = franquia - taxas;
     const l = (t, v, cls) => '<div class="rs-dre' + (cls ? ' ' + cls : '') + '"><span>' + t + '</span><b>' + reais(v) + '</b><em>' + pct1((cls ? v : Math.abs(v)) / vendas) + '</em></div>';
-    const grupo = (id, t, o, v) => '<button type="button" class="rs-dre forte" data-dre="' + id + '" aria-expanded="' + !!abertos[id] + '"><span>' + (abertos[id] ? '▼ ' : '▶ ') + t + '</span><b>' + reais(-v) + '</b><em>' + pct1(v / vendas) + '</em></button>' +
-      (abertos[id] ? Object.keys(o).filter(k => o[k]).sort((a, b) => o[b] - o[a]).map(k => '<div class="rs-dre dentro"><span>' + esc(nomeCat(k)) + '</span><b>' + reais(-o[k]) + '</b><em>' + pct1(o[k] / vendas) + '</em></div>').join('') : '');
+    const grupo = (id, t, bloco, v, o = d[bloco]) => '<button type="button" class="rs-dre forte" data-dre="' + id + '" aria-expanded="' + !!abertos[id] + '"><span>' + (abertos[id] ? '▼ ' : '▶ ') + t + '</span><b>' + reais(-v) + '</b><em>' + pct1(v / vendas) + '</em></button>' +
+      (abertos[id] ? Object.keys(o).filter(k => o[k]).sort(ordem(bloco)).map(k => '<div class="rs-dre dentro"><span>' + esc(nomeCat(k)) + '</span><b>' + reais(-o[k]) + '</b><em>' + pct1(o[k] / vendas) + '</em></div>').join('') : '');
     const embal = d.cmv.EMBALAGENS || 0, dentro = (t, v) => '<div class="rs-dre dentro"><span>' + t + '</span><b>' + reais(-v) + '</b><em>' + pct1(v / vendas) + '</em></div>';
-    const nomes = { cred: 'CRÉDITO', deb: 'DÉBITO', din: 'DINHEIRO', pix: 'PIX', ifood: 'IFOOD', outras: 'OUTRAS' }, formas = {}; Object.keys(d.vendas).forEach(k => { formas[nomes[k]] = -d.vendas[k]; });
+    const nomes = { cred: 'CRÉDITO', deb: 'DÉBITO', din: 'DINHEIRO', pix: 'PIX', ifood: 'IFOOD', outras: 'OUTRAS' }, formas = {}; Object.keys(d.vendas).sort(ordem('vendas')).forEach(k => { formas[nomes[k]] = -d.vendas[k]; });
     const aberto = ini.slice(0, 7) === dados.hoje.slice(0, 7), parte = aberto || !cmv || !fixo;
     const vGrupo = '<button type="button" class="rs-dre forte" data-dre="v" aria-expanded="' + !!abertos.v + '"><span>' + (abertos.v ? '▼ ' : '▶ ') + 'Vendas</span><b>' + reais(vendas) + '</b><em>100%</em></button>' +
-      (abertos.v ? Object.keys(formas).sort((a, b) => formas[a] - formas[b]).map(k => '<div class="rs-dre dentro"><span>' + (k === 'IFOOD' ? 'iFood' : nomeCat(k)) + '</span><b>' + reais(-formas[k]) + '</b><em>' + pct1(-formas[k] / vendas) + '</em></div>').join('') : '');
+      (abertos.v ? Object.keys(formas).map(k => '<div class="rs-dre dentro"><span>' + (k === 'IFOOD' ? 'iFood' : nomeCat(k)) + '</span><b>' + reais(-formas[k]) + '</b><em>' + pct1(-formas[k] / vendas) + '</em></div>').join('') : '');
     return (parte ? '<p class="aviso">Parcial: vendas lançadas na planilha até ' + dm(d.ate) + (aberto ? '. O mês não acabou e ainda faltam contas.' : '. Parece faltar mercadoria ou contas deste mês.') + '</p>' : '') +
       '<div class="hi-fech"><div class="rs-topo"><div><small>' + (parte ? 'Resultado até agora' : 'Resultado do mês') + '</small><strong class="' + (res < 0 ? 'ruim' : 'bom') + '">' + (res < 0 ? '✕ Faltou ' : '✓ Sobrou ') + reais(Math.abs(res)) + '</strong></div></div><p class="nota">' + pct1(Math.abs(res) / vendas) + ' das vendas</p></div>' +
       '<h2 class="secao">DRE</h2><div class="hi-fech"><div class="rs-dre cab"><span></span><b>Valor</b><em>% vendas</em></div>' + vGrupo + l('Taxas (estimadas)', -taxas) +
-      grupo('c', 'CMV com embalagens', d.cmv, cmv) + dentro('CMV sem embalagens', cmv - embal) + (abertos.c ? '' : dentro('só embalagens', embal)) + grupo('a', 'Despesas variáveis', d.variavel, varia) + grupo('f', 'Despesas fixas', d.fixo, fixo) +
+      grupo('c', 'CMV com embalagens', 'cmv', cmv) + dentro('CMV sem embalagens', cmv - embal) + (abertos.c ? '' : dentro('só embalagens', embal)) + grupo('a', 'Despesas variáveis', 'variavel', varia) + grupo('f', 'Despesas fixas', 'fixo', fixo) +
       l(res < 0 ? '✕ Faltou (líquido)' : '✓ Sobrou (líquido)', Math.abs(res), 'fim ' + (res < 0 ? 'ruim' : 'bom')) + l('Como na franquia, sem as taxas', franquia, 'dentro') + '</div>' +
       '<p class="nota">Toque numa linha com ▶ para ver o que tem dentro. Líquido = vendas menos taxas, CMV com embalagens e despesas. O CMV é pelo que foi pago no mês, igual à franquia.</p>' + (semTaxa ? '<p class="aviso">Falta uma taxa na aba "Taxas" da Planilha de Compras.</p>' : '');
   }
@@ -143,19 +149,33 @@
   const andar = n => { const [a, b] = periodo(); ref = n < 0 ? mais(a, -1) : mais(b, 1); if (ref > dados.hoje) ref = dados.hoje; desenhar(); };
   $('rsAntes').onclick = () => andar(-1); $('rsDepois').onclick = () => andar(1);
 
-  document.addEventListener('abaResultado', async e => {
+  // Lê a planilha uma vez por entrada no Financeiro. Já tem na memória: mostra e troca por trás, se mudou.
+  function carregar() {
+    if (lendo || !navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
+    const meu = ++pedido, quem = (App.sessao() || {}).id;
+    lendo = App.ler('resultado').then(j => {
+      if (meu !== pedido) return;
+      if (!j.ok) throw new Error(j.erro);
+      const igual = dados && JSON.stringify(dados) === JSON.stringify(j);
+      if (!dados) ref = j.hoje;
+      dados = j; dono = quem; $('rsInfo').textContent = ''; if (!igual) desenhar();
+    }).catch(e => { if (meu === pedido) $('rsInfo').textContent = '⚠ Não consegui ' + (dados ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; })
+      .finally(() => { if (meu === pedido) lendo = null; });
+  }
+  document.addEventListener('abaResultado', e => {
     aba = e.detail;
     if (dados) { // o CMV não vai tão longe quanto o DRE: volta para o mês mais antigo que ele tem
       const cedo = mais(fimMes((dados.vendas[0] || { d: dados.hoje }).d), 1); if (aba === 'R' && ref < cedo) ref = cedo > dados.hoje ? dados.hoje : cedo;
       return desenhar();
     }
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('rsInfo').textContent = '⚠ Sem internet. O resultado não fica guardado no celular.'; return; }
-    const meu = ++pedido; $('rsInfo').textContent = '⏳ Calculando… pode levar alguns segundos.';
-    try {
-      const j = await App.ler('resultado'); if (meu !== pedido || $('tela-financeiro').hidden) return;
-      if (!j.ok) throw new Error(j.erro);
-      dados = j; ref = j.hoje; $('rsInfo').textContent = ''; desenhar();
-    } catch (e) { if (meu === pedido) $('rsInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
+    carregar(); $('rsInfo').textContent = '⏳ Carregando da planilha…';
   });
-  document.addEventListener('tela', () => { pedido++; dados = null; modo = 'M'; abertos = {}; $('rsInfo').textContent = ''; desenhar(); });
+  document.addEventListener('tela', e => {
+    modo = 'M'; abertos = {}; pedido++; lendo = null; $('rsInfo').textContent = '';
+    if (!App.ehDono() || (App.sessao() || {}).id !== dono) dados = null; // saiu ou trocou de pessoa: apaga da memória
+    else if (dados) ref = dados.hoje;
+    if (e.detail !== 'financeiro') { $('rsCorpo').innerHTML = ''; return; }
+    desenhar(); if (App.ehDono()) carregar(); // já vai lendo, antes de tocar em CMV ou DRE
+  });
 })();
