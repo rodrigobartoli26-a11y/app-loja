@@ -22,10 +22,10 @@ function gravarDeposito_(id, d) {
 }
 // Um e-mail por lista, só quando algum item NÃO TEM no depósito ("não precisa mais" não conta).
 function avisarFaltouDeposito_(ss, quando, quem, faltou) {
-  const txt = r => '• ' + r[2] + (r[3] !== '' ? ' (pediu ' + String(r[3]).replace('.', ',') + ')' : '');
+  const nome = nomesApp_(), txt = r => '• ' + nome(r[2]) + (r[3] !== '' ? ' (pediu ' + String(r[3]).replace('.', ',') + ')' : '');
   const semItem = faltou.filter(r => r[4] === 'Não tem no depósito'), outros = faltou.filter(r => r[4] !== 'Não tem no depósito');
   if (!semItem.length) return;
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Não tinha no depósito: ' + semItem.slice(0, 3).map(r => r[2]).join(', ') + (semItem.length > 3 ? ' e mais ' + (semItem.length - 3) : ''),
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Não tinha no depósito: ' + semItem.slice(0, 3).map(r => nome(r[2])).join(', ') + (semItem.length > 3 ? ' e mais ' + (semItem.length - 3) : ''),
     quem + ' foi buscar em ' + Utilities.formatDate(quando, ss.getSpreadsheetTimeZone(), 'dd/MM HH:mm') + ' e não tinha no depósito:\n\n' + semItem.map(txt).join('\n') +
     (outros.length ? '\n\nTambém não pegou, por outro motivo:\n' + outros.map(r => txt(r) + ' – ' + r[4]).join('\n') : '') +
     '\n\nPode ser estoque errado no app ou item para comprar.');

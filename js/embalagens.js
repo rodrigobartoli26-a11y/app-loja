@@ -26,7 +26,7 @@
       const cab = i.forn !== forn ? `<h2 class="secao">${esc(forn = i.forn)}</h2>` : '';
       const feito = r.atual[i.item] != null;
       return cab + `<div class="item-cont${feito ? ' feito' : ''}" data-linha="${k(i.item)}">
-        <div class="nome"><b>${esc(i.item)}</b><small>${esc(i.medida)}${i.porPct > 1 ? ' · 1 pacote = ' + i.porPct + ' un' : ''}</small>
+        <div class="nome"><b>${esc(nomeDe(i))}</b><small>${esc(comoVem(i))}</small>
           <small class="esperado">última: <b>${fmt(i.ultima)}</b> pct${i.dias != null ? ' · ' + (i.dias < 60 ? '⚠ ' : '') + i.dias + ' dias em estoque' : ''}</small></div>
         <small class="nota">Chegou desde ${desde || 'a última contagem'} (pelas notas): <b>${i.chegou ? fmt(i.chegou) + ' pct' : 'nada'}</b></small>
         <div class="cont-acoes"><span><b>Tem agora</b></span>${stepper('atual', i.item, r.atual[i.item])}</div></div>`;
@@ -38,7 +38,7 @@
     $('emProg').textContent = `Contados: ${n} de ${dados.itens.length}`;
     const faltam = dados.itens.filter(i => r.atual[i.item] == null);
     if (!faltam.length) buscando = false;
-    erro(buscando ? App.textoFalta(faltam.map(i => i.item)) : '');
+    erro(buscando ? App.textoFalta(faltam.map(nomeDe)) : '');
     $('emProxima').hidden = !buscando || etapa !== 'contar';
     $('emProxima').textContent = `Próximo que falta ▸ (${dados.itens.length - n})`;
   }
@@ -66,16 +66,19 @@
   const curto = f => (dados.curto || {})[f] || f;
   const reais = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
   // Cada item no jeito que vem: pacote, rolo (RL) ou caixa (CX). "300 pacotes", "1 rolo".
+  // Nome e detalhe iguais aos das outras telas (pelo item do Cadastro); a franquia usa outros nomes na planilha de embalagens.
+  const nomeDe = i => i.cad ? App.nome(i.cad) : i.item;
+  const comoVem = i => i.porPct > 1 ? unDe(i) + ' com ' + String(i.porPct).replace(/\B(?=(\d{3})+$)/g, '.') : i.medida;
   const unDe = i => /^RL/i.test(i.medida) ? 'rolo' : /^CX/i.test(i.medida) ? 'caixa' : 'pacote';
   const comUn = (i, n) => fmt(n) + ' ' + unDe(i) + (n > 1 ? 's' : '');
   const itensDe = f => dados.itens.filter(i => i.fornPed === f && final(i) > 0).map(i => ({ item: i.cad, un: unDe(i) + (final(i) > 1 ? 's' : ''), qtd: final(i) }));
   function linhaPedido(i) {
     const fin = final(i), sug = sugestao(i);
-    return `<div class="ped-linha emb${fin > 0 ? ' vai' : ''}"><div class="nome"><b>${esc(i.item)}</b>
+    return `<div class="ped-linha emb${fin > 0 ? ' vai' : ''}"><div class="nome"><b>${esc(nomeDe(i))}</b><small>${esc(comoVem(i))}</small>
         <small>tem <b class="num-tem">${fmt(i.ultima)}</b> sug. <b class="num-sug">${fmt(sug)}</b>${fin !== sug ? ' • ✏️' : ''}</small>
         <small>${i.dias != null && i.dias > 0 ? (i.dias < 60 ? '⚠ ' : '') + i.dias + ' dias em estoque' : ''}${i.caminho ? ' • a caminho: ' + fmt(i.caminho) : ''}</small></div>
       <div class="linha-passo mini"><button type="button" class="btn-passo" data-ped="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
-        <input class="campo num" inputmode="decimal" data-pedq="${esc(i.item)}" value="${fmt(fin)}" aria-label="Pedir de ${esc(i.item)}, em pacotes">
+        <input class="campo num" inputmode="decimal" data-pedq="${esc(i.item)}" value="${fmt(fin)}" aria-label="Pedir de ${esc(nomeDe(i))}, em ${unDe(i)}s">
         <button type="button" class="btn-passo" data-ped="${esc(i.item)}" data-d="1" aria-label="Mais">+</button></div></div>`;
   }
   function desenharPedido() {
@@ -172,7 +175,7 @@
     const dias = Math.round((new Date(dados.desde + 'T12:00:00') - new Date(dados.antes + 'T12:00:00')) / 864e5);
     dados.itens.forEach(i => { const est = i.ultima * i.porPct, c = (i.ant - (est - i.ent)) / dias; i.dias = c > 0 ? Math.round(est / c) : null; });
     // A lista vai junto em imagem, para o e-mail da Gestão mostrar as quantidades.
-    const imagem = Envio.imagemContagem(dados.itens.map(i => ({ grupo: curto(i.fornPed), item: i.item, cada: '1 ' + unDe(i) + ' = ' + String(i.porPct).replace(/\B(?=(\d{3})+$)/g, '.') + ' un', tem: comUn(i, i.ultima), dias: i.dias, pedir: sugestao(i) > 0 ? comUn(i, sugestao(i)) : '' })).sort((a, b) => a.grupo.localeCompare(b.grupo)),
+    const imagem = Envio.imagemContagem(dados.itens.map(i => ({ grupo: curto(i.fornPed), item: nomeDe(i), cada: comoVem(i), tem: comUn(i, i.ultima), dias: i.dias, pedir: sugestao(i) > 0 ? comUn(i, sugestao(i)) : '' })).sort((a, b) => a.grupo.localeCompare(b.grupo)),
       { titulo: 'CONTAGEM DE EMBALAGENS', fim: 'Contagem de ' + App.usuario() + ' · ⚠ = menos de 60 dias em estoque' });
     await Fila.adicionar('embalagens', { quem: App.usuario(), atual: r.atual, chegou, imagem });
     r = { atual: {}, chegou: {} }; aj = {}; guardar(); guardarPedido(); guardarDados();

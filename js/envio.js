@@ -4,9 +4,13 @@
   const $ = id => document.getElementById(id);
   const fmt = n => n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ',');
 
+  // Como o produto vem ("pacote com 12"): do Cadastro, ou i.det quando o pedido usa outra medida (ovos em caixa). Carne crua não tem: vai em kg.
+  const detDe = i => i.det != null ? i.det : App.detalhe(i.item);
+  // Unidade ao lado do número: a primeira palavra do detalhe; se o pedido já trouxe outra (caixa, kg, pacotes), fica a do pedido.
+  function unDe(i) { const u = String(i.un || '').split(' ')[0], d = App.detalhe(i.item).split(' ')[0]; return u && !/^un$/i.test(u) ? (u.split('/')[0]) : d; }
   function texto(itens) {
     const hoje = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    return `Pedido meu Crepe – Shopping da Ilha (${hoje})\n` + itens.map(i => `• ${i.item}: ${fmt(i.qtd)} ${i.un || ''}`.trim()).join('\n');
+    return `Pedido meu Crepe – Shopping da Ilha (${hoje})\n` + itens.map(i => { const d = [detDe(i), App.marcas(i.item)].filter(Boolean).join(', '); return `• ${App.nome(i.item)}${d ? ' (' + d + ')' : ''}: ${fmt(i.qtd)} ${unDe(i)}`.trim(); }).join('\n');
   }
   // Faixa amarela com o logo, igual em todas as imagens do app (pedido, depósito, fechamento de caixa). Altura: 160.
   const logo = new Image(); logo.src = 'icons/logo.png';
@@ -23,7 +27,7 @@
   function imagem(curto, itens, op) {
     op = op || {};
     const nGrupos = itens.filter((i, k) => i.grupo && (!k || itens[k - 1].grupo !== i.grupo)).length;
-    const W = 1080, L = 64, H = 260 + (itens.length + nGrupos) * L + 90, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const W = 1080, L = 64, A = 84, H = 260 + itens.length * A + nGrupos * L + 90, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d'), F = (w, n) => w + ' ' + n + 'px "Baloo 2", system-ui, sans-serif';
     const t = (s, x, y, f, cor, al) => { c.font = f; c.fillStyle = cor || '#000'; c.textAlign = al || 'left'; c.fillText(s, x, y); };
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
@@ -33,11 +37,12 @@
     let y = 236;
     itens.forEach((i, k) => {
       if (i.grupo && (!k || itens[k - 1].grupo !== i.grupo)) { c.fillStyle = '#FFB62C'; c.fillRect(40, y, W - 80, L); t(i.grupo.toUpperCase(), 60, y + 43, F(700, 30)); y += L; }
-      if (k % 2) { c.fillStyle = '#EFEFEF'; c.fillRect(40, y, W - 80, L); }
-      let nome = i.item; c.font = F(500, 30); while (c.measureText(nome).width > 640 && nome.length > 4) nome = nome.slice(0, -2);
-      t(nome === i.item ? nome : nome + '…', 60, y + 43, F(500, 30));
-      t(fmt(i.qtd), 800, y + 44, F(800, 36), '#000', 'right'); t(String(i.un || '').slice(0, 14), 830, y + 43, F(500, 26));
-      y += L;
+      if (k % 2) { c.fillStyle = '#EFEFEF'; c.fillRect(40, y, W - 80, A); }
+      const cabe = (s, f) => { c.font = f; let r = s; while (c.measureText(r).width > 640 && r.length > 4) r = r.slice(0, -2); return r === s ? r : r + '…'; };
+      const det = [detDe(i), App.marcas(i.item)].filter(Boolean).join(' · ');
+      t(cabe(App.nome(i.item), F(600, 30)), 60, y + (det ? 38 : 52), F(600, 30)); if (det) t(cabe(det, F(500, 24)), 60, y + 70, F(500, 24), '#333');
+      t(fmt(i.qtd), 800, y + 54, F(800, 36), '#000', 'right'); t(unDe(i).slice(0, 14), 830, y + 53, F(500, 26));
+      y += A;
     });
     c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeRect(40, 180, W - 80, y - 180);
     t(itens.length + ' ite' + (itens.length === 1 ? 'm' : 'ns') + (op.fim || ' · Obrigado!'), 60, y + 56, F(700, 28));

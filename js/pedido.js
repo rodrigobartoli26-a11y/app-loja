@@ -31,14 +31,14 @@
   function linha(i, f) {
     const fin = finalDe(i), mud = fin !== i.sug, troc = fo[i.item];
     return `<div class="ped-linha${fin > 0 ? ' vai' : ''}">
-      <div class="nome"><b>${esc(i.item)}</b><small>tem <b class="num-tem">${i.est == null ? '?' : fmt(i.est)}</b> sug. <b class="num-sug">${fmt(i.sug)}</b>${mud ? ' • ✏️' : ''}${troc ? ' • ⇄ ' + esc(f.curto) : ''}</small>
+      <div class="nome"><b>${esc(App.nome(i.item))}</b><small>${esc([App.detalhe(i.item, i.un), App.marcas(i.item)].filter(Boolean).join(' · '))}</small><small>tem <b class="num-tem">${i.est == null ? '?' : fmt(i.est)}</b> sug. <b class="num-sug">${fmt(i.sug)}</b>${mud ? ' • ✏️' : ''}${troc ? ' • ⇄ ' + esc(f.curto) : ''}</small>
         ${i.cru ? `<small class="cru">${fmt(fin)} kg CRU ≈ ${fmt(pacotes(fin, i.cru))} pacotes prontos${i.pct ? ' (falta ' + fmt(i.pct) + ')' : ''}</small>` : ''}</div>
-      <button type="button" class="btn-troca" data-abrirtroca="${esc(i.item)}" aria-label="Trocar fornecedor de ${esc(i.item)}">⇄</button>
+      <button type="button" class="btn-troca" data-abrirtroca="${esc(i.item)}" aria-label="Trocar fornecedor de ${esc(App.nome(i.item))}">⇄</button>
       <div class="linha-passo mini">
         <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
-        <input class="campo num" inputmode="decimal" data-item="${esc(i.item)}" value="${fmt(fin)}" aria-label="Pedir de ${esc(i.item)}">
+        <input class="campo num" inputmode="decimal" data-item="${esc(i.item)}" value="${fmt(fin)}" aria-label="Pedir de ${esc(App.nome(i.item))}">
         <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="1" aria-label="Mais">+</button></div>
-      ${trocando === i.item ? `<select class="campo trocar" data-trocar="${esc(i.item)}" aria-label="Trocar fornecedor de ${esc(i.item)}">
+      ${trocando === i.item ? `<select class="campo trocar" data-trocar="${esc(i.item)}" aria-label="Trocar fornecedor de ${esc(App.nome(i.item))}">
         <option value="">Pedir de outro fornecedor só desta vez…</option>${dados.forn.filter(x => x.nome !== fornDe(i)).map(x => `<option value="${esc(x.nome)}">${esc(x.curto)}</option>`).join('')}
         ${troc ? '<option value="-">↩ Voltar ao fornecedor padrão</option>' : ''}</select>` : ''}</div>`;
   }
@@ -57,7 +57,7 @@
     const prontos = abertos.filter(g => vaiDe(g).length);
     $('pdEnviar').innerHTML = (prontos.length ? '<h2 class="secao">Conferir e enviar</h2>' : '') + prontos.map(g => `<div class="cartao ped-resumo">
         <div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vaiDe(g).length} ite${vaiDe(g).length === 1 ? "m" : "ns"}${totalDe(g) ? ' • ≈ ' + reais(totalDe(g)) : ''}</small></div>
-        <ul>${vaiDe(g).map(i => `<li>${esc(nomeDe(i))}: <b>${fmt(finalDe(i))}</b> ${esc(i.un)}</li>`).join('')}</ul>
+        <ul>${vaiDe(g).map(i => `<li>${esc(App.nome(nomeDe(i)))}${i.cru ? '' : ' <small>' + esc(App.detalhe(i.item, i.un)) + '</small>'}: <b>${fmt(finalDe(i))}</b>${i.cru ? ' kg' : ''}</li>`).join('')}</ul>
         ${Envio.botoes(esc(g.f.nome))}</div>`).join('') +
       (feitos.length ? '<h2 class="secao">Pedidos feitos nesta semana</h2><p class="dica">Saem daqui na próxima contagem semanal. Depois ficam só no Histórico do dia.</p>' : '') +
       feitos.map(g => Envio.feito(esc(g.f.nome), esc(g.f.curto), vaiDe(g).length, g.f.travado)).join('');

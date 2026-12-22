@@ -71,7 +71,8 @@
     mostrarFracao();
   }
   function escolherItem(nome) {
-    $('dItem').value = nome; $('dItem').dataset.escolhido = nome;
+    $('dItem').value = achou.mostrado = App.nome(nome); achou.escolhido = nome;
+    $('dDet').textContent = App.detalhe(nome); $('dDet').hidden = !$('dDet').textContent;
     info = infoItem(nome); definirModo(info.padrao); erro('');
   }
   $('dTrocarModo').onclick = () => definirModo(modo === 'peso' ? (info.padrao === 'pedaco' ? 'pedaco' : 'unidade') : 'peso');
@@ -106,16 +107,16 @@
 
   $('formDescarte').addEventListener('submit', async e => {
     e.preventDefault();
-    const item = $('dItem').value.trim(), q = ler();
+    const escolheu = achou.escolhido && $('dItem').value === achou.mostrado, item = escolheu ? achou.escolhido : $('dItem').value.trim(), q = ler();
     const motivoFinal = motivo === 'Outro' ? 'Outro: ' + $('dMotivoOutro').value.trim() : motivo;
     if (!item) return erro('Falta o item.');
-    if (itens.length && $('dItem').dataset.escolhido !== item) return erro('Escolha o item na lista: digite as primeiras letras e TOQUE no nome.');
+    if (itens.length && !escolheu) return erro('Escolha o item na lista: digite as primeiras letras e TOQUE no nome.');
     if (!(q > 0)) return erro(modo === 'peso' ? 'Falta o peso (em kg, ex.: 0,350).' : 'Falta a quantidade (ex.: 1).');
     if (!motivo || (motivo === 'Outro' && !$('dMotivoOutro').value.trim())) return erro('Falta o motivo.');
     if (!fotoBase64) return erro('Falta a foto.');
     erro('');
     const f = fracao(), quanto = fmt(q, modo === 'peso' ? 3 : 2) + ' ' + unDe(q);
-    if (!await App.confirmar('Tem certeza que quer registrar este descarte?\n\n• ' + item + ': ' + quanto + '\n• ' + motivoFinal, '✓ Registrar', 'Voltar')) return;
+    if (!await App.confirmar('Tem certeza que quer registrar este descarte?\n\n• ' + App.nome(item) + ': ' + quanto + '\n• ' + motivoFinal, '✓ Registrar', 'Voltar')) return;
     await Fila.adicionar('descarte', {
       quem: App.usuario(), item, motivo: motivoFinal, foto: fotoBase64, quando: new Date().toISOString(),
       pesoKg: modo === 'peso' ? q : '',
@@ -128,7 +129,7 @@
 
   $('dLimpar').onclick = async () => { if (await App.confirmar('Tem certeza que quer apagar tudo o que foi preenchido neste descarte?')) { limpar(); window.scrollTo(0, 0); } };
   function limpar() {
-    $('formDescarte').reset(); motivo = ''; fotoBase64 = ''; delete $('dItem').dataset.escolhido; definirModo('peso');
+    $('formDescarte').reset(); motivo = ''; fotoBase64 = ''; delete achou.escolhido; $('dDet').hidden = true; definirModo('peso');
     $('dPrevia').hidden = true; $('dMotivoOutro').hidden = true; $('dSugestoes').hidden = true; erro('');
     $('dMotivos').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', 'false'));
   }
@@ -141,24 +142,25 @@
 
   // Lista de itens na tela, logo abaixo do campo (a lista do teclado do Android era difícil de ver).
   let itens = [];
+  const achou = $('dItem').dataset; // escolhido = nome do Cadastro (vai para a planilha); mostrado = nome que está no campo
   const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function sugerir() {
     const q = semAcento($('dItem').value.trim());
     if (!q) { $('dSugestoes').hidden = true; return; }
-    const achados = itens.filter(i => semAcento(i).includes(q)).slice(0, 8);
+    const achados = itens.filter(i => semAcento(i + ' ' + App.nome(i)).includes(q)).slice(0, 8);
     $('dSugestoes').innerHTML = achados.length
-      ? achados.map(i => '<button type="button" class="sugestao">' + esc(i) + '</button>').join('')
+      ? achados.map(i => '<button type="button" class="sugestao" data-item="' + esc(i) + '">' + esc(App.nome(i)) + '<small>' + esc(App.detalhe(i)) + '</small></button>').join('')
       : '<p class="sem-sugestao">Nenhum item com esse nome. Confira ou escreva o nome completo.</p>';
     $('dSugestoes').hidden = false;
   }
   App.carregarItens().then(l => { if (!itens.length) itens = l; }); // abriu direto nesta tela
   $('dItem').addEventListener('input', () => {
-    if ($('dItem').dataset.escolhido && $('dItem').value !== $('dItem').dataset.escolhido) { delete $('dItem').dataset.escolhido; $('dTrocarModo').hidden = true; }
+    if (achou.escolhido && $('dItem').value !== achou.mostrado) { delete achou.escolhido; $('dDet').hidden = true; $('dTrocarModo').hidden = true; }
     sugerir();
   });
   $('dSugestoes').addEventListener('click', e => {
     const b = e.target.closest('.sugestao'); if (!b) return;
-    escolherItem(b.textContent); $('dSugestoes').hidden = true; $('dItem').blur();
+    escolherItem(b.dataset.item); $('dSugestoes').hidden = true; $('dItem').blur();
   });
 })();

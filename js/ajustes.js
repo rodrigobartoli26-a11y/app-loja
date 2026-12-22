@@ -37,8 +37,8 @@
   }
 
   /* ---------- Produtos ---------- */
-  const linhaProduto = p => '<button type="button" class="aj-item sem-ico" data-item="' + esc(p.item) + '"><span><b>' + esc(p.item) + '</b><small>' + esc(p.forn) + (p.pede || p.fixo ? '' : ' · ✕ fora do pedido') + '</small></span><span class="num2">' + txt(p.min) + ' / ' + txt(p.alvo) + '<small>mín / alvo</small></span></button>';
-  function achados() { const b = semAcento(busca).split(/\s+/).filter(Boolean); return dados.produtos.filter(p => { const t = semAcento(p.item + ' ' + p.forn); return b.every(x => t.includes(x)); }); }
+  const linhaProduto = p => '<button type="button" class="aj-item sem-ico" data-item="' + esc(p.item) + '"><span><b>' + esc(App.nome(p.item)) + '</b><small>' + esc(App.detalhe(p.item)) + ' · ' + esc(p.forn) + (p.pede || p.fixo ? '' : ' · ✕ fora do pedido') + '</small></span><span class="num2">' + txt(p.min) + ' / ' + txt(p.alvo) + '<small>mín / alvo</small></span></button>';
+  function achados() { const b = semAcento(busca).split(/\s+/).filter(Boolean); return dados.produtos.filter(p => { const t = semAcento(p.item + ' ' + App.nome(p.item) + ' ' + p.forn); return b.every(x => t.includes(x)); }); }
   const listaProdutos = () => { const l = achados(); return l.length ? '<div class="fi-grupo">' + l.map(linhaProduto).join('') + '</div>' : '<p class="info">Nenhum produto com esse nome.</p>'; };
   function produtos() {
     if (!item) return '<input id="ajBusca" class="campo" type="search" placeholder="Buscar produto ou fornecedor" autocomplete="off" aria-label="Buscar" value="' + esc(busca) + '" style="margin-bottom:12px"><div id="ajAchados">' + listaProdutos() + '</div>';
@@ -128,7 +128,7 @@
     if (painel === 'produtos') {
       const d = { op: 'produto', item: item.item, min: v('ajMin'), alvo: v('ajAlvo'), mult: v('ajMult'), forn: $('ajForn').value, pede: item.fixo ? item.pede : $('ajPede').value === 'sim' };
       if (!(d.min >= 0) || !(d.alvo >= 0) || !(d.mult > 0)) return ruim('Confira os números.'); if (d.alvo < d.min) return ruim('O alvo não pode ser menor que o mínimo.');
-      if (await confirmar(item.item, [['Mínimo', txt(item.min), txt(d.min)], ['Alvo', txt(item.alvo), txt(d.alvo)], ['De quanto em quanto', txt(item.mult), txt(d.mult)], ['Fornecedor', item.forn, d.forn], ['Entra no pedido', item.pede ? 'Sim' : 'Não', d.pede ? 'Sim' : 'Não']])) naPlanilha(d);
+      if (await confirmar(App.comDetalhe(item.item), [['Mínimo', txt(item.min), txt(d.min)], ['Alvo', txt(item.alvo), txt(d.alvo)], ['De quanto em quanto', txt(item.mult), txt(d.mult)], ['Fornecedor', item.forn, d.forn], ['Entra no pedido', item.pede ? 'Sim' : 'Não', d.pede ? 'Sim' : 'Não']])) naPlanilha(d);
     }
     if (painel === 'fornecedores') {
       const d = { op: 'fornecedor', nome: item.nome, zap: $('ajZap').value.trim(), prazo: v('ajPrazo') }, z = d.zap.replace(/\D/g, '');
