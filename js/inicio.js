@@ -42,7 +42,9 @@
   // Formato: [{ tipo: 'critico'|'normal', icone: '!', titulo: '...', sub: '...', gestao: true|false, ir: 'hortifruti' }]
   // Enquanto busca, mostra os que já tem (só os de hoje) com "⏳ Carregando"; depois "✓ Atualizado" ou "✕ Não atualizou".
   let vezAv = 0, situacao = '', memoria = null, buscouEm = 0;
-  const filtrar = av => { const gestao = App.ehGestao(); return av.filter(a => (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
+  // "Feito hoje" não é aviso: fica fora da conta e aparece numa linha só, embaixo (Gestão).
+  let feito = null, verFeito = false;
+  const filtrar = av => { const gestao = App.ehGestao(); feito = gestao && localStorage.getItem('avisosDia') === new Date().toDateString() && av.find(a => a.feito) || null; return av.filter(a => !a.feito && (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
   async function carregarAvisos() {
     const minha = ++vezAv, dia = new Date().toDateString(), quem = (App.sessao() || {}).id, daqui = localStorage.getItem('avisosDia') === dia;
     const guardados = lerGuardados(), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;
@@ -83,7 +85,14 @@
       a.itens || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
         <span class="txt"><b>${esc(a.titulo)}</b><small>${esc(a.sub || '')}</small></span><span class="av-ir" aria-hidden="true">${a.ir || a.pin ? '▶' : '▼'}</span></a>`).join('') +
       (resto > 0 || todos && lista.length > MOSTRA ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
+      linhaFeito() +
       (situacao === 'falhou' && navigator.onLine ? '<button type="button" class="av-mais" data-denovo>↻ Tentar de novo</button>' : '');
+  }
+  function linhaFeito() {
+    if (!feito) return '';
+    const falta = feito.feito.filter(x => !x.ok).length;
+    return '<div class="av-feito"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span>' + (falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b>' + (falta ? '' : ', tudo pronto') + '</span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
+      (verFeito ? '<ul>' + feito.feito.map(x => '<li><b>' + esc(x.n) + '</b><span' + (x.ok ? ' class="ok"' : '') + '>' + (x.ok ? '✓ ' + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') : 'ainda não') + '</span></li>').join('') + '</ul>' : '') + '</div>';
   }
   function informa(a, i) {
     const ab = aberto === chaveDe(a);
@@ -105,6 +114,7 @@
     const inf = e.target.closest('[data-inf]'), ci = e.target.closest('[data-ciente]');
     if (inf) { const c = chaveDe(lista[inf.dataset.inf]); aberto = aberto === c ? '' : c; return desenharAvisos(); }
     if (ci) return marcarCiente(lista[ci.dataset.ciente]);
+    if (e.target.closest('[data-feito-hoje]')) { verFeito = !verFeito; return desenharAvisos(); }
     if (e.target.closest('[data-denovo]')) return carregarAvisos(); if (e.target.closest('[data-pin]')) return App.sair(); if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
     const l = e.target.closest('[data-abre]'); if (l) l.classList.toggle('abre'); }); // aviso sem tela própria: mostra o texto inteiro
 

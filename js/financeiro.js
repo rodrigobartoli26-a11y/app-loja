@@ -29,18 +29,38 @@
     return '<div class="cartao fi-conta' + (alerta ? ' vencida' : '') + '" data-t="' + tipo + '" data-k="' + esc(c.chave) + '"><button type="button" class="fi-linha" aria-expanded="' + ab + '"><b>' + esc(nomeDe(c)[0]) + '</b><b class="v">' + (tipo === 'sv' ? 'sem valor' : reais(c.valor)) + '</b>' +
       '<small class="det">' + esc(nomeDe(c)[1]) + '</small><small class="qd' + (alerta ? ' alerta' : '') + '">' + txt + '</small></button>' + (ab ? '<div class="eq-acoes">' + acoes + '</div>' : '') + '</div>';
   }
+  // ---------- Filtro pela data de vencimento (as pagas, pelo dia do pagamento) ----------
+  const dia = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const fimMes = iso => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7), 0, 12)).toISOString().slice(0, 10);
+  // Devolve [de, até, nome] ou null quando mostra tudo.
+  function periodo() {
+    const h = dados.hoje, prox = dia(fimMes(h), 1), p = $('fiPer').value, a = $('fiDe').value, b = $('fiAte').value;
+    if (p === 'datas') return a || b ? [a, b, a && b ? (a === b ? dma(a) : dma(a) + ' a ' + dma(b)) : a ? 'a partir de ' + dma(a) : 'até ' + dma(b)] : null;
+    return { venc: ['', dia(h, -1), 'vencidas'], hoje: [h, h, 'vencem hoje'], 7: [h, dia(h, 7), 'próximos 7 dias'], mes: [h.slice(0, 8) + '01', fimMes(h), 'mês de ' + MES[+h.slice(5, 7) - 1]], prox: [prox, fimMes(prox), 'mês de ' + MES[+prox.slice(5, 7) - 1]] }[p] || null;
+  }
+  const dentro = (data, p) => !p || (!!data && (!p[0] || data >= p[0]) && (!p[1] || data <= p[1]));
+  const mostradas = () => { const p = periodo(); return dados.abertas.filter(c => dentro(c.venc, p)); };
+  $('fiPer').addEventListener('change', () => { aberta = ''; document.querySelectorAll('.fiDatas').forEach(x => { x.hidden = $('fiPer').value !== 'datas'; }); if (dados) desenhar(); });
+  ['fiDe', 'fiAte'].forEach(id => $(id).addEventListener('change', () => {
+    const a = $('fiDe').value, b = $('fiAte').value;
+    if (a && b && a > b) { $(id === 'fiDe' ? 'fiAte' : 'fiDe').value = $(id).value; App.toast('A data final não pode ser antes da inicial. Ajustei.'); }
+    if (dados) desenhar();
+  }));
+
   function desenhar() {
-    const tem = !!dados; $('fiRel').hidden = !tem || !dados.abertas.length; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;
+    const tem = !!dados; const vistas = tem ? mostradas() : [], per = tem ? periodo() : null; $('fiFiltro').hidden = !tem; $('fiRel').hidden = !vistas.length; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;
     if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = ''; $('fiConferir').hidden = true; return; }
     const g = [['Vencidas', []], ['Hoje e próximos 7 dias', []], ['Depois', []], ['Sem vencimento', []]];
-    dados.abertas.forEach(c => { const n = c.venc ? dias(dados.hoje, c.venc) : null; g[n === null ? 3 : n < 0 ? 0 : n <= 7 ? 1 : 2][1].push(c); });
+    $('fiSoma').hidden = !per; if (per) $('fiSoma').innerHTML = '<span>' + vistas.length + (vistas.length === 1 ? ' conta' : ' contas') + ', ' + per[2] + '</span><b>' + reais(vistas.reduce((s, c) => s + c.valor, 0)) + '</b>';
+    $('fiAvisoFx').hidden = !(per && per[1] > dia(dados.hoje, 10) && per[1].slice(0, 7) > dados.hoje.slice(0, 7));
+    vistas.forEach(c => { const n = c.venc ? dias(dados.hoje, c.venc) : null; g[n === null ? 3 : n < 0 ? 0 : n <= 7 ? 1 : 2][1].push(c); });
     const total = l => reais(l.reduce((s, c) => s + c.valor, 0));
-    $('fiLista').innerHTML = dados.abertas.length ? g.filter(x => x[1].length).map(([t, l]) => '<h2 class="secao fi-cab"><span>' + t + ' (' + l.length + ')</span><b>' + total(l) + '</b></h2><div class="fi-grupo">' + l.map(c => cartao(c, 'ab')).join('') + '</div>').join('')
-      : '<p class="info">✓ Nenhuma conta em aberto.</p>';
+    $('fiLista').innerHTML = vistas.length ? g.filter(x => x[1].length).map(([t, l]) => '<h2 class="secao fi-cab"><span>' + t + ' (' + l.length + ')</span><b>' + total(l) + '</b></h2><div class="fi-grupo">' + l.map(c => cartao(c, 'ab')).join('') + '</div>').join('')
+      : '<p class="info">' + (per ? '✓ Nenhuma conta em aberto nesse período.' : '✓ Nenhuma conta em aberto.') + '</p>';
     $('fiConferir').hidden = !dados.conferir;
     $('fiConferir').innerHTML = '<span class="ico">→</span><span class="txt"><b>' + dados.conferir + (dados.conferir === 1 ? ' nota' : ' notas') + ' com vencimento para conferir</b><small>toque para ver em Entregas</small></span>';
     const sanfona = (id, t, l, tipo) => l.length ? '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + id + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + t + '</b><small>' + l.length + '</small></button>' + (grupos[id] ? '<div style="margin-top:10px">' + l.map(c => cartao(c, tipo)).join('') + '</div>' : '') : '';
-    $('fiGuardadas').innerHTML = (dados.fixasErro ? '<p class="aviso">Não consegui ler as contas fixas na cópia da franquia. As outras contas estão certas.</p>' : '') + sanfona('sv', 'Fixas sem valor neste mês', dados.semValor || [], 'sv') + sanfona('pg', 'Pagas (últimos 30 dias)', dados.pagas, 'pg') + sanfona('na', 'Não autorizadas', dados.naoAut, 'na');
+    $('fiGuardadas').innerHTML = (dados.fixasErro ? '<p class="aviso">Não consegui ler as contas fixas na cópia da franquia. As outras contas estão certas.</p>' : '') + sanfona('sv', 'Fixas sem valor neste mês', dados.semValor || [], 'sv') + sanfona('pg', 'Pagas (últimos 30 dias)' + (per ? ', nesse período' : ''), dados.pagas.filter(c => dentro(c.pago, per)), 'pg') + sanfona('na', 'Não autorizadas', dados.naoAut, 'na');
   }
 
   async function gravar(d, msg, id) {
@@ -55,7 +75,7 @@
   }
 
   // Relatório em imagem: as contas em aberto, como estão na tela.
-  $('fiRel').onclick = () => Relatorio.enviar('CONTAS A PAGAR', 'em aberto em ' + dma(dados.hoje), $('fiLista'), [{ t: 'lin', grande: true, forte: true, a: 'Total em aberto', v: reais(dados.abertas.reduce((s, c) => s + c.valor, 0)), cor: '#000' }]);
+  $('fiRel').onclick = () => Relatorio.enviar('CONTAS A PAGAR', 'em aberto em ' + dma(dados.hoje) + (periodo() ? ' · ' + periodo()[2] : ''), $('fiLista'), [{ t: 'lin', grande: true, forte: true, a: periodo() ? 'Total do período' : 'Total em aberto', v: reais(mostradas().reduce((s, c) => s + c.valor, 0)), cor: '#000' }]);
 
   // ---------- Pago: pede o dia ----------
   let pagando = null, comValor = false; // comValor: a caixa está pedindo o valor, não o dia
@@ -121,7 +141,7 @@
   // Saiu da tela (ou o app saiu sozinho): apaga as contas da memória.
   document.addEventListener('tela', e => {
     if (e.detail === 'financeiro') return carregar();
-    pedido++; dados = null; aberta = ''; grupos = {}; fecharDlg(); $('fiInfo').textContent = ''; if (!$('fiForm').hidden) fecharForm(); else desenhar();
+    pedido++; dados = null; aberta = ''; grupos = {}; $('fiPer').value = 'todas'; $('fiDe').value = $('fiAte').value = ''; document.querySelectorAll('.fiDatas').forEach(x => { x.hidden = true; }); fecharDlg(); $('fiInfo').textContent = ''; if (!$('fiForm').hidden) fecharForm(); else desenhar();
   });
   App.contas = { gravar }; // usado por boletos.js
   if (!$('tela-financeiro').hidden) carregar();

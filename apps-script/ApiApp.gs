@@ -28,7 +28,7 @@ function dadosItens_() {
 }
 
 // Todo envio precisa da entrada pelo PIN. O token vem no pacote (fila do app) ou nos dados (telas da Gestão, que conferem de novo quem é).
-const SO_GESTAO_ENVIA = ['hortiEnviado', 'pendenciaResolvida', 'recebimentoConferir', 'pedidoSalvar', 'pedidoFeito', 'entrega', 'embalagens', 'ciente'];
+const SO_GESTAO_ENVIA = ['hortiEnviado', 'hortiCancelar', 'pendenciaResolvida', 'recebimentoConferir', 'pedidoSalvar', 'pedidoFeito', 'entrega', 'embalagens', 'ciente'];
 function podeEnviar_(r) {
   const p = pessoaDoToken_(r.token || (r.dados || {}).token);
   return !!p && (SO_GESTAO_ENVIA.indexOf(r.acao) < 0 || p.papel !== 'Equipe');
@@ -62,6 +62,7 @@ function doPost(e) {
     if (req.acao === 'descarte') return json_(gravarDescarte_(req.id, req.dados));
     if (req.acao === 'horti') return json_(gravarHorti_(req.id, req.dados));
     if (req.acao === 'hortiEnviado') return json_(marcarHortiEnviado_(req.id, req.dados));
+    if (req.acao === 'hortiCancelar') return json_(marcarHortiEnviado_(req.id, req.dados, true));
     if (req.acao === 'massas') return json_(gravarMassas_(req.id, req.dados));
     if (req.acao === 'checklist') return json_(gravarChecklist_(req.id, req.dados));
     if (req.acao === 'pendencia') return json_(gravarPendencia_(req.id, req.dados));
@@ -243,12 +244,14 @@ function gravarHorti_(id, d) {
 
 // dados = { idPedido, forn, pedir: {item: qtd final}, quem, quando } — marca o pedido daquele fornecedor como enviado.
 // O que foi enviado vira pedido em "Pedidos feitos": aparece em Entregas e o Recebimento confere item a item, como os outros.
-function marcarHortiEnviado_(id, d) {
+// cancelar: o pedido sai de "Aguardando envio" sem ir para "Pedidos feitos".
+function marcarHortiEnviado_(id, d, cancelar) {
   const ss = planilha_();
   const sh = ss.getSheetByName(HORTI_ABA); if (!sh) return { ok: true };
   const vals = linhas_(sh, 9), quando = d.quando ? new Date(d.quando) : new Date(), novas = [];
   vals.forEach((r, i) => {
     if (r[8] !== d.idPedido || r[2] !== d.forn || r[6] !== 'Aguardando envio') return;
+    if (cancelar) { sh.getRange(i + 2, 7, 1, 2).setValues([['Cancelado', new Date()]]); return; }
     const q = d.pedir && d.pedir[r[3]] !== undefined ? Number(d.pedir[r[3]]) : r[5];
     sh.getRange(i + 2, 6, 1, 3).setValues([[q, 'Enviado', new Date()]]);
     if (q > 0) novas.push([quando, d.quem || r[1], d.forn, r[3], q, new Date(quando.getTime() + HORTI_PRAZO * 864e5), 'Aguardando entrega', d.idPedido + ' ' + d.forn]);
@@ -337,6 +340,7 @@ function avisosGerais_() {
     }
   } catch (e) { falhou = true; console.error(e); }
   [avisosPedidos_, avisosLembretes_, avisosContas_, avisosFechamento_, avisosEmbalagens_].forEach(fn => junta(fn));
+  junta(ss => [feitoHoje_(ss)]);
   junta(avisosContagem_, true);
   junta(avisosConferir_, true);
   const ac = avisoChecklist_();
@@ -344,6 +348,20 @@ function avisosGerais_() {
   const ap = avisoPendencias_();
   if (ap) av.push(ap);
   return { ok: true, avisos: av, falhou: falhou };
+}
+
+// Linha "Feito hoje" da tela inicial (só Gestão): o que já foi lançado hoje, por quem e a que horas. ok: '' = ainda não.
+function feitoHoje_(ss) {
+  const agora = new Date(), dia = hoje_(ss, agora), tz = ss.getSpreadsheetTimeZone(), hora = d => d instanceof Date && !isNaN(d) ? Utilities.formatDate(d, tz, 'HH:mm') : '';
+  const ultimo = (aba, cols, serve) => { const sh = ss.getSheetByName(aba), l = sh ? linhas_(sh, cols).filter(r => r[0] instanceof Date && hoje_(ss, r[0]) === dia && (!serve || serve(r))) : []; return l[l.length - 1]; };
+  const passo = (n, ir, quem, d) => ({ n: n, ir: ir, ok: !!quem, quem: String(quem || ''), hora: hora(d) });
+  const chk = checklistsHoje_().feitos, ck = (n, nome) => { const f = chk.filter(x => x.nome === nome).pop(); return { n: n, ir: 'checklists', ok: !!f, quem: f ? String(f.quem) : '', hora: f ? f.hora : '' }; };
+  const h = ultimo('Baixas', 5, r => r[4] === 'Hortifruti'), m = ultimo(MASSAS_ABA, 2);
+  const sf = ss.getSheetByName(FECH_ABA), fc = sf ? linhas_(sf, FECH_CAB.length).filter(r => diaFech_(ss, r) === dia).pop() : null;
+  const l = [ck('Checklist de abertura', 'Abertura'), passo('Hortifruti', 'hortifruti', h && h[1], h && h[0]), passo('Massas', 'hortifruti', m && m[1], m && m[0]),
+    ck('Checklist de fechamento', 'Fechamento'), passo('Fechamento de caixa', 'fechamento', fc && fc[1], fc && new Date(Number(String(fc[FECH_ID]).split('-')[0])))];
+  const feitos = l.filter(x => x.ok), falta = l.filter(x => !x.ok);
+  return { feito: l, gestao: true, icone: '✓', titulo: 'Feito hoje: ' + feitos.length + ' de ' + l.length, sub: falta.length ? 'Falta: ' + falta.map(x => x.n).join(', ') : 'Tudo feito' };
 }
 
 // Preço que subiu mais de 5% em relação à compra anterior (coluna Y da aba "Preços", já calculada lá). Só Gestão.

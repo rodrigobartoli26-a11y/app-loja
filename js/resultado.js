@@ -49,9 +49,9 @@
     const outras = compras.filter(c => !dados.metas.some(m => m.c === c.c));
     return avisoNotas(ini, fim, vendas) + '<div class="hi-fech"><div class="rs-topo"><div><small>CMV do mês</small><strong>' + pct1(comprou / base) + '</strong></div><div><small>Meta</small><strong>' + pct1(meta) + '</strong></div></div>' + barra(comprou / base, meta) +
       '<p class="rs-frase ' + (resta < 0 ? 'ruim' : 'bom') + '">' + (resta < 0 ? '✕ Passou ' : aberto ? '✓ Ainda pode comprar ' : '✓ Sobrou ') + reais(Math.abs(resta)) + '</p>' +
-      lin('Com embalagens', pct1(comprou / base) + ' · ' + reais(comprou)) + lin('Sem embalagens', pct1((comprou - embal) / base) + ' · ' + reais(comprou - embal)) + lin('Limite do mês', reais(total)) +
+      lin('Com embalagens', pct1(comprou / base) + ' · ' + reais(comprou)) + lin('Sem embalagens', pct1((comprou - embal) / base) + ' · ' + reais(comprou - embal)) + lin('Meta sem embalagens', pct1(soma(dados.metas.filter(m => m.c !== 'EMBALAGENS'), m => m.p))) + lin('Limite do mês', reais(total)) +
       (aberto && resta > 0 && sem > 7 ? lin('Por semana, até o fim do mês', reais(resta / (sem / 7))) : '') + (aberto && real ? lin('Sobre as vendas até agora', pct1(comprou / real)) : '') + '<small class="nota">' + de + '</small></div>' +
-      '<h2 class="secao">Por categoria</h2><div class="hi-fech">' + cats.map(linha).join('') + '</div><p class="nota">O risco branco na barra é a meta.</p>' +
+      '<h2 class="secao">Por categoria</h2><div class="hi-fech">' + cats.map(linha).join('') + '</div><p class="nota">O risco branco na barra é a meta.</p><button type="button" class="btn-link" data-meta>✏️ Mudar a meta do CMV</button>' +
       (outras.length ? '<p class="nota">Sem categoria no Cadastro: ' + reais(soma(outras, c => c.v)) + '.</p>' : '');
   }
 
@@ -136,7 +136,7 @@
     if (doMes) { abertos = { v: true, c: true, a: true, f: true }; caixa.innerHTML = dre(periodo()[0]); abertos = antes; }
     Relatorio.enviar(aba === 'R' ? 'RELATÓRIO DE CMV' : doMes ? 'DRE' : 'RESULTADO DA SEMANA', $('rsNome').textContent, doMes ? caixa : $('rsCorpo'));
   };
-  $('rsCorpo').addEventListener('click', e => { const b = e.target.closest('[data-dre]'); if (!b) return; abertos[b.dataset.dre] = !abertos[b.dataset.dre]; desenhar(); });
+  $('rsCorpo').addEventListener('click', e => { if (e.target.closest('[data-meta]')) { App.irAjuste = 'metas'; location.hash = '#equipe'; return; } const b = e.target.closest('[data-dre]'); if (!b) return; abertos[b.dataset.dre] = !abertos[b.dataset.dre]; desenhar(); });
   // Trocou entre mês e semana dentro do período atual: vai para o de hoje.
   const trocar = m => { const [a, b] = periodo(); if (dados.hoje >= a && dados.hoje <= b) ref = dados.hoje; modo = m; desenhar(); };
   $('rsM').onclick = () => trocar('M'); $('rsS').onclick = () => trocar('S');

@@ -56,9 +56,16 @@
   }
   /* ---------- Metas e taxas ---------- */
   const nomeP = x => { const n = x.c || x.nome; return painel === 'metas' ? n.charAt(0) + n.slice(1).toLowerCase() : n; };
+  const ehEmb = x => /^EMBALAGE/i.test(x.c), semEmb = v => dados.metas.reduce((s, x, i) => s + (ehEmb(x) ? 0 : v[i]), 0);
+  // Divide a meta total entre as categorias, na proporção das metas gravadas hoje. Embalagens não muda. O que sobra do arredondamento vai na maior.
+  function dividir(total) {
+    const l = dados.metas, hoje = semEmb(l.map(x => x.p)); if (!(hoje > 0) || !(total > 0)) return null;
+    const v = l.map(x => ehEmb(x) ? Math.round(x.p * 1e4) : Math.round(x.p / hoje * total * 100)), k = l.reduce((m, x, i) => ehEmb(x) || (m >= 0 && l[m].p >= x.p) ? m : i, -1);
+    v[k] += Math.round(total * 100) - semEmb(v); return v.map(x => x / 100);
+  }
   function porcento(q) {
     const l = dados[q]; if (!l.length) return '<p class="aviso">Não consegui ler ' + (q === 'metas' ? 'as metas na cópia da franquia' : 'a aba "Taxas"') + '.</p>';
-    return form(l.map((x, i) => campo('ajP' + i, esc(nomeP(x)), pct(x.p), '%')).join('') + (q === 'metas' ? '<p class="nota forte">Total: <span id="ajTotal">' + pct(l.reduce((s, x) => s + x.p, 0)) + '</span>%, com embalagens</p>' : ''));
+    return form((q === 'metas' ? '<div class="aj-campo total"><label for="ajTudo">Meta total sem embalagens<small>% das vendas. Mude aqui e o app divide entre as categorias, pelo peso que cada uma tem hoje</small></label><input id="ajTudo" class="campo" inputmode="decimal" autocomplete="off" value="' + pct(semEmb(l.map(x => x.p))) + '"></div>' : '') + l.map((x, i) => campo('ajP' + i, esc(nomeP(x)), pct(x.p), '%')).join('') + (q === 'metas' ? '<p class="nota forte">Total: <span id="ajTotal">' + pct(l.reduce((s, x) => s + x.p, 0)) + '</span>%, com embalagens</p>' : ''));
   }
   /* ---------- Caixa e horários ---------- */
   const caixa = () => form(campo('ajMeta', 'Troco que deve ficar', txt(aj().trocoMinimo), 'meta, em R$') + campo('ajPiso', 'Mínimo para fechar', txt(aj().trocoPiso), 'com menos, o app não fecha') + campo('ajTol', 'Avisar diferença a partir de', txt(aj().tolerancia), 'R$') + campo('ajJust', 'Exigir explicação a partir de', txt(aj().justifica), 'R$'));
@@ -169,9 +176,12 @@
   });
   $('ajCorpo').addEventListener('input', e => {
     if (e.target.id === 'ajBusca') { busca = e.target.value; $('ajAchados').innerHTML = listaProdutos(); }
+    if (e.target.id === 'ajTudo') { const v = dividir(num(e.target.value)); if (v) v.forEach((x, i) => { $('ajP' + i).value = txt(x); }); }
+    else if ($('ajTudo')) $('ajTudo').value = txt(semEmb(dados.metas.map((_, i) => num($('ajP' + i).value) || 0)));
     if ($('ajTotal')) { const s = dados.metas.reduce((t, _, i) => t + (num($('ajP' + i).value) || 0), 0); $('ajTotal').textContent = txt(s); }
   });
-  function abrir() { painel = ''; item = null; dados = null; chk = null; mudou = false; pedido++; $('ajInfo').textContent = ''; desenhar(); }
+  // Atalho de outra tela (CMV › Mudar a meta): abre direto no painel.
+  function abrir() { const ir = App.irAjuste; App.irAjuste = null; painel = ''; item = null; dados = null; chk = null; mudou = false; pedido++; $('ajInfo').textContent = ''; if (ir) painel = ir; desenhar(); if (ir) carregar(); }
   document.addEventListener('tela', e => { if (e.detail === 'equipe') abrir(); });
   if (!$('tela-equipe').hidden) abrir();
 })();
