@@ -6,7 +6,8 @@
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const brl = v => 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const isoLocal = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-  let dados = null, abertos = {}, pedido = 0;
+  let dados = null, abertos = {}, pedido = 0, excluindo = false;
+  const botao = x => x.del && App.ehDono() ? `<button type="button" class="hi-exc" data-exc="${esc(JSON.stringify(x.del))}">🗑 Excluir</button>` : '';
 
   function desenharFech() {
     const f = dados.fechamento, hoje = dados.data === isoLocal(new Date());
@@ -22,7 +23,7 @@
       ${linha('Quem fechou', esc(f.quem))}
       ${f.alertas ? `<p class="aviso">${esc(f.alertas).replace(/ \| /g, '<br>')}</p>` : ''}
       ${f.obs ? `<p>Obs: ${esc(f.obs)}</p>` : ''}
-      <div class="hi-links">${f.imagem ? `<a href="${esc(f.imagem)}" target="_blank" rel="noopener">🖼️ Ver imagem</a>` : ''}${(f.fotos || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">📷 ${esc(l.t)}</a>`).join('')}</div>
+      <div class="hi-links">${f.imagem ? `<a href="${esc(f.imagem)}" target="_blank" rel="noopener">🖼️ Ver imagem</a>` : ''}${(f.fotos || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">📷 ${esc(l.t)}</a>`).join('')}</div>${botao(f)}
     </div>`;
   }
 
@@ -31,12 +32,46 @@
       ${x.st && !x.desfeito ? `<strong class="hi-st">${esc(x.st)}</strong>` : ''}
       ${x.espera ? '<strong class="hi-espera">⏳ Esperando a sua conferência em Entregas: ainda não entrou no estoque</strong>' : ''}
       ${x.sub ? `<pre>${esc(x.sub)}</pre>` : ''}
-      ${(x.links || []).length ? `<div class="hi-links">${x.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">📷 ${esc(l.t)}</a>`).join('')}</div>` : ''}</div>`;
+      ${(x.links || []).length ? `<div class="hi-links">${x.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">📷 ${esc(l.t)}</a>`).join('')}</div>` : ''}${botao(x)}</div>`;
   }
   // Os desfeitos ficam recolhidos numa linha só; tocar abre.
   function desfeitos(g) {
     const l = g.itens.filter(x => x.desfeito), ab = abertos['desf-' + g.id]; if (!l.length) return '';
     return `<button type="button" class="hi-verdesf" data-desf="${esc(g.id)}" aria-expanded="${!!ab}"><span aria-hidden="true">${ab ? '▾' : '▸'} ✕</span> ${l.length} desfeito${l.length > 1 ? 's' : ''}</button>` + (ab ? l.map(item).join('') : '');
+  }
+  // Só uma linha por lançamento excluído, para a Gestão entender depois por que um número mudou.
+  function excluidos() {
+    const l = dados.excluidos || [], ab = abertos.excluidos; if (!l.length) return '';
+    return `<button type="button" class="hi-verdesf" data-excluidos aria-expanded="${!!ab}"><span aria-hidden="true">${ab ? '▾' : '▸'} 🗑</span> ${l.length} excluído${l.length > 1 ? 's' : ''}</button>` +
+      (ab ? `<ul class="hi-excl">${l.map(x => `<li><b>${esc(x.txt)}</b><small>excluído por ${esc(x.quem)}, ${esc(x.quando)}</small></li>`).join('')}</ul>` : '');
+  }
+
+  /* ---------- Excluir (só Gestão) ---------- */
+  const EFEITO = {
+    caixa: 'As vendas deste dia saem do app e a data fica livre para fechar de novo.',
+    checklist: 'O checklist volta a aparecer como não feito.',
+    deposito: 'O que saiu volta para o estoque.',
+    recebimento: 'O que entrou sai do estoque e o pedido volta a esperar a entrega.',
+    descarte: 'Sai da lista de descartes.',
+    horti: 'A contagem sai e o que ainda não foi enviado ao fornecedor também.',
+    hortiPedido: 'Não vai ser enviado ao fornecedor. A contagem continua.',
+    rodada: 'Sai da conta de discos por balde.',
+    massas: 'Volta a valer a contagem de massas anterior.',
+    pendencia: 'Sai das pendências, aberta ou resolvida.',
+    pedido: 'Sai de Entregas. O fornecedor não é avisado pelo app.'
+  };
+  async function excluir(del) {
+    if (excluindo) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para excluir.');
+    const [tipo, chave] = del, dia = dados.data, igual = x => x.del && x.del[0] === tipo && x.del[1] === chave;
+    const x = tipo === 'caixa' ? { txt: 'de ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) + ', vendas ' + brl(dados.fechamento.totalDia) } : dados.grupos.flatMap(g => g.itens).find(igual); if (!x) return;
+    const nome = tipo === 'caixa' ? 'Fechamento de caixa ' + x.txt : (x.hora ? x.hora + ' ' : '') + x.txt + (x.quem ? ' (' + x.quem + ')' : '');
+    if (!await App.confirmar('Tem certeza que quer excluir?\n\n' + nome + '\n\n' + (x.desfeito ? 'Já estava desfeito: só sai da lista.' : EFEITO[tipo] + (x.conta ? ' A conta a pagar desta nota também sai, se não foi paga.' : '')) + '\n\nNão dá para desfazer.', '🗑 Excluir', 'Voltar')) return;
+    excluindo = true; $('hiInfo').textContent = '⏳ Excluindo…';
+    let j; try { j = await App.comPin('excluir', { tipo, chave, dia, txt: x.txt }, Date.now() + '-exc' + Math.random().toString(36).slice(2, 8)); } catch (e) { j = { erro: App.motivo(e) + '. Abra o dia de novo para ver se saiu' }; }
+    excluindo = false; $('hiInfo').textContent = '';
+    if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui excluir.'));
+    if (j.aviso) await App.confirmar('✓ Excluído.\n\n' + j.aviso, '✓ Entendi', 'Voltar'); else App.toast(j.repetido ? 'Esse lançamento já não estava na planilha.' : '✓ Excluído.');
+    carregar(dia, true);
   }
   function desenharGrupos() {
     $('hiGrupos').innerHTML = dados.grupos.map(g => {
@@ -44,17 +79,19 @@
       return `<button type="button" class="grupo-cab${ab ? ' aberto' : ''}${al ? ' tem' : ''}" data-g="${esc(g.id)}" aria-expanded="${!!ab}" ${g.itens.length ? '' : 'disabled'}>
           <span class="seta" aria-hidden="true">${g.itens.length ? (ab ? '▾' : '▸') : '–'}</span><b>${esc(g.titulo)}</b><small>${n || desf ? [n || '', al ? '⚠ ' + al : '', desf ? desf + ' desfeito' + (desf > 1 ? 's' : '') : ''].filter(Boolean).join(' • ') : 'nada'}</small></button>` +
         (ab ? `<div class="grupo-corpo">${g.itens.filter(x => !x.desfeito).map(item).join('')}${desfeitos(g)}<button type="button" class="btn-link grupo-fechar" data-g="${esc(g.id)}">▴ Fechar ${esc(g.titulo)}</button></div>` : '');
-    }).join('');
+    }).join('') + excluidos();
   }
+  $('tela-historico').addEventListener('click', e => { const b = e.target.closest('[data-exc]'); if (b) excluir(JSON.parse(b.dataset.exc)); });
   $('hiGrupos').addEventListener('click', e => {
+    if (e.target.closest('[data-excluidos]')) { abertos.excluidos = !abertos.excluidos; return desenharGrupos(); }
     const d = e.target.closest('[data-desf]'); if (d) { const k = 'desf-' + d.dataset.desf; abertos[k] = !abertos[k]; return desenharGrupos(); }
     const b = e.target.closest('[data-g]'); if (!b) return;
     const k = b.dataset.g; abertos[k] = !abertos[k]; desenharGrupos();
     if (!abertos[k]) { const c = $('hiGrupos').querySelector(`.grupo-cab[data-g="${k}"]`); if (c) c.scrollIntoView({ block: 'start' }); }
   });
 
-  async function carregar(dia) {
-    $('hiData').value = dia; abertos = {};
+  async function carregar(dia, ficar) {
+    $('hiData').value = dia; if (!ficar) abertos = {};
     const guard = JSON.parse(localStorage.getItem('historico') || '{}');
     dados = guard[dia] || null;
     if (dados) { desenharFech(); desenharGrupos(); } else { $('hiFech').innerHTML = ''; $('hiGrupos').innerHTML = ''; }

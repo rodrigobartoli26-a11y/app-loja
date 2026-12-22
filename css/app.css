@@ -603,3 +603,5 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 #dMontar .item-cont { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .hi-verdesf { display: block; width: 100%; min-height: var(--alt); margin: 6px 0; padding: 4px 10px; text-align: left; font: inherit; font-size: 14px; font-weight: 700; color: inherit; background: none; border: 1px dashed rgba(255,255,255,.5); border-radius: var(--raio); }
 .av-feito.atraso button, .av-feito.atraso button .av-ir, .av-feito li .atraso { color: var(--vermelho); } .av-feito li .atraso { font-weight: 800; } .av-feito li small { margin-left: 8px; font-size: 14px; font-weight: 600; color: var(--creme); }
+.hi-exc { display: block; min-height: 34px; margin: 6px 0 0 auto; padding: 2px 12px; font: inherit; font-size: 14px; font-weight: 700; color: var(--vermelho); background: none; border: 1px solid currentColor; border-radius: var(--raio); }
+.hi-excl { list-style: none; margin: 0; padding: 0 10px; } .hi-excl li { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.12); font-size: 15px; } .hi-excl small { display: block; font-size: 14px; color: var(--creme); }
