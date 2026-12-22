@@ -8,6 +8,8 @@
   --texto: #FFFFFF;
   --borda: #FFFFFF;
   --creme: #E6E6E6;
+  --vermelho: #FF8274; /* alerta e verde de tudo certo: só reforço, sempre com ícone + palavra */
+  --verde: #6FE39A;
 }
 [hidden] { display: none !important; }
 ::placeholder { color: #C8C8C8; opacity: 1; }
@@ -55,7 +57,6 @@ h1, h2 { margin: 6px 0 14px; font-weight: 800; }
 .aviso-topo.critico { background: var(--amarelo); color: #000; }
 .aviso-topo.critico small { color: #000; }
 .aviso-topo.critico .ico { background: #000; color: var(--amarelo); }
-.rodape { text-align: center; color: var(--creme); font-size: 15px; font-weight: 600; padding: 18px 0 8px; }
 label, legend { display: block; margin: 16px 0 6px; font-weight: 800; font-size: 19px; }
 fieldset { border: 0; padding: 0; margin: 0; }
 .campo { border-radius: var(--raio); width: 100%; font: inherit; font-size: 20px; padding: 12px; background: #000; color: var(--texto);
@@ -75,7 +76,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
   background: var(--amarelo); color: #000; border: 2px solid var(--amarelo); min-height: 58px; }
 .btn-principal:disabled { opacity: .5; }
 .aviso { border-radius: var(--raio); background: #000; color: var(--amarelo); border: 2px solid var(--amarelo); padding: 10px; }
-.aviso::before { content: "⚠ "; }
+.aviso::before { content: "⚠ "; color: var(--vermelho); } .hi-status.aviso::before { color: #000; }
 .voltar { background: none; border: 0; font: inherit; color: var(--amarelo); text-decoration: none; display: inline-block; padding: 6px 0; }
 .toast { border-radius: var(--raio); position: fixed; left: 12px; right: 12px; bottom: 16px; padding: 14px; background: #000; color: var(--texto);
   border: 3px solid var(--amarelo); font-size: 19px; z-index: 10; }
@@ -470,3 +471,16 @@ body:has(#tela-quem:not([hidden])) main { flex: 1; width: 100%; display: flex; f
 .aj-chk { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 10px 0; } .aj-chk + .aj-chk { border-top: 1px solid rgba(255,255,255,.18); } .aj-chk button.txt { min-height: 44px; font: inherit; font-size: 17px; text-align: left; color: var(--texto); background: none; border: 0; padding: 0; line-height: 1.3; }
 .aj-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 12px; } .aj-dias .aba { padding: 6px 0; min-height: 48px; font-size: 15px; } .aj-dias .aba[aria-selected="true"]::before { content: ""; } .aj-dias .aba[aria-selected="true"] { text-decoration: underline; }
 .q-nome:disabled { opacity: .6; }
+
+/* Conexão no topo e situação dos avisos (22/12) */
+.topo-dia { display: flex; align-items: center; gap: 8px; }
+.conexao { border-radius: 9px; padding: 2px 8px; font-size: 14px; font-weight: 800; line-height: 1.3; white-space: nowrap; background: #000; color: var(--amarelo); }
+.conexao.on { color: var(--verde); } .conexao.off { background: #B3261E; color: #fff; }
+.topo.carregando::after { content: ""; position: absolute; left: 0; bottom: 0; height: 5px; width: 35%; background: #000; animation: corre 1.1s ease-in-out infinite alternate; }
+@keyframes corre { from { left: 0; } to { left: 65%; } }
+@media (prefers-reduced-motion: reduce) { .topo.carregando::after { animation: none; width: 100%; } }
+.av-cab { gap: 10px; } .av-cab .urg { color: var(--vermelho); font-weight: 800; } .av-cab .av-st { margin-left: auto; font-weight: 800; }
+.av-st.ok { color: var(--verde); } .av-st.falhou { color: var(--vermelho); } .av-st.carrega { color: var(--amarelo); }
+.av-vazio { margin: 0; padding: 8px 0 12px; border-top: 1px solid rgba(255,255,255,.18); color: var(--creme); font-size: 16px; font-weight: 600; }
+.av-linha.urgente .av-ico { color: var(--vermelho); } .fi-linha small.alerta { color: var(--vermelho); }
+.bom, .rs-dre.bom, .rs-frase.bom { color: var(--verde); } .ruim, .rs-dre.ruim, .rs-frase.ruim { color: var(--vermelho); } .rs-dre.bom em, .rs-dre.ruim em { color: inherit; }

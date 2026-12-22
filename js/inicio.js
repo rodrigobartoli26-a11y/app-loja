@@ -40,34 +40,45 @@
 
   // Avisos: vêm da planilha (acao=avisos) e ficam guardados para abrir sem internet.
   // Formato: [{ tipo: 'critico'|'normal', icone: '!', titulo: '...', sub: '...', gestao: true|false, ir: 'hortifruti' }]
-  let vezAv = 0;
+  // Enquanto busca, mostra os que já tem (só os de hoje) com "⏳ Carregando"; depois "✓ Atualizado" ou "✕ Não atualizou".
+  let vezAv = 0, situacao = '', memoria = null, buscouEm = 0;
+  const filtrar = av => { const gestao = App.ehGestao(); return av.filter(a => (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
   async function carregarAvisos() {
-    const minha = ++vezAv;
-    let av = JSON.parse(localStorage.getItem('avisos') || '[]');
-    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
-      try {
-        const j = await App.ler('avisos');
-        if (minha === vezAv && j.ok && Array.isArray(j.avisos)) {
-          av = j.avisos; localStorage.setItem('avisos', JSON.stringify(av.filter(a => !a.dono))); // contas a pagar não ficam guardadas no celular
-          if (j.semPin && App.ehGestao()) av = [{ tipo: 'critico', titulo: 'Entre de novo com o seu PIN', sub: 'toque em "Trocar" para ver os avisos da Gestão', gestao: true }].concat(av);
-        }
-      } catch (e) { /* usa os guardados */ }
-    }
+    const minha = ++vezAv, dia = new Date().toDateString(), quem = (App.sessao() || {}).id, daqui = localStorage.getItem('avisosDia') === dia;
+    const guardados = JSON.parse(localStorage.getItem('avisos') || '[]'), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;
+    let av = memoria && memoria.quem === quem && memoria.dia === dia ? memoria.av : daqui || !tem ? guardados : [];
+    situacao = tem ? 'carrega' : 'falhou'; lista = filtrar(av); desenharAvisos();
+    if (!tem) return;
+    let certo = false;
+    try {
+      const j = await App.ler('avisos');
+      if (minha === vezAv && j.ok && Array.isArray(j.avisos)) {
+        av = j.avisos; certo = true; buscouEm = Date.now();
+        localStorage.setItem('avisos', JSON.stringify(av.filter(a => !a.dono))); localStorage.setItem('avisosDia', dia); // contas a pagar não ficam guardadas no celular
+        if (j.semPin && App.ehGestao()) av = [{ tipo: 'critico', titulo: 'Entre de novo com o seu PIN', sub: 'toque em "Trocar" para ver os avisos da Gestão', gestao: true }].concat(av);
+        memoria = { quem, dia, av };
+      }
+    } catch (e) { /* ficam os guardados */ }
     if (minha !== vezAv) return; // já há uma busca mais nova
-    const gestao = App.ehGestao();
-    lista = av.filter(a => (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico'));
-    desenharAvisos();
+    if (!certo && !av.length) av = guardados;
+    situacao = certo ? 'ok' : 'falhou'; lista = filtrar(av); desenharAvisos();
   }
+  // Voltou para o app depois de um tempo: busca de novo, para "Atualizado" ser verdade.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('tela-inicio').hidden && Date.now() - buscouEm > 12e4) carregarAvisos(); });
+  window.addEventListener('online', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
   // Um bloco só: os urgentes sempre à vista, o resto em "ver mais". Cada aviso ocupa pouco espaço.
   let lista = [], todos = false;
   function desenharAvisos() {
     const urg = lista.filter(a => a.tipo === 'critico').length, ver = todos ? lista.length : Math.max(urg, Math.min(2, lista.length)), resto = lista.length - ver;
-    $('avisos').innerHTML = !lista.length ? '' : '<div class="av-cab"><b>Avisos</b><small>' + (urg ? '⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') : 'nada urgente') + '</small></div>' + lista.slice(0, ver).map(a =>
+    const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
+    $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (urg ? '<small class="urg">⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') + '</small>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
+      (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + lista.slice(0, ver).map(a =>
       `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" data-abre'}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
         <span class="txt"><b>${esc(a.titulo)}</b><small>${esc(a.sub || '')}</small></span><span class="av-ir" aria-hidden="true">${a.ir ? '▶' : '▼'}</span></a>`).join('') +
-      (resto > 0 || todos && lista.length > Math.max(urg, 2) ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto) + '</button>' : '');
+      (resto > 0 || todos && lista.length > Math.max(urg, 2) ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto) + '</button>' : '') +
+      (situacao === 'falhou' && navigator.onLine ? '<button type="button" class="av-mais" data-denovo>↻ Tentar de novo</button>' : '');
   }
-  $('avisos').addEventListener('click', e => { if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
+  $('avisos').addEventListener('click', e => { if (e.target.closest('[data-denovo]')) return carregarAvisos(); if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
     const l = e.target.closest('[data-abre]'); if (l) l.classList.toggle('abre'); }); // aviso sem tela própria: mostra o texto inteiro
 
   function hoje() {
@@ -76,16 +87,11 @@
     $('hoje').textContent = t.charAt(0).toUpperCase() + t.slice(1);
   }
 
-  function rodape() {
-    $('rodape').textContent = navigator.onLine ? '● Online • tudo salvo no celular' : '○ Sem internet • registros guardados no celular';
-  }
-  window.addEventListener('online', rodape); window.addEventListener('offline', rodape);
-
   function atualizar() {
     $('blocoGestao').hidden = !App.ehGestao();
     document.querySelectorAll('[data-equipe]').forEach(b => { b.hidden = App.ehGestao(); }); // a Gestão tem o Entregas dela, com os botões
     document.querySelectorAll('[data-dono]').forEach(b => { b.hidden = !App.ehDono(); });
-    hoje(); rodape(); carregarAvisos();
+    hoje(); carregarAvisos();
   }
   document.addEventListener('tela', e => { if (e.detail === 'inicio') atualizar(); });
   // O que estava na fila chegou à planilha: os avisos podem ter mudado (ex.: caixa corrigido).
