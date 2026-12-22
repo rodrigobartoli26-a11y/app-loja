@@ -94,7 +94,7 @@
     erroH('');
     const contagem = {}, ped = {};
     dados.horti.forEach(h => { contagem[h.item] = tem[h.item]; if (pedir[h.item] > 0) ped[h.item] = pedir[h.item]; });
-    const gestao = App.ehGestao(), quando = new Date().toISOString();
+    const gestao = App.hortiDireto(), quando = new Date().toISOString();
     const id = await Fila.adicionar('horti', { quem: App.usuario(), quando, gestao, contagem, pedir: ped });
     if (gestao && Object.keys(ped).length) {
       // Pedido feito pela gestão: aparece na hora em "Aguardando envio" (mesmo sem internet).
@@ -132,7 +132,7 @@
       p.itens.map(i => `• ${i.item}: ${fmt(i.pedir)}${un(i.item)}`).join('\n');
   }
   function desenharPendentes() {
-    if (!App.ehGestao()) { $('hPendentes').innerHTML = ''; return; }
+    if (!App.hortiDireto()) { $('hPendentes').innerHTML = ''; return; }
     const ps = pendentes();
     $('hPendentes').innerHTML = !ps.length ? '' : '<h2 class="secao">Aguardando envio</h2>' + ps.map((p, n) => `
       <div class="cartao destaque" data-pend="${n}">

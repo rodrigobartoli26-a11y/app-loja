@@ -5,7 +5,6 @@
  */
 const CHECK_ABA = 'Checklists';
 const CHECK_CAB = ['ID', 'Data', 'Quem', 'Checklist', 'Feitos', 'Total', 'Faltaram', 'Obs', 'Fotos', 'Início', 'Fim'];
-const CHECK_ABERTURA_ATE = 11; // hora (provisório até o Rodrigo definir os horários-limite)
 
 // dados = { quem, tipo: 'abertura'|'fechamento'|'limpeza', nome, inicio, fim, itens: [{t, ok, foto}], obs }
 function gravarChecklist_(id, d) {
@@ -43,9 +42,10 @@ function avisoChecklist_() {
   try {
     const ss = planilha_();
     const h = Number(Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H'));
-    if (h < CHECK_ABERTURA_ATE) return null;
+    const ate = ajustes_().aberturaAte;
+    if (h < ate) return null;
     if (checklistsHoje_().feitos.some(f => f.nome === 'Abertura')) return null;
-    return { tipo: 'critico', icone: '✓', titulo: 'Checklist de abertura não feito', sub: 'passou das ' + CHECK_ABERTURA_ATE + 'h', ir: 'checklists' };
+    return { tipo: 'critico', icone: '✓', titulo: 'Checklist de abertura não feito', sub: 'passou das ' + ate + 'h', ir: 'checklists' };
   } catch (e) { return null; }
 }
 

@@ -5,7 +5,8 @@
   // ---------- Ajuda ❓ (3 a 5 passos por tela, funciona sem internet) ----------
   const AJUDA = {
     inicio: { t: 'Tela inicial', p: ['Toque no botão da tarefa que vai fazer.', 'Seu nome aparece no topo. Se não for você, toque em "Trocar".', 'Faixa preta no topo = registros guardados esperando internet. Eles vão sozinhos.'] },
-    quem: { t: 'Quem está usando?', p: ['Escolha seu nome na lista.', 'Toque em Entrar.', 'Tudo o que você registrar fica com o seu nome.'] },
+    quem: { t: 'Quem está usando?', p: ['Toque no seu nome.', 'No 1º acesso, crie o seu PIN: 4 números (Gestão: 6). Não conte para ninguém.', 'Depois é só digitar o PIN. Tudo o que você registrar fica com o seu nome.', 'Esqueceu? Peça para a Gestão zerar o seu PIN.', 'Terminou? Toque em "Trocar" no alto.'] },
+    equipe: { t: 'Equipe e ajustes', p: ['Troque "Funcionária 1" pelo nome certo em ✏️ Editar.', 'Cada pessoa cria o próprio PIN na 1ª entrada. Você não vê o PIN.', 'Esqueceu o PIN? Zerar PIN. Saiu da loja? Desativar.', 'Embaixo: os horários dos avisos e a diferença de caixa que gera aviso.', 'Esqueceu o PIN da Gestão? Na Planilha de Compras, aba Equipe, apague a palavra "criado" do seu nome.'] },
     hortifruti: { t: 'Hortifruti e Massas', p: ['Escolha Hortifruti ou Massas no alto.', 'Hortifruti: conte e coloque em "Tem agora". O app sugere quanto pedir; dá para mudar com − e +.', 'Massas: coloque quantos discos rodou hoje e quantos tem na geladeira.', 'Toque em Enviar. O pedido do hortifruti vai para o Rodrigo conferir antes do fornecedor.', 'Gestão: em "Aguardando envio", toque em Enviar…, escolha o WhatsApp (pode ser o do 2º número) e o contato do fornecedor.'] },
     recebimento: { t: 'Recebimento', p: ['Primeiro diga se veio com nota ou sem nota.', 'Com nota: tire a foto da frente da nota (ou escolha da galeria). Com internet, o app lê e já preenche fornecedor, valor e vencimento. Confira.', 'Sem nota: escolha o fornecedor e coloque quanto chegou de cada item. Foto da mercadoria só se ajudar (avaria, item diferente).', 'Toque em Registrar. Vira entrada no estoque.'] },
     checklists: { t: 'Checklists', p: ['Escolha no alto: Abertura, Fechamento ou Limpeza do dia.', 'Toque em cada item quando terminar (fica ✓ amarelo).', 'Itens com 📷 precisam de foto.', 'Pode fechar o app no meio: o que marcou fica guardado.', 'No fim, toque em Concluir. Se faltou algo, escreva o motivo.'] },
@@ -27,23 +28,42 @@
     $('dlgAjuda').showModal();
   }
 
-  // ---------- Usuário (provisório até login com PIN) ----------
-  function usuario() { return localStorage.getItem('usuario') || ''; }
-  // Gestão (Rodrigo e supervisora) vê a seção Gestão e os avisos de gestão. Senha/PIN: próxima etapa.
-  function ehGestao() { return (CONFIG.GESTAO || []).includes(usuario()); }
+  // ---------- Quem está usando (entrada com PIN: js/equipe.js) ----------
+  // sessao = { id, nome, papel: 'Equipe'|'Supervisora'|'Gestão', token, visto }. Gestão e Supervisora saem sozinhas depois de 10 min paradas.
+  const PARADO_MIN = 10, SO_GESTAO = ['pedido', 'embalagens', 'entregas', 'historico', 'financeiro', 'equipe'];
+  const lerSessao = () => { try { return JSON.parse(localStorage.getItem('sessao') || 'null'); } catch (e) { return null; } };
+  const expirou = s => s.papel !== 'Equipe' && Date.now() - (s.visto || 0) > PARADO_MIN * 6e4;
+  function sessao() { const s = lerSessao(); return s && s.nome && !expirou(s) ? s : null; }
+  function usuario() { return (sessao() || {}).nome || ''; }
+  function ehGestao() { const s = sessao(); return !!s && s.papel !== 'Equipe'; }
+  function ehDono() { const s = sessao(); return !!s && s.papel === 'Gestão'; }
+  // Hortifruti direto ao fornecedor: Gestão sempre; Supervisora só se estiver ligado em Equipe e ajustes.
+  function hortiDireto() { return ehDono() || (ehGestao() && !!(CONFIG.AJUSTES || {}).supHorti); }
+  function entrar(s) { s.visto = Date.now(); localStorage.setItem('sessao', JSON.stringify(s)); localStorage.setItem('usuario', s.nome); mostrarUsuario(); }
+  function sair() { localStorage.removeItem('sessao'); localStorage.removeItem('usuario'); mostrarUsuario(); rota(); }
   function mostrarUsuario() { $('nomeUsuario').textContent = usuario() ? usuario() + (ehGestao() ? ' (Gestão)' : '') : ''; $('btnTrocar').hidden = !usuario(); }
-  $('selQuem').innerHTML = '<option value="">Escolha seu nome…</option>' + CONFIG.USUARIOS.map(n => '<option>' + n + '</option>').join('');
-  $('btnEntrar').onclick = () => {
-    if (!$('selQuem').value) return toast('⚠ Escolha seu nome.');
-    localStorage.setItem('usuario', $('selQuem').value); mostrarUsuario(); location.hash = '#inicio'; rota();
-  };
-  $('btnTrocar').onclick = () => { localStorage.removeItem('usuario'); mostrarUsuario(); rota(); };
+  $('btnTrocar').onclick = sair;
+  let tocou = 0;
+  function mexeu() { if (Date.now() - tocou < 15000) return; tocou = Date.now(); const s = sessao(); if (s) { s.visto = tocou; localStorage.setItem('sessao', JSON.stringify(s)); } }
+  ['pointerdown', 'keydown', 'input'].forEach(ev => document.addEventListener(ev, mexeu, true));
+  function conferirParado() { const s = lerSessao(); if (s && expirou(s)) { sair(); toast('Saiu sozinho: ' + PARADO_MIN + ' min sem uso.'); } }
+  setInterval(conferirParado, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirParado(); });
+  // Nomes e ajustes vêm da aba Equipe da planilha (guardados no celular).
+  function usarEquipe() {
+    let q = null; try { q = JSON.parse(localStorage.getItem('equipe') || 'null'); } catch (e) {}
+    CONFIG.USUARIOS = q ? q.pessoas.filter(p => p.ativo).map(p => p.nome) : [];
+    CONFIG.AJUSTES = (q && q.ajustes) || {};
+    if (CONFIG.AJUSTES.tolerancia != null) CONFIG.FECH_TOLERANCIA = CONFIG.AJUSTES.tolerancia;
+  }
+  usarEquipe();
   $('btnAjuda').onclick = abrirAjuda;
 
   // ---------- Rotas simples por # ----------
   function rota() {
     document.querySelectorAll('.tela').forEach(s => s.hidden = true);
-    const tela = usuario() ? ((location.hash || '#inicio').slice(1)) : 'quem';
+    let tela = usuario() ? ((location.hash || '#inicio').slice(1)) : 'quem';
+    if ((SO_GESTAO.includes(tela) && !ehGestao()) || (tela === 'equipe' && !ehDono())) tela = 'inicio';
     const el = $('tela-' + tela) || $('tela-inicio');
     el.hidden = false;
     document.dispatchEvent(new CustomEvent('tela', { detail: tela }));
@@ -104,6 +124,6 @@
       $('confirmaSim').onclick = () => fim(true); $('confirmaNao').onclick = () => fim(false);
     });
   }
-  window.App = { toast, confirmar, usuario, ehGestao, carregarItens, carregarDados, reduzirFoto };
+  window.App = { toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar();
 })();

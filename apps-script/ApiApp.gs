@@ -23,6 +23,7 @@ function apiGet_(e) {
     const det = linhas.map(r => ({ n: String(r[0]).trim(), un: String(r[1] || '').trim(), f: String(r[2] || '').trim() }));
     return json_({ ok: true, itens: itens, det: det });
   }
+  if (a === 'equipe') return json_(dadosEquipe_());
   if (a === 'dados') return json_(dadosApp2_());
   if (a === 'avisos') return json_({ ok: true, avisos: avisos_() });
   if (a === 'checklists') return json_(checklistsHoje_());
@@ -49,6 +50,8 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const req = JSON.parse(e.postData.contents);
+    if (req.acao === 'entrar') return json_(entrar_(req.dados || {}));
+    if (req.acao === 'equipeAdm') return json_(equipeAdm_(req.dados || {}));
     if (req.acao === 'descarte') return json_(gravarDescarte_(req.id, req.dados));
     if (req.acao === 'horti') return json_(gravarHorti_(req.id, req.dados));
     if (req.acao === 'hortiEnviado') return json_(marcarHortiEnviado_(req.id, req.dados));
@@ -274,7 +277,8 @@ function avisos_() {
   const agora = new Date(), h = Number(Utilities.formatDate(agora, ss.getSpreadsheetTimeZone(), 'H'));
   const shM = ss.getSheetByName(MASSAS_ABA);
   const contouHoje = shM && linhas_(shM, 1).some(r => r[0] instanceof Date && hoje_(ss, r[0]) === hoje_(ss, agora));
-  if (!contouHoje && h >= 16) av.push({ tipo: h >= 20 ? 'critico' : '', icone: 'M', titulo: h >= 20 ? 'Massas não contadas hoje' : 'Contagem das massas pendente', sub: h >= 20 ? 'passou das 20h' : 'até as 20h', ir: 'hortifruti' });
+  const ate = ajustes_().massasAte;
+  if (!contouHoje && h >= ate - 4) av.push({ tipo: h >= ate ? 'critico' : '', icone: 'M', titulo: h >= ate ? 'Massas não contadas hoje' : 'Contagem das massas pendente', sub: (h >= ate ? 'passou das ' : 'até as ') + ate + 'h', ir: 'hortifruti' });
 
   const pend = hortiPendentes_(ss);
   if (pend.length) {

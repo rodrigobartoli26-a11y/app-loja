@@ -3,10 +3,7 @@
 window.CONFIG = {
   // URL do App da Web do Apps Script (Implantar > Nova implantação > App da Web). Preencher após implantar.
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyHOTsVpwnB407xRNBbvOQob1DrZDnt0VKkJ5_3icWq4SAIfDkKiLAjpFwpDjKaXf-B/exec',
-  // Lista provisória até o login com PIN (manual seção 4). Nomes das funcionárias: pendente.
-  USUARIOS: ['Rodrigo', 'Supervisora', 'Funcionária 1', 'Funcionária 2', 'Funcionária 3', 'Funcionária 4', 'Funcionária 5'],
-  // Quem vê a parte de Gestão (pedido, financeiro, equipe).
-  GESTAO: ['Rodrigo', 'Supervisora'],
+  // Nomes, PIN e ajustes: aba "Equipe" da planilha (tela Equipe e ajustes).
   // Dias até a entrega (sugestão no Feito do Pedido; o resto = 1 dia).
   PRAZO_ENTREGA: { 'Mateus': 1, 'Caixamix': 40 },
   // Fechamento de caixa: diferença (sistema × real) a partir da qual a Gestão recebe aviso.
@@ -64,5 +61,5 @@ window.CONFIG = {
       1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
     }
   },
-  VERSAO: '0.12.0'
+  VERSAO: '0.13.0'
 };

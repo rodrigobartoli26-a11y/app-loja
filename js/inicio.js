@@ -21,7 +21,7 @@
       { l: '→', t: 'Entregas', s: 'pedidos que vão chegar', h: 'entregas', pronto: true },
       { l: '◷', t: 'Histórico do dia', s: 'tudo que foi lançado', h: 'historico', pronto: true },
       { l: '$', t: 'Financeiro', s: 'C6 e contas a pagar', h: 'financeiro' },
-      { l: '≡', t: 'Equipe e ajustes', s: 'nomes, PIN e horários', h: 'equipe' }
+      { l: '≡', t: 'Equipe e ajustes', s: 'nomes, PIN e horários', h: 'equipe', pronto: true, dono: true }
     ]
   };
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,7 +29,7 @@
   function montar() {
     Object.keys(BOTOES).forEach(id => {
       $(id).innerHTML = BOTOES[id].map(b => b.pronto
-        ? `<a class="botao" href="#${b.h}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span></a>`
+        ? `<a class="botao"${b.dono ? ' data-dono' : ''} href="#${b.h}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span></a>`
         : `<button type="button" class="botao em-breve" data-nome="${esc(b.t)}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small><em>EM BREVE</em></span></button>`
       ).join('');
     });
@@ -68,6 +68,7 @@
 
   function atualizar() {
     $('blocoGestao').hidden = !App.ehGestao();
+    document.querySelectorAll('[data-dono]').forEach(b => { b.hidden = !App.ehDono(); });
     hoje(); rodape(); carregarAvisos();
   }
   document.addEventListener('tela', e => { if (e.detail === 'inicio') atualizar(); });
