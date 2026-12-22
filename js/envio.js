@@ -12,7 +12,7 @@
   const logo = new Image(); logo.src = 'icons/logo.png';
   function cabecalho(c, W, titulo, sub) {
     c.fillStyle = '#FFB62C'; c.fillRect(0, 0, W, 160);
-    if (logo.complete && logo.naturalWidth) c.drawImage(logo, 36, 22, 180, Math.round(180 * logo.naturalHeight / logo.naturalWidth));
+    if (logo.complete && logo.naturalWidth) { const h = Math.round(180 * logo.naturalHeight / logo.naturalWidth); c.drawImage(logo, 36, (160 - h) / 2, 180, h); };
     const x = (W + 216) / 2, larg = W - 216 - 60;
     c.fillStyle = '#000'; c.textAlign = 'center';
     c.font = '700 46px "Baloo 2", system-ui, sans-serif'; c.fillText(titulo, x, 76, larg);
