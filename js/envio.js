@@ -8,19 +8,31 @@
     const hoje = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
     return `Pedido meu Crepe – Shopping da Ilha (${hoje})\n` + itens.map(i => `• ${i.item}: ${fmt(i.qtd)} ${i.un || ''}`.trim()).join('\n');
   }
+  // Faixa amarela com o logo, igual em todas as imagens do app (pedido, depósito, fechamento de caixa). Altura: 160.
+  const logo = new Image(); logo.src = 'icons/logo.png';
+  function cabecalho(c, W, titulo, sub) {
+    c.fillStyle = '#FFB62C'; c.fillRect(0, 0, W, 160);
+    if (logo.complete && logo.naturalWidth) c.drawImage(logo, 36, 22, 180, Math.round(180 * logo.naturalHeight / logo.naturalWidth));
+    const x = (W + 216) / 2, larg = W - 216 - 60;
+    c.fillStyle = '#000'; c.textAlign = 'center';
+    c.font = '700 46px "Baloo 2", system-ui, sans-serif'; c.fillText(titulo, x, 76, larg);
+    c.font = '500 30px "Baloo 2", system-ui, sans-serif'; c.fillText(sub, x, 126, larg);
+  }
   // Mesmo estilo da imagem do fechamento de caixa: preto no branco, faixa amarela.
-  function imagem(curto, itens) {
-    const W = 1080, L = 64, H = 260 + itens.length * L + 90, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  // op: { titulo, fim } troca os textos; item com "grupo" ganha uma faixa a cada grupo novo (os itens já vêm em ordem).
+  function imagem(curto, itens, op) {
+    op = op || {};
+    const nGrupos = itens.filter((i, k) => i.grupo && (!k || itens[k - 1].grupo !== i.grupo)).length;
+    const W = 1080, L = 64, H = 260 + (itens.length + nGrupos) * L + 90, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d'), F = (w, n) => w + ' ' + n + 'px "Baloo 2", system-ui, sans-serif';
     const t = (s, x, y, f, cor, al) => { c.font = f; c.fillStyle = cor || '#000'; c.textAlign = al || 'left'; c.fillText(s, x, y); };
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-    c.fillStyle = '#FFB62C'; c.fillRect(0, 0, W, 150);
-    t('PEDIDO – ' + curto.toUpperCase(), W / 2, 66, F(700, 46), '#000', 'center');
-    t('meu Crepe – Shopping da Ilha · ' + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }), W / 2, 118, F(500, 30), '#000', 'center');
+    cabecalho(c, W, op.titulo || 'PEDIDO – ' + curto.toUpperCase(), 'Shopping da Ilha · ' + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }));
     c.fillStyle = '#272B12'; c.fillRect(40, 180, W - 80, 56);
     t('Item', 60, 219, F(700, 28), '#fff'); t('Qtd', 800, 219, F(700, 28), '#fff', 'right'); t('Unidade', 830, 219, F(700, 28), '#fff');
     let y = 236;
     itens.forEach((i, k) => {
+      if (i.grupo && (!k || itens[k - 1].grupo !== i.grupo)) { c.fillStyle = '#FFB62C'; c.fillRect(40, y, W - 80, L); t(i.grupo.toUpperCase(), 60, y + 43, F(700, 30)); y += L; }
       if (k % 2) { c.fillStyle = '#EFEFEF'; c.fillRect(40, y, W - 80, L); }
       let nome = i.item; c.font = F(500, 30); while (c.measureText(nome).width > 640 && nome.length > 4) nome = nome.slice(0, -2);
       t(nome === i.item ? nome : nome + '…', 60, y + 43, F(500, 30));
@@ -28,7 +40,7 @@
       y += L;
     });
     c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeRect(40, 180, W - 80, y - 180);
-    t(itens.length + ' ite' + (itens.length === 1 ? 'm' : 'ns') + ' · Obrigado!', 60, y + 56, F(700, 28));
+    t(itens.length + ' ite' + (itens.length === 1 ? 'm' : 'ns') + (op.fim || ' · Obrigado!'), 60, y + 56, F(700, 28));
     return cv.toDataURL('image/jpeg', 0.9);
   }
   // Lista de apps do Android: dá para escolher o WhatsApp do 2º número (o link direto sempre abre o principal).
@@ -40,13 +52,13 @@
   async function copiar(itens) {
     try { await navigator.clipboard.writeText(texto(itens)); App.toast('Copiado ✓ (cole no WhatsApp)'); } catch (x) { App.toast('⚠ Não consegui copiar.'); }
   }
-  async function enviarImagem(curto, itens) {
-    const url = imagem(curto, itens), nome = 'Pedido ' + curto + ' ' + new Date().toLocaleDateString('sv-SE') + '.jpg';
+  async function enviarImagem(curto, itens, op) {
+    const url = imagem(curto, itens, op), nome = ((op && op.nome) || 'Pedido ' + curto) + ' ' + new Date().toLocaleDateString('sv-SE') + '.jpg';
     try {
       const arq = new File([await (await fetch(url)).blob()], nome, { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [arq] })) await navigator.share({ files: [arq] });
       else { const a = document.createElement('a'); a.href = url; a.download = nome; a.click(); App.toast('Imagem salva. Envie pela galeria.'); }
-    } catch (x) { if (x.name !== 'AbortError') App.toast('⚠ Não deu para compartilhar a imagem. Use Enviar texto.'); }
+    } catch (x) { if (x.name !== 'AbortError') App.toast('⚠ Não deu para compartilhar a imagem. Tente de novo.'); }
   }
   // Pergunta a previsão de entrega. Devolve 'aaaa-mm-dd', ou null se cancelar.
   function previsao(forn, curto) {
@@ -67,5 +79,5 @@
   const feito = (chave, curto, n, travado) => travado
     ? `<div class="ped-feito travado">🔒 ${curto} – já chegou <small>Não dá para reabrir. Para desfazer a chegada: Gestão → Entregas.</small></div>`
     : `<button type="button" class="ped-feito" data-desfazer="${chave}">✓ ${curto} – feito (${n} ite${n === 1 ? 'm' : 'ns'}) <small>tocar para reabrir</small></button>`;
-  window.Envio = { texto, enviarTexto, copiar, enviarImagem, previsao, botoes, feito };
+  window.Envio = { cabecalho, texto, enviarTexto, copiar, enviarImagem, previsao, botoes, feito };
 })();

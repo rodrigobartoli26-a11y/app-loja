@@ -23,12 +23,20 @@
           <button type="button" class="btn-passo" data-item="${kAttr(i.item)}" data-d="1" aria-label="Mais">+</button>
         </div></div></div>`;
   }
+  // Lugares que abrem e fecham (como no depósito). O nome mostra quantos itens ainda faltam contar.
+  let abertos = {};
+  function cabecalho(l) {
+    const its = dados.itens.filter(i => i.local === l), falta = its.filter(i => cont[i.item] == null).length, ab = !!abertos[l];
+    return `<button type="button" class="grupo-cab${ab ? ' aberto' : ''}${falta ? '' : ' tem'}" data-grupo="${esc(l)}" aria-expanded="${ab}">
+      <span class="seta" aria-hidden="true">${ab ? '▾' : '▸'}</span><b>${esc(l)}</b><small>${!falta ? '✓ tudo contado' : falta === 1 ? 'falta 1' : 'faltam ' + falta}</small></button>`;
+  }
+  const caixaDe = l => [...$('ctLista').children].find(x => x.dataset.local === l);
   function desenhar() {
     if (!dados) return;
     const locais = [];
     dados.itens.forEach(i => { if (!locais.includes(i.local)) locais.push(i.local); });
-    $('ctLista').innerHTML = locais.map(l => `<h2 class="secao">${esc(l)}</h2>${dados.locaisDica && dados.locaisDica[l] ? `<p class="dica">${esc(dados.locaisDica[l])}</p>` : ''}
-      ${dados.itens.filter(i => i.local === l).map(linha).join('')}`).join('');
+    $('ctLista').innerHTML = locais.map(l => `<div data-local="${esc(l)}">${cabecalho(l)}${abertos[l] ? `<div class="grupo-corpo">${dados.locaisDica && dados.locaisDica[l] ? `<p class="dica">${esc(dados.locaisDica[l])}</p>` : ''}
+      ${dados.itens.filter(i => i.local === l).map(linha).join('')}<button type="button" class="btn-link grupo-fechar" data-grupo="${esc(l)}">▴ Fechar ${esc(l)}</button></div>` : ''}</div>`).join('');
     progresso();
   }
   function progresso() {
@@ -46,6 +54,7 @@
     if (!faltam.length) { erro(''); $('ctEnviar').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     const ordem = dados.itens.map(i => i.item), i0 = depois ? ordem.indexOf(depois) : -1;
     const alvo = faltam.find(i => ordem.indexOf(i.item) > i0) || faltam[0];
+    if (!abertos[alvo.local]) { abertos[alvo.local] = true; desenhar(); }
     const box = [...document.querySelectorAll('.item-cont')].find(x => x.dataset.linha === alvo.item); if (!box) return;
     document.querySelectorAll('.item-cont.falta').forEach(x => x.classList.remove('falta'));
     box.classList.add('falta'); box.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -54,9 +63,12 @@
     const box = [...document.querySelectorAll('.item-cont')].find(x => x.dataset.linha === it); if (!box) return;
     box.classList.toggle('feito', cont[it] != null);
     const i = box.querySelector('input'); if (i && document.activeElement !== i) i.value = fmt(cont[it]);
+    const l = dados.itens.find(x => x.item === it).local, cab = caixaDe(l).querySelector('.grupo-cab'); cab.outerHTML = cabecalho(l);
     progresso();
   }
   $('ctLista').addEventListener('click', e => {
+    const g = e.target.closest('[data-grupo]');
+    if (g) { const l = g.dataset.grupo; abertos[l] = !abertos[l]; desenhar(); if (!abertos[l]) caixaDe(l).querySelector('.grupo-cab').scrollIntoView({ block: 'start' }); return; }
     const ig = e.target.closest('[data-igual]');
     if (ig) { const it = ig.dataset.igual, d = dados.itens.find(x => x.item === it); cont[it] = d.esperado; guardar(); marcar(it); if (buscando) setTimeout(() => irFalta(it), 300); return; }
     const b = e.target.closest('.btn-passo'); if (!b) return;
@@ -80,7 +92,7 @@
     erro('');
     if (!(await App.confirmar('Tem certeza que quer enviar a contagem? O pedido vai ser atualizado com ela.', 'Enviar'))) return;
     await Fila.adicionar('contagem', { quem: App.usuario(), quando: new Date().toISOString(), valores });
-    cont = {}; buscando = false; guardar(); desenhar(); window.scrollTo(0, 0);
+    cont = {}; abertos = {}; buscando = false; guardar(); desenhar(); window.scrollTo(0, 0);
     App.toast(navigator.onLine ? '✓ Contagem enviada. O pedido já vai ser atualizado.' : '✓ Guardada no celular. Vai sozinha quando voltar a internet.');
     location.hash = '#inicio';
   };
