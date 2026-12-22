@@ -16,8 +16,21 @@ function dadosContagem_() {
   const mapa = (r, i) => ({ item: String(r[0]), un: String(r[1] || ''), local: LOC[r[0]] || 'Outros', i: i,
       dica: DIC[r[0]] || (/c\/ ?\d+/i.test(r[0]) ? 'Conte PACOTES (' + r[0].match(/c\/ ?\d+/i)[0] + '), não unidades soltas' : '') });
   // Buscar no depósito: TODOS os itens (inclui embalagens e o que o Rodrigo conta), menos hortifruti e massas.
-  const itensDeposito = linhas.filter(naoHortiMassa).map(mapa)
-    .sort((a, b) => (ORD.indexOf(a.local) - ORD.indexOf(b.local)) || (a.i - b.i)).map(x => { delete x.i; return x; });
+  // Se existir a aba "Lista do quiosque" (Local | Item | Mínimo no quiosque), o depósito mostra só esses itens,
+  // na ordem da aba e agrupados pelo Local (como a lista de papel). Os outros itens do Cadastro só aparecem na busca.
+  let itensDeposito, outrosDeposito = [];
+  const lq = ss.getSheetByName('Lista do quiosque');
+  if (lq && lq.getLastRow() > 1) {
+    const un = {}; linhas.forEach(r => { un[String(r[0])] = String(r[1] || ''); });
+    const vistos = {};
+    itensDeposito = lq.getRange(2, 1, lq.getLastRow() - 1, 3).getValues().filter(r => String(r[1]).trim() && String(r[0]).trim())
+      .map(r => { const it = String(r[1]).trim(); vistos[it] = 1;
+        return { item: it, un: un[it] || '', local: String(r[0]).trim(), min: r[2] === '' ? null : Number(r[2]) }; });
+    outrosDeposito = linhas.filter(r => !vistos[String(r[0])]).map(r => ({ item: String(r[0]), un: String(r[1] || ''), local: 'Outros itens' }));
+  } else {
+    itensDeposito = linhas.filter(naoHortiMassa).map(mapa)
+      .sort((a, b) => (ORD.indexOf(a.local) - ORD.indexOf(b.local)) || (a.i - b.i)).map(x => { delete x.i; return x; });
+  }
   const itens = linhas.filter(entraContagem)
     .map((r, i) => ({ item: String(r[0]), un: String(r[1] || ''), local: LOC[r[0]] || 'Outros', i: i,
       dica: DIC[r[0]] || (/c\/ ?\d+/i.test(r[0]) ? 'Conte PACOTES (' + r[0].match(/c\/ ?\d+/i)[0] + '), não unidades soltas' : '') }))
@@ -40,7 +53,7 @@ function dadosContagem_() {
     it.esperado = Math.max(0, Math.round((ult[it.item] + (mov[it.item] || 0)) * 100) / 100);
     delete it.i;
   });
-  return { ok: true, itens: itens, itensDeposito: itensDeposito, desde: desde instanceof Date ? desde.toISOString() : '',
+  return { ok: true, itens: itens, itensDeposito: itensDeposito, outrosDeposito: outrosDeposito, desde: desde instanceof Date ? desde.toISOString() : '',
     locaisDica: typeof LOCAL_DICA !== 'undefined' ? LOCAL_DICA : {} };
 }
 

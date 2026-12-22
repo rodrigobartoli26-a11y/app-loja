@@ -34,6 +34,7 @@ function apiGet_(e) {
   if (a === 'embalagens') return json_(dadosEmbalagens_());
   if (a === 'entregas') return json_(dadosEntregas_());
   if (a === 'vencimentos') return json_(dadosVencimentos_());
+  if (a === 'historico') return json_(historico_(e.parameter.data));
   return json_({ ok: false, erro: 'acao desconhecida' });
 }
 
