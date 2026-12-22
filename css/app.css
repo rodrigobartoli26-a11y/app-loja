@@ -239,12 +239,6 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .fc-img { max-height: none; background: #fff; }
 .fc-grande b, .fc-total b, .fc-lin b { white-space: nowrap; }
 .confirma-caixa p { white-space: pre-line; max-height: 60vh; overflow-y: auto; }
-/* Contagem: esperado bem visível (pedido do Rodrigo, equipe lê com dificuldade) */
-#tela-contagem .item-cont .nome > b { font-size: 21px; }
-#tela-contagem .item-cont .nome small { font-size: 16px; }
-#tela-contagem .esperado { display: inline-block; margin-top: 6px; padding: 4px 12px; background: #000; color: #fff; border: 2px solid var(--amarelo); border-radius: 10px; font-size: 18px; }
-#tela-contagem .esperado b { font-size: 28px; color: var(--amarelo); }
-#tela-contagem .btn-acao.igual { font-size: 19px; min-height: 52px; padding: 6px 12px; }
 .ped-img { width: 100%; margin-bottom: 8px; }
 /* Entregas */
 .ent-itens { margin: 4px 0 8px; padding-left: 20px; display: grid; gap: 2px; }
@@ -358,7 +352,8 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .fc-f.fc-tot { padding: 12px 10px; margin-top: 8px; }
 .fc-f.fc-tot .fc-r { flex-wrap: wrap; }
 .fc-f.fc-tot .fc-r .fc-dif { font-size: 24px; font-weight: 800; padding: 8px 14px; border-radius: 10px; }
-.fc-f.fc-tot .fc-r .fc-dif.falta, .fc-f.fc-tot .fc-r .fc-dif.sobra { background: #C00000; color: #fff; border: 2px solid #fff; width: 100%; text-align: center; }
+.fc-f .fc-r .fc-dif.falta { color: var(--vermelho); font-weight: 800; } .fc-f .fc-r .fc-dif.sobra { color: var(--amarelo); font-weight: 800; }
+.fc-f.fc-tot .fc-r .fc-dif.falta, .fc-f.fc-tot .fc-r .fc-dif.sobra { background: #C00000; color: #fff; width: 100%; text-align: center; } .fc-f.fc-tot .fc-r .fc-dif.sobra { background: var(--amarelo); color: #000; }
 .fc-f.fc-tot .fc-r .fc-dif.igual { background: #fff; color: #000; }
 .confirma-caixa h2 { margin: 0; font-size: 26px; line-height: 1.2; color: #fff; } .confirma-caixa h2[hidden] { display: none; }
 .confirma.grave .confirma-caixa { background: #C00000; border: 4px solid #fff; } .confirma.grave p { font-size: 22px; }
@@ -499,8 +494,7 @@ body:has(#tela-inicio:not([hidden])) main { flex: 1; width: 100%; display: flex;
 .av-itens b, .av-itens .cab span + span { text-align: right; } .av-itens b { color: var(--vermelho); font-size: 18px; font-weight: 800; white-space: nowrap; } .av-itens span + b + span { text-align: right; }
 .av-itens .cab { border: 0; font-size: 14px; color: var(--creme); } .av-itens .cab span:last-child { text-align: right; }
 
-/* Telas de dentro mais compactas (22/12). As de uso da equipe ficam um pouco maiores que as da Gestão; a Contagem continua grande.
-   Nada de tocar com menos de 40px de altura e nenhum texto menor que 14px. */
+/* Telas de dentro mais compactas (22/12). Tamanhos dos botões e campos: ver "Padrão único" no fim do arquivo. */
 main:has(> .tela:not(#tela-inicio, #tela-quem):not([hidden])) { padding: 8px 12px 14px; }
 .tela h1 { font-size: 27px; line-height: 1.15; margin: 2px 0 10px; } .tela h2:not(.secao) { font-size: 22px; margin: 4px 0 10px; }
 .tela .voltar { padding: 4px 0; font-size: 17px; }
@@ -529,8 +523,6 @@ main:has(> .tela:not(#tela-inicio, #tela-quem):not([hidden])) { padding: 8px 12p
 #tela-historico .hi-item { padding: 8px 10px; margin: 6px 0; } #tela-historico .hi-item pre { font-size: 15px; }
 #tela-equipe .aj-item { min-height: 54px; padding: 6px 12px; grid-template-columns: 34px minmax(0, 1fr) auto; } #tela-equipe .aj-item.sem-ico { grid-template-columns: minmax(0, 1fr) auto; } #tela-equipe .aj-item .ico { width: 34px; height: 34px; font-size: 16px; } #tela-equipe .aj-item b { font-size: 17px; } #tela-equipe .aj-item small { font-size: 14px; }
 #tela-equipe .q-nome { min-height: 46px; } #tela-equipe .eq-nome { min-height: 42px; } #tela-equipe .eq-nome b { font-size: 17px; }
-/* Contagem: a mais usada pela equipe, continua com letras e botões grandes. */
-#tela-contagem .campo, #tela-contagem .linha-passo .btn-passo, #tela-contagem .btn-acao { min-height: 50px; } #tela-contagem .btn-principal { min-height: 56px; font-size: 21px; }
 .confirma-caixa { padding: 16px; gap: 12px; } .confirma-caixa p { font-size: 18px; line-height: 1.35; } .confirma-caixa h2 { font-size: 23px; }
 .tela :is(p, li, small, label, legend, .botao-lista, .check-item, .opcao, .aba, .grupo-cab, .linha, .rs-dre, .pend-linha) { line-height: 1.32; }
 .tela .cartao.fi-conta { padding: 0; } .tela .fi-grupo .cartao.fi-conta { margin: 0; }
@@ -577,3 +569,35 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .av-feito ul { list-style: none; margin: 0; padding: 0 0 8px; } .av-feito li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: 16px; } .av-feito li b { font-weight: 700; } .av-feito .ok { color: var(--verde); }
 .acoes.dupla { grid-template-columns: 1fr 1fr; } .tela .acoes.dupla .btn-acao { min-height: 40px; padding-block: 4px; font-size: 16px; }
 .aj-form .aj-campo.total { background: #000; border-radius: var(--raio); padding: 10px 12px; margin: 8px 0; }
+
+/* Padrão único das telas de dentro (22/12, pedido do Rodrigo), igual à tela inicial: bloco grafite, letra branca, amarelo no principal e no escolhido.
+   Tudo que se toca tem 38px de altura; só o botão principal da tela é maior (46px). Tela nova já nasce assim: não criar tamanho próprio.
+   Ficam de fora a entrada com PIN e a tela inicial. */
+:root { --alt: 38px; --contorno: #8D9098; --dentro: #17181B; }
+.tela:not(#tela-quem, #tela-inicio) :is(.btn-acao, .campo, .opcao, .aba, .opcao.larga, .gab-btn, .grupo-fechar, .btn-troca, .hi-data button, .btn-foto) { min-height: var(--alt); font-size: 16px; line-height: 1.25; }
+.tela:not(#tela-quem, #tela-inicio) .btn-acao { padding: 5px 10px; }
+.tela:not(#tela-quem, #tela-inicio) :is(.btn-acao:not(.forte), .campo, .btn-troca, .linha-passo .btn-passo, .linha-peso .btn-passo) { background: var(--dentro); border: 2px solid var(--contorno); color: var(--texto); }
+.tela:not(#tela-quem, #tela-inicio) :is(.btn-acao, .campo, .btn-troca, .btn-passo, .opcao, .btn-foto) { border-radius: 12px; }
+.tela:not(#tela-quem, #tela-inicio) .campo { padding: 4px 10px; } .tela:not(#tela-quem, #tela-inicio) textarea.campo { min-height: 64px; padding: 8px 10px; }
+.tela:not(#tela-quem, #tela-inicio) :is(.opcao, .aba) { padding: 5px 8px; } .tela:not(#tela-quem, #tela-inicio) .btn-foto { padding: 6px; margin: 0; font-size: 16px; border-color: var(--contorno); }
+.tela:not(#tela-quem, #tela-inicio) .btn-principal { min-height: 46px; padding: 7px; margin-top: 14px; font-size: 18px; }
+/* − quantidade + : o mesmo em todas as telas */
+.tela:not(#tela-quem, #tela-inicio) :is(.linha-passo, .linha-peso) { display: grid; grid-template-columns: var(--alt) minmax(52px, 1fr) var(--alt); gap: 5px; align-items: center; }
+.tela:not(#tela-quem, #tela-inicio) .linha-passo.mini { grid-template-columns: var(--alt) 54px var(--alt); }
+.tela:not(#tela-quem, #tela-inicio) :is(.linha-passo, .linha-peso) .btn-passo { width: var(--alt); height: var(--alt); min-height: 0; padding: 0; font-size: 20px; line-height: 1; }
+.tela:not(#tela-quem, #tela-inicio) .campo.num { width: 100%; height: var(--alt); min-height: 0; padding: 0 4px; font-size: 17px; text-align: center; } .tela:not(#tela-quem, #tela-inicio) :is(.fc-r > .campo.num) { width: 120px; }
+.tela:not(#tela-quem, #tela-inicio) :is(.qtd, .qtd-grande) { font-size: 17px; min-width: 0; text-align: center; }
+.tela:not(#tela-quem, #tela-inicio) .btn-troca { width: var(--alt); height: var(--alt); padding: 0; }
+.tela:not(#tela-quem, #tela-inicio) .check-grande { width: var(--alt); height: var(--alt); font-size: 22px; border: 2px solid var(--contorno); border-radius: 12px; } .tela:not(#tela-quem, #tela-inicio) .check-grande[aria-pressed="true"] { border-color: var(--amarelo); }
+.tela:not(#tela-quem, #tela-inicio) .pegar { grid-template-columns: var(--alt) minmax(0, 1fr) auto; padding: 8px 10px; margin: 6px 0; } .tela:not(#tela-quem, #tela-inicio) .pegar.so-ver { grid-template-columns: 1fr auto; }
+.item-rec { grid-template-columns: minmax(0, 1fr) auto; }
+/* Linhas de contagem: nome em cima; embaixo o esperado, o "igual" e a quantidade */
+.tela .item-cont { gap: 6px; padding: 8px 10px; margin: 6px 0; } .tela .item-cont .nome > b { font-size: 17px; } .tela .item-cont .nome small, .tela .item-cont .nota { font-size: 14px; margin: 0; }
+.tela .item-cont .cont-acoes { gap: 8px; } #tela-contagem .nome small { display: inline; margin-left: 6px; }
+#tela-contagem .esperado { flex: 1; font-size: 15px; color: var(--creme); } #tela-contagem .esperado b { font-size: 18px; color: var(--amarelo); }
+.tela .grupo-cab { min-height: 44px; padding: 6px 12px; font-size: 17px; } .tela .grupo-cab .seta { flex-basis: 26px; height: 26px; font-size: 14px; }
+.tela .check-item { min-height: 44px; padding: 8px 10px; font-size: 16px; } .tela .check-item .caixa { flex-basis: 26px; height: 26px; font-size: 17px; }
+.tela :is(label, legend) { font-size: 17px; } .tela .rot { font-size: 14px; margin-bottom: 2px; }
+.btn-proxima { min-height: 46px; font-size: 18px; }
+.tela .nome { line-height: 1.25; } .tela .info { font-size: 16px; line-height: 1.3; }
+#dMontar .item-cont { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }

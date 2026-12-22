@@ -485,16 +485,16 @@
     const X = [60, 520, 760, W - 60];
     const cab = yy => { txt('Forma de pagamento', X[0], yy + 34, F(24)); txt('Sistema', X[1], yy + 34, F(24), '#000', 'right'); txt('Real', X[2], yy + 34, F(24), '#000', 'right'); txt('Diferença', X[3], yy + 34, F(24), '#000', 'right'); linha(40, yy + 48, W - 40, yy + 48); return yy + 48; };
     y = cab(y);
-    // Como na planilha da franquia: faltou = célula vermelha. Para ler sem depender da cor: ▼ e a palavra. Sobrou = amarela com ▲.
-    const dif = (v, yy, alt) => {
+    // Cada forma: só a letra colorida (o amarelo é mais escuro para dar leitura no branco). No total, a caixa inteira. Sempre com ▼ ▲ e a palavra.
+    const dif = (v, yy, alt, total) => {
       if (Math.abs(v) < 0.005) return txt('✓ 0,00', X[3], yy + 36, F(28), '#000', 'right');
-      caixa(778, yy + 2, W - 40 - 778, alt - 4, v < 0 ? '#C00000' : '#FFB62C');
-      txt((v < 0 ? '▼ faltou ' : '▲ sobrou ') + reais(Math.abs(v)).replace('R$ ', ''), X[3], yy + 36, F(28), v < 0 ? '#FFFFFF' : '#000', 'right');
+      if (total) caixa(778, yy + 2, W - 40 - 778, alt - 4, v < 0 ? '#C00000' : '#FFB62C');
+      txt((v < 0 ? '▼ faltou ' : '▲ sobrou ') + reais(Math.abs(v)).replace('R$ ', ''), X[3], yy + 36, F(28), total ? (v < 0 ? '#FFFFFF' : '#000') : v < 0 ? '#C00000' : '#B36B00', 'right');
     };
     FORMAS.forEach(([k, n]) => { txt(n, X[0], y + 36, N(28)); txt(reais(c.sis[k]), X[1], y + 36, N(28), '#000', 'right'); txt(reais(c.real[k]), X[2], y + 36, N(28), '#000', 'right');
       dif(c.dif[k], y, 50); linha(40, y + 50, W - 40, y + 50); y += 50; });
     caixa(40, y, W - 80, 52, '#EDEDED');
-    txt('Total vendas balcão', X[0], y + 37, F(28)); txt(reais(c.totalSistema), X[1], y + 37, F(28), '#000', 'right'); txt(reais(c.totalReal), X[2], y + 37, F(28), '#000', 'right'); dif(c.diferenca, y, 52);
+    txt('Total vendas balcão', X[0], y + 37, F(28)); txt(reais(c.totalSistema), X[1], y + 37, F(28), '#000', 'right'); txt(reais(c.totalReal), X[2], y + 37, F(28), '#000', 'right'); dif(c.diferenca, y, 52, true);
     y += 52; linha(40, y, W - 40, y);
     txt('Total vendas delivery (iFood)', X[0], y + 37, N(28)); txt(reais(c.delivery), X[2], y + 37, F(28), '#000', 'right'); y += 52; linha(40, y, W - 40, y);
     caixa(40, y, W - 80, 64, '#000'); txt('TOTAL DE VENDAS DO DIA', X[0], y + 44, F(30), '#FFFFFF'); txt(reais(c.totalDia), X[3], y + 44, F(34), '#FFB62C', 'right'); y += 64;
