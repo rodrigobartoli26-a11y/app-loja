@@ -189,6 +189,13 @@
     <p id="fiInfo" class="info" role="status"></p>
     <a id="fiConferir" class="aviso-topo" href="#entregas" hidden></a>
     <button type="button" class="btn-acao btn-rel" id="fiRel" hidden>📲 Enviar relatório em imagem…</button>
+    <div id="fiFiltro" class="fi-filtro" hidden>
+      <select id="fiPer" class="campo" aria-label="Quais contas mostrar?"><option value="todas">Todas as datas</option><option value="venc">Vencidas</option><option value="hoje">Vencem hoje</option><option value="7">Próximos 7 dias</option><option value="mes">Este mês</option><option value="prox">Mês que vem</option><option value="datas">Escolher as datas</option></select>
+      <div class="fiDatas" hidden><label for="fiDe">De</label><input id="fiDe" class="campo" type="date" data-vazio></div>
+      <div class="fiDatas" hidden><label for="fiAte">Até</label><input id="fiAte" class="campo" type="date" data-vazio></div>
+      <p id="fiSoma" class="soma toda" hidden></p>
+      <p id="fiAvisoFx" class="nota toda" hidden>As contas fixas do mês que vem só entram na lista 10 dias antes de vencer.</p>
+    </div>
     <div id="fiLista"></div>
     <button type="button" class="btn-principal" id="fiNova" hidden>+ Incluir conta</button>
     <form id="fiForm" class="cartao destaque" hidden novalidate>

@@ -178,18 +178,20 @@
           <span class="linha-passo mini"><button type="button" class="btn-passo" data-p="${n}" data-k="${k}" data-d="-1" aria-label="Menos">−</button>
           <b class="qtd">${caixa(i.item) ? fmt(i.pedir / caixa(i.item).cada) + ' cx' : fmt(i.pedir)}</b>
           <button type="button" class="btn-passo" data-p="${n}" data-k="${k}" data-d="1" aria-label="Mais">+</button></span></div>`).join('')}
-        <div class="acoes">
+        <div class="acoes dupla">
           <button type="button" class="btn-acao forte" data-whats="${n}">📲 Enviar imagem…</button>
-          <button type="button" class="btn-acao" data-copiar="${n}">Copiar</button>
           <button type="button" class="btn-acao" data-feito="${n}">✓ Já enviei</button>
+          <button type="button" class="btn-acao" data-copiar="${n}">Copiar</button>
+          <button type="button" class="btn-acao" data-cancelar="${n}">✕ Cancelar</button>
         </div></div>`).join('');
   }
-  function marcarEnviado(p) {
+  // cancelar: sai da lista sem virar pedido (a contagem continua valendo).
+  function marcarEnviado(p, cancelar) {
     const enviados = JSON.parse(localStorage.getItem('hortiEnviados') || '[]');
     enviados.push(p.id + '|' + p.forn); localStorage.setItem('hortiEnviados', JSON.stringify(enviados.slice(-200)));
     localStorage.setItem('hortiLocal', JSON.stringify(JSON.parse(localStorage.getItem('hortiLocal') || '[]').filter(x => !(x.id === p.id && x.forn === p.forn))));
     const ped = {}; p.itens.forEach(i => ped[i.item] = i.pedir);
-    Fila.adicionar('hortiEnviado', { idPedido: p.id, forn: p.forn, pedir: ped, quem: App.usuario(), quando: new Date().toISOString() });
+    Fila.adicionar(cancelar ? 'hortiCancelar' : 'hortiEnviado', { idPedido: p.id, forn: p.forn, pedir: ped, quem: App.usuario(), quando: new Date().toISOString() });
     desenharPendentes();
   }
   $('hPendentes').addEventListener('click', async e => {
@@ -208,6 +210,10 @@
     } else if (b.dataset.copiar !== undefined) {
       try { await navigator.clipboard.writeText(mensagem(ps[b.dataset.copiar])); App.toast('Copiado ✓. Depois de mandar, toque em "✓ Já enviei".'); }
       catch (err) { App.toast('⚠ Não deu para copiar neste celular.'); }
+    } else if (b.dataset.cancelar !== undefined) {
+      const p = ps[b.dataset.cancelar];
+      if (!await App.confirmar('Tem certeza que quer cancelar o pedido de ' + nomeForn(p.forn) + '?\n\n' + p.itens.map(i => '• ' + i.item + ': ' + qtdTxt(i.item, i.pedir)).join('\n') + '\n\nEle sai desta lista e não vai para o fornecedor. A contagem continua valendo.', '✕ Cancelar pedido', 'Voltar')) return;
+      marcarEnviado(p, true); App.toast('✓ Pedido de ' + nomeForn(p.forn) + ' cancelado.');
     } else if (b.dataset.feito !== undefined) {
       const p = ps[b.dataset.feito];
       if (!await App.confirmar('Tem certeza que o pedido já foi enviado para ' + nomeForn(p.forn) + '?', '✓ Já enviei', 'Voltar')) return;

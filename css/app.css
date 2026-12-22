@@ -213,7 +213,7 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .ped-linha .trocar { grid-column: 1 / -1; font-size: 15px; min-height: 40px; }
 .ped-linha .linha-passo .btn-passo { width: 38px; height: 38px; }
 .ped-linha .linha-passo input { width: 56px; height: 40px; }
-.btn-troca { width: 40px; height: 40px; border-radius: 10px; background: #000; color: #fff; border: 2px solid rgba(255,255,255,.5); font-size: 18px; }
+.btn-troca { width: 36px; height: 36px; border-radius: 10px; background: #000; color: #fff; border: 2px solid rgba(255,255,255,.5); font-size: 18px; }
 .ped-resumo ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .ped-linha .linha-passo { display: flex; gap: 4px; align-items: center; }
 /* Fechamento de caixa */
@@ -492,7 +492,7 @@ body:has(#tela-inicio:not([hidden])) main { flex: 1; width: 100%; display: flex;
 #tela-inicio .botao { min-height: 0; padding: 3px 10px; align-items: center; } #tela-inicio .botao.largo { grid-column: 1 / -1; }
 #tela-inicio .botao .ico { flex: 0 0 32px; height: 32px; font-size: 17px; } #tela-inicio .botao b { font-size: 17px; line-height: 1.1; }
 #tela-inicio .botao small { margin-top: 2px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #tela-inicio.muitos .botao small { display: none; }
-#tela-inicio .av-cab { padding: 5px 0 2px; } #tela-inicio .av-linha { min-height: 46px; padding: 3px 0; } #tela-inicio .av-linha .txt b, #tela-inicio .av-linha .txt small { line-height: 1.15; } #tela-inicio .av-mais { min-height: 38px; }
+#tela-inicio .av-cab { padding: 5px 0 2px; } #tela-inicio .av-linha { min-height: 46px; padding: 3px 0; } #tela-inicio .av-linha .txt b, #tela-inicio .av-linha .txt small { line-height: 1.15; } #tela-inicio .av-mais { min-height: 34px; }
 @media (max-height: 740px) { #tela-inicio .botao small { display: none; } }
 .av-acoes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 2px 0 8px; } .av-acoes .btn-acao { display: grid; place-items: center; text-decoration: none; min-height: 44px; }
 .av-itens { padding: 0 0 8px; } .av-itens > div { display: grid; grid-template-columns: minmax(0, 1fr) 84px 56px; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: 16px; line-height: 1.2; }
@@ -569,3 +569,11 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .es-dia:disabled { background: none; color: #85888F; font-weight: 500; }
 .es-dia[aria-pressed=true]::after { content: '✓'; position: absolute; top: 0; right: 3px; font-size: 12px; line-height: 1.2; }
 .escolher .hi-data button:disabled { opacity: .35; }
+
+/* Filtro de datas em Contas, linha "Feito hoje" e botões do pedido de hortifruti (22/12) */
+.fi-filtro { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin: 0 0 10px; } .fi-filtro > .campo, .fi-filtro > .toda { grid-column: 1 / -1; } .fi-filtro label { font-size: 15px; margin: 6px 0 2px; } .fi-filtro .campo { min-height: 42px; padding-block: 6px; } .fi-filtro .nota { margin: 6px 0 0; }
+.fi-filtro .soma { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 0; font-weight: 800; font-size: 17px; }
+.av-feito { border-top: 1px solid rgba(255,255,255,.18); } .av-feito button { display: flex; width: 100%; min-height: 34px; gap: 8px; align-items: center; padding: 2px 0; font: inherit; font-size: 15px; font-weight: 700; color: var(--texto); background: none; border: 0; text-align: left; } .av-feito button span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-feito ul { list-style: none; margin: 0; padding: 0 0 8px; } .av-feito li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: 16px; } .av-feito li b { font-weight: 700; } .av-feito .ok { color: var(--verde); }
+.acoes.dupla { grid-template-columns: 1fr 1fr; } .tela .acoes.dupla .btn-acao { min-height: 40px; padding-block: 4px; font-size: 16px; }
+.aj-form .aj-campo.total { background: #000; border-radius: var(--raio); padding: 10px 12px; margin: 8px 0; }
