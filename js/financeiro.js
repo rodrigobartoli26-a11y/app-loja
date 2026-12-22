@@ -86,9 +86,9 @@
     const op = b.dataset.op, txt = textoDe(c);
     if (op === 'pago' || op === 'valor') abrirDlg(c, op === 'valor');
     if (op === 'naoAutorizada' && await App.confirmar('Tem certeza que essa cobrança NÃO é autorizada?\n\n' + txt + '\n\nEla sai da lista e fica em "Não autorizadas". Isso não cancela o boleto no banco.', '✕ Não autorizada', 'Voltar')) gravar({ op, chave: c.chave }, 'Saiu da lista.');
-    if (op === 'desfazer' && await App.confirmar('Desfazer o pagamento? A conta volta para a lista em aberto.\n\n' + txt, '↩ Desfazer', 'Voltar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');
-    if (op === 'voltar' && await App.confirmar('Voltar essa conta para a lista a pagar?\n\n' + txt, '↩ Voltar para a lista', 'Cancelar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');
-    if (op === 'apagar' && await App.confirmar('Apagar essa conta? Ela foi incluída à mão no app.\n\n' + txt, '🗑 Apagar', 'Voltar')) gravar({ op, chave: c.chave }, 'Apagada.');
+    if (op === 'desfazer' && await App.confirmar('Tem certeza que quer desfazer o pagamento? A conta volta para a lista em aberto.\n\n' + txt, '↩ Desfazer', 'Voltar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');
+    if (op === 'voltar' && await App.confirmar('Tem certeza que quer voltar essa conta para a lista a pagar?\n\n' + txt, '↩ Pôr na lista', 'Voltar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');
+    if (op === 'apagar' && await App.confirmar('Tem certeza que quer apagar essa conta? Ela foi incluída à mão no app.\n\n' + txt, '🗑 Apagar', 'Voltar')) gravar({ op, chave: c.chave }, 'Apagada.');
   }
   $('fiLista').addEventListener('click', clique); $('fiGuardadas').addEventListener('click', clique);
 
@@ -104,7 +104,7 @@
     if (oque.length < 3) return erro('Escreva o que é a conta.');
     if (!(valor > 0)) return erro('Coloque o valor.');
     erro('');
-    if (!await App.confirmar('Incluir esta conta?\n\n' + oque + '\n' + reais(valor) + '\n' + (venc ? 'Vence em ' + dma(venc) : 'Sem vencimento'), '✓ Incluir', 'Voltar')) return;
+    if (!await App.confirmar('Tem certeza que quer incluir esta conta?\n\n' + oque + '\n' + reais(valor) + '\n' + (venc ? 'Vence em ' + dma(venc) : 'Sem vencimento'), '✓ Incluir', 'Voltar')) return;
     if (await gravar({ op: 'incluir', oque, valor, venc }, 'Conta incluída.', novaId)) fecharForm();
   });
 

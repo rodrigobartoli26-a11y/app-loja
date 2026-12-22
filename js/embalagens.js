@@ -112,7 +112,7 @@
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.ped) return ajustar(d.ped, final(dados.itens.find(x => x.item === d.ped)) + Number(d.d));
     if (d.limpar) {
-      if (!await App.confirmar('Limpar o pedido de embalagens? Todas as quantidades voltam a zero. A contagem não muda.', 'Limpar')) return;
+      if (!await App.confirmar('Tem certeza que quer limpar o pedido de embalagens? Todas as quantidades voltam a zero. A contagem não muda.', '🗑 Limpar')) return;
       aPedir().forEach(i => { if (sugestao(i) > 0) aj[i.item] = 0; else delete aj[i.item]; });
       guardarPedido(); desenharPedido(); return App.toast('✓ Pedido limpo.');
     }
@@ -128,7 +128,7 @@
       guardarPedido(); guardarDados(); desenharPedido();
       App.toast('✓ ' + curto(f) + ' feito. Entrega prevista ' + ddmm(previsao) + '. Acompanhe em Entregas.');
     }
-    if (d.desfazer && await App.confirmar('Reabrir o pedido de ' + curto(d.desfazer) + '?', 'Reabrir')) {
+    if (d.desfazer && await App.confirmar('Tem certeza que quer reabrir o pedido de ' + curto(d.desfazer) + '?', '↩ Reabrir')) {
       const f = d.desfazer, era = dados.feitos[f];
       await Fila.adicionar('pedidoFeito', { quem: App.usuario(), quando: new Date().toISOString(), forn: f, feito: false });
       if (era.itens) era.itens.forEach(x => { const i = dados.itens.find(y => y.cad === x.item); if (i) { i.caminho = Math.max(0, (i.caminho || 0) - x.qtd); aj[i.item] = x.qtd; } });
@@ -159,7 +159,7 @@
       return;
     }
     erro('');
-    if (!await App.confirmar('Enviar a contagem de embalagens? Depois o app mostra a sugestão do pedido.', 'Enviar')) return;
+    if (!await App.confirmar('Tem certeza que quer enviar a contagem de embalagens?\n\n• ' + dados.itens.length + ' itens contados\n\nDepois o app mostra a sugestão do pedido.', '✓ Enviar', 'Voltar')) return;
     const chegou = {};
     dados.itens.forEach(i => { if (i.chegou) chegou[i.item] = i.chegou; });
     // Já aplica a contagem no celular (mesma conta que a planilha faz), para o pedido sair na hora, até sem internet.
@@ -179,7 +179,7 @@
     App.toast(navigator.onLine ? '✓ Contagem enviada. Agora confira o pedido.' : '✓ Guardada no celular (vai sozinha com internet). Agora confira o pedido.');
     etapa = 'pedir'; desenhar(); window.scrollTo(0, 0);
   };
-  $('emLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem de embalagens?')) { r = { atual: {}, chegou: {} }; guardar(); desenhar(); } };
+  $('emLimpar').onclick = async () => { if (await App.confirmar('Tem certeza que quer apagar a contagem de embalagens?')) { r = { atual: {}, chegou: {} }; guardar(); desenhar(); } };
 
   async function carregar(forcar) {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { if (!dados) $('emInfo').textContent = '⚠ Sem internet e sem lista guardada.'; return; }

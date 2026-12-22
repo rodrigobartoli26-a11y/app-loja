@@ -84,7 +84,7 @@
     guardar(); desenharPegar();
   };
   $('dLimparMontar').onclick = async () => {
-    if (original === '{}' && !await App.confirmar('Tirar todos os itens escolhidos?', 'Limpar', 'Voltar')) return;
+    if (original === '{}' && !await App.confirmar('Tem certeza que quer tirar todos os itens escolhidos?', '🗑 Limpar', 'Voltar')) return;
     atual.itens = JSON.parse(original); desenharMontar();
   };
   $('dCancelarMontar').onclick = () => {
@@ -127,7 +127,7 @@
     }
   });
   $('dEditar').onclick = montar;
-  $('dDesmarcar').onclick = async () => { if (await App.confirmar('Desmarcar tudo e voltar para a lista original?', 'Desmarcar', 'Voltar')) { atual.peguei = {}; guardar(); desenharPegar(); } };
+  $('dDesmarcar').onclick = async () => { if (await App.confirmar('Tem certeza que quer desmarcar tudo e voltar para a lista original?', '↩ Desmarcar', 'Voltar')) { atual.peguei = {}; guardar(); desenharPegar(); } };
   // Manda a lista como imagem, separada por lugar (mesmo visual das outras imagens do app).
   async function enviarImg() {
     const itens = emOrdem(Object.keys(atual.itens)).map(it => { const i = info(it); return { item: it, un: i.un, qtd: atual.itens[it], grupo: i.local }; });
@@ -175,8 +175,8 @@
   async function darBaixa() {
     const pegou = emOrdem(Object.keys(atual.peguei)), falta = naoPegou();
     const txt = 'Vai sair do estoque:\n' + pegou.map(it => '• ' + it + ' – ' + fmt(atual.peguei[it])).join('\n') +
-      (falta.length ? '\n\nNão pegou (fica no estoque):\n' + falta.map(it => '• ' + it + ': ' + motivoDe(it)).join('\n') : '') + '\n\nEstá certo?';
-    if (!(await App.confirmar(txt, '✓ OK, dar baixa', '◀ Voltar e corrigir'))) return desenharPegar();
+      (falta.length ? '\n\nNão pegou (fica no estoque):\n' + falta.map(it => '• ' + it + ': ' + motivoDe(it)).join('\n') : '') + '\n\nTem certeza?';
+    if (!(await App.confirmar(txt, '✓ Dar baixa', 'Voltar'))) return desenharPegar();
     await Fila.adicionar('deposito', { quem: App.usuario(), quando: new Date().toISOString(), itens: pegou.map(it => ({ item: it, qtd: atual.peguei[it] })),
       faltaram: falta.map(it => ({ item: it, qtd: atual.itens[it], motivo: motivoDe(it) })) });
     listas = listas.filter(l => l !== atual); guardar(); atual = null;
@@ -184,7 +184,7 @@
     desenharInicio();
   }
   $('dApagar').onclick = async () => {
-    if (await App.confirmar('Apagar esta lista? Nada sai do estoque.')) { listas = listas.filter(l => l !== atual); guardar(); atual = null; desenharInicio(); }
+    if (await App.confirmar('Tem certeza que quer apagar esta lista? Nada sai do estoque.')) { listas = listas.filter(l => l !== atual); guardar(); atual = null; desenharInicio(); }
   };
 
   async function abrir() {

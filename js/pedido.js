@@ -51,7 +51,7 @@
       const vai = vaiDe(g), resto = g.itens.filter(i => !(finalDe(i) > 0));
       return `<div class="cartao ped-grupo"><div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vai.length} no pedido</small></div>
         ${vai.map(i => linha(i, g.f)).join('') || '<p class="dica">Nada a pedir pela sugestão.</p>'}
-        ${resto.length ? `<button type="button" class="btn-link" data-todos="${esc(g.f.nome)}">${todos[g.f.nome] ? '▴ Esconder' : '▾ Ver'} os outros ${resto.length} itens</button>${todos[g.f.nome] ? resto.map(i => linha(i, g.f)).join('') : ''}` : ''}</div>`;
+        ${resto.length ? `<button type="button" class="btn-link" data-todos="${esc(g.f.nome)}">${todos[g.f.nome] ? '▴ Esconder' : '▾ Ver'} ${resto.length === 1 ? 'mais 1 item' : 'os outros ' + resto.length + ' itens'}</button>${todos[g.f.nome] ? resto.map(i => linha(i, g.f)).join('') : ''}` : ''}</div>`;
     }).join('');
     // Conferir e enviar (só no fim)
     const prontos = abertos.filter(g => vaiDe(g).length);
@@ -87,7 +87,7 @@
     const fe = e.target.closest('[data-feito]');
     if (fe) { abrirPrevisao(fe.dataset.feito); return; }
     const de = e.target.closest('[data-desfazer]');
-    if (de && await App.confirmar('Reabrir o pedido de ' + de.textContent.split('–')[0].replace('✓', '').trim() + '?', 'Reabrir')) {
+    if (de && await App.confirmar('Tem certeza que quer reabrir o pedido de ' + de.textContent.split('–')[0].replace('✓', '').trim() + '?', '↩ Reabrir')) {
       const f = dados.forn.find(x => x.nome === de.dataset.desfazer); f.feito = false;
       await Fila.adicionar('pedidoFeito', { quem: App.usuario(), quando: new Date().toISOString(), forn: f.nome, feito: false });
       guardarDados(); desenhar();

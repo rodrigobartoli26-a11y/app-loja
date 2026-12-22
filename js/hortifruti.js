@@ -147,7 +147,7 @@
     if (gestao) $('hPendentes').scrollIntoView({ block: 'start' }); else location.hash = '#inicio';
   };
 
-  $('hLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem do hortifruti que está na tela?')) { tem = {}; pedir = {}; ajustado = {}; guias.H.on = false; erroH(''); desenharH(); window.scrollTo(0, 0); } };
+  $('hLimpar').onclick = async () => { if (await App.confirmar('Tem certeza que quer apagar a contagem do hortifruti que está na tela?')) { tem = {}; pedir = {}; ajustado = {}; guias.H.on = false; erroH(''); desenharH(); window.scrollTo(0, 0); } };
 
   // ---------- Aguardando envio (só Gestão) ----------
   function pendentes() {
@@ -326,7 +326,7 @@
     location.hash = '#inicio';
   };
 
-  $('mLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem das massas que está na tela?')) zerarM(); };
+  $('mLimpar').onclick = async () => { if (await App.confirmar('Tem certeza que quer apagar a contagem das massas que está na tela?')) zerarM(); };
 
   // ---------- Abrir a tela ----------
   async function abrir() {

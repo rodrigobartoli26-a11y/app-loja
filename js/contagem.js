@@ -90,18 +90,19 @@
     const n = Object.keys(valores).length, faltam = dados.itens.length - n;
     if (faltam) return irFalta();
     erro('');
-    if (!(await App.confirmar('Tem certeza que quer enviar a contagem? O pedido vai ser atualizado com ela.', 'Enviar'))) return;
+    if (!(await App.confirmar('Tem certeza que quer enviar a contagem?\n\n' + resumoContagem(valores) + '\n\nO pedido vai ser atualizado com ela.', '✓ Enviar', 'Voltar'))) return;
     await Fila.adicionar('contagem', { quem: App.usuario(), quando: new Date().toISOString(), valores, lista: true });
     cont = {}; abertos = {}; buscando = false; guardar(); desenhar(); window.scrollTo(0, 0);
     App.toast(navigator.onLine ? '✓ Contagem enviada. O pedido já vai ser atualizado.' : '✓ Guardada no celular. Vai sozinha quando voltar a internet.');
     location.hash = '#inicio';
   };
+  const resumoContagem = v => { const n = Object.keys(v).length, z = Object.keys(v).filter(i => !Number(v[i])); return '• ' + n + (n === 1 ? ' item contado' : ' itens contados') + (z.length ? '\n• Zerados (' + z.length + '): ' + z.slice(0, 4).join(', ') + (z.length > 4 ? ' e mais ' + (z.length - 4) : '') : '\n• Nenhum zerado'); };
   // A planilha recebeu a contagem e devolveu o que comprar: vira imagem e vai por e-mail para a Gestão.
   document.addEventListener('respondido', e => {
     const x = e.detail; if (x.acao !== 'contagem' || !x.j.lista || !x.j.lista.length) return;
     Fila.adicionar('contagemImagem', { contagem: x.id, imagem: Envio.imagem('', x.j.lista, { titulo: 'LISTA DE COMPRAS', fim: ' · contagem de ' + (x.dados.quem || '') }) });
   });
-  $('ctLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem que está na tela?')) { cont = {}; buscando = false; guardar(); erro(''); desenhar(); } };
+  $('ctLimpar').onclick = async () => { if (await App.confirmar('Tem certeza que quer apagar a contagem que está na tela?')) { cont = {}; buscando = false; guardar(); erro(''); desenhar(); } };
 
   $('ctProxima').onclick = () => {
     const atual = document.querySelector('.item-cont.falta');
