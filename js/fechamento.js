@@ -19,7 +19,7 @@
   const FORMAS = [['credito', 'Cartão de crédito'], ['debito', 'Cartão de débito'], ['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['vale', 'Vale refeição']];
   const RASCUNHO = 'fechamentoRascunho';
   const novo = () => ({ data: hojeISO(), fotos: {}, semIfood: false, hoje: {}, amanha: {}, amanhaOk: false, mov: '', saidas: '', acrescimos: '', just: '',
-    sis: {}, real: {}, abertura: '', delivery: '', corrigir: false, obs: '', avisoData: {} });
+    sis: {}, real: {}, abertura: '', delivery: '', ver: false, obs: '', avisoData: {} });
   let st = novo(), ultimo = null, enviado = null;
   try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) st = Object.assign(novo(), r); } catch (e) {}
   function guardar() {
@@ -107,25 +107,28 @@
     if (!fo) return k === 'ifood' && st.semIfood ? '✓ Sem iFood hoje' : '';
     const v = (fo.res && fo.res.valores) || {};
     if (fo.estado === 'lendo') return '⏳ Lendo a foto…';
-    if (fo.estado === 'offline') return '⚠ Sem internet: digite os valores abaixo.';
-    if (fo.estado === 'erro' || fo.estado === 'nada') return '⚠ Não consegui ler. Tire outra foto mais de perto ou digite abaixo.';
+    if (fo.estado === 'offline') return '⚠ Sem internet: digite em "Ver os números", no Resultado.';
+    if (fo.estado === 'erro' || fo.estado === 'nada') return '⚠ Não consegui ler. Tire outra foto mais de perto ou digite em "Ver os números", no Resultado.';
     const d = st.avisoData[k] ? ' · ⚠ foto do dia ' + st.avisoData[k].slice(8, 10) + '/' + st.avisoData[k].slice(5, 7) : '';
     const conf = fo.res.confere === false ? ' · ⚠ a soma não bateu, confira' : '';
-    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abertura) ? ' · ⚠ não li a ABERTURA do caixa: digite na parte 4' : ', ABERTURA do caixa ' + reais(num(st.abertura))) + conf + d;
+    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abertura) ? ' · ⚠ não li a ABERTURA do caixa: toque em "Ver os números" e digite' : ', ABERTURA do caixa ' + reais(num(st.abertura))) + conf + d;
     if (k === 'getnet') return '✓ Lido: crédito ' + reais(v.credito || 0) + ', débito ' + reais(v.debito || 0) + (v.vale ? ', vale ' + reais(v.vale) : '') + conf + d;
     if (k === 'c6') return '✓ Lido: Pix ' + reais(v.pix || 0) + conf + (fo.res.cartao ? ' · ⚠ tem cartão no C6, confira' : '') + d;
     return '✓ Lido: delivery ' + reais(v.delivery || 0) + d;
   }
 
   // ---------- Tela ----------
-  const campo = (id, val, trava) => '<input class="campo num fc-num" inputmode="decimal" placeholder="0,00" data-c="' + id + '" value="' + esc(val) + '"' + (trava ? ' readonly' : '') + '>';
-  const cedulas = (qual, c) => NOTAS.map(n => '<div class="fc-ced"><span>Notas de R$ ' + n + '</span><div class="linha-passo mini"><button type="button" class="btn-passo" data-ced="' + qual + '" data-n="' + n + '" data-s="-1" aria-label="Menos">−</button>' +
-    '<input class="campo num" inputmode="numeric" data-cedq="' + qual + '" data-n="' + n + '" value="' + (c[n] || '') + '" placeholder="0"><button type="button" class="btn-passo" data-ced="' + qual + '" data-n="' + n + '" data-s="1" aria-label="Mais">+</button></div></div>').join('') +
-    '<div class="fc-ced"><span>Moedas (R$)</span><input class="campo num fc-num" inputmode="decimal" placeholder="0,00" data-moedas="' + qual + '" value="' + esc(c.moedas || '') + '"></div>' +
-    '<p class="fc-total">Total: <b id="fcTot' + qual + '"></b></p>';
+  const campo = (id, val) => '<input class="campo num fc-num" inputmode="decimal" placeholder="0,00" data-c="' + id + '" value="' + esc(val) + '">';
+  // Uma linha por nota, com as duas contagens lado a lado: o que tem na gaveta e o que fica para amanhã.
+  const cedCampo = (qual, n) => '<input class="campo num" inputmode="numeric" data-cedq="' + qual + '" data-n="' + n + '" value="' + (st[qual][n] || '') + '" placeholder="0" aria-label="Notas de ' + n + (qual === 'hoje' ? ', tem na gaveta' : ', fica para amanhã') + '">';
+  const moeCampo = qual => '<input class="campo num" inputmode="decimal" data-moedas="' + qual + '" value="' + esc(st[qual].moedas || '') + '" placeholder="0,00" aria-label="Moedas em reais' + (qual === 'hoje' ? ', tem na gaveta' : ', fica para amanhã') + '">';
+  const dinheiro = () => '<div class="cartao fc-din"><div class="fc-l3 fc-cab"><span>Nota</span><span>Tem na gaveta</span><span>Fica amanhã</span></div>' +
+    NOTAS.map(n => '<div class="fc-l3"><b>R$ ' + n + '</b>' + cedCampo('hoje', n) + cedCampo('amanha', n) + '</div>').join('') +
+    '<div class="fc-l3"><b>Moedas R$</b>' + moeCampo('hoje') + moeCampo('amanha') + '</div>' +
+    '<div class="fc-l3 fc-tot"><b>Total</b><b id="fcTothoje"></b><b id="fcTotamanha"></b></div>' +
+    '<p class="fc-grande fc-env">Envelope: <b id="fcEnv"></b></p><small class="nota">Escreva no envelope: valor, data e seu nome.</small></div>';
   function tela() {
     if (enviado) return telaEnviado();
-    const trava = k => !st.corrigir && !vazio(k);
     const lendo = Object.values(st.fotos).some(f => f.estado === 'lendo');
     $('fcCorpo').innerHTML =
       '<label for="fcData">Data do caixa</label><input id="fcData" class="campo" type="date" value="' + st.data + '">' +
@@ -136,26 +139,26 @@
         '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
         (f.k === 'ifood' && !st.fotos.ifood ? '<button type="button" class="opcao fc-sem" id="fcSemIfood" aria-pressed="' + st.semIfood + '">Sem iFood hoje</button>' : '') +
         '<p class="nota forte" aria-live="polite">' + esc(lido(f.k)) + '</p></div>').join('') +
-      '<label>2. Conte TODO o dinheiro da gaveta</label>' + cedulas('hoje', st.hoje) +
-      '<label>3. Teve saída ou entrada de dinheiro no caixa?</label><p class="dica">Ex.: pagou alguém com dinheiro do caixa (saída) ou colocou troco (entrada).</p>' +
+      '<label>2. Conte o dinheiro</label><p class="dica">Digite quantas notas tem de cada. Ao lado, quantas ficam no caixa para amanhã.</p>' + dinheiro() +
+      '<label>3. Teve saída ou entrada de dinheiro no caixa?</label>' +
       '<div class="opcoes" id="fcMov"><button type="button" class="opcao" data-v="Não" aria-pressed="' + (st.mov === 'Não') + '">Não</button><button type="button" class="opcao" data-v="Sim" aria-pressed="' + (st.mov === 'Sim') + '">Sim</button></div>' +
       (st.mov === 'Sim' ? '<div class="cartao fc-mov"><div class="fc-ced"><span>Saídas (R$)</span>' + campo('saidas', st.saidas) + '</div><div class="fc-ced"><span>Entradas (R$)</span>' + campo('acrescimos', st.acrescimos) + '</div>' +
         '<label for="fcJust" class="rot">Justifique (o quê, para quem)</label><textarea id="fcJust" class="campo" rows="2">' + esc(st.just) + '</textarea></div>' : '') +
-      '<label>4. Vendas do dia: sistema × real</label>' +
-      (lendo ? '<p class="info">⏳ Esperando a leitura das fotos…</p>' : '') +
-      '<div class="cartao fc-vendas"><div class="fc-lin fc-cab"><span>Forma</span><span>Sistema</span><span>Real</span></div>' +
-      FORMAS.map(([k, n]) => '<div class="fc-lin"><span>' + n + '</span>' + campo('sis.' + k, st.sis[k], trava(st.sis[k])) +
-        (k === 'dinheiro' ? '<b class="fc-calc" id="fcDinReal"></b>' : campo('real.' + k, st.real[k], trava(st.real[k]))) +
-        '<small class="fc-dif" id="fcDif' + k + '"></small></div>').join('') +
-      '<div class="fc-lin fc-tot"><span>Total balcão</span><b id="fcTotSis"></b><b id="fcTotReal"></b><small class="fc-dif" id="fcDifTot"></small></div>' +
-      '<div class="fc-lin"><span>Delivery (iFood)</span><span></span>' + (st.semIfood ? '<b>R$ 0,00</b>' : campo('delivery', st.delivery, trava(st.delivery))) + '</div>' +
-      '<div class="fc-lin"><span>Abertura do caixa (fundo)</span><span></span>' + campo('abertura', st.abertura, trava(st.abertura)) + '<small class="fc-dif" id="fcAbAviso"></small></div>' +
+      '<label>4. Resultado</label>' + (lendo ? '<p class="info">⏳ Esperando a leitura das fotos…</p>' : '') +
+      '<div class="cartao fc-res">' +
+      '<div class="fc-r"><span>Abertura do caixa</span><b id="fcRab"></b></div><small class="fc-dif falta" id="fcAbAviso"></small>' +
+      FORMAS.map(([k, n]) => '<div class="fc-r" id="fcRl' + k + '"><span>' + n + '</span><b class="fc-dif" id="fcR' + k + '"></b></div>').join('') +
+      '<div class="fc-r fc-tot"><span>Diferença total</span><b class="fc-dif" id="fcRtot"></b></div>' +
       '<p class="fc-grande">Total de vendas do dia: <b id="fcTotDia"></b></p>' +
-      '<button type="button" class="btn-acao" id="fcCorrigir">' + (st.corrigir ? '✓ Pronto' : '✏️ Corrigir valores') + '</button>' +
-      '<small class="nota">Dinheiro real = dinheiro contado − abertura − entradas + saídas.</small></div>' +
-      '<label>5. Dinheiro que FICA no caixa para amanhã</label>' + cedulas('amanha', st.amanha) +
-      '<div class="cartao destaque"><p class="fc-grande">Envelope para depósito: <b id="fcEnv"></b></p><p class="nota">Escreva no envelope: valor, data e seu nome.</p></div>' +
-      '<label for="fcObs">Observação (opcional)</label><textarea id="fcObs" class="campo" rows="2" placeholder="Ex.: diferença no crédito porque…">' + esc(st.obs) + '</textarea>' +
+      '<button type="button" class="btn-link" id="fcVer">' + (st.ver ? '▴ Esconder os números' : '▾ Ver os números ou corrigir') + '</button>' +
+      (st.ver ? '<div class="fc-vendas"><div class="fc-lin fc-cab"><span>Forma</span><span>Sistema</span><span>Real</span></div>' +
+      FORMAS.map(([k, n]) => '<div class="fc-lin"><span>' + n + '</span>' + campo('sis.' + k, st.sis[k]) +
+        (k === 'dinheiro' ? '<b class="fc-calc" id="fcDinReal"></b>' : campo('real.' + k, st.real[k])) + '</div>').join('') +
+      '<div class="fc-lin fc-tot"><span>Total balcão</span><b id="fcTotSis"></b><b id="fcTotReal"></b></div>' +
+      '<div class="fc-lin"><span>Delivery (iFood)</span><span></span>' + (st.semIfood ? '<b>R$ 0,00</b>' : campo('delivery', st.delivery)) + '</div>' +
+      '<div class="fc-lin"><span>Abertura do caixa</span><span></span>' + campo('abertura', st.abertura) + '</div>' +
+      '<small class="nota">Dinheiro real = dinheiro contado − abertura − entradas + saídas.</small></div>' : '') + '</div>' +
+      '<div id="fcObsBox"><label for="fcObs">Explique a diferença (opcional)</label><textarea id="fcObs" class="campo" rows="2" placeholder="Ex.: diferença no crédito porque…">' + esc(st.obs) + '</textarea></div>' +
       '<p id="fcErro" class="aviso" role="alert" hidden></p>' +
       '<button id="fcFechar" class="btn-principal" type="button">Fechar caixa e gerar imagem</button>' +
       '<button id="fcLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar fechamento</button>';
@@ -166,9 +169,13 @@
     const t = (id, v) => { const e = $(id); if (e) e.textContent = v; };
     t('fcTothoje', reais(c.contado)); t('fcTotamanha', reais(c.seguinte));
     t('fcDinReal', reais(c.real.dinheiro));
-    const td = (id, v, nada) => { t(id, nada ? '' : difTxt(v)); const e = $(id); if (e) { e.classList.toggle('falta', !nada && v < -0.004); e.classList.toggle('sobra', !nada && v > 0.004); } };
-    FORMAS.forEach(([k]) => td('fcDif' + k, c.dif[k], vazio(st.sis[k]) && (k === 'dinheiro' ? !c.contado : vazio(st.real[k]))));
-    t('fcTotSis', reais(c.totalSistema)); t('fcTotReal', reais(c.totalReal)); td('fcDifTot', c.diferenca);
+    const td = (id, v, nada) => { t(id, nada ? '…' : difTxt(v)); const e = $(id); if (e) { e.classList.toggle('falta', !nada && v < -0.004); e.classList.toggle('sobra', !nada && v > 0.004); } };
+    FORMAS.forEach(([k]) => td('fcR' + k, c.dif[k], k === 'vale' ? false : vazio(st.sis[k]) || (k === 'dinheiro' ? !c.contado : vazio(st.real[k]))));
+    $('fcRlvale').hidden = !c.sis.vale && !c.real.vale; // quase nunca tem: só aparece quando tem valor
+    td('fcRtot', c.diferenca, !c.totalSistema || !c.contado);
+    $('fcObsBox').hidden = !st.obs && (!c.totalSistema || !c.contado || FORMAS.every(([k]) => Math.abs(c.dif[k]) < 0.005));
+    t('fcRab', vazio(st.abertura) ? '…' : reais(c.abertura) + (ultimo && ultimo.seguinte && !abErrada(c) ? ' ✓' : ''));
+    t('fcTotSis', reais(c.totalSistema)); t('fcTotReal', reais(c.totalReal));
     t('fcTotDia', reais(c.totalDia)); t('fcEnv', c.envelope < 0 ? '⚠ fica mais do que tem' : reais(c.envelope));
     t('fcAbAviso', abErrada(c) ? '⚠ ficou ' + reais(ultimo.seguinte) + ' no último fechamento' : '');
     guardar();
@@ -188,13 +195,9 @@
   $('fcCorpo').addEventListener('change', e => { if (e.target.dataset.foto) { foto(e.target.dataset.foto, e.target.files[0]); e.target.value = ''; } });
   $('fcCorpo').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.ced) {
-      const c = st[b.dataset.ced], n = b.dataset.n; c[n] = Math.max(0, (Number(c[n]) || 0) + Number(b.dataset.s));
-      if (b.dataset.ced === 'amanha') st.amanhaOk = true;
-      const inp = b.parentNode.querySelector('input'); inp.value = c[n] || ''; calcular();
-    } else if (b.parentNode.id === 'fcMov') { st.mov = b.dataset.v; tela(); }
+    if (b.parentNode.id === 'fcMov') { st.mov = b.dataset.v; tela(); }
     else if (b.id === 'fcSemIfood') { st.semIfood = !st.semIfood; tela(); }
-    else if (b.id === 'fcCorrigir') { st.corrigir = !st.corrigir; tela(); }
+    else if (b.id === 'fcVer') { st.ver = !st.ver; tela(); }
     else if (b.id === 'fcFechar') fechar();
     else if (b.id === 'fcLimpar') { if (await App.confirmar('Apagar este fechamento do celular?', 'Apagar')) { st = novo(); localStorage.removeItem(RASCUNHO); tela(); } }
   });
@@ -220,6 +223,7 @@
   }
   async function fechar() {
     const f = falta();
+    if (f.some(x => /valor|abertura/.test(x)) && !st.ver) { st.ver = true; tela(); } // falta número: já abre onde digita
     if (f.length) { $('fcErro').textContent = 'Falta: ' + f.join('; ') + '.'; $('fcErro').hidden = false; $('fcErro').scrollIntoView({ block: 'center' }); return; }
     $('fcErro').hidden = true;
     const c = contas();

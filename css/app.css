@@ -303,3 +303,17 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .fc-dif.sobra { background: var(--amarelo); color: #000; }
 /* Pedido: carnes compradas cruas */
 .ped-linha .nome small.cru { color: var(--amarelo); font-weight: 700; }
+
+/* Fechamento simples: dinheiro numa tabela só e resultado em uma linha por forma */
+.fc-l3 { display: grid; grid-template-columns: 1fr 104px 104px; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.15); }
+.fc-l3 b { font-size: 18px; white-space: nowrap; }
+.fc-l3 .campo.num { min-height: 46px; padding: 4px; font-size: 20px; text-align: center; }
+.fc-l3.fc-cab span { font-size: 15px; font-weight: 700; line-height: 1.15; }
+.fc-l3.fc-tot b { font-size: 16px; } .fc-l3.fc-tot b + b { text-align: center; color: var(--amarelo); }
+.fc-env { text-align: center; font-size: 24px; margin-top: 12px; }
+.fc-r { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 46px; border-top: 1px solid rgba(255,255,255,.15); }
+.fc-r[hidden] { display: none; }
+.fc-r:first-child { border-top: 0; }
+.fc-r > span { font-size: 18px; } .fc-r > b { font-size: 18px; }
+.fc-r .fc-dif { font-size: 18px; }
+.fc-res > small.fc-dif { display: block; text-align: left; } .fc-res > small.fc-dif:empty { display: none; }
