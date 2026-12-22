@@ -1,0 +1,107 @@
+// Financeiro › Contas a pagar (só Gestão). Dados da planilha "Lançamentos pendentes", sempre com o PIN conferido lá.
+// Nada fica guardado no celular: sem internet a tela não abre as contas.
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const reais = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
+  const num = v => { const t = String(v || '').replace(/[R$\s]/g, ''); const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return isNaN(n) ? 0 : n; };
+  const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7), dma = iso => dm(iso) + '/' + iso.slice(0, 4);
+  const dias = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5); // de a até b
+  const plural = n => n + (n === 1 ? ' dia' : ' dias');
+  let dados = null, aberta = '', grupos = {}, ocupado = false, pedido = 0, novaId = '';
+
+  function quando(c) {
+    if (!c.venc) return ['Sem vencimento', false];
+    const n = dias(dados.hoje, c.venc);
+    return n < 0 ? ['⚠ Venceu ' + dm(c.venc) + ', há ' + plural(-n), true] : n === 0 ? ['⚠ Vence hoje', true] : n === 1 ? ['Vence amanhã, ' + dm(c.venc), false] : ['Vence ' + dm(c.venc) + ', em ' + plural(n), false];
+  }
+  const botao = (op, t, cls) => '<button type="button" class="btn-acao ' + (cls || '') + '" data-op="' + op + '">' + t + '</button>';
+  function cartao(c, tipo) {
+    const ab = aberta === tipo + c.chave, [txt, alerta] = tipo === 'ab' ? quando(c) : tipo === 'pg' ? ['✓ Pago em ' + dm(c.pago), false] : ['✕ Não autorizada' + (c.venc ? ', vencia ' + dm(c.venc) : ''), false];
+    const acoes = tipo === 'ab' ? botao('pago', '✓ Pago', 'forte') + botao('naoAutorizada', '✕ Não autorizada') + (c.manual ? botao('apagar', '🗑 Apagar') : '')
+      : tipo === 'pg' ? botao('desfazer', '↩ Desfazer: não foi pago') : botao('voltar', '↩ Voltar para a lista');
+    return '<div class="cartao fi-conta' + (alerta ? ' vencida' : '') + '" data-t="' + tipo + '" data-k="' + esc(c.chave) + '"><button type="button" class="fi-linha" aria-expanded="' + ab + '"><b>' + esc(c.oque) + '</b><b class="v">' + reais(c.valor) + '</b>' +
+      '<small class="' + (alerta ? 'alerta' : '') + '">' + txt + '</small><small class="abre">' + (ab ? '▲' : '▼') + '</small></button>' + (ab ? '<div class="eq-acoes">' + acoes + '</div>' : '') + '</div>';
+  }
+  function desenhar() {
+    const tem = !!dados; $('fiNova').hidden = !tem || !$('fiForm').hidden;
+    if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = ''; $('fiConferir').hidden = true; return; }
+    const g = [['Vencidas', []], ['Hoje e próximos 7 dias', []], ['Depois', []], ['Sem vencimento', []]];
+    dados.abertas.forEach(c => { const n = c.venc ? dias(dados.hoje, c.venc) : null; g[n === null ? 3 : n < 0 ? 0 : n <= 7 ? 1 : 2][1].push(c); });
+    const total = l => reais(l.reduce((s, c) => s + c.valor, 0));
+    $('fiLista').innerHTML = dados.abertas.length ? g.filter(x => x[1].length).map(([t, l]) => '<h2 class="secao fi-cab"><span>' + t + ' (' + l.length + ')</span><b>' + total(l) + '</b></h2>' + l.map(c => cartao(c, 'ab')).join('')).join('')
+      : '<p class="info">✓ Nenhuma conta em aberto.</p>';
+    $('fiConferir').hidden = !dados.conferir;
+    $('fiConferir').innerHTML = '<span class="ico">→</span><span class="txt"><b>' + dados.conferir + (dados.conferir === 1 ? ' nota' : ' notas') + ' com vencimento para conferir</b><small>toque para ver em Entregas</small></span>';
+    const sanfona = (id, t, l, tipo) => l.length ? '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + id + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + t + '</b><small>' + l.length + '</small></button>' + (grupos[id] ? '<div style="margin-top:10px">' + l.map(c => cartao(c, tipo)).join('') + '</div>' : '') : '';
+    $('fiGuardadas').innerHTML = sanfona('pg', 'Pagas (últimos 30 dias)', dados.pagas, 'pg') + sanfona('na', 'Não autorizadas', dados.naoAut, 'na');
+  }
+
+  async function gravar(d, msg, id) {
+    if (ocupado) return false;
+    if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar as contas.'); return false; }
+    ocupado = true; pedido++; App.toast('⏳ Salvando…');
+    let j; try { j = await App.comPin('conta', d, id || ''); } catch (e) { ocupado = false; App.toast('⚠ Sem conexão. Confira a lista e tente de novo.'); return false; }
+    ocupado = false;
+    if (j.sessao) return false;
+    if (!j.ok) { App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); if (j.mudou) carregar(); return false; }
+    dados = j; aberta = ''; desenhar(); App.toast('✓ ' + msg); return true;
+  }
+
+  // ---------- Pago: pede o dia ----------
+  let pagando = null;
+  function fecharDlg() { $('fiDlg').hidden = true; pagando = null; }
+  $('fiVoltar').onclick = fecharDlg;
+  $('fiOk').onclick = async () => {
+    const c = pagando, data = $('fiData').value; if (!c) return;
+    if (!data || data > dados.hoje) return App.toast('⚠ Escolha o dia do pagamento (até hoje).');
+    fecharDlg(); gravar({ op: 'pago', chave: c.chave, data }, 'Marcada como paga em ' + dm(data) + '.');
+  };
+  async function clique(e) {
+    const gr = e.target.closest('[data-g]'); if (gr) { grupos[gr.dataset.g] = !grupos[gr.dataset.g]; return desenhar(); }
+    const cx = e.target.closest('[data-k]'); if (!cx || ocupado) return;
+    const tipo = cx.dataset.t, c = { ab: dados.abertas, pg: dados.pagas, na: dados.naoAut }[tipo].find(x => x.chave === cx.dataset.k); if (!c) return;
+    const b = e.target.closest('[data-op]');
+    if (!b) { if (e.target.closest('.fi-linha')) { aberta = aberta === tipo + c.chave ? '' : tipo + c.chave; desenhar(); } return; }
+    const op = b.dataset.op, txt = c.oque + '\n' + reais(c.valor);
+    if (op === 'pago') { pagando = c; $('fiDlgTxt').textContent = 'Essa conta foi paga?\n\n' + txt; $('fiData').value = $('fiData').max = dados.hoje; $('fiDlg').hidden = false; }
+    if (op === 'naoAutorizada' && await App.confirmar('Tem certeza que essa cobrança NÃO é autorizada?\n\n' + txt + '\n\nEla sai da lista e fica em "Não autorizadas". Isso não cancela o boleto no banco.', '✕ Não autorizada', 'Voltar')) gravar({ op, chave: c.chave }, 'Saiu da lista.');
+    if (op === 'desfazer' && await App.confirmar('Desfazer o pagamento? A conta volta para a lista em aberto.\n\n' + txt, '↩ Desfazer', 'Voltar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');
+    if (op === 'voltar' && await App.confirmar('Voltar essa conta para a lista a pagar?\n\n' + txt, '↩ Voltar para a lista', 'Cancelar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');
+    if (op === 'apagar' && await App.confirmar('Apagar essa conta? Ela foi incluída à mão no app.\n\n' + txt, '🗑 Apagar', 'Voltar')) gravar({ op, chave: c.chave }, 'Apagada.');
+  }
+  $('fiLista').addEventListener('click', clique); $('fiGuardadas').addEventListener('click', clique);
+
+  // ---------- Incluir conta ----------
+  function erro(m) { $('fiErro').textContent = m; $('fiErro').hidden = !m; }
+  function fecharForm() { $('fiForm').reset(); $('fiForm').hidden = true; erro(''); desenhar(); }
+  // novaId: o mesmo em todas as tentativas desta conta, para não duplicar se a resposta se perder.
+  $('fiNova').onclick = () => { novaId = Date.now() + '-' + Math.random().toString(36).slice(2, 8); $('fiForm').hidden = false; desenhar(); $('fiOque').focus(); };
+  $('fiCancelar').onclick = fecharForm;
+  $('fiForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const oque = $('fiOque').value.trim(), valor = num($('fiValor').value), venc = $('fiVenc').value;
+    if (oque.length < 3) return erro('Escreva o que é a conta.');
+    if (!(valor > 0)) return erro('Coloque o valor.');
+    erro('');
+    if (!await App.confirmar('Incluir esta conta?\n\n' + oque + '\n' + reais(valor) + '\n' + (venc ? 'Vence em ' + dma(venc) : 'Sem vencimento'), '✓ Incluir', 'Voltar')) return;
+    if (await gravar({ op: 'incluir', oque, valor, venc }, 'Conta incluída.', novaId)) fecharForm();
+  });
+
+  // ---------- Abrir ----------
+  async function carregar() {
+    if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { dados = null; desenhar(); $('fiInfo').textContent = '⚠ Sem internet. As contas não ficam guardadas no celular.'; return; }
+    const meu = ++pedido; if (!dados) $('fiInfo').textContent = '⏳ Carregando…';
+    try {
+      const j = await App.ler('financeiro'); if (meu !== pedido || $('tela-financeiro').hidden) return;
+      if (!j.ok) throw new Error(j.erro);
+      dados = j; $('fiInfo').textContent = ''; desenhar();
+    } catch (e) { if (meu === pedido) $('fiInfo').textContent = '⚠ Não consegui carregar. Volte e abra de novo.'; }
+  }
+  // Saiu da tela (ou o app saiu sozinho): apaga as contas da memória.
+  document.addEventListener('tela', e => {
+    if (e.detail === 'financeiro') return carregar();
+    pedido++; dados = null; aberta = ''; grupos = {}; fecharDlg(); $('fiInfo').textContent = ''; if (!$('fiForm').hidden) fecharForm(); else desenhar();
+  });
+  if (!$('tela-financeiro').hidden) carregar();
+})();

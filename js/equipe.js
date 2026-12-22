@@ -101,6 +101,7 @@
   function marcarPin(id, tem) { const x = eq.pessoas.find(q => q.id === id); if (x) x.temPin = tem; if (alvo) alvo.temPin = tem; localStorage.setItem('equipe', JSON.stringify(eq)); }
   function entrou(j, p) { marcarPin(p.id, true); alvo = null; App.entrar(Object.assign({}, j.pessoa, { token: j.token || '' })); location.hash = '#inicio'; App.rota(); }
   let confirmando = Promise.resolve();
+  App.confirmado = () => confirmando;
   function confirmarDepois(p, pin) {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
     confirmando = (async () => {

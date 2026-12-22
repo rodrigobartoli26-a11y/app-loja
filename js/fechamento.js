@@ -508,7 +508,7 @@
     try {
       // Com fechamento ainda na fila, o do celular é mais novo que o da planilha.
       if (await Fila.pendente(['fechamento'])) return;
-      const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=fechamento')).json();
+      const j = await App.ler('fechamento');
       if (!j.ok || await Fila.pendente(['fechamento'])) return;
       ultimo = j.ultimo; localStorage.setItem('fechUltimo', JSON.stringify(ultimo));
       if (!enviado) { if (!st.corrige) $('fcTopo').innerHTML = topo(); calcular(); }
