@@ -14,10 +14,11 @@ function lerComPin_(d) {
   if (d.que === 'avisos') {
     return { ok: true, semPin: !p, avisos: avisos_().filter(a => a.dono ? papel === 'Gestão' : a.gestao ? papel === 'Gestão' || papel === 'Supervisora' : true) };
   }
-  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS }[d.que];
+  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS }[d.que];
   if (!quem) return { ok: false, erro: 'acao desconhecida' };
   if (quem.indexOf(papel) < 0) return semPin_();
   if (d.que === 'financeiro') return dadosFinanceiro_();
+  if (d.que === 'boletos') return { ok: true, itens: conferirBoletos_(bolLimpos_(d.itens)) };
   if (d.que === 'pendencias') return listaPendencias_(papel === 'Gestão');
   if (d.que === 'vendas') return dadosVendas_();
   if (d.que === 'vencimentos') return dadosVencimentos_();
@@ -76,7 +77,7 @@ function dadosFinanceiro_() {
     naoAut: na ? contas_(x.lanc, na).reverse().slice(0, 30).map(pub) : [] };
 }
 
-// d = { token, op: 'pago'|'desfazer'|'naoAutorizada'|'voltar'|'incluir'|'apagar', chave, data, oque, valor, venc }. Devolve a lista já atualizada.
+// d = { token, op: 'pago'|'desfazer'|'naoAutorizada'|'voltar'|'incluir'|'boletos'|'apagar', chave, data, oque, valor, venc, itens }. Devolve a lista já atualizada.
 function contaPagar_(id, d) {
   const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
   const x = abaContas_(), ss = planilha_(), hoje = hoje_(ss);
@@ -89,6 +90,11 @@ function contaPagar_(id, d) {
     // Mesmo envio chegando 2x: não duplica.
     if (!contas_(x.lanc, x.cp).some(c => c.origem === CP_MANUAL + id))
       novaConta_(x.lanc, x.cp, ['SDI', dataLanc_(x.lanc, hoje), d.venc ? dataLanc_(x.lanc, d.venc) : '', oque, '', valor, '', '', CP_MANUAL + id, '', '']);
+    return pronto();
+  }
+  if (d.op === 'boletos') { // boletos lidos dos prints do C6 (Boletos.gs)
+    const l = bolLimpos_(d.itens); if (!l.length) return { ok: false, erro: 'Escolha pelo menos um boleto.' };
+    incluirBoletos_(x, id, l, hoje);
     return pronto();
   }
   if (d.op === 'voltar') {

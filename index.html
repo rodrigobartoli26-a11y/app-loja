@@ -184,6 +184,18 @@
       <p id="fiErro" class="aviso" role="alert" hidden></p>
       <div class="dois"><button type="button" class="btn-acao" id="fiCancelar">Cancelar</button><button type="submit" class="btn-acao forte">✓ Incluir</button></div>
     </form>
+    <div id="fiBolArea" hidden>
+      <button type="button" class="btn-acao" id="fiBolBtn" style="width:100%;margin:10px 0">📷 Importar boletos do C6</button>
+      <div id="fiBol" class="cartao destaque" hidden>
+        <b>Importar boletos do C6</b>
+        <p class="nota">No app do C6: Central de Boletos, aba "A pagar". Tire quantos prints precisar, rolando a lista, e escolha todos de uma vez.</p>
+        <label class="btn-foto" for="boPrints" style="margin:10px 0">🖼️ Escolher os prints</label><input id="boPrints" type="file" accept="image/*" multiple hidden>
+        <p id="boInfo" class="info" role="status"></p>
+        <div id="boLista"></div>
+        <button type="button" class="btn-principal" id="boIncluir" hidden></button>
+        <button type="button" class="btn-link" id="boCancelar">Fechar</button>
+      </div>
+    </div>
     <div id="fiGuardadas"></div>
     </div>
     <div id="fiVendas" hidden>
@@ -486,6 +498,7 @@
 <script src="js/entregas.js"></script>
 <script src="js/historico.js"></script>
 <script src="js/financeiro.js"></script>
+<script src="js/boletos.js"></script>
 <script src="js/vendas.js"></script>
   <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">
     <div class="confirma-caixa">
