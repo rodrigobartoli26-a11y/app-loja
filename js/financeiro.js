@@ -24,7 +24,7 @@
       '<small class="' + (alerta ? 'alerta' : '') + '">' + txt + '</small><small class="abre">' + (ab ? '▲' : '▼') + '</small></button>' + (ab ? '<div class="eq-acoes">' + acoes + '</div>' : '') + '</div>';
   }
   function desenhar() {
-    const tem = !!dados; $('fiNova').hidden = !tem || !$('fiForm').hidden;
+    const tem = !!dados; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;
     if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = ''; $('fiConferir').hidden = true; return; }
     const g = [['Vencidas', []], ['Hoje e próximos 7 dias', []], ['Depois', []], ['Sem vencimento', []]];
     dados.abertas.forEach(c => { const n = c.venc ? dias(dados.hoje, c.venc) : null; g[n === null ? 3 : n < 0 ? 0 : n <= 7 ? 1 : 2][1].push(c); });
@@ -103,5 +103,6 @@
     if (e.detail === 'financeiro') return carregar();
     pedido++; dados = null; aberta = ''; grupos = {}; fecharDlg(); $('fiInfo').textContent = ''; if (!$('fiForm').hidden) fecharForm(); else desenhar();
   });
+  App.contas = { gravar }; // usado por boletos.js
   if (!$('tela-financeiro').hidden) carregar();
 })();

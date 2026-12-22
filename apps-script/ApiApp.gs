@@ -44,6 +44,7 @@ function doPost(e) {
     const r0 = JSON.parse(e.postData.contents);
     if (r0.acao === 'lerNota') return json_(lerNota_(r0.dados || {}));
     if (r0.acao === 'ler') return json_(lerComPin_(r0.dados || {}));
+    if (r0.acao === 'lerBoletos') return json_(lerBoletos_(r0.dados || {}));
     if (r0.acao === 'lerFechamento') return json_(lerFechamento_(r0.dados || {}));
   } catch (err) { return json_({ ok: false, erro: String(err) }); }
   const lock = LockService.getScriptLock();
