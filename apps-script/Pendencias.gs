@@ -39,15 +39,75 @@ function resolverPendencia_(id, d) {
 // Lista para o app: abertas (urgentes primeiro, mais antigas primeiro) + 15 últimas resolvidas.
 function listaPendencias_() {
   const sh = planilha_().getSheetByName(PEND_ABA);
-  if (!sh) return { ok: true, abertas: [], resolvidas: [] };
+  const lemb = lembretes_(), hoje = hoje_(planilha_());
+  const vencidos = lemb.filter(l => l.proxima <= hoje).map(l => ({ id: l.id + '|' + l.proxima, lembrete: l.id, aberta: l.proxima + 'T12:00:00.000Z', quem: '', oque: l.oque,
+    tipo: 'Lembrete', freq: l.freq, urgente: false, foto: '', status: 'Aberta' }));
+  if (!sh) return { ok: true, abertas: vencidos, resolvidas: [], lembretes: lemb };
   const iso = v => v instanceof Date ? v.toISOString() : '';
   const todas = linhas_(sh, 11).filter(r => r[0]).map(r => ({
     id: r[0], aberta: iso(r[1]), quem: r[2], oque: r[3], tipo: r[4], urgente: r[5] === 'Sim', foto: r[6],
     status: r[7], resolvida: iso(r[8]), por: r[9], obs: r[10] }));
-  const abertas = todas.filter(p => p.status === 'Aberta')
+  const abertas = todas.filter(p => p.status === 'Aberta').concat(vencidos)
     .sort((a, b) => (b.urgente - a.urgente) || a.aberta.localeCompare(b.aberta));
   const resolvidas = todas.filter(p => p.status !== 'Aberta').sort((a, b) => b.resolvida.localeCompare(a.resolvida)).slice(0, 15);
-  return { ok: true, abertas: abertas, resolvidas: resolvidas };
+  return { ok: true, abertas: abertas, resolvidas: resolvidas, lembretes: lemb };
+}
+
+/* ---------- Lembretes automáticos (só a Gestão cria e muda) ----------
+ * Aba "Lembretes": ID | O quê | Frequência | Próxima | Ativo | Criado por | Última vez
+ * Na data, o lembrete entra sozinho na lista de abertas. Ao marcar como feito, vira uma pendência resolvida
+ * (histórico) e a próxima data é calculada pela frequência. */
+const LEMB_ABA = 'Lembretes';
+const LEMB_CAB = ['ID', 'O quê', 'Frequência', 'Próxima', 'Ativo', 'Criado por', 'Última vez'];
+const LEMB_FREQ = { 'Uma vez só': null, 'Toda semana': { d: 7 }, 'A cada 15 dias': { d: 15 }, 'Todo mês': { m: 1 }, 'A cada 2 meses': { m: 2 }, 'A cada 3 meses': { m: 3 }, 'A cada 6 meses': { m: 6 }, 'Todo ano': { m: 12 } };
+
+function lembData_(v) { return v instanceof Date ? hoje_(planilha_(), v) : String(v).slice(0, 10); }
+function lembretes_() {
+  const sh = planilha_().getSheetByName(LEMB_ABA); if (!sh) return [];
+  return linhas_(sh, 7).map((r, i) => ({ id: String(r[0]), oque: String(r[1]), freq: String(r[2]), proxima: lembData_(r[3]), ativo: r[4] === 'Sim', ultima: r[6] ? lembData_(r[6]) : '', lin: i + 2 }))
+    .filter(l => l.id && l.ativo && /^\d{4}-\d{2}-\d{2}$/.test(l.proxima)).sort((a, b) => a.proxima.localeCompare(b.proxima));
+}
+// 'aaaa-mm-dd' + período. Mês mais curto: fica no último dia (31/01 + 1 mês = 28/02).
+function lembSoma_(iso, f) {
+  const p = iso.split('-').map(Number);
+  if (f.d) return new Date(Date.UTC(p[0], p[1] - 1, p[2] + f.d)).toISOString().slice(0, 10);
+  const fim = new Date(Date.UTC(p[0], p[1] - 1 + f.m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(p[0], p[1] - 1 + f.m, Math.min(p[2], fim))).toISOString().slice(0, 10);
+}
+// Feito perto da data (até 3 dias de atraso): mantém o calendário. Mais atrasado: conta a partir do dia em que foi feito.
+function lembProxima_(prevista, feito, freq) {
+  const f = LEMB_FREQ[freq]; if (!f) return '';
+  const atraso = Math.round((Date.parse(feito) - Date.parse(prevista)) / 864e5);
+  return lembSoma_(atraso > 3 ? feito : prevista, f);
+}
+
+// d = { token, op: 'salvar'|'apagar', id, oque, freq, proxima }
+function lembreteAdm_(d) {
+  const eu = pessoaDoToken_(d.token);
+  if (!eu || eu.papel !== 'Gestão') return { ok: false, sessao: true, erro: 'Entre de novo com o PIN da Gestão.' };
+  const sh = aba_(planilha_(), LEMB_ABA, LEMB_CAB), l = d.id ? lembretes_().find(x => x.id === String(d.id)) : null;
+  if (d.id && !l) return { ok: false, erro: 'Lembrete não encontrado.' };
+  if (d.op === 'apagar') { if (l) sh.getRange(l.lin, 5).setValue('Não'); return listaPendencias_(); }
+  const oque = String(d.oque || '').replace(/^[=+\-@\s]+/, '').trim().slice(0, 120);
+  if (oque.length < 3) return { ok: false, erro: 'Escreva o que é para fazer.' };
+  if (!(d.freq in LEMB_FREQ)) return { ok: false, erro: 'Escolha de quanto em quanto tempo.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.proxima))) return { ok: false, erro: 'Escolha a data.' };
+  if (l) sh.getRange(l.lin, 2, 1, 3).setValues([[oque, d.freq, d.proxima]]);
+  else sh.appendRow(['l' + Date.now(), oque, d.freq, d.proxima, 'Sim', eu.nome, '']);
+  return listaPendencias_();
+}
+
+// d = { lembrete, prevista, quem, quando, obs }
+function lembreteFeito_(id, d) {
+  const ss = planilha_(), pend = aba_(ss, PEND_ABA, PEND_CAB);
+  if (linhas_(pend, 1).some(r => r[0] === id)) return { ok: true, repetido: true };
+  const l = lembretes_().find(x => x.id === String(d.lembrete));
+  if (!l || l.proxima !== d.prevista) return { ok: true, repetido: true }; // já marcado em outro celular
+  const quando = d.quando ? new Date(d.quando) : new Date(), feito = hoje_(ss, quando), prox = lembProxima_(l.proxima, feito, l.freq), sh = ss.getSheetByName(LEMB_ABA);
+  if (prox) sh.getRange(l.lin, 4).setValue(prox); else sh.getRange(l.lin, 5).setValue('Não');
+  sh.getRange(l.lin, 7).setValue(feito);
+  pend.appendRow([id, new Date(l.proxima + 'T12:00:00Z'), 'Lembrete automático', l.oque, 'Lembrete', 'Não', '', 'Resolvida', quando, d.quem || '', d.obs || '']);
+  return { ok: true, proxima: prox };
 }
 
 // Aviso da tela inicial.

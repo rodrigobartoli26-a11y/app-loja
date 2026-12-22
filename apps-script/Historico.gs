@@ -64,7 +64,7 @@ function historico_(dataTxt) {
   aba(HORTI_ABA, 9).forEach(r => {
     if (!ehDia(r[0])) return;
     const k = r[8] || hora(r[0]) + r[1];
-    (ho[k] = ho[k] || { o: ord(r[0]), hora: hora(r[0]), quem: r[1], st: r[6], l: [] }).l.push(r[3] + ': tem ' + num(r[4]) + (Number(r[5]) ? ', pedir ' + num(r[5]) : ''));
+    (ho[k] = ho[k] || { o: ord(r[0]), hora: hora(r[0]), quem: r[1], st: r[6], l: [] }).l.push(r[3] + ': tem ' + num(r[4]) + (Number(r[5]) ? ', pedir ' + (CAIXA_FECHADA[r[3]] ? pedirTxt_(r[3], r[5]) : num(r[5])) : ''));
   });
   grupo('hortifruti', 'Hortifruti', Object.keys(ho).map(k => { const h = ho[k];
     return { o: h.o, hora: h.hora, quem: h.quem, txt: 'Contagem – ' + (h.st || ''), sub: h.l.join('\n') }; }));

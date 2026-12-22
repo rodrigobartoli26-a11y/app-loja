@@ -10,6 +10,11 @@
   const dataCurta = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); };
   const passoTem = item => /ovo|laranja/i.test(item) ? 0.5 : 1;
 
+  // Compra em caixa fechada (ovos): na tela e na mensagem vai em caixas; por dentro continua na unidade do Cadastro.
+  const caixa = item => (CONFIG.CAIXA_FECHADA || {})[item] || null;
+  const passoPedir = h => caixa(h.item) ? caixa(h.item).cada : h.mult > 0 ? h.mult : 1;
+  function qtdTxt(item, q) { const c = caixa(item); if (!c || !(q > 0)) return fmt(q); const n = q / c.cada; return fmt(n) + (n === 1 ? ' caixa' : ' caixas') + (n === 1 ? ' (' + c.detalhe + ')' : ' (' + fmt(q) + ' cartelas)'); }
+
   let dados = null, aba = 'H';
   let tem = {}, pedir = {}, ajustado = {};          // contagem do hortifruti em andamento
   let massa = {};
@@ -50,6 +55,7 @@
   function sugerido(h) {
     const t = tem[h.item];
     if (t == null || !(h.alvo > 0) || t > h.min) return 0;
+    if (caixa(h.item)) return caixa(h.item).cada; // sempre 1 caixa fechada
     const m = h.mult > 0 ? h.mult : 1;
     return Math.max(0, Math.ceil((h.alvo - t) / m - 1e-9) * m);
   }
@@ -67,7 +73,7 @@
   function linhaPedir(h) {
     const s = sugerido(h), p = pedir[h.item];
     if (tem[h.item] == null) return '<small class="nota">conte primeiro</small>';
-    if (ajustado[h.item] && p !== s) return `<small class="nota forte">✎ ajustado (sugerido ${fmt(s)})</small>`;
+    if (ajustado[h.item] && p !== s) return `<small class="nota forte">✎ ajustado (sugerido ${caixa(h.item) ? fmt(s / caixa(h.item).cada) : fmt(s)})</small>`;
     return `<small class="nota">${s > 0 ? '✓ sugerido pelo app' : 'não precisa pedir'}</small>`;
   }
 
@@ -82,7 +88,7 @@
         <div class="cartao-topo"><b>${esc(h.item)}</b><small>${ult} • mín ${fmt(h.min)} / alvo ${fmt(h.alvo)}</small></div>
         <div class="dois">
           ${stepper(h.item, 'tem', tem[h.item], passoTem(h.item), 'Tem agora')}
-          <div>${stepper(h.item, 'pedir', tem[h.item] == null ? null : pedir[h.item], h.mult > 0 ? h.mult : 1, 'Pedir')}${linhaPedir(h)}</div>
+          <div>${stepper(h.item, 'pedir', tem[h.item] == null ? null : caixa(h.item) ? pedir[h.item] / caixa(h.item).cada : pedir[h.item], caixa(h.item) ? 1 : passoPedir(h), caixa(h.item) ? 'Pedir (caixas)' : 'Pedir')}${caixa(h.item) ? `<small class="nota">1 caixa = ${esc(caixa(h.item).detalhe)}</small>` : ''}${linhaPedir(h)}</div>
         </div></div>`;
     }).join('')).join('');
     mostrarFalta(guias.H);
@@ -100,13 +106,14 @@
   $('hLista').addEventListener('click', e => {
     const b = e.target.closest('.btn-passo'); if (!b) return;
     const it = b.dataset.item, c = b.dataset.campo, d = Number(b.dataset.d);
-    const atual = c === 'tem' ? tem[it] : pedir[it];
+    const cx = c === 'pedir' && caixa(it), atual = c === 'tem' ? tem[it] : pedir[it];
     if (c === 'pedir' && tem[it] == null) return erroH('Conte primeiro: coloque quanto tem agora.');
-    mudarH(it, c, atual == null ? Math.max(0, d) : Math.round((atual + d) * 100) / 100);
+    mudarH(it, c, atual == null ? Math.max(0, d) : Math.round((atual + (cx ? d * cx.cada : d)) * 100) / 100);
   });
   $('hLista').addEventListener('change', e => {
     const i = e.target.closest('input[data-campo]'); if (!i) return;
-    mudarH(i.dataset.item, i.dataset.campo, num(i.value));
+    const cx = i.dataset.campo === 'pedir' && caixa(i.dataset.item), v = num(i.value);
+    mudarH(i.dataset.item, i.dataset.campo, cx && v != null ? Math.ceil(v) * cx.cada : v); // caixa fechada: não existe meia caixa
   });
 
   function erroH(msg) { $('hErro').textContent = msg; $('hErro').hidden = !msg; }
@@ -117,7 +124,7 @@
     erroH('');
     const contagem = {}, ped = {};
     dados.horti.forEach(h => { contagem[h.item] = tem[h.item]; if (pedir[h.item] > 0) ped[h.item] = pedir[h.item]; });
-    const lista = Object.keys(ped).map(k => '• ' + k + ': ' + fmt(ped[k])).join('\n');
+    const lista = Object.keys(ped).map(k => '• ' + k + ': ' + qtdTxt(k, ped[k])).join('\n');
     if (!await App.confirmar('Tem certeza que quer enviar a contagem do hortifruti?\n\n' + (lista ? 'Vai pedir:\n' + lista : 'Não vai pedir nada.'), '✓ Enviar', 'Voltar')) return;
     const gestao = App.hortiDireto(), quando = new Date().toISOString();
     const id = await Fila.adicionar('horti', { quem: App.usuario(), quando, gestao, contagem, pedir: ped });
@@ -154,7 +161,7 @@
     const h = new Date().getHours(), oi = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
     const un = it => { const x = dados && dados.horti.find(z => z.item === it); const u = x ? String(x.un).split(' ')[0] : ''; return u && !/^un$/i.test(u) ? ' ' + u : ''; };
     return `${oi}! Pedido meu Crepe (Shopping da Ilha) – ${new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}:\n` +
-      p.itens.map(i => `• ${i.item}: ${fmt(i.pedir)}${un(i.item)}`).join('\n');
+      p.itens.map(i => `• ${i.item}: ${caixa(i.item) ? qtdTxt(i.item, i.pedir) : fmt(i.pedir) + un(i.item)}`).join('\n');
   }
   function desenharPendentes() {
     if (!App.hortiDireto()) { $('hPendentes').innerHTML = ''; return; }
@@ -164,7 +171,7 @@
         <div class="cartao-topo"><b>${esc(nomeForn(p.forn))}</b><small>contagem de ${esc(p.quem)} • ${dataCurta(p.data)}</small></div>
         ${p.itens.map((i, k) => `<div class="pend-linha"><span>${esc(i.item)} <small>(tem ${fmt(i.tem)})</small></span>
           <span class="linha-passo mini"><button type="button" class="btn-passo" data-p="${n}" data-k="${k}" data-d="-1" aria-label="Menos">−</button>
-          <b class="qtd">${fmt(i.pedir)}</b>
+          <b class="qtd">${caixa(i.item) ? fmt(i.pedir / caixa(i.item).cada) + ' cx' : fmt(i.pedir)}</b>
           <button type="button" class="btn-passo" data-p="${n}" data-k="${k}" data-d="1" aria-label="Mais">+</button></span></div>`).join('')}
         <div class="acoes">
           <button type="button" class="btn-acao forte" data-whats="${n}">Enviar…</button>
@@ -184,7 +191,7 @@
     const ps = pendentes(), b = e.target.closest('button'); if (!b) return;
     if (b.dataset.p !== undefined) {
       const p = ps[b.dataset.p], i = p.itens[b.dataset.k];
-      i.pedir = Math.max(0, (Number(i.pedir) || 0) + Number(b.dataset.d));
+      i.pedir = Math.max(0, (Number(i.pedir) || 0) + Number(b.dataset.d) * (caixa(i.item) ? caixa(i.item).cada : 1));
       guardarEdicao(p); return desenharPendentes();
     }
     if (b.dataset.whats !== undefined) {

@@ -338,6 +338,22 @@
     <p id="pInfo" class="info"></p>
     <h2 class="secao" id="pTitAbertas">Abertas</h2>
     <div id="pAbertas"></div>
+    <div id="pLembretes" hidden>
+      <h2 class="secao">Lembretes automáticos</h2>
+      <p class="dica">Só você vê e muda esta parte. No dia marcado, o lembrete aparece sozinho em Abertas para toda a equipe.</p>
+      <div id="pLembLista"></div>
+      <button id="pLembNovo" class="btn-acao" type="button" style="width:100%">+ Novo lembrete</button>
+      <form id="formLemb" class="cartao" novalidate hidden>
+        <label for="lOque">1. O que é para fazer?</label>
+        <input id="lOque" class="campo" maxlength="120" placeholder="Ex.: limpar a caixa de gordura">
+        <fieldset><legend>2. De quanto em quanto tempo?</legend><div class="opcoes" id="lFreq"></div></fieldset>
+        <label for="lProxima">3. Próxima data</label>
+        <input id="lProxima" class="campo" type="date">
+        <p id="lErro" class="aviso" role="alert" hidden></p>
+        <button class="btn-principal" type="submit">Salvar lembrete</button>
+        <button id="lCancelar" class="btn-link" type="button">Cancelar</button>
+      </form>
+    </div>
     <details class="resolvidas"><summary class="secao">Resolvidas recentes</summary><div id="pResolvidas"></div></details>
   </section>
   <!-- Tela: Recebimento (chegou mercadoria ou nota) -->
