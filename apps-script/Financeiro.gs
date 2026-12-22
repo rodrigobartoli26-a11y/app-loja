@@ -13,7 +13,7 @@ const CP_COLS = 11, CP_NA_ABA = 'Não autorizadas', CP_MANUAL = 'App manual ';
 function lerComPin_(d) {
   const p = pessoaDoToken_(d.token), papel = p ? p.papel : '';
   if (d.que === 'avisos') {
-    return { ok: true, semPin: !p, avisos: !p ? [] : avisos_().filter(a => a.dono ? papel === 'Gestão' : a.gestao ? papel === 'Gestão' || papel === 'Supervisora' : true) };
+    return { ok: true, semPin: !p, avisos: !p ? [] : avisos_(p).filter(a => a.dono ? papel === 'Gestão' : a.gestao ? papel === 'Gestão' || papel === 'Supervisora' : true) };
   }
   const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], ajustes: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
     fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS }[d.que];

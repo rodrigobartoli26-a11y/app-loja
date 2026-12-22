@@ -31,8 +31,8 @@ function avisarFaltouDeposito_(ss, quando, quem, faltou) {
     '\n\nPode ser estoque errado no app ou item para comprar.');
 }
 // Aviso para a Gestão: hoje a equipe foi buscar e não tinha (o estoque do app pode estar errado, ou precisa comprar).
-function avisosDeposito_(ss) {
+function avisosDeposito_(ss, vi) {
   const sf = ss.getSheetByName(DEPF_ABA); if (!sf) return [];
-  const hoje = hoje_(ss), nomes = linhas_(sf, 6).filter(r => r[0] instanceof Date && hoje_(ss, r[0]) === hoje && r[4] === 'Não tem no depósito').map(r => r[2]).filter((x, i, a) => a.indexOf(x) === i);
-  return nomes.length ? [{ tipo: 'critico', icone: '!', titulo: 'Não tinha no depósito: ' + nomes.slice(0, 3).join(', ') + (nomes.length > 3 ? ' e mais ' + (nomes.length - 3) : ''), sub: 'veja no Histórico do dia', ir: 'historico', gestao: true }] : [];
+  const hoje = hoje_(ss), chave = n => ciChave_('deposito', [hoje, n]), nomes = linhas_(sf, 6).filter(r => r[0] instanceof Date && hoje_(ss, r[0]) === hoje && r[4] === 'Não tem no depósito').map(r => String(r[2])).filter((x, i, a) => a.indexOf(x) === i && !vi[chave(x)]);
+  return nomes.length ? [{ tipo: 'critico', icone: '!', titulo: 'Não tinha no depósito: ' + nomes.slice(0, 3).join(', ') + (nomes.length > 3 ? ' e mais ' + (nomes.length - 3) : ''), sub: 'veja no Histórico do dia', ir: 'historico', gestao: true, ciente: nomes.map(chave) }] : [];
 }

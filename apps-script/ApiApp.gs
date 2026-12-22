@@ -26,7 +26,7 @@ function dadosItens_() {
 }
 
 // Todo envio precisa da entrada pelo PIN. O token vem no pacote (fila do app) ou nos dados (telas da Gestão, que conferem de novo quem é).
-const SO_GESTAO_ENVIA = ['hortiEnviado', 'pendenciaResolvida', 'recebimentoConferir', 'pedidoSalvar', 'pedidoFeito', 'entrega', 'embalagens'];
+const SO_GESTAO_ENVIA = ['hortiEnviado', 'pendenciaResolvida', 'recebimentoConferir', 'pedidoSalvar', 'pedidoFeito', 'entrega', 'embalagens', 'ciente'];
 function podeEnviar_(r) {
   const p = pessoaDoToken_(r.token || (r.dados || {}).token);
   return !!p && (SO_GESTAO_ENVIA.indexOf(r.acao) < 0 || p.papel !== 'Equipe');
@@ -63,6 +63,7 @@ function doPost(e) {
     if (req.acao === 'recebimentoConferir') return json_(conferirRecebimento_(req.id, req.dados || {}));
     if (req.acao === 'contagem') return json_(gravarContagem_(req.id, req.dados));
     if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
+    if (req.acao === 'ciente') return json_(ciente_(req.dados || {}));
     if (req.acao === 'pedidoSalvar') return json_(salvarPedido_(req.dados || {}));
     if (req.acao === 'pedidoFeito') return json_(pedidoFeito_(req.id, req.dados || {}));
     if (req.acao === 'vencimento') {
@@ -278,13 +279,16 @@ function rendTrad_(shR) {
 }
 
 // Avisos da tela inicial. gestao: true = só Rodrigo/supervisora veem.
-function avisos_() {
+// p = quem está vendo. ciente: chaves do aviso que a pessoa pode tirar da tela com "Estou ciente" (Ciente.gs).
+function avisos_(p) {
   const ss = planilha_();
+  let vi = {}; try { if (p && p.papel !== 'Equipe') vi = vistos_(ss, p); } catch (e) { console.error(e); }
   const av = [];
   try {
     const crit = ss.getSheetByName('Estoque agora').getRange('A5:G40').getValues()
-      .filter(r => r[0] && r[6] === 'ABAIXO DO MÍNIMO').map(r => r[0]);
-    if (crit.length) av.push({ tipo: 'critico', icone: '!', titulo: 'Estoque crítico: ' + crit.length + (crit.length === 1 ? ' item' : ' itens'), sub: crit.join(', ') });
+      .filter(r => r[0] && r[6] === 'ABAIXO DO MÍNIMO')
+      .map(r => ({ n: String(r[0]), tem: Math.round((Number(r[4]) || 0) * 100) / 100, min: Number(r[5]) || 0 })).sort((a, b) => a.tem / a.min - b.tem / b.min); // o que está pior vem antes
+    if (crit.length) av.push({ itens: crit, tipo: 'critico', icone: '!', titulo: 'Estoque crítico: ' + crit.length + (crit.length === 1 ? ' item' : ' itens'), sub: crit.map(c => c.n).join(', ') });
   } catch (e) { /* aba pode não existir */ }
 
   const agora = new Date(), h = Number(Utilities.formatDate(agora, ss.getSpreadsheetTimeZone(), 'H'));
@@ -306,37 +310,38 @@ function avisos_() {
       const B = base.reduce((a, r) => a + r.b, 0), media = B ? base.reduce((a, r) => a + r.d, 0) / B : 80;
       const ref = base.length >= 5 ? media : 80, lim = Date.now() - 2 * 864e5;
       rr.filter(r => r.data instanceof Date && r.data.getTime() >= lim && r.d / r.b < ref * 0.9).forEach(r =>
-        av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: Math.round(r.d / r.b) + ' discos por balde (normal ' + Math.round(ref) + ')', gestao: true }));
+        av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: Math.round(r.d / r.b) + ' discos por balde (normal ' + Math.round(ref) + ')', gestao: true, ciente: [ciChave_('massa', [r.data.getTime(), r.quem])] }));
     }
   } catch (e) {}
   try { avisosPedidos_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosLembretes_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosContas_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosFechamento_(ss).forEach(a => av.push(a)); } catch (e) {}
-  try { avisosDeposito_(ss).forEach(a => av.push(a)); } catch (e) {}
+  try { avisosDeposito_(ss, vi).forEach(a => av.push(a)); } catch (e) {}
   try { avisosEmbalagens_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosConferir_(ss).forEach(a => av.unshift(a)); } catch (e) {}
-  try { avisosPreco_(ss).forEach(a => av.push(a)); } catch (e) {}
+  try { avisosPreco_(ss, vi).forEach(a => av.push(a)); } catch (e) {}
   const ac = avisoChecklist_();
   if (ac) av.unshift(ac);
   const ap = avisoPendencias_();
   if (ap) av.push(ap);
-  return av;
+  return av.filter(a => !a.ciente || !a.ciente.every(c => vi[c]));
 }
 
 // Preço que subiu mais de 5% em relação à compra anterior (coluna Y da aba "Preços", já calculada lá). Só Gestão.
 // Olha as notas dos últimos 21 dias, porque elas são lançadas depois da compra; vale a mais nova de cada item.
 const PRECO_SOBE = 0.05, PRECO_DIAS = 21;
-function avisosPreco_(ss) {
+function avisosPreco_(ss, vi) {
   const sh = ss.getSheetByName('Preços'), n = sh ? sh.getLastRow() - 4 : 0; if (n < 1) return [];
   const lim = Date.now() - PRECO_DIAS * 864e5, ult = {};
   sh.getRange(5, 14, n, 12).getValues().forEach(r => { // N Data, O Fornecedor, Q Item, X Preço un. Cadastro, Y Var. vs compra anterior
     if (r[0] instanceof Date && r[0].getTime() >= lim && r[3] && (!ult[r[3]] || r[0] >= ult[r[3]].d)) ult[r[3]] = { d: r[0], forn: r[1], preco: Number(r[10]), sobe: typeof r[11] === 'number' ? r[11] : 0 };
   });
   const rs = v => 'R$ ' + v.toFixed(2).replace('.', ',');
-  const l = Object.keys(ult).filter(i => ult[i].sobe > PRECO_SOBE && ult[i].preco > 0).sort((a, b) => ult[b].sobe - ult[a].sobe);
+  const chave = i => ciChave_('preco', [Utilities.formatDate(ult[i].d, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd'), ult[i].preco.toFixed(2), i]);
+  const l = Object.keys(ult).filter(i => ult[i].sobe > PRECO_SOBE && ult[i].preco > 0 && !vi[chave(i)]).sort((a, b) => ult[b].sobe - ult[a].sobe);
   if (!l.length) return [];
-  return [{ icone: '$', titulo: 'Preço subiu: ' + l.length + (l.length === 1 ? ' item' : ' itens'), gestao: true, dono: true,
+  return [{ icone: '$', titulo: 'Preço subiu: ' + l.length + (l.length === 1 ? ' item' : ' itens'), gestao: true, dono: true, ciente: l.map(chave),
     sub: l.map(i => i + ' (' + ult[i].forn + ') de ' + rs(ult[i].preco / (1 + ult[i].sobe)) + ' para ' + rs(ult[i].preco) + ', +' + Math.round(ult[i].sobe * 100) + '%').join('; ') }];
 }
 

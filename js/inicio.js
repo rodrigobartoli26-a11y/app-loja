@@ -45,7 +45,7 @@
   const filtrar = av => { const gestao = App.ehGestao(); return av.filter(a => (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
   async function carregarAvisos() {
     const minha = ++vezAv, dia = new Date().toDateString(), quem = (App.sessao() || {}).id, daqui = localStorage.getItem('avisosDia') === dia;
-    const guardados = JSON.parse(localStorage.getItem('avisos') || '[]'), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;
+    const guardados = lerGuardados(), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;
     let av = memoria && memoria.quem === quem && memoria.dia === dia ? memoria.av : daqui || !tem ? guardados : [];
     situacao = tem ? 'carrega' : 'falhou'; lista = filtrar(av); desenharAvisos();
     if (!tem) return;
@@ -68,18 +68,42 @@
   window.addEventListener('online', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
   // Um bloco só, com 3 avisos à vista (urgentes primeiro) para a tela inteira caber sem rolar. O resto fica em "ver mais", que diz se tem urgente lá.
   const MOSTRA = 3;
-  let lista = [], todos = false;
+  // Aviso que só informa traz "ciente": toca, lê inteiro e tira da tela. Os outros somem quando forem resolvidos.
+  let lista = [], todos = false, aberto = '';
+  const chaveDe = a => a.ciente ? a.ciente.join('\n') : a.itens ? 'itens' : '';
+  const qt = v => Number(v).toLocaleString('pt-BR');
+  const lerGuardados = () => JSON.parse(localStorage.getItem('avisos') || '[]');
   function desenharAvisos() {
     const urg = lista.filter(a => a.tipo === 'critico').length, ver = todos ? lista.length : Math.min(MOSTRA, lista.length), resto = lista.length - ver, urgResto = urg - lista.slice(0, ver).filter(a => a.tipo === 'critico').length;
     const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (urg ? '<small class="urg">⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') + '</small>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
-      (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + lista.slice(0, ver).map(a =>
-      `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
+      (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + lista.slice(0, ver).map((a, i) =>
+      a.itens || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
         <span class="txt"><b>${esc(a.titulo)}</b><small>${esc(a.sub || '')}</small></span><span class="av-ir" aria-hidden="true">${a.ir || a.pin ? '▶' : '▼'}</span></a>`).join('') +
       (resto > 0 || todos && lista.length > MOSTRA ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       (situacao === 'falhou' && navigator.onLine ? '<button type="button" class="av-mais" data-denovo>↻ Tentar de novo</button>' : '');
   }
-  $('avisos').addEventListener('click', e => { if (e.target.closest('[data-denovo]')) return carregarAvisos(); if (e.target.closest('[data-pin]')) return App.sair(); if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
+  function informa(a, i) {
+    const ab = aberto === chaveDe(a);
+    return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}"><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
+        <span class="txt"><b>${esc(a.titulo)}</b><small${ab && a.itens ? ' hidden' : ''}>${esc(a.sub || '')}</small></span><span class="av-ir" aria-hidden="true">${ab ? '▲' : '▼'}</span></a>` +
+      (ab && a.itens ? '<div class="av-itens"><div class="cab"><span>Item</span><span>Tem</span><span>Mínimo</span></div>' + a.itens.map(x => '<div><span>' + esc(x.n) + '</span><b>' + (x.tem > 0 ? '▼ ' + qt(x.tem) : '✕ acabou') + '</b><span>' + qt(x.min) + '</span></div>').join('') + '</div>' : '') +
+      (ab && a.ciente ? '<div class="av-acoes">' + (a.ir ? '<a class="btn-acao" href="#' + esc(a.ir) + '">▶ Ver</a>' : '') + '<button type="button" class="btn-acao forte" data-ciente="' + i + '">✓ Estou ciente</button></div>' : '');
+  }
+  async function marcarCiente(a) {
+    if (!navigator.onLine) return App.toast('⚠ Precisa de internet para marcar.');
+    if (!await App.confirmar('Tirar este aviso da sua tela?\n\n' + a.titulo + '\n\nFica anotado que você viu.', '✓ Estou ciente', 'Voltar')) return;
+    let j; try { j = await App.comPin('ciente', { titulo: a.titulo, chaves: a.ciente }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); }
+    if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui marcar.'));
+    const fora = l => l.filter(x => chaveDe(x) !== chaveDe(a));
+    aberto = ''; lista = fora(lista); if (memoria) memoria.av = fora(memoria.av); localStorage.setItem('avisos', JSON.stringify(fora(lerGuardados())));
+    desenharAvisos(); App.toast('✓ Anotado. O aviso saiu da tela.');
+  }
+  $('avisos').addEventListener('click', e => {
+    const inf = e.target.closest('[data-inf]'), ci = e.target.closest('[data-ciente]');
+    if (inf) { const c = chaveDe(lista[inf.dataset.inf]); aberto = aberto === c ? '' : c; return desenharAvisos(); }
+    if (ci) return marcarCiente(lista[ci.dataset.ciente]);
+    if (e.target.closest('[data-denovo]')) return carregarAvisos(); if (e.target.closest('[data-pin]')) return App.sair(); if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
     const l = e.target.closest('[data-abre]'); if (l) l.classList.toggle('abre'); }); // aviso sem tela própria: mostra o texto inteiro
 
   function hoje() {
