@@ -220,7 +220,8 @@
   <div id="fiDlg" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="fiDlgTxt">
     <div class="confirma-caixa">
       <p id="fiDlgTxt"></p>
-      <label for="fiData">Dia do pagamento</label><input id="fiData" class="campo" type="date">
+      <div id="fiDlgDia"><label for="fiData">Dia do pagamento</label><input id="fiData" class="campo" type="date"></div>
+      <div id="fiDlgValor" hidden><label for="fiNovoValor">Valor (R$)</label><input id="fiNovoValor" class="campo num" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
       <div class="dois"><button id="fiVoltar" type="button" class="btn-acao">Voltar</button><button id="fiOk" type="button" class="btn-acao forte">✓ Foi pago</button></div>
     </div>
   </div>

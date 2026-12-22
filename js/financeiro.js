@@ -18,12 +18,16 @@
   const botao = (op, t, cls) => '<button type="button" class="btn-acao ' + (cls || '') + '" data-op="' + op + '">' + t + '</button>';
   // "Caixa Mix NF 3260 boleto A/D (embalagens)" → nome em destaque e o resto embaixo.
   const partes = t => { const m = String(t).match(/^(.{2,}?)\s+(?:[–-]\s+)?((?:NF|boleto|parcela|\(|[–-]\s).*)$/i); return m ? [m[1], m[2].replace(/^[–-]\s+/, '').replace(/^\((.*)\)$/, '$1')] : [t, '']; };
+  // Conta fixa: "ALUGUEL - QUIOSQUE" vira "Aluguel - Quiosque", com o mês embaixo.
+  const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const nomeFixa = t => t.toLowerCase().split(' ').map((p, i) => /^(icms|inss|fgts)$/.test(p) ? p.toUpperCase() : i && /^(de|da|do)$/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+  const nomeDe = c => c.fixa ? [nomeFixa(c.oque), 'fixa, ' + MES[+c.venc.slice(5, 7) - 1]] : partes(c.oque);
   function cartao(c, tipo) {
-    const ab = aberta === tipo + c.chave, [txt, alerta] = tipo === 'ab' ? quando(c) : tipo === 'pg' ? ['✓ Pago em ' + dm(c.pago), false] : ['✕ Não autorizada' + (c.venc ? ', vencia ' + dm(c.venc) : ''), false];
-    const acoes = tipo === 'ab' ? botao('pago', '✓ Pago', 'forte') + botao('naoAutorizada', '✕ Não autorizada') + (c.manual ? botao('apagar', '🗑 Apagar') : '')
-      : tipo === 'pg' ? botao('desfazer', '↩ Desfazer: não foi pago') : botao('voltar', '↩ Voltar para a lista');
-    return '<div class="cartao fi-conta' + (alerta ? ' vencida' : '') + '" data-t="' + tipo + '" data-k="' + esc(c.chave) + '"><button type="button" class="fi-linha" aria-expanded="' + ab + '"><b>' + esc(partes(c.oque)[0]) + '</b><b class="v">' + reais(c.valor) + '</b>' +
-      '<small class="det">' + esc(partes(c.oque)[1]) + '</small><small class="qd' + (alerta ? ' alerta' : '') + '">' + txt + '</small></button>' + (ab ? '<div class="eq-acoes">' + acoes + '</div>' : '') + '</div>';
+    const ab = aberta === tipo + c.chave, [txt, alerta] = tipo === 'sv' ? ['dia ' + dm(c.venc), false] : tipo === 'ab' ? quando(c) : tipo === 'pg' ? ['✓ Pago em ' + dm(c.pago), false] : ['✕ Não autorizada' + (c.venc ? ', vencia ' + dm(c.venc) : ''), false];
+    const acoes = tipo === 'ab' ? botao('pago', '✓ Pago', 'forte') + (c.fixa ? botao('valor', '✏️ Mudar valor') : botao('naoAutorizada', '✕ Não autorizada')) + (c.manual ? botao('apagar', '🗑 Apagar') : '')
+      : tipo === 'sv' ? botao('valor', '✏️ Colocar o valor', 'forte') : tipo === 'pg' ? botao('desfazer', '↩ Desfazer: não foi pago') : botao('voltar', '↩ Voltar para a lista');
+    return '<div class="cartao fi-conta' + (alerta ? ' vencida' : '') + '" data-t="' + tipo + '" data-k="' + esc(c.chave) + '"><button type="button" class="fi-linha" aria-expanded="' + ab + '"><b>' + esc(nomeDe(c)[0]) + '</b><b class="v">' + (tipo === 'sv' ? 'sem valor' : reais(c.valor)) + '</b>' +
+      '<small class="det">' + esc(nomeDe(c)[1]) + '</small><small class="qd' + (alerta ? ' alerta' : '') + '">' + txt + '</small></button>' + (ab ? '<div class="eq-acoes">' + acoes + '</div>' : '') + '</div>';
   }
   function desenhar() {
     const tem = !!dados; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;
@@ -36,7 +40,7 @@
     $('fiConferir').hidden = !dados.conferir;
     $('fiConferir').innerHTML = '<span class="ico">→</span><span class="txt"><b>' + dados.conferir + (dados.conferir === 1 ? ' nota' : ' notas') + ' com vencimento para conferir</b><small>toque para ver em Entregas</small></span>';
     const sanfona = (id, t, l, tipo) => l.length ? '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + id + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + t + '</b><small>' + l.length + '</small></button>' + (grupos[id] ? '<div style="margin-top:10px">' + l.map(c => cartao(c, tipo)).join('') + '</div>' : '') : '';
-    $('fiGuardadas').innerHTML = sanfona('pg', 'Pagas (últimos 30 dias)', dados.pagas, 'pg') + sanfona('na', 'Não autorizadas', dados.naoAut, 'na');
+    $('fiGuardadas').innerHTML = (dados.fixasErro ? '<p class="aviso">Não consegui ler as contas fixas na cópia da franquia. As outras contas estão certas.</p>' : '') + sanfona('sv', 'Fixas sem valor neste mês', dados.semValor || [], 'sv') + sanfona('pg', 'Pagas (últimos 30 dias)', dados.pagas, 'pg') + sanfona('na', 'Não autorizadas', dados.naoAut, 'na');
   }
 
   async function gravar(d, msg, id) {
@@ -51,22 +55,33 @@
   }
 
   // ---------- Pago: pede o dia ----------
-  let pagando = null;
+  let pagando = null, comValor = false; // comValor: a caixa está pedindo o valor, não o dia
   function fecharDlg() { $('fiDlg').hidden = true; pagando = null; }
   $('fiVoltar').onclick = fecharDlg;
+  function abrirDlg(c, valor) {
+    pagando = c; comValor = valor; $('fiDlgDia').hidden = valor; $('fiDlgValor').hidden = !valor; $('fiOk').textContent = valor ? '✓ Salvar valor' : '✓ Foi pago';
+    $('fiDlgTxt').textContent = (valor ? 'Qual é o valor certo?\n\n' : 'Essa conta foi paga?\n\n') + textoDe(c) + (valor ? '\n\nMuda na cópia da franquia e vale também para os próximos meses, até você mudar de novo.' : '');
+    if (valor) $('fiNovoValor').value = c.valor ? c.valor.toFixed(2).replace('.', ',') : ''; else $('fiData').value = $('fiData').max = dados.hoje;
+    $('fiDlg').hidden = false;
+  }
+  const textoDe = c => (c.fixa ? nomeDe(c)[0] + ' (' + nomeDe(c)[1].replace('fixa, ', '') + ')' : c.oque) + '\n' + reais(c.valor);
   $('fiOk').onclick = async () => {
     const c = pagando, data = $('fiData').value; if (!c) return;
+    if (comValor) {
+      const v = num($('fiNovoValor').value); if (!(v > 0)) return App.toast('⚠ Coloque o valor.');
+      fecharDlg(); return gravar({ op: 'valor', chave: c.chave, valor: v }, 'Valor salvo: ' + reais(v) + '.');
+    }
     if (!data || data > dados.hoje) return App.toast('⚠ Escolha o dia do pagamento (até hoje).');
     fecharDlg(); gravar({ op: 'pago', chave: c.chave, data }, 'Marcada como paga em ' + dm(data) + '.');
   };
   async function clique(e) {
     const gr = e.target.closest('[data-g]'); if (gr) { grupos[gr.dataset.g] = !grupos[gr.dataset.g]; return desenhar(); }
     const cx = e.target.closest('[data-k]'); if (!cx || ocupado) return;
-    const tipo = cx.dataset.t, c = { ab: dados.abertas, pg: dados.pagas, na: dados.naoAut }[tipo].find(x => x.chave === cx.dataset.k); if (!c) return;
+    const tipo = cx.dataset.t, c = { ab: dados.abertas, pg: dados.pagas, na: dados.naoAut, sv: dados.semValor }[tipo].find(x => x.chave === cx.dataset.k); if (!c) return;
     const b = e.target.closest('[data-op]');
     if (!b) { if (e.target.closest('.fi-linha')) { aberta = aberta === tipo + c.chave ? '' : tipo + c.chave; desenhar(); } return; }
-    const op = b.dataset.op, txt = c.oque + '\n' + reais(c.valor);
-    if (op === 'pago') { pagando = c; $('fiDlgTxt').textContent = 'Essa conta foi paga?\n\n' + txt; $('fiData').value = $('fiData').max = dados.hoje; $('fiDlg').hidden = false; }
+    const op = b.dataset.op, txt = textoDe(c);
+    if (op === 'pago' || op === 'valor') abrirDlg(c, op === 'valor');
     if (op === 'naoAutorizada' && await App.confirmar('Tem certeza que essa cobrança NÃO é autorizada?\n\n' + txt + '\n\nEla sai da lista e fica em "Não autorizadas". Isso não cancela o boleto no banco.', '✕ Não autorizada', 'Voltar')) gravar({ op, chave: c.chave }, 'Saiu da lista.');
     if (op === 'desfazer' && await App.confirmar('Desfazer o pagamento? A conta volta para a lista em aberto.\n\n' + txt, '↩ Desfazer', 'Voltar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');
     if (op === 'voltar' && await App.confirmar('Voltar essa conta para a lista a pagar?\n\n' + txt, '↩ Voltar para a lista', 'Cancelar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');

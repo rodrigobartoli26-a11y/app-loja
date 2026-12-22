@@ -3,6 +3,7 @@
  * Lê e grava só na planilha "Lançamentos pendentes – meu Crepe" (aba "Contas à Pagar"). A planilha da franquia (.xlsm) não é tocada.
  *  - Pago: preenche DATA PGTO (G) e "COMO FOI PAGO" (K). Quando os bancos estiverem ligados, o robô preenche os mesmos campos.
  *  - Não autorizado: a linha sai de "Contas à Pagar" e vai para a aba "Não autorizadas" (dá para voltar).
+ *  - Contas fixas (aluguel, royalties…): Fixas.gs.
  *  - Incluir conta: linha nova com ORIGEM "App manual <id>".
  */
 const CP_COLS = 11, CP_NA_ABA = 'Não autorizadas', CP_MANUAL = 'App manual ';
@@ -82,9 +83,10 @@ function dadosFinanceiro_() {
   const pub = c => ({ chave: c.chave, venc: c.venc, oque: c.oque, valor: c.valor, pago: c.pago, como: c.como, manual: c.origem.indexOf(CP_MANUAL) === 0 });
   const venc = (a, b) => (a.venc || '9999').localeCompare(b.venc || '9999') || b.valor - a.valor;
   let conferir = 0; try { conferir = dadosVencimentos_().itens.length; } catch (e) {}
-  return { ok: true, hoje: hoje, conferir: conferir,
-    abertas: todas.filter(c => !c.temPgto).sort(venc).map(pub),
-    pagas: todas.filter(c => c.pago && c.pago >= lim).sort((a, b) => b.pago.localeCompare(a.pago)).map(pub),
+  let fx = { abertas: [], pagas: [], semValor: [] }, fixasErro = false; try { fx = fixas_(x.lanc, hoje); } catch (e) { console.error(e); fixasErro = true; }
+  return { ok: true, hoje: hoje, conferir: conferir, fixasErro: fixasErro, semValor: fx.semValor,
+    abertas: todas.filter(c => !c.temPgto).map(pub).concat(fx.abertas).sort(venc),
+    pagas: todas.filter(c => c.pago && c.pago >= lim).map(pub).concat(fx.pagas.filter(c => c.pago >= lim)).sort((a, b) => b.pago.localeCompare(a.pago)),
     naoAut: na ? contas_(x.lanc, na).reverse().slice(0, 30).map(pub) : [] };
 }
 
@@ -95,6 +97,7 @@ function contaPagar_(id, d) {
   const agora = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm');
   const sumiu = { ok: false, mudou: true, erro: 'Essa conta mudou na planilha. Atualizei a lista: tente de novo.' };
   const pronto = () => { SpreadsheetApp.flush(); return dadosFinanceiro_(); };
+  if (String(d.chave || '').indexOf('fixa|') === 0) return fixaAcao_(d, eu, x.lanc, hoje, agora) || pronto(); // conta fixa (Fixas.gs)
   if (d.op === 'incluir') {
     const oque = String(d.oque || '').replace(/^[=+\-@\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 120), valor = Math.round(Number(d.valor) * 100) / 100;
     if (!oque || !(valor > 0) || (d.venc && !ISO_.test(d.venc))) return { ok: false, erro: 'Confira a descrição, o valor e o vencimento.' };
@@ -145,7 +148,9 @@ function contaPagar_(id, d) {
 
 // Tela inicial (só Gestão): o que venceu e o que vence hoje.
 function avisosContas_(ss) {
-  const x = abaContas_(), hoje = hoje_(ss), ab = contas_(x.lanc, x.cp).filter(c => !c.temPgto && c.venc && c.venc <= hoje);
+  const x = abaContas_(), hoje = hoje_(ss), todas = contas_(x.lanc, x.cp).filter(c => !c.temPgto);
+  try { fixasAviso_(x.lanc, hoje).forEach(c => todas.push(c)); } catch (e) { console.error(e); }
+  const ab = todas.filter(c => c.venc && c.venc <= hoje);
   if (!ab.length) return [];
   const at = ab.filter(c => c.venc < hoje), hj = ab.length - at.length, t = [];
   if (at.length) t.push(at.length + (at.length === 1 ? ' vencida' : ' vencidas'));
