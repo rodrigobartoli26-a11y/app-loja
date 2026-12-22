@@ -136,7 +136,8 @@
   });
 
   async function abrir() {
-    if (App.ehGestao() && navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
+    if (!App.ehDono()) { venc = null; desenharVenc(); } // contas a pagar: só o Rodrigo
+    if (App.ehDono() && navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       fetch(CONFIG.APPS_SCRIPT_URL + '?acao=vencimentos').then(r => r.json()).then(j => { if (j.ok) { venc = j; desenharVenc(); } }).catch(() => {});
     }
     if (!App.ehGestao()) { location.hash = '#inicio'; return; }

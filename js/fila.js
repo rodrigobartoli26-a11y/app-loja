@@ -34,7 +34,7 @@
     ultimoErro: '',
     async enviar() {
       if (Fila._enviando || !navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { Fila.atualizarBarra(); return; }
-      Fila._enviando = true;
+      Fila._enviando = true; let foi = 0;
       try {
         const itens = (await Fila.listar()).sort((a, b) => a.id.localeCompare(b.id));
         for (const reg of itens) {
@@ -46,11 +46,11 @@
             });
             const txt = await r.text();
             let j = null; try { j = JSON.parse(txt); } catch (e) { /* planilha devolveu página de erro */ }
-            if (j && j.ok) { await Fila.remover(reg.id); Fila.ultimoErro = ''; }
+            if (j && j.ok) { await Fila.remover(reg.id); Fila.ultimoErro = ''; foi++; }
             else { Fila.ultimoErro = (j && j.erro) ? String(j.erro).slice(0, 160) : 'a planilha não respondeu certo (HTTP ' + r.status + ')'; break; }
           } catch (e) { Fila.ultimoErro = 'sem conexão com a planilha'; break; } // tenta de novo depois
         }
-      } finally { Fila._enviando = false; Fila.atualizarBarra(); }
+      } finally { Fila._enviando = false; Fila.atualizarBarra(); if (foi) document.dispatchEvent(new CustomEvent('filaEnviada')); }
     },
 
     async atualizarBarra() {

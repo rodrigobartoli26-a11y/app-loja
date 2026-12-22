@@ -17,7 +17,18 @@ function gravarDeposito_(id, d) {
   const faltou = (d.faltaram || []).filter(x => x.item).map(x => [quando, d.quem || '', String(x.item), Number(x.qtd) || '', String(x.motivo || ''), id]);
   if (faltou.length) { const sf = aba_(ss, DEPF_ABA, DEPF_CAB); sf.getRange(sf.getLastRow() + 1, 1, faltou.length, 6).setValues(faltou); }
   props.setProperty('DEP_' + id, '1');
+  try { avisarFaltouDeposito_(ss, quando, d.quem || '', faltou); } catch (e) { /* sem e-mail: o aviso continua na tela inicial */ }
   return { ok: true, n: linhas.length };
+}
+// Um e-mail por lista, só quando algum item NÃO TEM no depósito ("não precisa mais" não conta).
+function avisarFaltouDeposito_(ss, quando, quem, faltou) {
+  const txt = r => '• ' + r[2] + (r[3] !== '' ? ' (pediu ' + String(r[3]).replace('.', ',') + ')' : '');
+  const semItem = faltou.filter(r => r[4] === 'Não tem no depósito'), outros = faltou.filter(r => r[4] !== 'Não tem no depósito');
+  if (!semItem.length) return;
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Não tinha no depósito: ' + semItem.slice(0, 3).map(r => r[2]).join(', ') + (semItem.length > 3 ? ' e mais ' + (semItem.length - 3) : ''),
+    quem + ' foi buscar em ' + Utilities.formatDate(quando, ss.getSpreadsheetTimeZone(), 'dd/MM HH:mm') + ' e não tinha no depósito:\n\n' + semItem.map(txt).join('\n') +
+    (outros.length ? '\n\nTambém não pegou, por outro motivo:\n' + outros.map(r => txt(r) + ' – ' + r[4]).join('\n') : '') +
+    '\n\nPode ser estoque errado no app ou item para comprar.');
 }
 // Aviso para a Gestão: hoje a equipe foi buscar e não tinha (o estoque do app pode estar errado, ou precisa comprar).
 function avisosDeposito_(ss) {

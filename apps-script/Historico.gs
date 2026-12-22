@@ -2,6 +2,7 @@
  * Junta, num lugar só, o que a equipe lançou num dia: fechamento de caixa, checklists, depósito,
  * recebimentos, descartes, hortifruti, massas e pendências. Só lê; não grava nada.
  * GET ?acao=historico&data=yyyy-MM-dd  (sem data = hoje)
+ * Pedidos: fornecedores, embalagens e hortifruti feitos no dia, com a situação de agora.
  * Resposta: { ok, data, fechamento: {...}|null, grupos: [{ id, titulo, itens: [{ hora, quem, txt, sub, links: [{t, url}] }] }] }
  */
 function historico_(dataTxt) {
@@ -27,6 +28,8 @@ function historico_(dataTxt) {
       envelope: r[23], seguinte: r[24], alertas: String(r[27] || ''), obs: String(r[28] || ''),
       imagem: String(r[30] || '').match(/https:\/\/\S+/) ? String(r[30]).match(/https:\/\/\S+/)[0] : '', fotos: links(r[29]) };
   });
+
+  grupo('pedidos', 'Pedidos', pedidosDoDia_(ss, dia, num));
 
   // Checklists: ID | Data | Quem | Checklist | Feitos | Total | Faltaram | Obs | Fotos | Início | Fim
   grupo('checklists', 'Checklists', aba('Checklists', 11).filter(r => ehDia(r[1])).map(r => ({ o: ord(r[1]), hora: hora(r[1]), quem: r[2],
@@ -87,4 +90,39 @@ function historico_(dataTxt) {
   grupo('pendencias', 'Pendências', pend);
 
   return { ok: true, data: dia, fechamento: fechamento, grupos: grupos };
+}
+
+// Pedidos feitos no dia (aba "Pedidos feitos": fornecedores e embalagens; aba do hortifruti: o que foi pedido).
+// st = situação, sempre com símbolo + palavra.
+function pedidosDoDia_(ss, dia, num) {
+  const tz = ss.getSpreadsheetTimeZone(), f = (v, m) => v instanceof Date ? Utilities.formatDate(v, tz, m) : '', out = [], hoje = hoje_(ss);
+  const br = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7), pf = ss.getSheetByName(PF_ABA), g = {};
+  if (pf) linhas_(pf, 9).forEach(r => { if (r[0] instanceof Date) (g[r[7]] = g[r[7]] || []).push(r); });
+  Object.keys(g).forEach(id => {
+    const todas = g[id], r0 = todas.reduce((a, b) => (b[0] < a[0] ? b : a)); // "Vai chegar depois" cria linha nova com data posterior
+    if (hoje_(ss, r0[0]) !== dia) return;
+    const vale = todas.filter(r => r[6] !== 'Desfeito'), base = { hora: f(r0[0], 'HH:mm'), quem: r0[1], links: [] };
+    const lin = (r, s) => r[3] + ': ' + num(r[4]) + (s ? ' – ' + s : '');
+    if (!vale.length) { out.push(Object.assign(base, { o: r0[0].getTime() + 1e12, txt: r0[2], desfeito: true, sub: todas.map(r => lin(r)).join('\n') })); return; }
+    const tem = s => vale.some(r => String(r[6]) === s), ativos = vale.filter(r => r[6] !== 'Cancelado');
+    if (!ativos.length) { out.push(Object.assign(base, { o: r0[0].getTime() + 5e11, txt: r0[2], st: '✕ Cancelado', sub: vale.map(r => lin(r)).join('\n') })); return; }
+    const espera = ativos.filter(r => r[6] === 'Aguardando entrega'), prev = espera.map(r => r[5] instanceof Date ? hoje_(ss, r[5]) : '').filter(Boolean).sort()[0] || '', faltou = tem('Faltou') || tem('Faltou – encerrado');
+    const st = faltou ? '⚠ Faltou item' : tem('Chegou, falta nota') ? '⚠ Chegou, falta a nota'
+      : espera.length ? (prev && prev < hoje ? '⚠ Atrasado: era para ' + br(prev) : (espera.length < ativos.length ? '⏳ Chegou em parte' : '⏳ Aguardando') + (prev ? ', previsto ' + br(prev) : '')) : '✓ Chegou';
+    const sit = r => ({ 'Aguardando entrega': '⏳ aguardando', 'Chegou, falta nota': '⚠ chegou, falta a nota', 'Recebido': '✓ chegou', 'Recebido em parte': '⏳ chegou só ' + num(r[8]), 'Faltou': '⚠ faltou (chegou ' + num(r[8]) + ')', 'Faltou – encerrado': '⚠ faltou, encerrado (chegou ' + num(r[8]) + ')', 'Cancelado': '✕ cancelado' }[r[6]] || r[6]);
+    const iguais = vale.every(r => r[6] === vale[0][6]) && !faltou;
+    out.push(Object.assign(base, { o: r0[0].getTime(), txt: r0[2] + ' – ' + ativos.length + (ativos.length === 1 ? ' item' : ' itens'), st: st, alerta: st.charAt(0) === '⚠', sub: vale.map(r => lin(r, iguais ? '' : sit(r))).join('\n') }));
+  });
+  // Hortifruti: um pedido por fornecedor em cada contagem. A chegada não é ligada ao pedido, só o envio.
+  const sh = ss.getSheetByName(HORTI_ABA), h = {};
+  if (sh) linhas_(sh, 9).forEach(r => {
+    if (!(r[0] instanceof Date) || hoje_(ss, r[0]) !== dia || !(Number(r[5]) > 0)) return;
+    const k = r[8] + '|' + r[2]; (h[k] = h[k] || []).push(r);
+  });
+  Object.keys(h).forEach(k => {
+    const l = h[k], esp = l.some(r => r[6] === 'Aguardando envio');
+    out.push({ o: l[0][0].getTime(), hora: f(l[0][0], 'HH:mm'), quem: l[0][1], links: [], txt: l[0][2] + ' (hortifruti) – ' + l.length + (l.length === 1 ? ' item' : ' itens'),
+      st: esp ? '⏳ Falta enviar ao fornecedor' : '✓ Enviado ao fornecedor', sub: l.map(r => r[3] + ': ' + (CAIXA_FECHADA[r[3]] ? pedirTxt_(r[3], r[5]) : num(r[5]))).join('\n') });
+  });
+  return out;
 }

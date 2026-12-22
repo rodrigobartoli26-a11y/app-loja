@@ -66,5 +66,5 @@ window.CONFIG = {
   CAIXA_FECHADA: { 'Ovo': { cada: 12, detalhe: '12 cartelas, 360 ovos' } },
   TROCO_MINIMO: 350,    // quanto deve ficar no caixa para o dia seguinte (R$)
   FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
-  VERSAO: '0.19.0'
+  VERSAO: '0.20.0'
 };
