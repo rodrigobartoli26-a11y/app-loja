@@ -99,9 +99,9 @@
       if (!igual) desenhar();
     } catch (e) { if (meu === pedido) $('vdInfo').textContent = '⚠ Não consegui ' + (dados ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
-  function aba(k) { // C = contas, V = vendas, R = CMV e D = DRE (resultado.js)
+  function aba(k) { // '' = nenhuma aberta, C = contas, V = vendas, R = CMV e D = DRE (resultado.js)
     ['C', 'V', 'R', 'D'].forEach(x => $('fiAba' + x).setAttribute('aria-selected', x === k));
-    $('fiContas').hidden = k !== 'C'; $('fiVendas').hidden = k !== 'V'; $('fiResultado').hidden = k !== 'R' && k !== 'D';
+    $('fiEscolha').hidden = !!k; $('fiContas').hidden = k !== 'C'; $('fiVendas').hidden = k !== 'V'; $('fiResultado').hidden = k !== 'R' && k !== 'D';
     if (k === 'R' || k === 'D') document.dispatchEvent(new CustomEvent('abaResultado', { detail: k }));
   }
   ['C', 'V', 'R', 'D'].forEach(k => { $('fiAba' + k).onclick = () => aba(k); });
@@ -109,7 +109,7 @@
     pedido++; modo = 'D'; $('vdInfo').textContent = '';
     if (!App.ehDono() || (App.sessao() || {}).id !== dono) dados = null; // saiu ou trocou de pessoa: apaga da memória
     else if (dados) ref = ultimo();
-    aba('C');
+    aba(''); // tudo já vai carregando, mas os valores só aparecem depois de escolher (pedido do Rodrigo, 22/12)
     if (e.detail !== 'financeiro') { $('vdCorpo').innerHTML = ''; return; }
     desenhar(); if (App.ehDono()) carregar();
   });
