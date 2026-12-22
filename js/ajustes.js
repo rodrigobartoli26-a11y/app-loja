@@ -1,0 +1,177 @@
+// Ajustes (só Gestão): menu e painéis. Senhas e Equipe são desenhados por equipe.js; o resto fica aqui.
+// Produtos, fornecedores, metas e taxas mudam a planilha (Ajustes.gs); caixa, horários e checklists ficam nos ajustes do app (Equipe.gs).
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const num = v => { const t = String(v == null ? '' : v).trim(); return t === '' ? NaN : Number((/^[1-9]\d{0,2}(\.\d{3})+(,|$)/.test(t) ? t.replace(/\./g, '') : t).replace(',', '.')); };
+  const txt = v => v === '' || v == null ? '' : String(Math.round(v * 1000) / 1000).replace('.', ',');
+  const pct = v => txt(Math.round(v * 10000) / 100);
+  const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const PAINEIS = [
+    ['senhas', '*', 'Senhas', 'zerar o PIN de alguém', 'Escolha a pessoa.'],
+    ['equipe', '☺', 'Equipe', 'nomes e o que cada um vê', 'Toque no nome para ver os botões.'],
+    ['produtos', '□', 'Produtos', 'mínimo, alvo e fornecedor', 'Muda o Cadastro da Planilha de Compras.'],
+    ['fornecedores', '→', 'Fornecedores', 'WhatsApp e prazo de entrega', ''],
+    ['metas', '%', 'Metas do CMV', 'limite de cada categoria', 'Porcentagem das vendas do mês.'],
+    ['taxas', '$', 'Taxas', 'cartão, Pix e iFood', 'Usadas em Vendas e no DRE.'],
+    ['caixa', '=', 'Caixa', 'troco e diferença', ''],
+    ['checklists', '✓', 'Checklists', 'abertura, fechamento e limpeza', 'Toque num item para mudar.'],
+    ['horarios', '◷', 'Horários dos avisos', 'abertura e massas', '']
+  ];
+  const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  let painel = '', dados = null, pedido = 0, ocupado = false, busca = '', item = null, chk = null, lista = 'abertura', dia = 1, mudou = false;
+
+  const campo = (id, rot, valor, sub, tipo) => '<div class="aj-campo"><label for="' + id + '">' + rot + (sub ? '<small>' + sub + '</small>' : '') + '</label><input id="' + id + '" class="campo" inputmode="' + (tipo || 'decimal') + '" autocomplete="off" value="' + esc(valor) + '"></div>';
+  const form = (corpo, bot) => '<div class="fi-grupo aj-form">' + corpo + '<button type="button" class="btn-principal" data-aj-salvar>' + (bot || '✓ Salvar') + '</button></div>';
+  const aj = () => ((App.equipe.dados() || {}).ajustes) || {};
+
+  function desenhar() {
+    const p = PAINEIS.find(x => x[0] === painel);
+    $('ajTit').textContent = item ? item.item || item.nome : p ? p[2] : 'Ajustes';
+    $('ajDica').textContent = p && !item ? p[4] : ''; $('ajDica').hidden = !$('ajDica').textContent;
+    $('ajSair').hidden = !!p; $('ajVoltar').hidden = !p; $('ajVoltar').textContent = item ? '◀ ' + p[2] : '◀ Ajustes';
+    $('ajMenu').hidden = !!p; $('eqSenhas').hidden = painel !== 'senhas'; $('eqLista').hidden = painel !== 'equipe'; $('ajCorpo').hidden = !p || painel === 'senhas' || painel === 'equipe';
+    if (!p) { $('ajMenu').innerHTML = PAINEIS.map(x => '<button type="button" class="aj-item" data-p="' + x[0] + '"><span class="ico" aria-hidden="true">' + x[1] + '</span><span><b>' + x[2] + '</b><small>' + x[3] + '</small></span><span class="av-ir" aria-hidden="true">▶</span></button>').join(''); return; }
+    const f = { produtos, fornecedores, metas: () => porcento('metas'), taxas: () => porcento('taxas'), caixa, checklists, horarios }[painel];
+    if (f) $('ajCorpo').innerHTML = ['produtos', 'fornecedores', 'metas', 'taxas'].includes(painel) && !dados ? '' : f();
+  }
+
+  /* ---------- Produtos ---------- */
+  const linhaProduto = p => '<button type="button" class="aj-item sem-ico" data-item="' + esc(p.item) + '"><span><b>' + esc(p.item) + '</b><small>' + esc(p.forn) + (p.pede || p.fixo ? '' : ' · ✕ fora do pedido') + '</small></span><span class="num2">' + txt(p.min) + ' / ' + txt(p.alvo) + '<small>mín / alvo</small></span></button>';
+  function achados() { const b = semAcento(busca).split(/\s+/).filter(Boolean); return dados.produtos.filter(p => { const t = semAcento(p.item + ' ' + p.forn); return b.every(x => t.includes(x)); }); }
+  const listaProdutos = () => { const l = achados(); return l.length ? '<div class="fi-grupo">' + l.map(linhaProduto).join('') + '</div>' : '<p class="info">Nenhum produto com esse nome.</p>'; };
+  function produtos() {
+    if (!item) return '<input id="ajBusca" class="campo" type="search" placeholder="Buscar produto ou fornecedor" autocomplete="off" aria-label="Buscar" value="' + esc(busca) + '" style="margin-bottom:12px"><div id="ajAchados">' + listaProdutos() + '</div>';
+    const fixos = dados.produtos.filter(p => p.fixo).map(p => p.forn), forns = dados.fornecedores.map(f => f.nome).filter(n => fixos.includes(n) === item.fixo || n === item.forn);
+    return form(campo('ajMin', 'Mínimo', txt(item.min), 'abaixo disso, avisa') + campo('ajAlvo', 'Alvo', txt(item.alvo), 'até quanto comprar') + campo('ajMult', 'Compra de quanto em quanto', txt(item.mult), esc(item.un)) +
+      '<label for="ajForn">Fornecedor</label><select id="ajForn" class="campo">' + forns.map(n => '<option' + (n === item.forn ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' +
+      (item.fixo ? '' : '<label for="ajPede">Entra no pedido?</label><select id="ajPede" class="campo"><option value="sim"' + (item.pede ? ' selected' : '') + '>Sim</option><option value="nao"' + (item.pede ? '' : ' selected') + '>Não</option></select>'));
+  }
+  /* ---------- Fornecedores ---------- */
+  const prazo = n => { const p = (aj().prazos || {})[n]; return p == null ? 1 : p; };
+  const dd = n => n + (n === 1 ? ' dia' : ' dias');
+  function fornecedores() {
+    if (!item) return '<div class="fi-grupo">' + dados.fornecedores.filter(f => f.nome !== 'Interno').map(f => '<button type="button" class="aj-item sem-ico" data-item="' + esc(f.nome) + '"><span><b>' + esc(f.nome) + '</b><small>' + (f.zap ? esc(f.zap) : '⚠ sem WhatsApp') + '</small></span><span class="num2">' + dd(prazo(f.nome)) + '</span></button>').join('') + '</div>';
+    return form('<label for="ajZap">WhatsApp (DDD e número)</label><input id="ajZap" class="campo" inputmode="tel" autocomplete="off" value="' + esc(item.zap) + '">' + campo('ajPrazo', 'Prazo de entrega', prazo(item.nome), 'em dias', 'numeric'));
+  }
+  /* ---------- Metas e taxas ---------- */
+  const nomeP = x => { const n = x.c || x.nome; return painel === 'metas' ? n.charAt(0) + n.slice(1).toLowerCase() : n; };
+  function porcento(q) {
+    const l = dados[q]; if (!l.length) return '<p class="aviso">Não consegui ler ' + (q === 'metas' ? 'as metas na cópia da franquia' : 'a aba "Taxas"') + '.</p>';
+    return form(l.map((x, i) => campo('ajP' + i, esc(nomeP(x)), pct(x.p), '%')).join('') + (q === 'metas' ? '<p class="nota forte">Total: <span id="ajTotal">' + pct(l.reduce((s, x) => s + x.p, 0)) + '</span>%, com embalagens</p>' : ''));
+  }
+  /* ---------- Caixa e horários ---------- */
+  const caixa = () => form(campo('ajMeta', 'Troco que deve ficar', txt(aj().trocoMinimo), 'meta, em R$') + campo('ajPiso', 'Mínimo para fechar', txt(aj().trocoPiso), 'com menos, o app não fecha') + campo('ajTol', 'Avisar diferença a partir de', txt(aj().tolerancia), 'R$') + campo('ajJust', 'Exigir explicação a partir de', txt(aj().justifica), 'R$'));
+  const horarios = () => form(campo('ajAbre', 'Cobrar o checklist de abertura', txt(aj().aberturaAte), 'a partir de que hora', 'numeric') + campo('ajMassa', 'Contar as massas', txt(aj().massasAte), 'até que hora', 'numeric') +
+    '<label for="ajSup">Supervisora manda o hortifruti direto?</label><select id="ajSup" class="campo"><option value="nao">Não, passa por mim</option><option value="sim"' + (aj().supHorti ? ' selected' : '') + '>Sim</option></select>');
+  /* ---------- Checklists ---------- */
+  const copia = o => JSON.parse(JSON.stringify(o));
+  function atuais() { const C = CONFIG.CHECKLISTS, l = {}; DIAS.forEach((_, i) => { l[i] = copia((C.limpezas || {})[i] || []); }); return { abertura: copia(C.abertura.itens), fechamento: copia(C.fechamento.itens), limpezas: l }; }
+  const daVez = () => lista === 'limpezas' ? chk.limpezas[dia] : chk[lista];
+  let editando = -1;
+  function checklists() {
+    if (!chk) chk = atuais();
+    const l = daVez(), abas = [['abertura', 'Abertura'], ['fechamento', 'Fechamento'], ['limpezas', 'Limpeza']];
+    const ed = (x, i) => '<div class="aj-chk" style="display:block"><label for="ajItTxt">O que fazer</label><textarea id="ajItTxt" class="campo" rows="2" maxlength="140">' + esc(x.t) + '</textarea>' +
+      '<label for="ajItFoto">Precisa de foto?</label><select id="ajItFoto" class="campo"><option value="nao">Não</option><option value="sim"' + (x.foto ? ' selected' : '') + '>📷 Sim</option></select>' +
+      '<div class="eq-acoes"><button type="button" class="btn-acao forte" data-c="ok">✓ OK</button>' + (i ? '<button type="button" class="btn-acao" data-c="sobe">▲ Subir</button>' : '') + (i < l.length - 1 ? '<button type="button" class="btn-acao" data-c="desce">▼ Descer</button>' : '') + '<button type="button" class="btn-acao" data-c="tira">🗑 Tirar</button></div></div>';
+    return '<div class="abas tres" role="tablist">' + abas.map(([k, n]) => '<button type="button" class="aba" role="tab" data-l="' + k + '" aria-selected="' + (k === lista) + '">' + n + '</button>').join('') + '</div>' +
+      (lista === 'limpezas' ? '<div class="aj-dias" role="tablist">' + DIAS.map((n, i) => '<button type="button" class="aba" role="tab" data-dia="' + i + '" aria-selected="' + (i === dia) + '">' + n + '</button>').join('') + '</div>' : '') +
+      '<div class="fi-grupo aj-form">' + (l.length ? l.map((x, i) => i === editando ? ed(x, i) : '<div class="aj-chk"><button type="button" class="txt" data-i="' + i + '">' + esc(x.t) + '</button><span>' + (x.foto ? '📷' : '') + '</span></div>').join('') : '<p class="info">Nada neste dia.</p>') +
+      '<button type="button" class="btn-acao" data-c="novo" style="width:100%;margin-top:10px">+ Novo item</button></div>' +
+      (mudou ? '<button type="button" class="btn-principal" data-aj-salvar>✓ Salvar as listas</button>' : '');
+  }
+  // Guarda o que está sendo digitado antes de trocar de item ou de aba. Item sem texto sai da lista.
+  function fecharItem() {
+    if (editando < 0 || !$('ajItTxt')) return; const l = daVez(), t = $('ajItTxt').value.replace(/\s+/g, ' ').trim(), foto = $('ajItFoto').value === 'sim', a = l[editando];
+    if (!t) l.splice(editando, 1); else { if (a.t !== t || !!a.foto !== foto) mudou = true; l[editando] = foto ? { t, foto: true } : { t }; }
+    editando = -1;
+  }
+  function cliqueLista(e) {
+    const it = e.target.closest('[data-i]'), ab = e.target.closest('[data-l]'), di = e.target.closest('[data-dia]'), c = e.target.closest('[data-c]');
+    if (!it && !ab && !di && !c) return;
+    const era = editando, antes = daVez().length; fecharItem(); const l = daVez(), saiu = l.length < antes;
+    if (ab) lista = ab.dataset.l; if (di) dia = +di.dataset.dia;
+    if (it) editando = +it.dataset.i - (saiu && era < +it.dataset.i ? 1 : 0);
+    if (c && c.dataset.c === 'novo') { l.push({ t: '' }); editando = l.length - 1; }
+    if (c && c.dataset.c === 'tira' && !saiu) { l.splice(era, 1); mudou = true; }
+    if (c && (c.dataset.c === 'sobe' || c.dataset.c === 'desce') && !saiu) { const n = era + (c.dataset.c === 'sobe' ? -1 : 1), x = l[era]; l[era] = l[n]; l[n] = x; editando = n; mudou = true; }
+    desenhar(); if (c && c.dataset.c === 'novo') $('ajItTxt').focus();
+  }
+
+  /* ---------- Salvar ---------- */
+  // Monta o que mudou, pergunta e grava. m = [['Mínimo', antes, depois], ...]
+  async function confirmar(titulo, m) {
+    const l = m.filter(x => String(x[1]) !== String(x[2])); if (!l.length) { App.toast('Nada mudou.'); return false; }
+    return App.confirmar('Tem certeza?\n\n' + titulo + '\n' + l.map(x => '• ' + x[0] + ': ' + (x[1] === '' ? '(vazio)' : x[1]) + ' → ' + (x[2] === '' ? '(vazio)' : x[2])).join('\n'), '✓ Salvar', 'Voltar');
+  }
+  async function naPlanilha(d) {
+    if (ocupado) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para mudar os ajustes.');
+    ocupado = true; App.toast('⏳ Salvando…'); let j;
+    try { j = await App.comPin('ajuste', d); } catch (e) { ocupado = false; return App.toast('⚠ Sem conexão. Confira se mudou e tente de novo.'); }
+    ocupado = false; if (j.sessao) return; if (!j.ok) return App.toast('⚠ ' + (j.erro || 'Não consegui salvar.'));
+    dados = j; if (j.ajustes) App.equipe.ajustes(j.ajustes); item = null; desenhar(); App.toast('✓ Salvo.');
+  }
+  async function noApp(d) {
+    if (ocupado) return; ocupado = true;
+    try { if (await App.equipe.adm(d, 'Salvo.')) { chk = null; mudou = false; editando = -1; desenhar(); } } finally { ocupado = false; }
+  }
+  async function salvar() {
+    const v = id => num($(id).value), ruim = t => App.toast('⚠ ' + t);
+    if (painel === 'produtos') {
+      const d = { op: 'produto', item: item.item, min: v('ajMin'), alvo: v('ajAlvo'), mult: v('ajMult'), forn: $('ajForn').value, pede: item.fixo ? item.pede : $('ajPede').value === 'sim' };
+      if (!(d.min >= 0) || !(d.alvo >= 0) || !(d.mult > 0)) return ruim('Confira os números.'); if (d.alvo < d.min) return ruim('O alvo não pode ser menor que o mínimo.');
+      if (await confirmar(item.item, [['Mínimo', txt(item.min), txt(d.min)], ['Alvo', txt(item.alvo), txt(d.alvo)], ['De quanto em quanto', txt(item.mult), txt(d.mult)], ['Fornecedor', item.forn, d.forn], ['Entra no pedido', item.pede ? 'Sim' : 'Não', d.pede ? 'Sim' : 'Não']])) naPlanilha(d);
+    }
+    if (painel === 'fornecedores') {
+      const d = { op: 'fornecedor', nome: item.nome, zap: $('ajZap').value.trim(), prazo: v('ajPrazo') }, z = d.zap.replace(/\D/g, '');
+      if (z && (z.length < 10 || z.length > 11)) return ruim('O WhatsApp precisa do DDD e do número.'); if (!(d.prazo >= 0 && d.prazo <= 120) || d.prazo % 1) return ruim('Prazo de 0 a 120 dias.');
+      if (await confirmar(item.nome, [['WhatsApp', item.zap.replace(/\D/g, ''), z], ['Prazo', dd(prazo(item.nome)), dd(d.prazo)]])) naPlanilha(d);
+    }
+    if (painel === 'metas' || painel === 'taxas') {
+      const l = dados[painel].map((x, i) => ({ nome: x.c || x.nome, rot: nomeP(x), antes: x.p, p: v('ajP' + i) / 100 })); if (l.some(x => !(x.p >= 0 && x.p < 1))) return ruim('Confira as porcentagens.');
+      const m = l.filter(x => pct(x.antes) !== pct(x.p)); if (await confirmar(painel === 'metas' ? 'Metas do CMV' : 'Taxas', m.map(x => [x.rot, pct(x.antes) + '%', pct(x.p) + '%']))) naPlanilha({ op: painel, lista: m.map(x => ({ nome: x.nome, p: Math.round(x.p * 1e6) / 1e6 })) });
+    }
+    if (painel === 'caixa') {
+      const n = { trocoMinimo: v('ajMeta'), trocoPiso: v('ajPiso'), tolerancia: v('ajTol'), justifica: v('ajJust') }, a = aj(); if (Object.values(n).some(x => !(x >= 0))) return ruim('Confira os números.'); if (n.trocoPiso > n.trocoMinimo) return ruim('O mínimo não pode ser maior que a meta.');
+      if (await confirmar('Caixa', [['Troco que deve ficar', a.trocoMinimo, n.trocoMinimo], ['Mínimo para fechar', a.trocoPiso, n.trocoPiso], ['Avisar diferença', a.tolerancia, n.tolerancia], ['Exigir explicação', a.justifica, n.justifica]].map(x => [x[0], 'R$ ' + txt(x[1]), 'R$ ' + txt(x[2])]))) noApp({ op: 'ajustes', ajustes: n });
+    }
+    if (painel === 'horarios') {
+      const n = { aberturaAte: v('ajAbre'), massasAte: v('ajMassa'), supHorti: $('ajSup').value === 'sim' }, a = aj(); if (![n.aberturaAte, n.massasAte].every(x => x >= 6 && x <= 23 && x % 1 === 0)) return ruim('A hora é de 6 a 23.');
+      if (await confirmar('Horários dos avisos', [['Checklist de abertura', a.aberturaAte + 'h', n.aberturaAte + 'h'], ['Massas', a.massasAte + 'h', n.massasAte + 'h'], ['Supervisora manda hortifruti', a.supHorti ? 'Sim' : 'Não', n.supHorti ? 'Sim' : 'Não']])) noApp({ op: 'ajustes', ajustes: n });
+    }
+    if (painel === 'checklists') {
+      fecharItem(); desenhar(); if (!chk.abertura.length || !chk.fechamento.length) return ruim('Abertura e Fechamento não podem ficar vazios.');
+      if (await App.confirmar('Tem certeza? As listas novas valem para toda a equipe na próxima vez que abrirem o app.', '✓ Salvar', 'Voltar')) noApp({ op: 'checklists', checklists: chk });
+    }
+  }
+
+  /* ---------- Navegação ---------- */
+  async function carregar() {
+    if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('ajInfo').textContent = '⚠ Sem internet. Os ajustes precisam de internet.'; return; }
+    const meu = ++pedido; $('ajInfo').textContent = '⏳ Carregando…';
+    try { const j = await App.ler('ajustes'); if (meu !== pedido) return; if (!j.ok) throw new Error(j.erro); dados = j; $('ajInfo').textContent = ''; desenhar(); }
+    catch (e) { if (meu === pedido) $('ajInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
+  }
+  $('ajMenu').addEventListener('click', e => {
+    const b = e.target.closest('[data-p]'); if (!b) return; painel = b.dataset.p; item = null; busca = ''; chk = null; mudou = false; editando = -1; App.equipe.limpar(); desenhar(); window.scrollTo(0, 0);
+    if (['produtos', 'fornecedores', 'metas', 'taxas'].includes(painel) && !dados) carregar();
+  });
+  $('ajVoltar').onclick = async () => {
+    if (painel === 'checklists') { fecharItem(); if (mudou && !await App.confirmar('Sair sem salvar as listas?', 'Sair sem salvar', 'Ficar')) return desenhar(); }
+    if (item) item = null; else { painel = ''; pedido++; $('ajInfo').textContent = ''; } desenhar(); window.scrollTo(0, 0);
+  };
+  $('ajCorpo').addEventListener('click', e => {
+    if (e.target.closest('[data-aj-salvar]')) return salvar();
+    if (painel === 'checklists') return cliqueLista(e);
+    const b = e.target.closest('[data-item]'); if (!b) return;
+    item = painel === 'produtos' ? dados.produtos.find(p => p.item === b.dataset.item) : dados.fornecedores.find(f => f.nome === b.dataset.item); desenhar(); window.scrollTo(0, 0);
+  });
+  $('ajCorpo').addEventListener('input', e => {
+    if (e.target.id === 'ajBusca') { busca = e.target.value; $('ajAchados').innerHTML = listaProdutos(); }
+    if ($('ajTotal')) { const s = dados.metas.reduce((t, _, i) => t + (num($('ajP' + i).value) || 0), 0); $('ajTotal').textContent = txt(s); }
+  });
+  function abrir() { painel = ''; item = null; dados = null; chk = null; mudou = false; pedido++; $('ajInfo').textContent = ''; desenhar(); }
+  document.addEventListener('tela', e => { if (e.detail === 'equipe') abrir(); });
+  if (!$('tela-equipe').hidden) abrir();
+})();

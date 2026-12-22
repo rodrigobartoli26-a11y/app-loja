@@ -448,7 +448,7 @@
     Envio.cabecalho(g, W, st.corrige ? 'CAIXA – CORRIGIDO' : 'FECHAMENTO DO CAIXA', dataLonga + ' · São Luís');
     // Resumo do dinheiro
     let y = 190;
-    const titulo = (s, yy) => { caixa(40, yy, W - 80, 48, '#272B12'); txt(s, W / 2, yy + 35, F(28), '#FFFFFF', 'center'); return yy + 48; };
+    const titulo = (s, yy) => { caixa(40, yy, W - 80, 48, '#17181B'); txt(s, W / 2, yy + 35, F(28), '#FFFFFF', 'center'); return yy + 48; };
     const par = (rot, val, yy, forte) => { txt(rot, 60, yy + 36, forte ? F(28) : N(28)); txt(val, W - 60, yy + 36, F(28), '#000', 'right'); linha(40, yy + 50, W - 40, yy + 50); return yy + 50; };
     const erro = (s, yy) => { caixa(40, yy, W - 80, 50, '#C00000'); txt(s, 60, yy + 36, F(28), '#FFFFFF'); return yy + 50; };
     y = titulo('DINHEIRO – RESUMO DO DIA', y);
@@ -488,7 +488,7 @@
     // Cédulas (dia atual × dia seguinte)
     y += 10;
     const ced = (x, rot, cc, tot) => {
-      caixa(x, y, 480, 44, '#272B12'); txt(rot, x + 240, y + 31, F(24), '#FFFFFF', 'center'); let yy = y + 44;
+      caixa(x, y, 480, 44, '#17181B'); txt(rot, x + 240, y + 31, F(24), '#FFFFFF', 'center'); let yy = y + 44;
       NOTAS.forEach(n => { txt('Notas de ' + n, x + 14, yy + 30, N(24)); txt(String(cc[n] || 0), x + 290, yy + 30, F(24), '#000', 'right'); txt(reais(n * (cc[n] || 0)), x + 466, yy + 30, N(24), '#000', 'right'); linha(x, yy + 40, x + 480, yy + 40); yy += 40; });
       txt('Moedas', x + 14, yy + 30, N(24)); txt(reais(num(cc.moedas)), x + 466, yy + 30, N(24), '#000', 'right'); linha(x, yy + 40, x + 480, yy + 40); yy += 40;
       txt('TOTAL', x + 14, yy + 32, F(26)); txt(reais(tot), x + 466, yy + 32, F(26), '#000', 'right');

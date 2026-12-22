@@ -8,7 +8,7 @@ const EQ_ABA = 'Equipe';
 const EQ_CAB = ['Nome', 'Papel', 'Ativo', 'PIN', 'ID'];
 const EQ_PAPEIS = ['Equipe', 'Supervisora', 'Gestão'];
 const EQ_TENTATIVAS = 5, EQ_ESPERA_MIN = 10, EQ_SESSAO_H = 12, EQ_SESSAO_EQUIPE_H = 30 * 24; // a equipe não sai sozinha do app
-const AJ_PADRAO = { aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false };
+const AJ_PADRAO = { aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false, trocoMinimo: 350, trocoPiso: 250, justifica: 50, prazos: { 'Mateus': 1, 'Caixamix': 40 } };
 
 function abaEquipe_() {
   const ss = planilha_();
@@ -30,8 +30,12 @@ function ajustes_() {
   try { a = JSON.parse(PropertiesService.getScriptProperties().getProperty('AJUSTES') || '{}'); } catch (e) {}
   return Object.assign({}, AJ_PADRAO, a);
 }
+// Muda só o que veio; o resto continua como estava.
+function salvarAjustes_(novo) { PropertiesService.getScriptProperties().setProperty('AJUSTES', JSON.stringify(Object.assign(ajustes_(), novo))); }
+// Listas dos checklists mudadas no app. Sem mudança, valem as do config.js do app.
+function listasChecklist_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('CHECKLISTS') || 'null'); } catch (e) { return null; } }
 function dadosEquipe_() {
-  return { ok: true, ajustes: ajustes_(), pessoas: pessoas_().map(p => ({ id: p.id, nome: p.nome, papel: p.papel, ativo: p.ativo, temPin: p.temPin })) };
+  return { ok: true, ajustes: Object.assign(ajustes_(), { checklists: listasChecklist_() }), pessoas: pessoas_().map(p => ({ id: p.id, nome: p.nome, papel: p.papel, ativo: p.ativo, temPin: p.temPin })) };
 }
 
 function segredo_() {
@@ -82,15 +86,29 @@ function entrar_(d) {
   return { ok: true, pessoa: { id: p.id, nome: p.nome, papel: p.papel }, token: tokenDe_(p) };
 }
 
-// Só Gestão (Rodrigo). d = { token, op: 'salvar'|'ativo'|'zerar'|'ajustes', id, nome, papel, ativo, ajustes }
+// Só Gestão (Rodrigo). d = { token, op: 'salvar'|'ativo'|'zerar'|'ajustes'|'checklists', id, nome, papel, ativo, ajustes }
 function equipeAdm_(d) {
   const eu = pessoaDoToken_(d.token);
   if (!eu || eu.papel !== 'Gestão') return { ok: false, sessao: true, erro: 'Entre de novo com o PIN da Gestão.' };
   const props = PropertiesService.getScriptProperties(), sh = abaEquipe_(), todos = pessoas_();
   if (d.op === 'ajustes') {
-    const a = d.ajustes || {}, num = (v, min, max, padrao) => (isFinite(v) && v !== '' && v !== null && Number(v) >= min && Number(v) <= max ? Number(v) : padrao), at = ajustes_();
-    props.setProperty('AJUSTES', JSON.stringify({ aberturaAte: num(a.aberturaAte, 6, 23, at.aberturaAte), massasAte: num(a.massasAte, 6, 23, at.massasAte),
-      tolerancia: num(a.tolerancia, 0, 1000, at.tolerancia), supHorti: a.supHorti === true }));
+    const a = d.ajustes || {}, novo = {}, lim = { aberturaAte: [6, 23], massasAte: [6, 23], tolerancia: [0, 1000], trocoMinimo: [0, 5000], trocoPiso: [0, 5000], justifica: [0, 5000] };
+    for (const k in lim) if (a[k] !== undefined) {
+      const v = Number(a[k]); if (a[k] === '' || a[k] === null || !(v >= lim[k][0] && v <= lim[k][1])) return { ok: false, erro: 'Confira os números.' };
+      novo[k] = v;
+    }
+    const f = Object.assign(ajustes_(), novo); if (f.trocoPiso > f.trocoMinimo) return { ok: false, erro: 'O mínimo no caixa não pode ser maior que a meta.' };
+    if (a.supHorti !== undefined) novo.supHorti = a.supHorti === true;
+    salvarAjustes_(novo);
+    return dadosEquipe_();
+  }
+  if (d.op === 'checklists') {
+    const lista = (l, vazia) => { const o = (Array.isArray(l) ? l : []).map(x => { const i = { t: String(x.t || '').replace(/\s+/g, ' ').trim().slice(0, 140) }; if (x.foto) i.foto = true; return i; }).filter(x => x.t); return o.length || vazia ? o : null; };
+    const c = d.checklists || {}, novo = { abertura: lista(c.abertura), fechamento: lista(c.fechamento), limpezas: {} };
+    if (!novo.abertura || !novo.fechamento) return { ok: false, erro: 'A lista não pode ficar vazia.' };
+    for (let k = 0; k < 7; k++) { const l = lista((c.limpezas || {})[k], true); if (l.length) novo.limpezas[k] = l; }
+    const txt = JSON.stringify(novo); if (Utilities.newBlob(txt).getBytes().length > 8500) return { ok: false, erro: 'As listas ficaram grandes demais. Encurte alguns textos.' };
+    props.setProperty('CHECKLISTS', txt);
     return dadosEquipe_();
   }
   const p = d.id ? todos.find(x => x.id === String(d.id)) : null;

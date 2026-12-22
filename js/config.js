@@ -3,7 +3,7 @@
 window.CONFIG = {
   // URL do App da Web do Apps Script (Implantar > Nova implantação > App da Web). Preencher após implantar.
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyHOTsVpwnB407xRNBbvOQob1DrZDnt0VKkJ5_3icWq4SAIfDkKiLAjpFwpDjKaXf-B/exec',
-  // Nomes, PIN e ajustes: aba "Equipe" da planilha (tela Equipe e ajustes).
+  // Nomes, PIN e ajustes: aba "Equipe" da planilha (tela Ajustes).
   // Dias até a entrega (sugestão no Feito do Pedido; o resto = 1 dia).
   PRAZO_ENTREGA: { 'Mateus': 1, 'Caixamix': 40 },
   // Fechamento de caixa: diferença (sistema × real) a partir da qual a Gestão recebe aviso.
@@ -17,7 +17,7 @@ window.CONFIG = {
   DISCOS_POR_BALDE: 80,
   MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
   // Checklists (do Manual de Rotinas Operacionais da franquia). foto: true = precisa de foto.
-  // Provisório até a tela "Equipe e ajustes": o Rodrigo ainda vai mandar horários-limite e limpezas por dia.
+  // Listas de partida. As mudadas em Ajustes › Checklists (guardadas na planilha) entram no lugar destas.
   TIPOS_PENDENCIA: ['Conserto / manutenção', 'Falta / compra', 'Limpeza', 'Equipe', 'Outro'],
   CHECKLISTS: {
     abertura: { nome: 'Abertura', itens: [
@@ -67,5 +67,5 @@ window.CONFIG = {
   TROCO_MINIMO: 350,    // meta: quanto deve ficar no caixa para o dia seguinte (R$)
   TROCO_PISO: 250,      // menos que isso o app não deixa fechar (a não ser que não tenha isso na gaveta)
   FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
-  VERSAO: '0.28.0'
+  VERSAO: '0.29.0'
 };

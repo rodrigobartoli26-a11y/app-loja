@@ -13,15 +13,17 @@
   function quando(c) {
     if (!c.venc) return ['Sem vencimento', false];
     const n = dias(dados.hoje, c.venc);
-    return n < 0 ? ['⚠ Venceu ' + dm(c.venc) + ', há ' + plural(-n), true] : n === 0 ? ['⚠ Vence hoje', true] : n === 1 ? ['Vence amanhã, ' + dm(c.venc), false] : ['Vence ' + dm(c.venc) + ', em ' + plural(n), false];
+    return n < 0 ? ['⚠ ' + dm(c.venc) + ', há ' + plural(-n), true] : n === 0 ? ['⚠ Vence hoje', true] : n === 1 ? ['amanhã, ' + dm(c.venc), false] : [dm(c.venc) + ', em ' + plural(n), false];
   }
   const botao = (op, t, cls) => '<button type="button" class="btn-acao ' + (cls || '') + '" data-op="' + op + '">' + t + '</button>';
+  // "Caixa Mix NF 3260 boleto A/D (embalagens)" → nome em destaque e o resto embaixo.
+  const partes = t => { const m = String(t).match(/^(.{2,}?)\s+(?:[–-]\s+)?((?:NF|boleto|parcela|\(|[–-]\s).*)$/i); return m ? [m[1], m[2].replace(/^[–-]\s+/, '').replace(/^\((.*)\)$/, '$1')] : [t, '']; };
   function cartao(c, tipo) {
     const ab = aberta === tipo + c.chave, [txt, alerta] = tipo === 'ab' ? quando(c) : tipo === 'pg' ? ['✓ Pago em ' + dm(c.pago), false] : ['✕ Não autorizada' + (c.venc ? ', vencia ' + dm(c.venc) : ''), false];
     const acoes = tipo === 'ab' ? botao('pago', '✓ Pago', 'forte') + botao('naoAutorizada', '✕ Não autorizada') + (c.manual ? botao('apagar', '🗑 Apagar') : '')
       : tipo === 'pg' ? botao('desfazer', '↩ Desfazer: não foi pago') : botao('voltar', '↩ Voltar para a lista');
-    return '<div class="cartao fi-conta' + (alerta ? ' vencida' : '') + '" data-t="' + tipo + '" data-k="' + esc(c.chave) + '"><button type="button" class="fi-linha" aria-expanded="' + ab + '"><b>' + esc(c.oque) + '</b><b class="v">' + reais(c.valor) + '</b>' +
-      '<small class="' + (alerta ? 'alerta' : '') + '">' + txt + '</small><small class="abre">' + (ab ? '▲' : '▼') + '</small></button>' + (ab ? '<div class="eq-acoes">' + acoes + '</div>' : '') + '</div>';
+    return '<div class="cartao fi-conta' + (alerta ? ' vencida' : '') + '" data-t="' + tipo + '" data-k="' + esc(c.chave) + '"><button type="button" class="fi-linha" aria-expanded="' + ab + '"><b>' + esc(partes(c.oque)[0]) + '</b><b class="v">' + reais(c.valor) + '</b>' +
+      '<small class="det">' + esc(partes(c.oque)[1]) + '</small><small class="qd' + (alerta ? ' alerta' : '') + '">' + txt + '</small></button>' + (ab ? '<div class="eq-acoes">' + acoes + '</div>' : '') + '</div>';
   }
   function desenhar() {
     const tem = !!dados; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;

@@ -1,4 +1,4 @@
-// Entrada com PIN ("Quem está usando?") e tela Equipe e ajustes (só Gestão).
+// Entrada com PIN ("Quem está usando?") e os painéis Senhas e Equipe dos Ajustes (só Gestão).
 // O PIN é conferido na planilha. Depois do 1º acesso com internet, o celular guarda só um código embaralhado para conferir sem internet.
 (function () {
   const $ = id => document.getElementById(id);
@@ -57,7 +57,7 @@
     $('qH1').textContent = !grupo ? 'Quem está usando?' : grupo === 'gestao' ? 'Gestão' : 'Funcionários'; $('qH1').hidden = !!alvo;
     if (!alvo) {
       $('qNomes').innerHTML = ativos.length ? ativos.map(p => `<button type="button" class="opcao q-nome" data-id="${esc(p.id)}"><b>${esc(p.nome)}</b><small>${p.papel === 'Equipe' ? '' : p.papel === 'Gestão' ? 'Sócio' : esc(p.papel)}${p.temPin ? '' : (p.papel === 'Equipe' ? '' : ' • ') + '1º acesso'}</small></button>`).join('')
-        : eq ? '<p class="info">Nenhum nome ativo aqui. A Gestão inclui em Equipe e ajustes.</p>' : `<p class="info">${navigator.onLine ? '⏳ Carregando os nomes…' : '⚠ Sem internet. Abra o app com internet uma vez.'}</p>`;
+        : eq ? '<p class="info">Nenhum nome ativo aqui. A Gestão inclui em Ajustes.</p>' : `<p class="info">${navigator.onLine ? '⏳ Carregando os nomes…' : '⚠ Sem internet. Abra o app com internet uma vez.'}</p>`;
       return;
     }
     const n = tamanho(alvo);
@@ -122,8 +122,8 @@
     if (alvo && !digitos && !primeiro && !ocupado) { const x = eq.pessoas.find(p => p.id === alvo.id); if (x && x.ativo) { alvo = x; criando = !x.temPin; } } // a lista nova pode dizer que o PIN já existe
     desenharQuem(); }
 
-  // ---------- Equipe e ajustes ----------
-  let editando = null, tocado = ''; // editando = id, ou 'novo'; tocado = de quem são os botões à mostra
+  // ---------- Ajustes: Senhas e Equipe ----------
+  let editando = null, tocado = '', senhaDe = ''; // editando = id, ou 'novo'; tocado = de quem são os botões à mostra; senhaDe = pessoa escolhida em Senhas
   const linhaEdita = p => `<div class="cartao destaque" data-ed="${p ? esc(p.id) : ''}">
       <label for="eqNome">Nome</label><input id="eqNome" class="campo" maxlength="30" autocomplete="off" value="${p ? esc(p.nome) : ''}">
       <label for="eqPapel">O que pode ver</label><select id="eqPapel" class="campo">${[['Equipe', 'Equipe: dia a dia e rotinas'], ['Supervisora', 'Supervisora: também Pedido, Embalagens, Entregas e Histórico'], ['Gestão', 'Gestão: tudo, inclusive esta tela']].map(([v, t]) => `<option value="${v}"${(p ? p.papel : 'Equipe') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
@@ -134,14 +134,15 @@
     // Os botões só aparecem depois de tocar no nome, para ninguém zerar um PIN sem querer.
     const linha = p => editando === p.id ? linhaEdita(p) : `<div class="cartao" data-id="${esc(p.id)}">
       <button type="button" class="eq-nome" data-op="abrir" aria-expanded="${tocado === p.id}"><span><b>${esc(p.nome)}</b><small>${esc(p.papel)} • ${!p.ativo ? '✕ desativado' : p.temPin ? '✓ PIN criado' : '⏳ ainda não criou o PIN'}</small></span><span aria-hidden="true">${tocado === p.id ? '▲' : '▼'}</span></button>
-      <div class="eq-acoes"${tocado === p.id ? '' : ' hidden'}>${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏️ Editar</button>${p.temPin ? '<button type="button" class="btn-acao" data-op="zerar">Zerar PIN</button>' : ''}${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
+      <div class="eq-acoes"${tocado === p.id ? '' : ' hidden'}>${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏️ Editar</button>${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
         : '<button type="button" class="btn-acao" data-op="ativar">↩ Ativar de novo</button>'}</div></div>`;
     const at = eq.pessoas.filter(p => p.ativo), ina = eq.pessoas.filter(p => !p.ativo);
     $('eqLista').innerHTML = at.map(linha).join('') + (editando === 'novo' ? linhaEdita(null) : '<button type="button" class="btn-principal" data-op="novo">+ Nova pessoa</button>') +
       (ina.length ? '<h2 class="secao">Desativados</h2>' + ina.map(linha).join('') : '');
-    const a = eq.ajustes || {};
-    $('eqAbertura').value = a.aberturaAte; $('eqMassas').value = a.massasAte; $('eqTol').value = String(a.tolerancia).replace('.', ',');
-    $('eqSup').querySelectorAll('.opcao').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'sim') === !!a.supHorti)));
+    // Senhas: escolhe a pessoa e só então aparece o botão.
+    const pv = p => '<button type="button" class="opcao q-nome" data-senha="' + esc(p.id) + '" aria-pressed="' + (senhaDe === p.id) + '"' + (p.temPin ? '' : ' disabled') + '><b>' + esc(p.nome) + '</b><small>' + (p.temPin ? '✓ tem PIN' : '⏳ ainda não criou') + '</small></button>';
+    const alvoS = at.find(p => p.id === senhaDe && p.temPin);
+    $('eqSenhas').innerHTML = '<div class="q-nomes">' + at.map(pv).join('') + '</div>' + (alvoS ? '<button type="button" class="btn-principal" id="eqZerar">Zerar o PIN de ' + esc(alvoS.nome) + '</button><p class="nota">Na próxima entrada, a pessoa cria outro PIN. Ninguém vê o PIN de ninguém.</p>' : at.some(p => p.temPin) ? '' : '<p class="nota">Ninguém criou o PIN ainda.</p>');
   }
   async function adm(d, msg) {
     if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar a equipe.'); return false; }
@@ -159,14 +160,18 @@
     if (op === 'editar') { editando = p.id; desenhar(); }
     if (op === 'fechar') { editando = null; desenhar(); }
     if (op === 'salvar') { const id = b.closest('[data-ed]').dataset.ed; if (!$('eqNome').value.trim()) return App.toast('⚠ Escreva o nome.'); adm({ op, id, nome: $('eqNome').value, papel: $('eqPapel').value }, 'Salvo.'); }
-    if (op === 'zerar' && await App.confirmar('Zerar o PIN de ' + p.nome + '? Na próxima entrada, a pessoa cria outro.', 'Zerar PIN')) adm({ op, id: p.id }, 'PIN zerado.');
     if (op === 'desativar' && await App.confirmar('Desativar ' + p.nome + '? Não entra mais no app. O que já registrou continua na planilha.', 'Desativar')) adm({ op: 'ativo', id: p.id, ativo: false }, p.nome + ' desativado.');
     if (op === 'ativar') adm({ op: 'ativo', id: p.id, ativo: true }, p.nome + ' ativo. Cria o PIN na próxima entrada.');
   });
-  $('eqSup').addEventListener('click', e => { const b = e.target.closest('.opcao'); if (b) $('eqSup').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
-  $('eqSalvar').onclick = () => adm({ op: 'ajustes', ajustes: { aberturaAte: $('eqAbertura').value, massasAte: $('eqMassas').value, tolerancia: $('eqTol').value.replace(',', '.'),
-    supHorti: $('eqSup').querySelector('[data-v="sim"]').getAttribute('aria-pressed') === 'true' } }, 'Ajustes salvos.');
-  async function abrirEquipe() { editando = null; tocado = ''; desenhar(); await atualizar(); if (!editando && !$('tela-equipe').hidden) desenhar(); }
+  $('eqSenhas').addEventListener('click', async e => {
+    const b = e.target.closest('[data-senha]'); if (b) { senhaDe = senhaDe === b.dataset.senha ? '' : b.dataset.senha; return desenhar(); }
+    if (e.target.id !== 'eqZerar') return;
+    const p = eq.pessoas.find(x => x.id === senhaDe); if (!p) return;
+    if (await App.confirmar('Zerar o PIN de ' + p.nome + '? Na próxima entrada, a pessoa cria outro.', 'Zerar PIN')) { if (await adm({ op: 'zerar', id: p.id }, 'PIN zerado.')) { senhaDe = ''; desenhar(); } }
+  });
+  // Usado pelos outros painéis dos Ajustes (ajustes.js).
+  App.equipe = { adm, dados: () => eq, limpar: () => { editando = null; tocado = senhaDe = ''; desenhar(); }, ajustes: a => { eq.ajustes = Object.assign({}, eq.ajustes, a); localStorage.setItem('equipe', JSON.stringify(eq)); App.usarEquipe(); } };
+  async function abrirEquipe() { editando = null; tocado = senhaDe = ''; desenhar(); await atualizar(); if (!editando && !$('tela-equipe').hidden) desenhar(); }
 
   document.addEventListener('tela', e => { if (e.detail === 'quem') abrirQuem(); if (e.detail === 'equipe') abrirEquipe(); });
   if (!$('tela-quem').hidden) abrirQuem(); else { if (!$('tela-equipe').hidden) abrirEquipe(); else atualizar(); }
