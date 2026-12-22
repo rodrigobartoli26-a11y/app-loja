@@ -1,0 +1,144 @@
+// Entrada com PIN ("Quem está usando?") e tela Equipe e ajustes (só Gestão).
+// O PIN é conferido na planilha. Depois do 1º acesso com internet, o celular guarda só um código embaralhado para conferir sem internet.
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let eq = JSON.parse(localStorage.getItem('equipe') || 'null');
+  let alvo = null, digitos = '', primeiro = '', criando = false, ocupado = false;
+  const tamanho = p => p.papel === 'Equipe' ? 4 : 6;
+
+  async function post(acao, dados) {
+    const r = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao, dados }) });
+    return r.json();
+  }
+  function guardar(j) {
+    eq = { pessoas: j.pessoas, ajustes: j.ajustes }; localStorage.setItem('equipe', JSON.stringify(eq)); App.usarEquipe();
+    // PIN zerado, nome desativado ou papel trocado: o que este celular sabia não vale mais.
+    const pins = lerPins(); let mudou = false;
+    Object.keys(pins).forEach(id => { const p = eq.pessoas.find(x => x.id === id); if (!p || !p.ativo || !p.temPin) { delete pins[id]; mudou = true; } });
+    if (mudou) localStorage.setItem('pins', JSON.stringify(pins));
+    const s = App.sessao(), eu = s && eq.pessoas.find(x => x.id === s.id);
+    if (s && (!eu || !eu.ativo || !eu.temPin || eu.papel !== s.papel)) App.sair();
+    else if (s && eu.nome !== s.nome) App.entrar(Object.assign({}, s, { nome: eu.nome }));
+  }
+  async function atualizar() {
+    if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
+    try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=equipe')).json(); if (j.ok && Array.isArray(j.pessoas)) guardar(j); } catch (e) { /* usa a guardada */ }
+  }
+
+  // ---------- Conferência sem internet ----------
+  const lerPins = () => JSON.parse(localStorage.getItem('pins') || '{}');
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  async function codigo(pin, sal) {
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+    return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', iterations: 200000, salt: new TextEncoder().encode(sal) }, k, 256));
+  }
+  async function lembrar(id, pin) {
+    try { const sal = hex(crypto.getRandomValues(new Uint8Array(16))), p = lerPins(); p[id] = { sal, cod: await codigo(pin, sal), erros: 0 }; localStorage.setItem('pins', JSON.stringify(p)); } catch (e) { /* só não entra sem internet */ }
+  }
+  async function conferirSemInternet(p, pin) {
+    const pins = lerPins(), g = pins[p.id];
+    if (!g) return { ok: false, erro: 'Sem internet. O 1º acesso neste celular precisa de internet.' };
+    if (g.erros >= 5) return { ok: false, erro: 'Muitas tentativas. Conecte à internet para entrar.' };
+    if (await codigo(pin, g.sal) !== g.cod) { g.erros++; localStorage.setItem('pins', JSON.stringify(pins)); return { ok: false, erro: 'PIN errado.' }; }
+    g.erros = 0; localStorage.setItem('pins', JSON.stringify(pins));
+    return { ok: true, pessoa: { id: p.id, nome: p.nome, papel: p.papel }, token: '' };
+  }
+
+  // ---------- Quem está usando? ----------
+  function desenharQuem() {
+    const ativos = eq ? eq.pessoas.filter(p => p.ativo) : [];
+    $('qNomes').hidden = !!alvo; $('qPin').hidden = !alvo;
+    if (!alvo) {
+      $('qNomes').innerHTML = ativos.length ? ativos.map(p => `<button type="button" class="opcao q-nome" data-id="${esc(p.id)}"><b>${esc(p.nome)}</b><small>${p.papel === 'Equipe' ? '' : esc(p.papel)}${p.temPin ? '' : (p.papel === 'Equipe' ? '' : ' • ') + '1º acesso'}</small></button>`).join('')
+        : `<p class="info">${navigator.onLine ? '⏳ Carregando os nomes…' : '⚠ Sem internet. Abra o app com internet uma vez.'}</p>`;
+      return;
+    }
+    const n = tamanho(alvo);
+    $('qTit').textContent = 'Oi, ' + alvo.nome + '!';
+    $('qTxt').textContent = criando ? (primeiro ? 'Digite o mesmo PIN de novo.' : 'Crie o seu PIN de ' + n + ' números. Só você sabe.') : 'Digite o seu PIN.';
+    $('qPontos').innerHTML = Array.from({ length: n }, (_, i) => `<span class="${i < digitos.length ? 'cheio' : ''}"></span>`).join('');
+    $('qPontos').setAttribute('aria-label', digitos.length + ' de ' + n + ' números');
+  }
+  function erroQ(m) { $('qErro').textContent = m ? '⚠ ' + m : ''; $('qErro').hidden = !m; }
+  function escolher(p) { alvo = p; criando = !!p && !p.temPin; digitos = primeiro = ''; erroQ(''); desenharQuem(); }
+  $('qNomes').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) escolher(eq.pessoas.find(p => p.id === b.dataset.id)); });
+  $('qVoltar').onclick = () => { if (!ocupado) escolher(null); };
+  function tecla(t) {
+    if (ocupado || !alvo) return;
+    erroQ('');
+    if (t === '<') digitos = digitos.slice(0, -1); else if (digitos.length < tamanho(alvo)) digitos += t;
+    desenharQuem();
+    if (digitos.length === tamanho(alvo)) completar();
+  }
+  $('qTeclas').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'].map(t => t ? `<button type="button" class="btn-passo" data-t="${t}"${t === '<' ? ' aria-label="Apagar"' : ''}>${t === '<' ? '⌫' : t}</button>` : '<span></span>').join('');
+  $('qTeclas').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) tecla(b.dataset.t); });
+  document.addEventListener('keydown', e => { if ($('tela-quem').hidden || !alvo) return; if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('<'); });
+  async function completar() {
+    const pin = digitos, p = alvo;
+    if (criando && !primeiro) { primeiro = pin; digitos = ''; desenharQuem(); return; }
+    if (criando && primeiro !== pin) { primeiro = digitos = ''; erroQ('Os dois não ficaram iguais. Comece de novo.'); desenharQuem(); return; }
+    ocupado = true; $('qTxt').textContent = '⏳ Conferindo…';
+    let j;
+    if (!navigator.onLine) j = criando ? { ok: false, erro: 'Sem internet. O 1º acesso precisa de internet.' } : await conferirSemInternet(p, pin);
+    else {
+      try { j = await post('entrar', { id: p.id, pin, novo: criando }); }
+      catch (e) { j = criando ? { ok: false, erro: 'Sem conexão. Tente de novo.' } : await conferirSemInternet(p, pin); } // wi-fi sem internet
+    }
+    ocupado = false; digitos = primeiro = '';
+    if (j.ok) {
+      if (j.token) { await lembrar(p.id, pin); p.temPin = true; localStorage.setItem('equipe', JSON.stringify(eq)); }
+      alvo = null; App.entrar(Object.assign({}, j.pessoa, { token: j.token || '' })); location.hash = '#inicio'; App.rota(); return;
+    }
+    if (j.criar || j.temPin) { p.temPin = !!j.temPin; criando = !j.temPin; }
+    erroQ(j.erro || 'Não deu certo. Tente de novo.'); desenharQuem();
+  }
+  async function abrirQuem() { alvo = null; digitos = primeiro = ''; erroQ(''); desenharQuem(); await atualizar(); if (!alvo) desenharQuem(); }
+
+  // ---------- Equipe e ajustes ----------
+  let editando = null; // id, ou 'novo'
+  const linhaEdita = p => `<div class="cartao destaque" data-ed="${p ? esc(p.id) : ''}">
+      <label for="eqNome">Nome</label><input id="eqNome" class="campo" maxlength="30" autocomplete="off" value="${p ? esc(p.nome) : ''}">
+      <label for="eqPapel">O que pode ver</label><select id="eqPapel" class="campo">${[['Equipe', 'Equipe: dia a dia e rotinas'], ['Supervisora', 'Supervisora: também a Gestão'], ['Gestão', 'Gestão: tudo, inclusive esta tela']].map(([v, t]) => `<option value="${v}"${(p ? p.papel : 'Equipe') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <div class="dois"><button type="button" class="btn-acao" data-op="fechar">Cancelar</button><button type="button" class="btn-acao forte" data-op="salvar">✓ Salvar</button></div></div>`;
+  function desenhar() {
+    if (!eq) { $('eqLista').innerHTML = '<p class="info">⏳ Carregando…</p>'; return; }
+    const s = App.sessao() || {};
+    const linha = p => editando === p.id ? linhaEdita(p) : `<div class="cartao" data-id="${esc(p.id)}">
+      <div class="cartao-topo"><b>${esc(p.nome)}</b><small>${esc(p.papel)} • ${!p.ativo ? '✕ desativado' : p.temPin ? '✓ PIN criado' : '⏳ ainda não criou o PIN'}</small></div>
+      <div class="eq-acoes">${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏️ Editar</button>${p.temPin ? '<button type="button" class="btn-acao" data-op="zerar">Zerar PIN</button>' : ''}${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
+        : '<button type="button" class="btn-acao" data-op="ativar">↩ Ativar de novo</button>'}</div></div>`;
+    const at = eq.pessoas.filter(p => p.ativo), ina = eq.pessoas.filter(p => !p.ativo);
+    $('eqLista').innerHTML = at.map(linha).join('') + (editando === 'novo' ? linhaEdita(null) : '<button type="button" class="btn-principal" data-op="novo">+ Nova pessoa</button>') +
+      (ina.length ? '<h2 class="secao">Desativados</h2>' + ina.map(linha).join('') : '');
+    const a = eq.ajustes || {};
+    $('eqAbertura').value = a.aberturaAte; $('eqMassas').value = a.massasAte; $('eqTol').value = String(a.tolerancia).replace('.', ',');
+    $('eqSup').querySelectorAll('.opcao').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'sim') === !!a.supHorti)));
+  }
+  async function adm(d, msg) {
+    if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar a equipe.'); return false; }
+    App.toast('⏳ Salvando…');
+    let j; try { j = await post('equipeAdm', Object.assign({ token: (App.sessao() || {}).token }, d)); } catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; }
+    if (j.sessao) { App.sair(); App.toast('⚠ ' + j.erro); return false; }
+    if (!j.ok) { App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
+    editando = null; guardar(j); desenhar(); App.toast('✓ ' + msg); return true;
+  }
+  $('eqLista').addEventListener('click', async e => {
+    const b = e.target.closest('[data-op]'); if (!b) return;
+    const cx = b.closest('[data-id]'), p = cx && eq.pessoas.find(x => x.id === cx.dataset.id), op = b.dataset.op;
+    if (op === 'novo') { editando = 'novo'; desenhar(); $('eqNome').focus(); }
+    if (op === 'editar') { editando = p.id; desenhar(); }
+    if (op === 'fechar') { editando = null; desenhar(); }
+    if (op === 'salvar') { const id = b.closest('[data-ed]').dataset.ed; if (!$('eqNome').value.trim()) return App.toast('⚠ Escreva o nome.'); adm({ op, id, nome: $('eqNome').value, papel: $('eqPapel').value }, 'Salvo.'); }
+    if (op === 'zerar' && await App.confirmar('Zerar o PIN de ' + p.nome + '? Na próxima entrada, a pessoa cria outro.', 'Zerar PIN')) adm({ op, id: p.id }, 'PIN zerado.');
+    if (op === 'desativar' && await App.confirmar('Desativar ' + p.nome + '? Não entra mais no app. O que já registrou continua na planilha.', 'Desativar')) adm({ op: 'ativo', id: p.id, ativo: false }, p.nome + ' desativado.');
+    if (op === 'ativar') adm({ op: 'ativo', id: p.id, ativo: true }, p.nome + ' ativo. Cria o PIN na próxima entrada.');
+  });
+  $('eqSup').addEventListener('click', e => { const b = e.target.closest('.opcao'); if (b) $('eqSup').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  $('eqSalvar').onclick = () => adm({ op: 'ajustes', ajustes: { aberturaAte: $('eqAbertura').value, massasAte: $('eqMassas').value, tolerancia: $('eqTol').value.replace(',', '.'),
+    supHorti: $('eqSup').querySelector('[data-v="sim"]').getAttribute('aria-pressed') === 'true' } }, 'Ajustes salvos.');
+  async function abrirEquipe() { editando = null; desenhar(); await atualizar(); if (!editando && !$('tela-equipe').hidden) desenhar(); }
+
+  document.addEventListener('tela', e => { if (e.detail === 'quem') abrirQuem(); if (e.detail === 'equipe') abrirEquipe(); });
+  if (!$('tela-quem').hidden) abrirQuem(); else { if (!$('tela-equipe').hidden) abrirEquipe(); else atualizar(); }
+})();

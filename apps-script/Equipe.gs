@@ -1,0 +1,117 @@
+/**
+ * Equipe, PIN e ajustes.
+ * Aba "Equipe": Nome | Papel (Equipe / Supervisora / Gestão) | Ativo (Sim/Não) | PIN ("criado" ou vazio) | ID
+ * O PIN nunca fica na planilha nem no GitHub: só uma assinatura (HMAC) nas propriedades do script.
+ * Esqueceu o PIN da Gestão? Apague o "criado" da coluna PIN dessa pessoa: o app pede para criar outro.
+ */
+const EQ_ABA = 'Equipe';
+const EQ_CAB = ['Nome', 'Papel', 'Ativo', 'PIN', 'ID'];
+const EQ_PAPEIS = ['Equipe', 'Supervisora', 'Gestão'];
+const EQ_TENTATIVAS = 5, EQ_ESPERA_MIN = 10, EQ_SESSAO_H = 12;
+const AJ_PADRAO = { aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false };
+
+function abaEquipe_() {
+  const ss = planilha_();
+  let sh = ss.getSheetByName(EQ_ABA);
+  if (sh) return sh;
+  sh = aba_(ss, EQ_ABA, EQ_CAB);
+  // A Supervisora começa desativada: conta de gestão sem dono não pode ficar aberta para alguém criar o PIN.
+  const ini = [['Rodrigo', 'Gestão', 'Sim'], ['Supervisora', 'Supervisora', 'Não']];
+  for (let i = 1; i <= 5; i++) ini.push(['Funcionária ' + i, 'Equipe', 'Sim']);
+  sh.getRange(2, 1, ini.length, 5).setValues(ini.map((r, i) => r.concat(['', 'p' + (i + 1)])));
+  return sh;
+}
+function pessoas_() {
+  return linhas_(abaEquipe_(), 5).map((r, k) => ({ lin: k + 2, nome: String(r[0]).trim(), papel: EQ_PAPEIS.indexOf(String(r[1])) >= 0 ? String(r[1]) : 'Equipe',
+    ativo: String(r[2]).trim() !== 'Não', temPin: String(r[3]).trim() !== '', id: String(r[4]) })).filter(p => p.nome && p.id);
+}
+function ajustes_() {
+  let a = {};
+  try { a = JSON.parse(PropertiesService.getScriptProperties().getProperty('AJUSTES') || '{}'); } catch (e) {}
+  return Object.assign({}, AJ_PADRAO, a);
+}
+function dadosEquipe_() {
+  return { ok: true, ajustes: ajustes_(), pessoas: pessoas_().map(p => ({ id: p.id, nome: p.nome, papel: p.papel, ativo: p.ativo, temPin: p.temPin })) };
+}
+
+function segredo_() {
+  const props = PropertiesService.getScriptProperties();
+  let s = props.getProperty('EQ_SEGREDO');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('EQ_SEGREDO', s); }
+  return s;
+}
+function assinar_(txt) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(txt, segredo_())); }
+function tokenDe_(p) {
+  const corpo = p.id + '.' + (Date.now() + EQ_SESSAO_H * 36e5);
+  return corpo + '.' + assinar_('sessao|' + corpo);
+}
+// Devolve a pessoa (ativa) do token, ou null.
+function pessoaDoToken_(t) {
+  const x = String(t || '').split('.');
+  if (x.length !== 3 || Number(x[1]) < Date.now() || assinar_('sessao|' + x[0] + '.' + x[1]) !== x[2]) return null;
+  return pessoas_().find(p => p.id === x[0] && p.ativo && p.temPin) || null;
+}
+
+// d = { id, pin, novo: true quando é o primeiro acesso }
+function entrar_(d) {
+  const p = pessoas_().find(x => x.id === String(d.id) && x.ativo);
+  if (!p) return { ok: false, erro: 'Esse nome não está mais ativo.' };
+  const pin = String(d.pin || ''), n = p.papel === 'Equipe' ? 4 : 6;
+  if (!new RegExp('^\\d{' + n + '}$').test(pin)) return { ok: false, erro: 'O PIN tem ' + n + ' números.' };
+  const props = PropertiesService.getScriptProperties(), chave = 'EQ_PIN_' + p.id, ass = assinar_('pin|' + p.id + '|' + pin);
+  if (!p.temPin) {
+    if (!d.novo) return { ok: false, criar: true, erro: 'Crie o seu PIN.' };
+    if (/^(\d)\1+$/.test(pin) || '0123456789'.indexOf(pin) >= 0 || '9876543210'.indexOf(pin) >= 0) return { ok: false, erro: 'Esse PIN é muito fácil. Escolha outro.' };
+    props.setProperty(chave, ass);
+    abaEquipe_().getRange(p.lin, 4).setValue('criado');
+    if (p.papel !== 'Equipe') try {
+      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'App da loja: PIN de gestão criado para ' + p.nome,
+        'Alguém acabou de criar o PIN de gestão de ' + p.nome + ' no app da loja.\n\nSe não foi você: abra a Planilha de Compras, aba Equipe, e apague a palavra "criado" na coluna PIN dessa pessoa.');
+    } catch (e) {}
+  } else {
+    if (d.novo) return { ok: false, temPin: true, erro: 'Esse nome já tem PIN.' };
+    const cache = CacheService.getScriptCache(), ct = 'EQ_TENT_' + p.id, tent = Number(cache.get(ct)) || 0;
+    if (tent >= EQ_TENTATIVAS) return { ok: false, erro: 'Muitas tentativas. Espere ' + EQ_ESPERA_MIN + ' minutos.' };
+    if (props.getProperty(chave) !== ass) {
+      cache.put(ct, String(tent + 1), EQ_ESPERA_MIN * 60);
+      return { ok: false, errado: true, erro: 'PIN errado.' };
+    }
+    cache.remove(ct);
+  }
+  return { ok: true, pessoa: { id: p.id, nome: p.nome, papel: p.papel }, token: tokenDe_(p) };
+}
+
+// Só Gestão (Rodrigo). d = { token, op: 'salvar'|'ativo'|'zerar'|'ajustes', id, nome, papel, ativo, ajustes }
+function equipeAdm_(d) {
+  const eu = pessoaDoToken_(d.token);
+  if (!eu || eu.papel !== 'Gestão') return { ok: false, sessao: true, erro: 'Entre de novo com o PIN da Gestão.' };
+  const props = PropertiesService.getScriptProperties(), sh = abaEquipe_(), todos = pessoas_();
+  if (d.op === 'ajustes') {
+    const a = d.ajustes || {}, num = (v, min, max, padrao) => (isFinite(v) && v !== '' && v !== null && Number(v) >= min && Number(v) <= max ? Number(v) : padrao), at = ajustes_();
+    props.setProperty('AJUSTES', JSON.stringify({ aberturaAte: num(a.aberturaAte, 6, 23, at.aberturaAte), massasAte: num(a.massasAte, 6, 23, at.massasAte),
+      tolerancia: num(a.tolerancia, 0, 1000, at.tolerancia), supHorti: a.supHorti === true }));
+    return dadosEquipe_();
+  }
+  const p = d.id ? todos.find(x => x.id === String(d.id)) : null;
+  if (d.id && !p) return { ok: false, erro: 'Pessoa não encontrada.' };
+  const semPin = q => { props.deleteProperty('EQ_PIN_' + q.id); sh.getRange(q.lin, 4).setValue(''); };
+  if (d.op === 'salvar') {
+    const nome = String(d.nome || '').replace(/^[=+\-@\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 30), papel = EQ_PAPEIS.indexOf(d.papel) >= 0 ? d.papel : 'Equipe';
+    if (!nome) return { ok: false, erro: 'Escreva o nome.' };
+    if (todos.some(x => x.nome.toLowerCase() === nome.toLowerCase() && (!p || x.id !== p.id))) return { ok: false, erro: 'Já existe alguém com esse nome.' };
+    if (!p) { sh.appendRow([nome, papel, 'Sim', '', 'p' + Date.now()]); return dadosEquipe_(); }
+    if (p.id === eu.id && papel !== 'Gestão') return { ok: false, erro: 'Você não pode tirar a sua própria Gestão.' };
+    sh.getRange(p.lin, 1, 1, 2).setValues([[nome, papel]]);
+    if ((papel === 'Equipe') !== (p.papel === 'Equipe')) semPin(p); // o tamanho do PIN muda: cria outro
+    return dadosEquipe_();
+  }
+  if (!p) return { ok: false, erro: 'Pessoa não encontrada.' };
+  if (d.op === 'ativo') {
+    if (p.id === eu.id) return { ok: false, erro: 'Você não pode desativar o seu próprio nome.' };
+    sh.getRange(p.lin, 3).setValue(d.ativo ? 'Sim' : 'Não');
+    semPin(p); // ao voltar, cria um PIN novo
+    return dadosEquipe_();
+  }
+  if (d.op === 'zerar') { semPin(p); CacheService.getScriptCache().remove('EQ_TENT_' + p.id); return dadosEquipe_(); }
+  return { ok: false, erro: 'acao desconhecida' };
+}
