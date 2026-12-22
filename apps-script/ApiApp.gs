@@ -313,6 +313,7 @@ function avisos_() {
     }
   } catch (e) {}
   try { avisosPedidos_(ss).forEach(a => av.push(a)); } catch (e) {}
+  try { avisosLembretes_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosContas_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosFechamento_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosDeposito_(ss).forEach(a => av.push(a)); } catch (e) {}

@@ -377,7 +377,7 @@
     <div id="pAbertas"></div>
     <div id="pLembretes" hidden>
       <h2 class="secao">Lembretes automáticos</h2>
-      <p class="dica">Só você vê e muda esta parte. No dia marcado, o lembrete aparece sozinho em Abertas para toda a equipe.</p>
+      <p class="dica">Só você vê e muda esta parte. No dia marcado, o lembrete aparece sozinho em Abertas. Você escolhe se a equipe também vê.</p>
       <div id="pLembLista"></div>
       <button id="pLembNovo" class="btn-acao" type="button" style="width:100%">+ Novo lembrete</button>
       <form id="formLemb" class="cartao" novalidate hidden>
@@ -386,6 +386,7 @@
         <fieldset><legend>2. De quanto em quanto tempo?</legend><div class="opcoes" id="lFreq"></div></fieldset>
         <label for="lProxima">3. Próxima data</label>
         <input id="lProxima" class="campo" type="date">
+        <fieldset><legend>4. Quem vê?</legend><div class="opcoes" id="lQuem"><button type="button" class="opcao" data-v="0" aria-pressed="true">Toda a equipe</button><button type="button" class="opcao" data-v="1" aria-pressed="false">Só a Gestão</button></div></fieldset>
         <p id="lErro" class="aviso" role="alert" hidden></p>
         <button class="btn-principal" type="submit">Salvar lembrete</button>
         <button id="lCancelar" class="btn-link" type="button">Cancelar</button>
