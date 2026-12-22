@@ -93,12 +93,28 @@ function pedidoFeito_(id, d) {
   return { ok: true };
 }
 
-// Recebimento com nota → pedidos aguardando desse fornecedor viram "Recebido".
-// Recebimento do fornecedor: confere item a item com o que foi pedido (conciliação pedido × nota).
+// Recebimento do fornecedor: confere item a item com o pedido (conciliação pedido × nota).
+// Qual pedido: o mais novo feito ATÉ a data da nota. Nota de antes do pedido é de outra compra: não compara.
 // Chegou tudo → "Recebido". Chegou menos → "Faltou" (aparece em Entregas). Sem itens na nota → todos "Recebido".
-// recId (coluna J) liga o pedido ao recebimento, para poder desfazer a chegada.
-function baixarPedidos_(forn, itens, recId) {
+// Pedido que veio em 2 notas: a 2ª completa o que ficou "Faltou" (até 7 dias depois do pedido).
+// Coluna J: ID do(s) recebimento(s), separados por vírgula, para poder desfazer.
+const recsDe_ = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+function pedidoDaNota_(ss, vals, forn, dataNota) {
+  const g = {};
+  vals.forEach(r => {
+    if (r[2] !== forn || !(r[0] instanceof Date)) return;
+    const o = g[r[7]] || (g[r[7]] = { id: r[7], data: hoje_(ss, r[0]), espera: false, faltou: false }), d = hoje_(ss, r[0]);
+    if (d < o.data) o.data = d;
+    if (r[6] === 'Aguardando entrega' || r[6] === 'Chegou, falta nota') o.espera = true;
+    if (r[6] === 'Faltou') o.faltou = true;
+  });
+  const dias = o => (new Date(dataNota + 'T12:00:00') - new Date(o.data + 'T12:00:00')) / 864e5;
+  return Object.keys(g).map(k => g[k]).filter(o => o.data <= dataNota && (o.espera || (o.faltou && dias(o) <= 7)))
+    .sort((x, y) => (y.data < x.data ? -1 : y.data > x.data ? 1 : 0))[0] || null;
+}
+function baixarPedidos_(forn, itens, recId, dataNota) {
   const ss = planilha_(), pf = ss.getSheetByName(PF_ABA); if (!pf) return;
+  const vals = linhas_(pf, 10), ped = pedidoDaNota_(ss, vals, forn, dataNota || hoje_(ss)); if (!ped) return;
   const veio = {}; (itens || []).forEach(it => { veio[it.item] = (veio[it.item] || 0) + (Number(it.qtd) || 0); });
   const temItens = Object.keys(veio).length > 0;
   if (pf.getRange('I1').getValue() === '') pf.getRange('I1').setValue('Chegou (qtd)');
@@ -106,13 +122,15 @@ function baixarPedidos_(forn, itens, recId) {
   // Vendido por peso (kg, carnes): a nota nunca vem no peso exato. Até 5% a menos conta como recebido.
   const peso = {}, cruas = carnesCruas_(ss);
   ss.getSheetByName('Cadastro').getRange('A2:B301').getValues().forEach(r => { if (r[0] && (String(r[1]).trim() === 'kg' || cruas[r[0]])) peso[r[0]] = 1; });
-  linhas_(pf, 8).forEach((r, k) => {
-    if (r[2] !== forn || (r[6] !== 'Aguardando entrega' && r[6] !== 'Chegou, falta nota')) return;
-    pf.getRange(k + 2, 10).setValue(recId || '');
-    if (!temItens) { pf.getRange(k + 2, 7).setValue('Recebido'); return; }
-    const q = veio[r[3]] || 0, pedido = Number(r[4]) || 0;
-    const usado = Math.min(q, pedido); veio[r[3]] = q - usado;
-    pf.getRange(k + 2, 7, 1, 3).setValues([[usado >= pedido * (peso[r[3]] ? 0.95 : 1) - 1e-9 ? 'Recebido' : 'Faltou', r[7], usado]]);
+  vals.forEach((r, k) => {
+    const faltou = r[6] === 'Faltou';
+    if (r[7] !== ped.id || r[2] !== forn || !(faltou || r[6] === 'Aguardando entrega' || r[6] === 'Chegou, falta nota')) return;
+    const recs = recsDe_(r[9]).concat(recId || []).join(', ');
+    if (!temItens) { if (!faltou) { pf.getRange(k + 2, 7).setValue('Recebido'); pf.getRange(k + 2, 10).setValue(recs); } return; }
+    const q = veio[r[3]] || 0, pedido = Number(r[4]) || 0, antes = faltou ? Number(r[8]) || 0 : 0;
+    const usado = Math.min(q, Math.max(0, pedido - antes)), total = antes + usado; veio[r[3]] = q - usado;
+    if (faltou && !usado) return;
+    pf.getRange(k + 2, 7, 1, 4).setValues([[total >= pedido * (peso[r[3]] ? 0.95 : 1) - 1e-9 ? 'Recebido' : 'Faltou', r[7], total, recs]]);
   });
 }
 

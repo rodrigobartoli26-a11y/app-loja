@@ -78,7 +78,10 @@ function analisarNota_(texto, fornecedores) {
   // Vencimentos: datas depois da emissão (até ~400 dias), com o valor logo em seguida quando houver.
   const dt = s => { const p = s.split('/'); return new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0])); };
   const em = t.match(/emiss[aã]o\D{0,40}?(\d{2}\/\d{2}\/\d{4})/i);
-  const base = em ? dt(em[1]) : new Date();
+  // Data da nota: a de emissão; sem ela, a 1ª data que aparece e que não é futura (pedido/romaneio sem "emissão", ex.: Dona da Fruta).
+  const amanha = new Date(Date.now() + 864e5), datas = (t.match(/\b\d{2}\/\d{2}\/\d{4}\b/g) || []).filter(x => dt(x) < amanha && dt(x) > new Date(Date.now() - 400 * 864e5));
+  const dataNota = em ? em[1] : datas[0] || '';
+  const base = dataNota ? dt(dataNota) : new Date();
   const vencimentos = [], vistos = {};
   if (/fatura|duplicata|venc/i.test(t)) {
     const re = /(\d{2}\/\d{2}\/\d{4})(?:\D{0,40}?(\d{1,3}(?:\.\d{3})*,\d{2}))?/g;
@@ -91,7 +94,7 @@ function analisarNota_(texto, fornecedores) {
   // Nº da nota e folha (para não contar a mesma folha duas vezes) e linhas de produto.
   const num = t.match(/N[°ºo]\.?\s*:?\s*(\d{3}\.\d{3}\.\d{3}|\d{4,9})/i);
   const fol = t.match(/FOLHA\s*:?\s*(\d+)\s*\/\s*(\d+)/i);
-  return { forn: forn, cnpj: cnpj, valor: valor, vencimentos: vencimentos, lido: t.length > 30,
+  return { forn: forn, cnpj: cnpj, valor: valor, vencimentos: vencimentos, lido: t.length > 30, dataNota: dataNota ? dataNota.split('/').reverse().join('-') : '',
     numero: num ? num[1].replace(/\D/g, '').replace(/^0+/, '') : '', folha: fol ? fol[1] + '/' + fol[2] : '',
     linhas: linhasTabela_(t) || linhasProduto_(t), valorRotulado: !!valorRot, valorProdutos: valorProdutos };
 }

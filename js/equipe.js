@@ -21,9 +21,13 @@
     if (s && (!eu || !eu.ativo || !eu.temPin || eu.papel !== s.papel)) App.sair();
     else if (s && eu.nome !== s.nome) App.entrar(Object.assign({}, s, { nome: eu.nome }));
   }
+  // geracao: muda quando alguém entra, cria PIN ou mexe na equipe. Resposta pedida antes disso está velha e é jogada fora
+  // (senão o celular "esquecia" o PIN recém-criado e pedia para criar de novo).
+  let geracao = 0;
   async function atualizar() {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
-    try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=equipe')).json(); if (j.ok && Array.isArray(j.pessoas)) guardar(j); } catch (e) { /* usa a guardada */ }
+    const g = geracao;
+    try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=equipe')).json(); if (j.ok && Array.isArray(j.pessoas) && g === geracao) guardar(j); } catch (e) { /* usa a guardada */ }
   }
 
   // ---------- Conferência sem internet ----------
@@ -60,7 +64,7 @@
     $('qPontos').innerHTML = Array.from({ length: n }, (_, i) => `<span class="${i < digitos.length ? 'cheio' : ''}"></span>`).join('');
     $('qPontos').setAttribute('aria-label', digitos.length + ' de ' + n + ' números');
   }
-  function erroQ(m) { $('qErro').textContent = m ? '⚠ ' + m : ''; $('qErro').hidden = !m; }
+  function erroQ(m) { $('qErro').textContent = m || ''; $('qErro').hidden = !m; }
   function escolher(p) { alvo = p; criando = !!p && !p.temPin; digitos = primeiro = ''; erroQ(''); desenharQuem(); }
   $('qNomes').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) escolher(eq.pessoas.find(p => p.id === b.dataset.id)); });
   $('qVoltar').onclick = () => { if (!ocupado) escolher(null); };
@@ -78,22 +82,40 @@
     const pin = digitos, p = alvo;
     if (criando && !primeiro) { primeiro = pin; digitos = ''; desenharQuem(); return; }
     if (criando && primeiro !== pin) { primeiro = digitos = ''; erroQ('Os dois não ficaram iguais. Comece de novo.'); desenharQuem(); return; }
-    ocupado = true; $('qTxt').textContent = '⏳ Conferindo…';
+    ocupado = true; geracao++; $('qTxt').textContent = '⏳ Conferindo…';
     let j;
-    if (!navigator.onLine) j = criando ? { ok: false, erro: 'Sem internet. O 1º acesso precisa de internet.' } : await conferirSemInternet(p, pin);
+    // Quem já entrou neste celular: confere aqui mesmo, sem esperar a internet. A planilha confirma depois, por trás.
+    if (!criando && lerPins()[p.id]) { const l = await conferirSemInternet(p, pin); if (l.ok) { ocupado = false; digitos = primeiro = ''; entrou(l, p, pin); confirmarDepois(p, pin); return; } j = l; }
+    if (j && !navigator.onLine) { /* fica a resposta do celular */ }
+    else if (!navigator.onLine) j = criando ? { ok: false, erro: 'Sem internet. O 1º acesso precisa de internet.' } : await conferirSemInternet(p, pin);
     else {
       try { j = await post('entrar', { id: p.id, pin, novo: criando }); }
       catch (e) { j = criando ? { ok: false, erro: 'Sem conexão. Tente de novo.' } : await conferirSemInternet(p, pin); } // wi-fi sem internet
     }
-    ocupado = false; digitos = primeiro = '';
-    if (j.ok) {
-      if (j.token) { await lembrar(p.id, pin); p.temPin = true; localStorage.setItem('equipe', JSON.stringify(eq)); }
-      alvo = null; App.entrar(Object.assign({}, j.pessoa, { token: j.token || '' })); location.hash = '#inicio'; App.rota(); return;
-    }
-    if (j.criar || j.temPin) { p.temPin = !!j.temPin; criando = !j.temPin; }
+    if (j.ok && j.token) await lembrar(p.id, pin);
+    ocupado = false; digitos = primeiro = ''; geracao++;
+    if (j.ok) return entrou(j, p);
+    if (j.criar || j.temPin) { marcarPin(p.id, !!j.temPin); criando = !j.temPin; }
     erroQ(j.erro || 'Não deu certo. Tente de novo.'); desenharQuem();
   }
-  async function abrirQuem() { alvo = null; digitos = primeiro = ''; erroQ(''); desenharQuem(); await atualizar(); if (!alvo) desenharQuem(); }
+  function marcarPin(id, tem) { const x = eq.pessoas.find(q => q.id === id); if (x) x.temPin = tem; if (alvo) alvo.temPin = tem; localStorage.setItem('equipe', JSON.stringify(eq)); }
+  function entrou(j, p) { marcarPin(p.id, true); alvo = null; App.entrar(Object.assign({}, j.pessoa, { token: j.token || '' })); location.hash = '#inicio'; App.rota(); }
+  let confirmando = Promise.resolve();
+  function confirmarDepois(p, pin) {
+    if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
+    confirmando = (async () => {
+      let j; try { j = await post('entrar', { id: p.id, pin }); } catch (e) { return; }
+      const s = App.sessao(); if (!s || s.id !== p.id) return;
+      if (j.ok) { geracao++; App.entrar(Object.assign({}, s, j.pessoa, { token: j.token })); return; }
+      if (j.errado || j.criar) { // PIN trocado ou zerado em outro lugar: o deste celular não vale mais
+        const pins = lerPins(); delete pins[p.id]; localStorage.setItem('pins', JSON.stringify(pins)); marcarPin(p.id, !j.criar);
+        App.sair(); App.toast('⚠ O seu PIN mudou. Entre de novo.');
+      }
+    })();
+  }
+  async function abrirQuem() { alvo = null; digitos = primeiro = ''; erroQ(''); desenharQuem(); await atualizar();
+    if (alvo && !digitos && !primeiro && !ocupado) { const x = eq.pessoas.find(p => p.id === alvo.id); if (x && x.ativo) { alvo = x; criando = !x.temPin; } } // a lista nova pode dizer que o PIN já existe
+    desenharQuem(); }
 
   // ---------- Equipe e ajustes ----------
   let editando = null; // id, ou 'novo'
@@ -117,11 +139,11 @@
   }
   async function adm(d, msg) {
     if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar a equipe.'); return false; }
-    App.toast('⏳ Salvando…');
+    App.toast('⏳ Salvando…'); await confirmando; geracao++;
     let j; try { j = await post('equipeAdm', Object.assign({ token: (App.sessao() || {}).token }, d)); } catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; }
     if (j.sessao) { App.sair(); App.toast('⚠ ' + j.erro); return false; }
     if (!j.ok) { App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
-    editando = null; guardar(j); desenhar(); App.toast('✓ ' + msg); return true;
+    geracao++; editando = null; guardar(j); desenhar(); App.toast('✓ ' + msg); return true;
   }
   $('eqLista').addEventListener('click', async e => {
     const b = e.target.closest('[data-op]'); if (!b) return;

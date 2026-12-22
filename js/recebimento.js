@@ -5,9 +5,13 @@
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = v => { const n = Number(String(v).replace(',', '.')); return String(v).trim() === '' || isNaN(n) ? 0 : n; };
-  const GABRIEL = 'Carnes do Gabriel';
+  const GABRIEL = 'Carnes do Gabriel', IRINEU = 'Irineu';     // chegam sempre sem nota: botão próprio, só com os itens deles
+  const direto = t => t === GABRIEL || t === IRINEU;
+  const fornIrineu = () => ((((dados && dados.fornecedores) || []).find(f => /irineu/i.test(f.nome)) || {}).nome) || 'Irineu Citrus';
+  const isoHoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   const carnes = () => (dados && dados.carnes) || ['Frango Desfiado 1kg', 'Carne Desfiada 1kg'];
-  let dados = null, tipo = '', arquivos = [], qtd = {}, leitura = null, valorAuto = '', fornTrocar = false, valorEditando = false, soma = null;
+  let dados = null, tipo = '', arquivos = [], qtd = {}, leitura = null, valorAuto = '', fornTrocar = false, valorEditando = false, soma = null, dataAuto = '';
 
   // ---------- Fotos e PDF ----------
   function lerArquivo(f) {
@@ -30,7 +34,7 @@
   async function adicionar(lista) {
     // Com nota: a 1ª foto zera o que estava na tela (fornecedor, total, itens). Vale só o que a nota ler.
     if (tipo === 'Com nota' && !arquivos.length && lista.length) {
-      $('rForn').value = ''; $('rValor').value = ''; valorAuto = ''; fornTrocar = false; valorEditando = false;
+      $('rForn').value = ''; $('rValor').value = ''; valorAuto = ''; $('rData').value = dataAuto = ''; fornTrocar = false; valorEditando = false;
       qtd = {}; manual = new Set(); auto = {}; escolhas = {}; naoRec = []; incluidos = new Set(); editando = new Set();
     }
     for (const f of lista) {
@@ -85,6 +89,7 @@
       const v = Number(leitura.valor).toFixed(2).replace('.', ',');
       if (!$('rValor').value || $('rValor').value === valorAuto) { $('rValor').value = v; valorAuto = v; }
     }
+    const dn = pri('dataNota'); if (dn && (!$('rData').value || $('rData').value === dataAuto)) $('rData').value = dataAuto = dn;
     // Itens: cada linha da nota → item do fornecedor (aprendido, escolhido ou por palavras parecidas).
     const f = $('rForn').value, itensF = (dados && dados.itens[f]) || [];
     const mapa = (dados && dados.mapa) || [], todos = todosItens();
@@ -142,7 +147,7 @@
 
   // ---------- Tipo, fornecedor e itens ----------
   function marcarTipo(v) {
-    if ((v === GABRIEL) !== (tipo === GABRIEL)) { qtd = {}; manual = new Set(); incluidos = new Set(); $('rForn').value = ''; } // não mistura com o que foi digitado no outro tipo
+    if (v !== tipo && (direto(v) || direto(tipo))) { qtd = {}; manual = new Set(); incluidos = new Set(); $('rForn').value = ''; } // não mistura com o que foi digitado no outro tipo
     $('rTipo').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === v)));
     tipo = v; formulario();
   }
@@ -164,9 +169,9 @@
     const com = tipo === 'Com nota';
     // Com nota: a foto vem logo depois da escolha. Sem nota: vai para o fim, opcional.
     if (com) $('rCorpo').insertBefore($('rFotoBloco'), $('rFornRot')); else $('rFotoFim').appendChild($('rFotoBloco'));
-    const gab = tipo === GABRIEL;
+    const gab = direto(tipo);
     $('rFornRot').hidden = gab;
-    $('rFotoRot').textContent = com ? '2. Foto da nota' : (gab ? '3.' : '4.') + ' Foto da mercadoria (opcional)';
+    $('rFotoRot').textContent = com ? '2. Foto da nota' : (gab ? '3.' : '5.') + ' Foto da mercadoria (opcional)';
     $('rFotoDica').hidden = !com;
     $('rFornRot').textContent = (com ? '3' : '2') + '. Fornecedor';
     if (!com) info('');
@@ -179,6 +184,8 @@
     $('rFornTxt').textContent = !com ? '' : reconhecido ? '✓ ' + fCurto($('rForn').value) + ' (lido da nota)' : !arquivos.length ? 'Tire a foto da nota primeiro.' : 'Lendo a nota…';
     $('rForn').hidden = gab || (com && !(lidas && !reconhecido));
     $('rValorBloco').hidden = !com || !arquivos.length;
+    $('rDataBloco').hidden = !com || !lidas; $('rMotivoBloco').hidden = tipo !== 'Sem nota';
+    if (com) mostrarPedido();
     if (com && lidas && !$('rValor').value && !valorEditando) valorEditando = true; // não leu o total: pede para digitar
     $('rValorVer').hidden = valorEditando; $('rValorEdit').hidden = !valorEditando;
     $('rValorTxt').textContent = $('rValor').value ? reais(num($('rValor').value)) : (lendo ? 'lendo…' : '—');
@@ -229,18 +236,26 @@
     }
     // Sem nota: lista do fornecedor + itens de outros fornecedores incluídos à mão.
     const extras = [...incluidos].filter(n => !itensF.some(i => i.item === n)).map(n => todos.find(i => i.item === n) || { item: n, un: '' });
-    const itens = gab ? carnes().map(n => ({ item: n, un: 'pacotes prontos' })) : itensF.concat(extras);
+    const itens = tipo === GABRIEL ? carnes().map(n => ({ item: n, un: 'pacotes prontos' })) : tipo === IRINEU ? (dados && dados.itens[fornIrineu()]) || [] : itensF.concat(extras);
     $('rIncluirBloco').hidden = gab || !f;
     $('rIncluirSel').innerHTML = '<option value="">Escolha o item…</option>' +
       todos.filter(i => i.forn !== f && !incluidos.has(i.item)).map(i => `<option value="${esc(i.item)}">${esc(i.item)} (${esc(i.forn)})</option>`).join('');
     $('rItensBloco').hidden = !gab && (!f || !itens.length);
-    $('rItensRot').textContent = gab ? '2. Quantos pacotes o Gabriel entregou?' : '3. O que chegou (obrigatório)';
+    $('rItensRot').textContent = tipo === GABRIEL ? '2. Quantos pacotes o Gabriel entregou?' : gab ? '2. Quanto o Irineu entregou?' : '3. O que chegou (obrigatório)';
     $('rItens').innerHTML = itens.map(it => `<div class="item-rec"><span>${esc(it.item)}<small>${esc(it.un)}</small></span>
       <div class="linha-passo mini">
         <button type="button" class="btn-passo" data-item="${esc(it.item)}" data-d="-1" aria-label="Menos">−</button>
         <input class="campo num" inputmode="decimal" data-item="${esc(it.item)}" value="${qtd[it.item] ? String(qtd[it.item]).replace('.', ',') : ''}" placeholder="0">
         <button type="button" class="btn-passo" data-item="${esc(it.item)}" data-d="1" aria-label="Mais">+</button></div></div>`).join('');
   }
+  // Com qual pedido a nota vai ser comparada: o mais novo feito até a data da nota (mesma regra da planilha).
+  function mostrarPedido() {
+    const f = $('rForn').value, d = $('rData').value, ab = ((dados && dados.pedidos) || []).filter(p => p.forn === f).map(p => p.data).sort();
+    const serve = ab.filter(x => x <= d).pop();
+    $('rPedido').textContent = !f || !d || !ab.length ? '' : serve ? '✓ Vai comparar com o pedido de ' + dm(serve) + '.'
+      : 'Nota de antes do pedido de ' + dm(ab[ab.length - 1]) + ': é de outra compra, não vou comparar. O pedido continua esperando.';
+  }
+  $('rData').addEventListener('change', mostrarPedido);
   function todosItens() {
     const out = [];
     Object.keys((dados && dados.itens) || {}).forEach(fo => dados.itens[fo].forEach(i => out.push({ item: i.item, un: i.un, forn: fo })));
@@ -286,18 +301,23 @@
   }
   function erro(m) { $('rErro').textContent = m; $('rErro').hidden = !m; if (m) $('rErro').scrollIntoView({ block: 'center' }); }
   $('rEnviar').onclick = async () => {
-    const forn = tipo === GABRIEL ? 'Gabriel' : $('rForn').value;
+    const forn = tipo === GABRIEL ? 'Gabriel' : tipo === IRINEU ? fornIrineu() : $('rForn').value;
     const itens = Object.keys(qtd).filter(k => qtd[k] > 0).map(k => ({ item: k, qtd: qtd[k] }));
-    if (!tipo) return erro('Diga como chegou: com nota, sem nota ou carnes do Gabriel.');
+    if (!tipo) return erro('Diga como chegou: com nota, sem nota, Gabriel ou Irineu.');
     if (tipo === 'Com nota' && !arquivos.length) return erro('Falta a foto da nota.');
     if (!forn) return erro('Escolha o fornecedor.');
     if (tipo === GABRIEL && !itens.length) return erro('Coloque quantos pacotes chegaram de frango ou de carne.');
+    if (tipo === IRINEU && !itens.length) return erro('Coloque quanto chegou de ovos ou de laranja.');
     if (tipo === 'Sem nota' && !itens.length) return erro('Sem nota: coloque quanto chegou de cada item.');
+    if (tipo === 'Sem nota' && !$('rMotivo').value.trim()) return erro('Escreva por que está sem nota.');
+    if (tipo === 'Com nota' && !$('rData').value) return erro('Coloque a data da nota.');
+    if (tipo === 'Com nota' && $('rData').value > isoHoje()) return erro('A data da nota está no futuro. Confira.');
     if (tipo === 'Com nota' && editando.size) return erro('Toque em OK no item que está corrigindo.');
     if (tipo === 'Com nota' && valorEditando && $('rValor').value) return erro('Toque em OK no total da nota.');
     erro('');
     await Fila.adicionar('recebimento', {
       quem: App.usuario(), quando: new Date().toISOString(), tipo, forn, valor: num($('rValor').value) || '', itens, arquivos,
+      dataNota: tipo === 'Com nota' ? $('rData').value : '', semNotaMotivo: tipo === 'Sem nota' ? $('rMotivo').value.trim() : '',
       cnpj: tipo === 'Com nota' && leitura ? leitura.cnpj || '' : '', vencimentos: tipo === 'Com nota' && leitura ? leitura.vencimentos || [] : [],
       aprender: tipo === 'Com nota' ? aprender() : []
     });
@@ -306,23 +326,52 @@
   };
   $('rLimpar').onclick = async () => { if (await App.confirmar('Apagar as fotos e tudo o que foi preenchido?')) { limpar(); window.scrollTo(0, 0); } };
   function limpar() {
+    $('rData').value = dataAuto = ''; $('rMotivo').value = '';
     tipo = ''; arquivos = []; qtd = {}; leitura = null; paginas.clear(); manual = new Set(); auto = {}; escolhas = {}; naoRec = []; incluidos = new Set(); editando = new Set(); info(''); $('rValor').value = ''; valorAuto = ''; fornTrocar = false; valorEditando = false; soma = null; $('rForn').value = '';
     $('rTipo').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', 'false'));
     miniaturas(); formulario(); erro('');
   }
 
+  // ---------- Já lançados (excluir em caso de erro) ----------
+  let verRec = false, excluindo = '';
+  function recentes() {
+    const eu = App.ehGestao(), lista = ((dados && dados.recentes) || []).filter(x => eu || x.dia === isoHoje()); // equipe: só os de hoje
+    $('rRecentes').innerHTML = !lista.length ? '' : `<button type="button" class="btn-acao" id="rVerRec" aria-expanded="${verRec}">${verRec ? '▴ Esconder' : '▾ Já lançados: ver ou excluir'} (${lista.length})</button>` +
+      (!verRec ? '' : lista.map(x => `<div class="cartao" data-rec="${esc(x.id)}"><div class="cartao-topo"><b>${esc(x.forn || 'Sem fornecedor')}${x.valor ? ' – ' + reais(x.valor) : ''}</b><small>${dm(x.dia)} ${esc(x.hora)} • ${esc(x.quem)} • ${esc(x.tipo)}</small></div>
+        <ul class="ent-itens">${x.itens.map(i => `<li>${esc(i.item)}: <b>${String(i.qtd).replace('.', ',')}</b></li>`).join('')}</ul>
+        ${excluindo === x.id ? `<label for="rExMotivo">Por que vai excluir?</label><textarea id="rExMotivo" class="campo" rows="2" placeholder="Ex.: nota lançada errada"></textarea>
+          <div class="dois"><button type="button" class="btn-acao" data-ex="nao">Voltar</button><button type="button" class="btn-acao forte" data-ex="sim">🗑 Excluir</button></div>`
+        : '<button type="button" class="btn-acao" data-ex="abrir">🗑 Excluir</button>'}</div>`).join(''));
+  }
+  $('rRecentes').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'rVerRec') { verRec = !verRec; excluindo = ''; return recentes(); }
+    const id = b.closest('[data-rec]').dataset.rec, x = dados.recentes.find(z => z.id === id);
+    if (b.dataset.ex === 'abrir') { excluindo = id; recentes(); $('rExMotivo').focus(); return; }
+    if (b.dataset.ex === 'nao') { excluindo = ''; return recentes(); }
+    const motivo = $('rExMotivo').value.trim();
+    if (!motivo) return App.toast('⚠ Escreva por que vai excluir.');
+    if (!await App.confirmar('Excluir o recebimento de ' + (x.forn || 'sem fornecedor') + '? O que entrou no estoque sai, e o pedido volta a esperar a entrega.' +
+      (x.conta ? '\n\n⚠ O vencimento dessa nota já está em Contas a pagar e NÃO é apagado: tire lá se precisar.' : ''), 'Excluir')) return;
+    await Fila.adicionar('recebimentoExcluir', { rec: id, motivo, quem: App.usuario() });
+    dados.recentes = dados.recentes.filter(z => z.id !== id); localStorage.setItem('recebimento', JSON.stringify(dados)); excluindo = '';
+    recentes(); App.toast(navigator.onLine ? '✓ Recebimento excluído.' : '✓ Guardado. Exclui quando voltar a internet.');
+  });
+
   async function abrir() {
     dados = JSON.parse(localStorage.getItem('recebimento') || 'null');
+    recentes();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
         const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=recebimento')).json();
-        if (j.ok) { dados = j; localStorage.setItem('recebimento', JSON.stringify(j)); }
+        if (j.ok && !await Fila.pendente(['recebimentoExcluir'])) { dados = j; localStorage.setItem('recebimento', JSON.stringify(j)); }
       } catch (e) { /* usa o guardado */ }
     }
     const atual = $('rForn').value;
     $('rForn').innerHTML = '<option value="">Escolha o fornecedor…</option>' +
       ((dados && dados.fornecedores) || []).map(f => `<option value="${esc(f.nome)}">${esc(f.curto)}</option>`).join('');
     $('rForn').value = atual; formulario();
+    if (!excluindo) recentes();
   }
   document.addEventListener('tela', e => { if (e.detail === 'recebimento') abrir(); });
   if (!$('tela-recebimento').hidden) abrir();

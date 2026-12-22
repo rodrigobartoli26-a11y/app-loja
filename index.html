@@ -333,6 +333,7 @@
         <button type="button" class="opcao" data-v="Com nota" aria-pressed="false">Com nota</button>
         <button type="button" class="opcao" data-v="Sem nota" aria-pressed="false">Sem nota</button>
         <button type="button" class="opcao" data-v="Carnes do Gabriel" aria-pressed="false">Carnes do Gabriel</button>
+        <button type="button" class="opcao" data-v="Irineu" aria-pressed="false">Irineu: ovos e laranja</button>
       </div></fieldset>
     <div id="rCorpo" hidden>
     <div id="rFotoBloco">
@@ -350,6 +351,11 @@
     <label for="rForn" id="rFornRot">3. Fornecedor</label>
     <div id="rFornLido" class="travado esquerda" hidden><b id="rFornTxt"></b><button id="rFornTrocar" type="button" class="btn-link">Não é esse? Trocar</button></div>
     <select id="rForn" class="campo"></select>
+    <div id="rDataBloco" hidden>
+      <label for="rData">Data da nota</label>
+      <input id="rData" class="campo" type="date">
+      <p id="rPedido" class="nota forte" aria-live="polite"></p>
+    </div>
     <div id="rValorBloco" hidden>
       <label for="rValor">Total da nota</label>
       <div id="rValorVer" class="travado esquerda"><b id="rValorTxt" class="qtd-grande"></b><button id="rValorEd" type="button" class="btn-acao">✏️ Corrigir</button></div>
@@ -368,11 +374,16 @@
       <label>Na nota, não reconheci (escolha uma vez: o app aprende)</label>
       <div id="rNaoRecLista"></div>
     </div>
+    <div id="rMotivoBloco" hidden>
+      <label for="rMotivo">4. Por que está sem nota?</label>
+      <textarea id="rMotivo" class="campo" rows="2" placeholder="Ex.: a nota se perdeu"></textarea>
+    </div>
     <div id="rFotoFim"></div>
     </div>
     <p id="rErro" class="aviso" role="alert" hidden></p>
     <button id="rEnviar" class="btn-principal" type="button">Registrar recebimento</button>
     <button id="rLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar tudo</button>
+    <div id="rRecentes"></div>
   </section>
 </main>
 

@@ -69,11 +69,12 @@ function entrar_(d) {
         'Alguém acabou de criar o PIN de gestão de ' + p.nome + ' no app da loja.\n\nSe não foi você: abra a Planilha de Compras, aba Equipe, e apague a palavra "criado" na coluna PIN dessa pessoa.');
     } catch (e) {}
   } else {
-    if (d.novo) return { ok: false, temPin: true, erro: 'Esse nome já tem PIN.' };
     const cache = CacheService.getScriptCache(), ct = 'EQ_TENT_' + p.id, tent = Number(cache.get(ct)) || 0;
     if (tent >= EQ_TENTATIVAS) return { ok: false, erro: 'Muitas tentativas. Espere ' + EQ_ESPERA_MIN + ' minutos.' };
     if (props.getProperty(chave) !== ass) {
       cache.put(ct, String(tent + 1), EQ_ESPERA_MIN * 60);
+      // "novo" com PIN já criado: a resposta da 1ª vez se perdeu ou o celular estava desatualizado. Com o mesmo PIN, entra (não chega aqui).
+      if (d.novo) return { ok: false, temPin: true, erro: 'Seu PIN já foi criado antes. Digite aquele PIN.' };
       return { ok: false, errado: true, erro: 'PIN errado.' };
     }
     cache.remove(ct);
