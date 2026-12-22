@@ -286,3 +286,13 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .hi-links a { color: #000; background: var(--creme); padding: 8px 12px; border-radius: 10px; text-decoration: none; font-size: 16px; }
 .hi-vazio { opacity: .85; }
 .grupo-cab:disabled { opacity: .6; cursor: default; }
+/* Pedido: "tem" e "sugerido" em destaque sem aumentar a linha */
+.num-tem, .num-sug { display: inline-block; min-width: 26px; padding: 0 7px; border-radius: 7px; font-size: 15px !important; line-height: 19px; font-weight: 800; text-align: center; }
+.num-tem { background: #fff; color: #000; margin-right: 6px; }
+.num-sug { background: var(--amarelo); color: #000; }
+.ped-linha.emb { grid-template-columns: 1fr auto; }
+.emb-enviar { margin-top: 12px; }
+.ped-feito.travado { border-style: dashed; color: #fff; border-color: #fff; }
+.grupo-cab { scroll-margin-top: 150px; }
+/* Embalagens: o que falta contar fica visível em cima enquanto a tela rola */
+.aviso.fixo { position: sticky; top: 130px; z-index: 4; font-size: 16px; max-height: 5.6em; overflow: auto; margin: 0 0 8px; }

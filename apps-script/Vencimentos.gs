@@ -25,7 +25,7 @@ function dadosVencimentos_() {
   if (sh && sh.getLastRow() > 1) {
     const lim = new Date(Date.now() - 60 * 864e5);
     sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues().forEach(r => {
-      if (r[3] !== 'Com nota' || VENC_FEITO.indexOf(String(r[11])) >= 0 || !(r[1] instanceof Date) || r[1] < lim) return;
+      if (r[3] !== 'Com nota' || r[8] === 'Desfeito' || VENC_FEITO.indexOf(String(r[11])) >= 0 || !(r[1] instanceof Date) || r[1] < lim) return;
       const venc = String(r[9] || '').split(';').map(p => p.trim()).filter(Boolean).map(p => {
         const v = p.match(/R\$\s*([\d.]+,\d{2})/); return { data: vencData_(p), valor: v ? Number(v[1].replace(/\./g, '').replace(',', '.')) : '' };
       }).filter(v => v.data);

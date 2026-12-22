@@ -61,9 +61,20 @@
   }
   async function foto(k, f) {
     if (!f) return;
+    const antes = st.fotos[k];
     try { st.fotos[k] = { dataUrl: await lerArquivo(f), estado: 'lendo' }; } catch (e) { return App.toast('⚠ ' + e.message); }
+    // Trocou a foto: o que veio da foto antiga sai, para não ficar valor velho se a nova não for lida.
+    if (antes && antes.res && antes.res.lido) limparLidos(k, antes.res.valores || {});
+    delete st.avisoData[k];
     if (k === 'ifood') st.semIfood = false;
     tela(); ler(k);
+  }
+  function limparLidos(k, v) {
+    if (k === 'degust') { FORMAS.forEach(([f]) => { if (typeof v[f] === 'number') st.sis[f] = ''; }); if (typeof v.abertura === 'number') st.abertura = ''; }
+    if (k === 'getnet') { ['credito', 'debito', 'vale'].forEach(f => { st.real[f] = ''; }); st.real.pixGetnet = ''; }
+    if (k === 'c6') st.real.pixC6 = '';
+    if (k === 'getnet' || k === 'c6') st.real.pix = vazio(st.real.pixC6) && vazio(st.real.pixGetnet) ? '' : virgula(num(st.real.pixC6) + num(st.real.pixGetnet));
+    if (k === 'ifood') st.delivery = '';
   }
   async function ler(k) {
     const fo = st.fotos[k];
@@ -101,7 +112,7 @@
     const conf = fo.res.confere === false ? ' · ⚠ a soma não bateu, confira' : '';
     if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + conf + d;
     if (k === 'getnet') return '✓ Lido: crédito ' + reais(v.credito || 0) + ', débito ' + reais(v.debito || 0) + (v.vale ? ', vale ' + reais(v.vale) : '') + conf + d;
-    if (k === 'c6') return '✓ Lido: Pix ' + reais(v.pix || 0) + (fo.res.cartao ? ' · ⚠ tem cartão no C6, confira' : '') + d;
+    if (k === 'c6') return '✓ Lido: Pix ' + reais(v.pix || 0) + conf + (fo.res.cartao ? ' · ⚠ tem cartão no C6, confira' : '') + d;
     return '✓ Lido: delivery ' + reais(v.delivery || 0) + d;
   }
 
@@ -120,7 +131,7 @@
       '<label>1. Fotos dos relatórios</label><p class="dica">Uma foto de cada, bem de perto e reta. Com internet o app lê sozinho.</p>' +
       FOTOS.map(f => '<div class="cartao fc-foto' + (st.fotos[f.k] || (f.k === 'ifood' && st.semIfood) ? ' feito' : '') + '"><div class="cartao-topo"><b>' + f.t + '</b><small>' + f.s + '</small></div>' +
         (st.fotos[f.k] ? '<img class="fc-mini" src="' + st.fotos[f.k].dataUrl + '" alt="Foto ' + f.t + '">' : '') +
-        '<div class="dois"><label class="btn-foto" for="fcCam' + f.k + '">📷 ' + (st.fotos[f.k] ? 'Trocar' : 'Tirar foto') + '</label><label class="btn-foto" for="fcArq' + f.k + '">🖼️ Galeria</label></div>' +
+        '<div class="dois"><label class="btn-foto" for="fcCam' + f.k + '">📷 ' + (st.fotos[f.k] ? 'Trocar' : 'Tirar foto') + '</label><label class="btn-foto" for="fcArq' + f.k + '">🖼️ ' + (st.fotos[f.k] ? 'Trocar pela galeria' : 'Galeria') + '</label></div>' +
         '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
         (f.k === 'ifood' && !st.fotos.ifood ? '<button type="button" class="opcao fc-sem" id="fcSemIfood" aria-pressed="' + st.semIfood + '">Sem iFood hoje</button>' : '') +
         '<p class="nota forte" aria-live="polite">' + esc(lido(f.k)) + '</p></div>').join('') +
@@ -310,11 +321,12 @@
   }
 
   // ---------- Ao abrir a tela ----------
-  document.addEventListener('tela', async e => {
-    if (e.detail !== 'fechamento') return;
+  async function abrir() {
     tela();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=fechamento')).json(); if (j.ok) { ultimo = j.ultimo; localStorage.setItem('fechUltimo', JSON.stringify(ultimo)); calcular(); } } catch (err) {}
     } else { try { ultimo = JSON.parse(localStorage.getItem('fechUltimo') || 'null'); } catch (err) {} }
-  });
+  }
+  document.addEventListener('tela', e => { if (e.detail === 'fechamento') abrir(); });
+  if (!$('tela-fechamento').hidden) abrir(); // página atualizada já nesta tela
 })();

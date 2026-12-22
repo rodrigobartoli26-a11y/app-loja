@@ -42,13 +42,30 @@ function dadosEmbalagens_() {
   const chegou = {};
   Object.keys(porApp).forEach(k => { chegou[k] = porApp[k]; });
   Object.keys(porNota).forEach(k => { chegou[k] = porNota[k]; });
+  // Pedido: fornecedor e unidade do Cadastro (é assim que o Recebimento dá a entrada) e o que já está a caminho.
+  const cadF = {}, curto = {};
+  ss.getSheetByName('Cadastro').getRange('A2:P301').getValues().forEach(r => { if (r[0]) cadF[r[0]] = String(r[2] || ''); if (r[10]) curto[r[10]] = String(r[15] || r[10]); });
+  const pf = ss.getSheetByName(PF_ABA), vals = pf ? linhas_(pf, 8) : [], caminho = {};
+  vals.forEach(r => { if (r[6] === 'Aguardando entrega') caminho[r[3]] = (caminho[r[3]] || 0) + (Number(r[4]) || 0); });
   const itens = sh.getRange(EMB_INI, 1, EMB_FIM - EMB_INI + 1, 12).getValues().filter(r => String(r[0]).trim()).map(r => {
     const porPct = Number(r[11]) || 1, cad = EMB_CADASTRO[r[0]] || '';
     return { item: r[0], medida: String(r[1]), forn: String(r[2]), porPct: porPct,
       ultima: Math.round((Number(r[6]) || 0) / porPct * 10) / 10, dias: typeof r[8] === 'number' ? Math.round(r[8]) : null,
-      chegou: cad && chegou[cad] ? Math.round(chegou[cad] * 10) / 10 : 0 };
+      chegou: cad && chegou[cad] ? Math.round(chegou[cad] * 10) / 10 : 0,
+      ant: Number(r[4]) || 0, ent: Number(r[5]) || 0, custo: Number(r[3]) || 0, min: Number(r[10]) || 0,
+      cad: cad || String(r[0]), fornPed: cadF[cad] || String(r[2]), caminho: caminho[cad || r[0]] || 0 };
   });
-  return { ok: true, itens: itens, desde: desde ? hoje_(ss, desde) : '' };
+  // Pedidos de embalagens feitos depois da última contagem (para mostrar "feito" e deixar reabrir enquanto não chegou).
+  const nomes = {}, feitos = {};
+  itens.forEach(i => { nomes[i.cad] = 1; });
+  itens.forEach(i => {
+    if (feitos[i.fornPed] !== undefined) return;
+    const u = ultimoPedido_(vals, i.fornPed);
+    const n = u ? vals.filter(r => r[7] === u.id && nomes[r[3]]).length : 0;
+    feitos[i.fornPed] = u && n && desde && u.data >= desde ? { n: n, travado: u.travado } : null;
+  });
+  const d1 = sh.getRange('B2').getValue();
+  return { ok: true, itens: itens, feitos: feitos, curto: curto, antes: d1 instanceof Date ? hoje_(ss, d1) : '', desde: desde ? hoje_(ss, desde) : '' };
 }
 
 // d = { quem, atual: {item: pacotes}, chegou: {item: pacotes} }
@@ -59,7 +76,12 @@ function gravarEmbalagens_(id, d) {
   const nv = {};
   Object.keys(d.atual || {}).forEach(k => { nv[k] = [String(d.atual[k])]; });
   Object.keys(d.chegou || {}).forEach(k => { if (Number(d.chegou[k])) nv['Chegou – ' + k] = [String(d.chegou[k])]; });
-  aoReceberEmbalagens_(planilha_(), nv);
+  const ss = planilha_(), sh = ss.getSheetByName('Embalagens'), d2 = sh.getRange('D2').getValue();
+  if (d2 instanceof Date && hoje_(ss, d2) === hoje_(ss)) {
+    // Contou de novo no mesmo dia (correção): troca só o estoque atual. Passar pelo caminho normal zeraria os dias e o consumo.
+    const tab = sh.getRange(EMB_INI, 1, EMB_FIM - EMB_INI + 1, 12).getValues();
+    tab.forEach((r, k) => { const v = d.atual && r[0] ? d.atual[r[0]] : null; if (v !== null && v !== undefined && v !== '') sh.getRange(EMB_INI + k, 7).setValue(Math.round(Number(v) * (Number(r[11]) || 1))); });
+  } else aoReceberEmbalagens_(ss, nv);
   props.setProperty('EMB_' + id, '1');
   return { ok: true };
 }

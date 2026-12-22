@@ -15,7 +15,8 @@
   let abertos = {}; // grupos (locais) abertos na tela de montar
   const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-  function mostrar(modo) { ['dInicio', 'dMontar', 'dPegar'].forEach(id => { $(id).hidden = id !== modo; }); window.scrollTo(0, 0); }
+  let modoAtual = ''; // só volta ao topo quando troca de etapa, não a cada toque num item
+  function mostrar(modo) { ['dInicio', 'dMontar', 'dPegar'].forEach(id => { $(id).hidden = id !== modo; }); if (modo !== modoAtual) window.scrollTo(0, 0); modoAtual = modo; }
 
   // ---------- Início: listas abertas ----------
   function desenharInicio() {

@@ -18,6 +18,8 @@
     }
     return '✓ recebido';
   }
+  // Só a Gestão abre esta tela, então só ela desfaz.
+  const podeDesfazer = g => g.itens.some(i => ['Chegou, falta nota', 'Recebido', 'Faltou'].includes(i.status));
   function cartao(g) {
     const aguard = g.itens.some(i => i.status === 'Aguardando entrega');
     const itens = g.itens.map(i => i.status === 'Faltou'
@@ -28,7 +30,8 @@
       <div class="cartao-topo"><b>${esc(g.forn)} – pedido de ${ddmm(g.feito)}</b><small>previsto ${ddmm(g.prev)} · <b>${situacao(g)}</b></small></div>
       <ul class="ent-itens">${itens.filter(x => x.startsWith('<li')).join('')}</ul>${itens.filter(x => !x.startsWith('<li')).join('')}
       ${aguard ? `<div class="acoes"><button type="button" class="btn-acao forte" data-a="chegou" data-p="${esc(g.id)}">✓ Chegou</button><button type="button" class="btn-acao" data-a="atrasou" data-p="${esc(g.id)}">📅 Atrasou</button><button type="button" class="btn-acao" data-a="cancelado" data-p="${esc(g.id)}">✕ Cancelado</button></div>
-        <small class="nota">✓ Chegou = a mercadoria veio mas a nota ainda não foi lançada (vira aviso para a loja mandar a nota).</small>` : ''}</div>`;
+        <small class="nota">✓ Chegou = a mercadoria veio, mas falta a nota. O estoque só sobe quando a loja lança a nota no Recebimento.</small>` : ''}
+      ${podeDesfazer(g) ? `<button type="button" class="btn-link" data-a="desfazer" data-p="${esc(g.id)}">↩ Desfazer chegada</button>` : ''}</div>`;
   }
   function desenhar() {
     if (!dados) return;
@@ -38,6 +41,7 @@
   }
   function aplicar(d) {
     const g = dados.pedidos.find(x => x.id === d.pedido); if (!g) return;
+    if (d.acao === 'desfazer') { g.itens.forEach(i => { i.status = 'Aguardando entrega'; i.chegou = null; }); g.comNota = false; return; }
     g.itens.forEach(i => {
       if (d.item && i.item !== d.item) return;
       if (d.acao === 'chegou' && i.status === 'Aguardando entrega') i.status = 'Chegou, falta nota';
@@ -51,7 +55,7 @@
   }
   async function enviar(d) {
     d.quem = App.usuario();
-    await Fila.adicionar('entrega', d); aplicar(d); desenhar();
+    await Fila.adicionar('entrega', d); aplicar(d); localStorage.setItem('entDados', JSON.stringify(dados)); desenhar();
     App.toast(navigator.onLine ? '✓ Registrado.' : '✓ Guardado. Vai sozinho quando voltar a internet.');
   }
   $('enLista').addEventListener('click', async e => {
@@ -63,8 +67,11 @@
       const t = new Date(Date.now() + 864e5); $('enData').value = new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
       $('enDlg').hidden = false; return;
     }
-    const txt = { chegou: 'A mercadoria de ' + g.forn + ' chegou, mas a nota ainda não foi lançada? A loja recebe aviso para mandar a nota.', cancelado: 'Cancelar o pedido de ' + g.forn + ' de ' + ddmm(g.feito) + '?', encerrar: 'Encerrar ' + d.item + '? O que faltou não vai mais chegar.' }[d.acao];
-    if (await App.confirmar(txt, { chegou: '✓ Chegou', cancelado: '✕ Cancelar pedido', encerrar: '✕ Encerrar' }[d.acao], 'Voltar')) enviar(d);
+    const txt = { desfazer: 'Desfazer a chegada de ' + g.forn + ' (pedido de ' + ddmm(g.feito) + ')? O pedido volta para "aguardando".' +
+        (g.comNota ? '\n\nOs itens dessa nota saem do estoque, e a nota terá que ser lançada de novo no Recebimento.' : '\n\nNada sai do estoque, porque a nota ainda não foi lançada.') +
+        (g.contaLancada ? '\n\n⚠ O vencimento dessa nota já está em Contas a pagar e NÃO é apagado: tire lá se precisar.' : ''),
+      chegou: 'A mercadoria de ' + g.forn + ' chegou, mas a nota ainda não foi lançada? A loja recebe aviso para mandar a nota.', cancelado: 'Cancelar o pedido de ' + g.forn + ' de ' + ddmm(g.feito) + '?', encerrar: 'Encerrar ' + d.item + '? O que faltou não vai mais chegar.' }[d.acao];
+    if (await App.confirmar(txt, { desfazer: '↩ Desfazer', chegou: '✓ Chegou', cancelado: '✕ Cancelar pedido', encerrar: '✕ Encerrar' }[d.acao], 'Voltar')) enviar(d);
   });
   $('enCancelar').onclick = () => { $('enDlg').hidden = true; alvo = null; };
   $('enOk').onclick = () => { if (!$('enData').value) return; $('enDlg').hidden = true; alvo.data = $('enData').value; enviar(alvo); alvo = null; };
@@ -108,16 +115,18 @@
     App.toast(navigator.onLine ? '✓ Registrado.' : '✓ Guardado. Vai sozinho quando voltar a internet.');
   });
 
-  document.addEventListener('tela', async e => {
-    if (e.detail !== 'entregas') return;
+  async function abrir() {
     if (App.ehGestao() && navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       fetch(CONFIG.APPS_SCRIPT_URL + '?acao=vencimentos').then(r => r.json()).then(j => { if (j.ok) { venc = j; desenharVenc(); } }).catch(() => {});
     }
     if (!App.ehGestao()) { location.hash = '#inicio'; return; }
     dados = JSON.parse(localStorage.getItem('entDados') || 'null'); desenhar();
     if (!dados) $('enLista').innerHTML = '<p class="info">Carregando…</p>';
-    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
+    // Com envio pendente, a planilha ainda está atrasada: mostra o que está no celular.
+    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !(dados && await Fila.pendente(['entrega', 'pedidoFeito', 'recebimento']))) {
       try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=entregas')).json(); if (j.ok) { dados = j; localStorage.setItem('entDados', JSON.stringify(j)); desenhar(); } } catch (err) { /* usa a guardada */ }
     }
-  });
+  }
+  document.addEventListener('tela', e => { if (e.detail === 'entregas') abrir(); });
+  if (!$('tela-entregas').hidden) abrir(); // página atualizada já nesta tela
 })();
