@@ -85,7 +85,14 @@
         const total = meus.reduce((s, i) => s + final(i) * i.porPct * (i.custo || 0), 0);
         return `<div class="cartao"><div class="cartao-topo"><b>${esc(curto(f))}</b><small>${vai.length ? vai.length + ' no pedido' + (total ? ' • ≈ ' + reais(total) : '') : 'nada a pedir pela sugestão'}</small></div>
           ${meus.map(linhaPedido).join('')}${vai.length ? '<div class="emb-enviar">' + Envio.botoes(esc(f)) + '</div>' : ''}</div>`;
-      }).join('');
+      }).join('') + botaoLimpar();
+  }
+  // Limpar zera só o que ainda não foi marcado como Feito; depois dá para trazer a sugestão de volta.
+  const aPedir = () => dados.itens.filter(i => !(dados.feitos || {})[i.fornPed]);
+  function botaoLimpar() {
+    const abertos = aPedir();
+    if (abertos.some(i => final(i) > 0)) return '<button class="btn-link btn-limpar" type="button" data-limpar="1">🗑 Limpar pedido</button>';
+    return abertos.some(i => sugestao(i) > 0) ? '<button class="btn-link btn-limpar" type="button" data-sugerir="1">↩ Trazer a sugestão de volta</button>' : '';
   }
   function mostrarEtapa() {
     ['contar', 'pedir'].forEach(e => $(e === 'contar' ? 'emAbaContar' : 'emAbaPedir').setAttribute('aria-selected', String(e === etapa)));
@@ -101,6 +108,12 @@
   $('emPedido').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.ped) return ajustar(d.ped, final(dados.itens.find(x => x.item === d.ped)) + Number(d.d));
+    if (d.limpar) {
+      if (!await App.confirmar('Limpar o pedido de embalagens? Todas as quantidades voltam a zero. A contagem não muda.', 'Limpar')) return;
+      aPedir().forEach(i => { if (sugestao(i) > 0) aj[i.item] = 0; else delete aj[i.item]; });
+      guardarPedido(); desenharPedido(); return App.toast('✓ Pedido limpo.');
+    }
+    if (d.sugerir) { aPedir().forEach(i => { delete aj[i.item]; }); guardarPedido(); return desenharPedido(); }
     if (d.enviar) return Envio.enviarTexto(itensDe(d.enviar));
     if (d.copiar) return Envio.copiar(itensDe(d.copiar));
     if (d.imagem) return Envio.enviarImagem(curto(d.imagem), itensDe(d.imagem));
