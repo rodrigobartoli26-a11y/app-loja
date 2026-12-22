@@ -201,7 +201,9 @@ function gravarFechamento_(id, d) {
     const v = linhas[pos], br = x => n(x).toFixed(2).replace('.', ','), mudou = [];
     for (let k = 2; k <= 24; k++) if (k !== 6 && Math.abs(n(v[k]) - n(nova[k])) > 0.004) mudou.push(FECH_CAB[k] + ' ' + br(v[k]) + ' → ' + br(nova[k]));
     nova[1] = v[1]; nova[FECH_ID] = v[FECH_ID];
-    nova[27] = (d.alertas || []).concat(['corrigido por ' + d.quem + ': ' + (d.motivo || '')]).join(' | ');
+    // A abertura diferente do primeiro envio continua registrada, mesmo se a correção for feita em outro celular.
+    const abAntes = (d.alertas || []).some(a => /^abertura no Degust/.test(a)) ? [] : String(v[27]).split(' | ').filter(a => /^abertura no Degust/.test(a));
+    nova[27] = (d.alertas || []).concat(abAntes, ['corrigido por ' + d.quem + ': ' + (d.motivo || '')]).join(' | ');
     nova[29] = [v[29], fotos].filter(Boolean).join('\n');
     nova[30] = imagem || v[30];
     nova[FECH_ID + 1] = [v[FECH_ID + 1], Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm') + ' ' + d.quem + ' – ' + (d.motivo || '') +

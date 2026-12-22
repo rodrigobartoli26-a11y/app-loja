@@ -19,9 +19,9 @@
   const FORMAS = [['credito', 'Cartão de crédito'], ['debito', 'Cartão de débito'], ['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['vale', 'Vale refeição/alimentação']];
   const RASCUNHO = 'fechamentoRascunho';
   const novo = () => ({ data: hojeISO(), fotos: {}, semIfood: false, hoje: {}, amanha: {}, mov: '', saidas: '', acrescimos: '', just: '',
-    sis: {}, real: {}, abertura: '', delivery: '', ver: false, obs: '', avisoData: {}, separei: false });
-  let st = novo(), ultimo = null, enviado = null;
-  try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) { st = Object.assign(novo(), r); if (r.separei === undefined && r.amanhaOk) st.separei = true; } } catch (e) {}
+    sis: {}, real: {}, abertura: '', abDegust: '', abJust: '', trocas: {}, delivery: '', ver: false, obs: '', separei: false });
+  let st = novo(), ultimo = null, enviado = null, fotosEnviadas = null; // { id, fotos } do último fechamento, para o pacote da correção
+  try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) { st = Object.assign(novo(), r); if (r.separei === undefined && r.amanhaOk) st.separei = true; if (r.abDegust === undefined) st.abDegust = r.abertura || ''; } } catch (e) {}
   function guardar() {
     const leve = Object.assign({}, st, { fotos: {} });
     Object.keys(st.fotos).forEach(k => leve.fotos[k] = { dataUrl: st.fotos[k].dataUrl, estado: st.fotos[k].estado === 'lendo' ? 'erro' : st.fotos[k].estado, res: st.fotos[k].res });
@@ -54,8 +54,24 @@
     return c;
   }
   // Quanto ficou no caixa no fechamento anterior (corrigindo o último, compara com o de antes dele).
-  const ficou = () => st.corrige ? st.antes || 0 : (ultimo && ultimo.seguinte) || 0;
-  const abErrada = c => !!(ficou() && !vazio(st.abertura) && Math.abs(ficou() - c.abertura) > 0.005);
+  // Só vale um fechamento de dia anterior ao deste caixa.
+  const ficou = () => st.corrige ? st.antes || 0 : (ultimo && String(ultimo.data) < st.data && ultimo.seguinte) || 0;
+  // A abertura vem sozinha do que ficou no caixa. A do Degust serve para comparar; só vale como abertura se não houver fechamento anterior.
+  const puxarAbertura = () => { if (!st.corrige) st.abertura = ficou() ? virgula(ficou()) : st.abDegust; };
+  const abErrada = () => !!(ficou() && !vazio(st.abDegust) && Math.abs(ficou() - num(st.abDegust)) > 0.005);
+  // ---------- Data das fotos ----------
+  const NOMES = { degust: 'Degust', getnet: 'Getnet', c6: 'C6', ifood: 'iFood' };
+  function dataFoto(k) {
+    const d = st.fotos[k] && st.fotos[k].res && st.fotos[k].res.data;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return '';
+    const x = new Date(d + 'T12:00:00Z'); return !isNaN(x) && x.toISOString().slice(0, 10) === d ? d : '';
+  }
+  const outraData = () => Object.keys(st.fotos).filter(k => dataFoto(k) && dataFoto(k) !== st.data);
+  // Todas as fotos de outra data mostram o mesmo dia: dá para oferecer a troca da data do caixa.
+  const diaFotos = () => { const d = [...new Set(Object.keys(st.fotos).map(dataFoto).filter(Boolean))]; return d.length === 1 && d[0] !== st.data && d[0] <= hojeISO() ? d[0] : ''; };
+  // Foto de outra data bloqueia. Só passa (com aviso grande) uma única foto que já foi tirada de novo, com outra foto confirmando a data:
+  // aí o provável é a leitura ter errado, e a loja não pode ficar sem fechar.
+  const dataTravada = () => { const o = outraData(); return !!o.length && !(o.length === 1 && (st.trocas[o[0]] || 0) >= 1 && Object.keys(st.fotos).some(k => dataFoto(k) === st.data)); };
   const grande = c => Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20);          // pede confirmação com aviso grande
   const precisaExplicar = c => Math.abs(c.diferenca) >= (CONFIG.FECH_JUSTIFICA || 50);  // explicação obrigatória
   const retro = () => !st.corrige && st.data < hojeISO();
@@ -81,12 +97,12 @@
     try { st.fotos[k] = { dataUrl: await lerArquivo(f), estado: 'lendo' }; } catch (e) { return App.toast('⚠ ' + e.message); }
     // Trocou a foto: o que veio da foto antiga sai, para não ficar valor velho se a nova não for lida.
     if (antes && antes.res && antes.res.lido) limparLidos(k, antes.res.valores || {});
-    delete st.avisoData[k];
+    if (antes) st.trocas[k] = (st.trocas[k] || 0) + 1;
     if (k === 'ifood') st.semIfood = false;
     tela(); ler(k);
   }
   function limparLidos(k, v) {
-    if (k === 'degust') { FORMAS.forEach(([f]) => { if (typeof v[f] === 'number') st.sis[f] = ''; }); if (typeof v.abertura === 'number') st.abertura = ''; }
+    if (k === 'degust') { FORMAS.forEach(([f]) => { if (typeof v[f] === 'number') st.sis[f] = ''; }); if (typeof v.abertura === 'number') st.abDegust = ''; }
     if (k === 'getnet') { ['credito', 'debito', 'vale'].forEach(f => { st.real[f] = ''; }); st.real.pixGetnet = ''; }
     if (k === 'c6') st.real.pixC6 = '';
     if (k === 'getnet' || k === 'c6') st.real.pix = vazio(st.real.pixC6) && vazio(st.real.pixGetnet) ? '' : virgula(num(st.real.pixC6) + num(st.real.pixGetnet));
@@ -106,14 +122,13 @@
       const v = j.valores || {};
       if (k === 'degust') {
         FORMAS.forEach(([f]) => { if (typeof v[f] === 'number') st.sis[f] = virgula(v[f]); else if (j.lido && f === 'vale') st.sis[f] = ''; });
-        if (typeof v.abertura === 'number') st.abertura = virgula(v.abertura);
+        if (typeof v.abertura === 'number') st.abDegust = virgula(v.abertura);
       }
       if (k === 'getnet') ['credito', 'debito', 'vale'].forEach(f => { if (typeof v[f] === 'number' && (v[f] || f !== 'vale')) st.real[f] = virgula(v[f]); });
       if (k === 'getnet' && v.pix) st.real.pixGetnet = virgula(v.pix);
       if (k === 'c6' && typeof v.pix === 'number') st.real.pixC6 = virgula(v.pix);
       if (k === 'getnet' || k === 'c6') { const p = num(st.real.pixC6) + num(st.real.pixGetnet); if (!vazio(st.real.pixC6) || !vazio(st.real.pixGetnet)) st.real.pix = virgula(p); }
       if (k === 'ifood' && typeof v.delivery === 'number') st.delivery = virgula(v.delivery);
-      if (j.data && j.data !== st.data) st.avisoData[k] = j.data; else delete st.avisoData[k];
     } catch (e) { if (st.fotos[k] === fo) fo.estado = 'erro'; }
     tela();
   }
@@ -124,9 +139,9 @@
     if (fo.estado === 'lendo') return '⏳ Lendo a foto…';
     if (fo.estado === 'offline') return '⚠ Sem internet: digite no Resultado, em ✏️ Corrigir números.';
     if (fo.estado === 'erro' || fo.estado === 'nada') return '⚠ Não consegui ler. Tire outra foto mais de perto ou digite no Resultado, em ✏️ Corrigir números.';
-    const d = st.avisoData[k] ? ' · ⚠ foto do dia ' + st.avisoData[k].slice(8, 10) + '/' + st.avisoData[k].slice(5, 7) : '';
+    const df = dataFoto(k), d = df && df !== st.data ? ' · ⛔ FOTO DO DIA ' + dm(df) : '';
     const conf = fo.res.confere === false ? ' · ⚠ a soma não bateu, confira' : '';
-    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abertura) ? ' · ⚠ não li a ABERTURA do caixa: toque em ✏️ Corrigir números e digite' : ', ABERTURA do caixa ' + reais(num(st.abertura))) + conf + d;
+    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abDegust) ? ' · ⚠ não li a ABERTURA do caixa: toque em ✏️ Corrigir números e digite' : ', ABERTURA do caixa ' + reais(num(st.abDegust))) + conf + d;
     if (k === 'getnet') return '✓ Lido: crédito ' + reais(v.credito || 0) + ', débito ' + reais(v.debito || 0) + (v.vale ? ', vale refeição/alimentação ' + reais(v.vale) : ' · não teve vale refeição/alimentação') + conf + d;
     if (k === 'c6') return '✓ Lido: Pix ' + reais(v.pix || 0) + conf + (fo.res.cartao ? ' · ⚠ tem cartão no C6, confira' : '') + d;
     return '✓ Lido: delivery ' + reais(v.delivery || 0) + d;
@@ -160,7 +175,7 @@
     st = novo(); enviado = null;
     Object.assign(st, { corrige: u.id, fechouQuem: u.quem || '', antes: u.antes || 0, data: u.data, separei: true, hoje: Object.assign({}, d.cedulasHoje), amanha: Object.assign({}, d.cedulasAmanha),
       mov: d.saidas || d.acrescimos ? 'Sim' : '', saidas: d.saidas ? v(d.saidas) : '', acrescimos: d.acrescimos ? v(d.acrescimos) : '', just: d.justificativa || '',
-      abertura: v(d.abertura), delivery: d.delivery ? v(d.delivery) : '', semIfood: !d.delivery, obs: d.obs || '' });
+      abertura: v(d.abertura), abDegust: d.abDegust ? v(d.abDegust) : '', abJust: d.abJust || '', delivery: d.delivery ? v(d.delivery) : '', semIfood: !d.delivery, obs: d.obs || '' });
     FORMAS.forEach(([k]) => { const zero = k === 'vale' && !d.sistema.vale && !d.real.vale; st.sis[k] = zero ? '' : v(d.sistema[k]); if (k !== 'dinheiro') st.real[k] = zero ? '' : v(d.real[k]); });
     st.real.pixC6 = st.real.pix;
     tela(); window.scrollTo(0, 0);
@@ -169,7 +184,7 @@
     if (enviado) return telaEnviado();
     const lendo = Object.values(st.fotos).some(f => f.estado === 'lendo');
     $('fcCorpo').innerHTML = '<div id="fcTopo">' + topo() + '</div>' +
-      '<label for="fcData">Data do caixa</label><input id="fcData" class="campo" type="date" max="' + hojeISO() + '" value="' + st.data + '"><p id="fcRetro" class="aviso" role="alert" hidden></p>' +
+      '<label for="fcData">Data do caixa</label><input id="fcData" class="campo" type="date" max="' + hojeISO() + '" value="' + st.data + '"><p id="fcRetro" class="aviso" role="alert" hidden></p><div id="fcDatas" class="aviso" role="alert" hidden></div>' +
       '<label>1. Fotos dos relatórios</label><p class="dica">Uma foto de cada, bem de perto e reta. Com internet o app lê sozinho.</p>' +
       FOTOS.map(f => '<div class="cartao fc-foto' + (st.fotos[f.k] || (f.k === 'ifood' && st.semIfood) ? ' feito' : '') + '"><div class="cartao-topo"><b>' + f.t + '</b><small>' + f.s + '</small></div>' +
         (st.fotos[f.k] ? '<img class="fc-mini" src="' + st.fotos[f.k].dataUrl + '" alt="Foto ' + f.t + '">' : '') +
@@ -185,7 +200,9 @@
       '<label>2. Conte o dinheiro</label><p class="dica">Digite só quantas notas tem de cada na gaveta. O app separa o que fica no caixa e o que vai no envelope.</p>' + dinheiro() +
       '<label>3. Resultado</label>' + (lendo ? '<p class="info">⏳ Esperando a leitura das fotos…</p>' : '') +
       '<div class="cartao fc-res">' +
-      '<div class="fc-r"><span>Abertura do caixa</span>' + (st.ver ? campo('abertura', st.abertura) : '<b id="fcRab"></b>') + '</div><small class="fc-dif falta" id="fcAbAviso"></small>' +
+      '<div class="fc-r"><span>Abertura do caixa<small class="fc-peq" id="fcAbDe"></small></span>' + (st.ver && st.corrige ? campo('abertura', st.abertura) : '<b id="fcRab"></b>') + '</div>' +
+      (st.ver ? '<div class="fc-r"><span>Abertura no Degust</span>' + campo('abDegust', st.abDegust) + '</div>' : '') +
+      '<div id="fcAbBox" hidden><p class="aviso" id="fcAbAviso"></p><label for="fcAbJust" class="rot">Por que a abertura está diferente? (obrigatório)</label><textarea id="fcAbJust" class="campo" rows="2" placeholder="Ex.: abriram o caixa com o valor errado no sistema">' + esc(st.abJust) + '</textarea></div>' +
       FORMAS.map(([k, n]) => bloco(k, n.replace(/^Cartão de c/, 'C').replace(/^Cartão de d/, 'D'), st.ver ? campo('sis.' + k, st.sis[k]) : '<b id="fcS' + k + '"></b>',
         st.ver && k !== 'dinheiro' ? campo('real.' + k, st.real[k]) : '<b id="fcV' + k + '"></b>')).join('') +
       bloco('tot', 'Total balcão', '<b id="fcTotSis"></b>', '<b id="fcTotReal"></b>', ' fc-tot') +
@@ -202,6 +219,7 @@
   }
   function calcular() {
     if (!st.separei) separar();
+    puxarAbertura();
     const c = contas();
     const t = (id, v) => { const e = $(id); if (e) e.textContent = v; };
     NOTAS.concat('moedas').forEach(n => {
@@ -211,6 +229,11 @@
       t('fcEnv' + n, vai < -0.004 ? '⚠' : tem ? f(vai) : '–');
     });
     $('fcRetro').hidden = !retro(); t('fcRetro', '⚠ Data diferente do dia: hoje é ' + dm(hojeISO()) + ', e este caixa está como ' + dm(st.data) + '.');
+    const od = outraData(), dia = diaFotos();
+    $('fcDatas').hidden = !od.length;
+    $('fcDatas').innerHTML = !od.length ? '' : '⛔ Foto de outra data: ' + od.map(k => esc(NOMES[k]) + ' é do dia ' + dm(dataFoto(k))).join(', ') + '. Este caixa é do dia ' + dm(st.data) + '. ' +
+      (dataTravada() ? 'Não dá para fechar assim: tire a foto do relatório certo' + (dia ? ' ou mude a data do caixa.' : '.') : 'A foto já foi trocada: confira bem antes de fechar.') +
+      (dia ? '<button type="button" class="btn-acao forte" id="fcUsarData" data-dia="' + dia + '">Mudar a data do caixa para ' + dm(dia) + '</button>' : '');
     t('fcTothoje', reais(c.contado)); t('fcTotamanha', reais(c.seguinte));
     FORMAS.forEach(([k]) => { t('fcS' + k, vazio(st.sis[k]) && k !== 'vale' ? '…' : reais(c.sis[k])); t('fcV' + k, (k === 'dinheiro' ? !c.contado : vazio(st.real[k]) && k !== 'vale') ? '…' : reais(c.real[k])); });
     t('fcVdel', !st.semIfood && vazio(st.delivery) ? '…' : reais(c.delivery));
@@ -220,10 +243,12 @@
     td('fcRtot', c.diferenca, !c.totalSistema || !c.contado);
     $('fcObsBox').hidden = !st.obs && (!c.totalSistema || !c.contado || FORMAS.every(([k]) => Math.abs(c.dif[k]) < 0.005));
     t('fcObsRot', precisaExplicar(c) && c.totalSistema && c.contado ? 'Explique a diferença (obrigatório)' : 'Explique a diferença (opcional)');
-    t('fcRab', vazio(st.abertura) ? '…' : reais(c.abertura) + (ficou() && !abErrada(c) ? ' ✓' : ''));
+    t('fcRab', vazio(st.abertura) ? '…' : reais(c.abertura) + (ficou() && !vazio(st.abDegust) && !abErrada() ? ' ✓' : ''));
+    t('fcAbDe', !st.corrige && ficou() ? 'ficou no caixa em ' + dm(ultimo.data) : '');
     t('fcTotSis', reais(c.totalSistema)); t('fcTotReal', reais(c.totalReal));
     t('fcTotDia', reais(c.totalDia)); t('fcEnv', c.envelope < 0 ? '⚠ fica mais do que tem' : reais(c.envelope));
-    t('fcAbAviso', abErrada(c) ? '⚠ ficou ' + reais(ficou()) + ' no último fechamento' : '');
+    $('fcAbBox').hidden = !abErrada();
+    t('fcAbAviso', abErrada() ? 'ABERTURA DIFERENTE: ficou ' + reais(ficou()) + ' no fechamento anterior, e o Degust mostra ' + reais(num(st.abDegust)) + '.' : '');
     if (!st.corrige) $('fcTopo').hidden = !emBranco();
     guardar();
   }
@@ -232,18 +257,28 @@
   $('fcCorpo').addEventListener('input', e => {
     const el = e.target;
     if (el.dataset.c) { const [a, b] = el.dataset.c.split('.'); if (b) st[a][b] = el.value; else st[a] = el.value; }
-    else if (el.dataset.cedq) { st[el.dataset.cedq][el.dataset.n] = Math.max(0, parseInt(el.value, 10) || 0); }
-    else if (el.dataset.moedas) { st[el.dataset.moedas].moedas = el.value; }
+    else if (el.dataset.cedq) { st[el.dataset.cedq][el.dataset.n] = Math.max(0, parseInt(el.value, 10) || 0); if (el.dataset.cedq === 'amanha') travar(el.dataset.n, el); }
+    else if (el.dataset.moedas) { st[el.dataset.moedas].moedas = el.value; if (el.dataset.moedas === 'amanha') travar('moedas', el); }
     else if (el.id === 'fcJust') st.just = el.value;
+    else if (el.id === 'fcAbJust') st.abJust = el.value;
     else if (el.id === 'fcMotivo') st.motivo = el.value;
     else if (el.id === 'fcObs') st.obs = el.value;
     else if (el.id === 'fcData') st.data = el.value || hojeISO();
+    if (el.classList.contains('fc-errado')) {
+      el.classList.remove('fc-errado');
+      const l = el.closest('.fc-l4, .fc-f, .fc-r, .fc-ced') || el, p = l.previousElementSibling; if (p && p.classList.contains('fc-err')) p.remove();
+    }
     calcular();
   });
-  $('fcCorpo').addEventListener('change', e => { if (e.target.dataset.foto) { foto(e.target.dataset.foto, e.target.files[0]); e.target.value = ''; } });
+  $('fcCorpo').addEventListener('change', e => {
+    // Diminuiu a contagem depois de separar: o que fica no caixa acompanha (só ao sair do campo, para não atrapalhar quem digita).
+    if (e.target.dataset.cedq === 'hoje') { travar(e.target.dataset.n); return calcular(); }
+    if (e.target.dataset.moedas === 'hoje') { travar('moedas'); return calcular(); }
+    if (e.target.id === 'fcData') tela(); else if (e.target.dataset.foto) { foto(e.target.dataset.foto, e.target.files[0]); e.target.value = ''; } });
   $('fcCorpo').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || !b.parentNode) return; // sem pai: a tela já foi trocada pelo próprio botão
     if (b.id === 'fcMov') { st.mov = st.mov === 'Sim' ? '' : 'Sim'; tela(); }
+    else if (b.id === 'fcUsarData') { st.data = b.dataset.dia; tela(); window.scrollTo(0, 0); }
     else if (b.id === 'fcSemIfood') { st.semIfood = !st.semIfood; tela(); }
     else if (b.id === 'fcSepara') { st.separei = !st.separei; tela(); $('fcSepara').scrollIntoView({ block: 'center' }); }
     else if (b.id === 'fcVer') { st.ver = !st.ver; tela(); }
@@ -254,33 +289,68 @@
   });
 
   // ---------- Fechar ----------
+  // Cada erro: { t: texto, s: seletores do que destacar, n: true quando o número é digitado em "Corrigir números" }.
   function falta() {
-    const c = contas(), f = [];
-    if (!st.corrige && !st.fotos.degust) f.push('a foto do Degust');
-    if (!st.corrige && !st.fotos.getnet) f.push('a foto da Getnet');
-    if (!st.corrige && !st.fotos.c6) f.push('a foto do C6');
-    if (!st.corrige && !st.fotos.ifood && !st.semIfood) f.push('a foto do iFood (ou toque em "Sem iFood hoje")');
-    if (Object.values(st.fotos).some(x => x.estado === 'lendo')) f.push('esperar a leitura das fotos');
-    if (['credito', 'debito', 'dinheiro', 'pix'].some(k => vazio(st.sis[k]))) f.push('os valores do sistema (Degust)');
-    if (['credito', 'debito', 'pix'].some(k => vazio(st.real[k]))) f.push('os valores reais (Getnet e C6)');
-    if (!st.semIfood && vazio(st.delivery)) f.push('o valor do iFood');
-    if (vazio(st.abertura)) f.push('a abertura do caixa (fundo)');
-    if (!c.contado) f.push('contar o dinheiro da gaveta');
-    if (st.mov === 'Sim' && !c.saidas && !c.acrescimos) f.push('o valor da saída ou da entrada (se não teve, toque no botão para fechar)');
-    if (st.mov === 'Sim' && (c.saidas || c.acrescimos) && !st.just.trim()) f.push('justificar a saída/entrada');
-    if (c.envelope < -0.004 || NOTAS.some(n => (Number(st.amanha[n]) || 0) > (Number(st.hoje[n]) || 0))) f.push('corrigir: fica no caixa mais nota do que tem na gaveta');
-    if (precisaExplicar(c) && !st.obs.trim()) f.push('explicar a diferença de ' + reais(Math.abs(c.diferenca)));
-    if (st.data > hojeISO()) f.push('corrigir a data, que está no futuro');
-    if (st.corrige && !(st.motivo || '').trim()) f.push('escrever o que estava errado');
+    const c = contas(), f = [], erro = (t, s, n) => f.push({ t, s: [].concat(s), n: !!n });
+    const cartaoFoto = k => '[data-foto="' + k + '"]';
+    if (st.data > hojeISO()) erro('corrigir a data, que está no futuro', '#fcData');
+    if (dataTravada()) erro('foto do dia certo (' + outraData().map(k => NOMES[k] + ' é de ' + dm(dataFoto(k))).join(', ') + '; o caixa é de ' + dm(st.data) + ')', outraData().map(cartaoFoto));
+    if (!st.corrige) ['degust', 'getnet', 'c6'].forEach(k => { if (!st.fotos[k]) erro('a foto ' + (k === 'getnet' ? 'da ' : 'do ') + NOMES[k], cartaoFoto(k)); });
+    if (!st.corrige && !st.fotos.ifood && !st.semIfood) erro('a foto do iFood (ou toque em "Sem iFood hoje")', cartaoFoto('ifood'));
+    const lendo = Object.keys(st.fotos).filter(k => st.fotos[k].estado === 'lendo');
+    if (lendo.length) erro('esperar a leitura das fotos', lendo.map(cartaoFoto));
+    if (st.mov === 'Sim' && !c.saidas && !c.acrescimos) erro('o valor da saída ou da entrada (se não teve, toque no botão para fechar)', ['[data-c="saidas"]', '[data-c="acrescimos"]']);
+    if (st.mov === 'Sim' && (c.saidas || c.acrescimos) && !st.just.trim()) erro('justificar a saída/entrada', '#fcJust');
+    if (!c.contado) erro('contar o dinheiro da gaveta', '[data-cedq="hoje"]');
+    const demais = NOTAS.filter(n => (Number(st.amanha[n]) || 0) > (Number(st.hoje[n]) || 0)).map(n => '[data-cedq="amanha"][data-n="' + n + '"]');
+    if (num(st.amanha.moedas) - num(st.hoje.moedas) > 0.004) demais.push('[data-moedas="amanha"]');
+    if (demais.length) erro('corrigir: fica no caixa mais do que tem na gaveta', demais);
+    // Foto que ainda não foi tirada já está na lista: não pede de novo os números dela.
+    const tem = k => st.corrige || !!st.fotos[k];
+    if (tem('degust') && (vazio(st.abertura) || (!st.corrige && vazio(st.abDegust)))) erro('o valor da abertura que está no Degust', st.corrige ? '[data-c="abertura"]' : '[data-c="abDegust"]', true);
+    if (abErrada() && !st.abJust.trim()) erro('explicar por que a abertura está diferente', '#fcAbJust');
+    const semSis = ['credito', 'debito', 'dinheiro', 'pix'].filter(k => tem('degust') && vazio(st.sis[k])), semReal = ['credito', 'debito', 'pix'].filter(k => tem(k === 'pix' ? 'c6' : 'getnet') && vazio(st.real[k]));
+    if (semSis.length) erro('os valores do sistema (Degust)', semSis.map(k => '[data-c="sis.' + k + '"]'), true);
+    if (semReal.length) erro('os valores reais (Getnet e C6)', semReal.map(k => '[data-c="real.' + k + '"]'), true);
+    if (tem('ifood') && !st.semIfood && vazio(st.delivery)) erro('o valor do iFood', '[data-c="delivery"]', true);
+    if (precisaExplicar(c) && !st.obs.trim()) erro('explicar a diferença de ' + reais(Math.abs(c.diferenca)), '#fcObs');
+    if (st.corrige && !(st.motivo || '').trim()) erro('escrever o que estava errado', '#fcMotivo');
     return f;
+  }
+  // Destaca cada lugar com erro, escreve o que falta em cima dele e sobe a tela até o primeiro.
+  function limparErros() { $('fcCorpo').querySelectorAll('.fc-err').forEach(x => x.remove()); $('fcCorpo').querySelectorAll('.fc-errado').forEach(x => x.classList.remove('fc-errado')); }
+  function mostrarErros(f) {
+    limparErros();
+    f.forEach(e => e.s.map(s => $('fcCorpo').querySelector(s)).filter(Boolean).forEach((el, i) => {
+      const linha = el.closest('.fc-foto, .fc-l4, .fc-f, .fc-r, .fc-ced') || el;
+      (linha.classList.contains('fc-foto') ? linha : el).classList.add('fc-errado');
+      if (i) return;
+      const p = document.createElement('p'); p.className = 'aviso fc-err'; p.textContent = 'Falta: ' + e.t.replace(/^corrigir: /, '') + '.';
+      linha.before(p);
+    }));
+    $('fcErro').textContent = 'Falta: ' + f.map(e => e.t).join('; ') + '.'; $('fcErro').hidden = false;
+    // Ordem da tela, não da lista de erros.
+    ($('fcCorpo').querySelector('.fc-err') || $('fcErro')).scrollIntoView({ block: 'center' });
+  }
+  // Não pode ficar no caixa mais do que foi contado: o número volta para o máximo na hora.
+  function travar(n, el) {
+    const m = n === 'moedas', tem = m ? num(st.hoje.moedas) : Number(st.hoje[n]) || 0;
+    if (!st.separei || (m ? num(st.amanha.moedas) : Number(st.amanha[n]) || 0) <= tem) return;
+    st.amanha[n] = m ? (tem ? virgula(tem) : '') : tem;
+    const campoA = el || $('fcCorpo').querySelector(m ? '[data-moedas="amanha"]' : '[data-cedq="amanha"][data-n="' + n + '"]');
+    if (campoA) campoA.value = st.amanha[n] || '';
+    App.toast('⚠ ' + (m ? 'Só tem ' + reais(tem) + ' em moedas' : tem ? 'Só tem ' + tem + (tem === 1 ? ' nota' : ' notas') + ' de R$ ' + n : 'Não tem nota de R$ ' + n) + ' na gaveta. Não pode ficar mais que isso.');
   }
   async function fechar() {
     const f = falta();
-    if (f.some(x => /valor|abertura/.test(x)) && !st.ver) { st.ver = true; tela(); } // falta número: já abre onde digita
-    if (f.length) { $('fcErro').textContent = 'Falta: ' + f.join('; ') + '.'; $('fcErro').hidden = false; $('fcErro').scrollIntoView({ block: 'center' }); return; }
+    if (f.some(x => x.n) && !st.ver) { st.ver = true; tela(); } // falta número: já abre onde digita
+    if (f.length) return mostrarErros(f);
+    limparErros();
     $('fcErro').hidden = true;
     const c = contas();
     const dia = st.data.split('-').reverse().join('/'), resumo = 'Total do dia ' + reais(c.totalDia) + ', envelope ' + reais(c.envelope) + '.', sim = st.corrige ? 'Enviar correção' : 'Fechar caixa';
+    const od = outraData();
+    if (od.length && !await App.confirmar('A foto ' + NOMES[od[0]] + ' parece ser do dia ' + dm(dataFoto(od[0])) + ', e este caixa é do dia ' + dm(st.data) + '.\n\nTem certeza que é a foto certa? O Rodrigo vai ser avisado.', 'Sim, é a certa', 'Voltar', '⚠ FOTO DE OUTRA DATA')) return;
     if (retro() && !await App.confirmar('Hoje é ' + hojeISO().split('-').reverse().join('/') + ', e este caixa é de ' + dia + '.\n\nDeseja realmente fazer o fechamento com data retroativa?', 'Sim, é de ' + dm(st.data), 'Voltar', '⚠ DATA DIFERENTE DO DIA')) return;
     if (grande(c)) {
       if (!await App.confirmar((c.diferenca < 0 ? '▼ FALTOU ' : '▲ SOBROU ') + reais(Math.abs(c.diferenca)) + '\n\nTem certeza que quer ' + (st.corrige ? 'enviar assim' : 'fechar o caixa assim') + '? Conte o dinheiro de novo antes.\n\n' + resumo, sim, 'Voltar e conferir', '⚠ DIFERENÇA NO CAIXA')) return;
@@ -289,8 +359,10 @@
     if (Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('diferença ' + reais(c.diferenca) + ' (sistema × real)');
     if (Math.abs(c.dif.dinheiro) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('dinheiro ' + difTxt(c.dif.dinheiro));
     if (retro()) alertas.push('fechado em ' + dm(hojeISO()) + ' com data retroativa');
-    if (abErrada(c)) alertas.push('abertura ' + reais(c.abertura) + ' ≠ deixado no último fechamento ' + reais(ficou()));
-    Object.keys(st.avisoData).forEach(k => alertas.push('foto ' + k + ' é do dia ' + st.avisoData[k].split('-').reverse().join('/')));
+    const limpo = s => String(s).replace(/\s*[|\n]+\s*/g, ' ').trim();
+    if (abErrada()) alertas.push('abertura no Degust ' + reais(num(st.abDegust)) + ' ≠ ficou no caixa ' + reais(ficou()) + ': ' + limpo(st.abJust));
+    od.forEach(k => alertas.push('foto ' + NOMES[k] + ' parece ser do dia ' + dataFoto(k).split('-').reverse().join('/')));
+    if (Object.keys(st.fotos).length && !Object.keys(st.fotos).some(dataFoto)) alertas.push('data das fotos não conferida (o app não conseguiu ler)');
     if (c.saidas) alertas.push('saída de ' + reais(c.saidas) + ': ' + st.just.trim());
     const imagem = desenhar(c);
     const totalTexto = reais(c.totalDia);
@@ -302,36 +374,49 @@
     const r2 = o => { Object.keys(o).forEach(k => { if (typeof o[k] === 'number') o[k] = Math.round(o[k] * 100) / 100; else if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) r2(o[k]); }); return o; };
     r2(dados);
     if (st.corrige) { dados.corrige = st.corrige; dados.motivo = st.motivo.trim(); }
+    const pacote = Object.assign({}, st.corrige && fotosEnviadas && fotosEnviadas.id === st.corrige ? fotosEnviadas.fotos : {});
+    Object.keys(st.fotos).forEach(k => pacote[k] = st.fotos[k].dataUrl);
+    if (st.semIfood) delete pacote.ifood;
     const antes = ficou(), quemFechou = st.corrige ? st.fechouQuem : dados.quem, corr = st.corrige, id = await Fila.adicionar('fechamento', dados);
-    enviado = { imagem, nome: st.data + ' Fechamento de caixa - ' + totalTexto + (corr ? ' (corrigido)' : '') + '.jpg', total: totalTexto, corr: !!corr };
-    const leve = Object.assign({}, dados); delete leve.fotos; delete leve.imagem; // fica no celular para poder corrigir, mesmo sem internet
+    enviado = { imagem, nome: st.data + ' Fechamento de caixa - ' + totalTexto + (corr ? ' (corrigido)' : '') + '.jpg', total: totalTexto, corr: !!corr, data: st.data, fotos: pacote };
+    fotosEnviadas = { id: corr || id, fotos: pacote };
+    const leve = Object.assign({}, dados); delete leve.fotos; delete leve.imagem; leve.abDegust = num(st.abDegust); leve.abJust = st.abJust.trim(); // fica no celular para poder corrigir, mesmo sem internet
     ultimo = { id: corr || id, data: st.data, seguinte: c.seguinte, quem: quemFechou, antes, dados: leve };
     localStorage.setItem('fechUltimo', JSON.stringify(ultimo));
     st = novo(); localStorage.removeItem(RASCUNHO);
     telaEnviado(); window.scrollTo(0, 0);
   }
+  // Pacote para o grupo: a imagem do fechamento primeiro, depois as fotos dos relatórios. Já fica pronto antes do toque.
+  function arquivos() {
+    const arq = (dataUrl, nome) => { const [cab, b64] = dataUrl.split(','), b = atob(b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new File([u], nome, { type: (cab.match(/data:([^;]+)/) || [])[1] || 'image/jpeg' }); };
+    return [arq(enviado.imagem, enviado.nome)].concat(FOTOS.filter(f => enviado.fotos[f.k]).map(f => arq(enviado.fotos[f.k], enviado.data + ' ' + NOMES[f.k] + '.jpg')));
+  }
+  function baixar(lista) {
+    lista.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1e4); }, i * 400));
+  }
   function telaEnviado() {
-    $('fcCorpo').innerHTML = '<div class="cartao destaque"><p class="fc-grande">' + (enviado.corr ? '✓ Correção enviada' : '✓ Caixa fechado') + '</p><p class="nota">Registrado na planilha (vai sozinho quando tiver internet). Agora mande a imagem' + (enviado.corr ? ' corrigida' : '') + ' no grupo Financeiro.</p></div>' +
+    const pac = arquivos(), nf = pac.length - 1, oque = nf ? 'o relatório e ' + (nf === 1 ? 'a foto' : 'as ' + nf + ' fotos') : 'a imagem';
+    $('fcCorpo').innerHTML = '<div class="cartao destaque"><p class="fc-grande">' + (enviado.corr ? '✓ Correção enviada' : '✓ Caixa fechado') + '</p><p class="nota">Registrado na planilha (vai sozinho quando tiver internet). Agora mande ' + oque + ' no grupo Financeiro: vai tudo junto.' + (enviado.corr && nf < 3 ? ' As fotos do primeiro envio não estão mais neste celular; elas já foram para o grupo.' : '') + '</p></div>' +
       '<img class="previa fc-img" src="' + enviado.imagem + '" alt="Imagem do fechamento de caixa">' +
-      '<button id="fcEnviar" class="btn-principal" type="button">📲 Enviar imagem…</button>' +
-      '<a id="fcBaixar" class="btn-acao fc-baixar" href="' + enviado.imagem + '" download="' + esc(enviado.nome) + '">⬇ Salvar imagem no celular</a>' +
+      (nf ? '<div class="fc-pac">' + FOTOS.filter(f => enviado.fotos[f.k]).map(f => '<figure><img src="' + enviado.fotos[f.k] + '" alt="Foto ' + f.t + '"><figcaption>' + NOMES[f.k] + '</figcaption></figure>').join('') + '</div>' : '') +
+      '<button id="fcEnviar" class="btn-principal" type="button">📲 Enviar ' + (nf ? 'relatório + ' + nf + (nf === 1 ? ' foto' : ' fotos') : 'imagem') + '…</button>' +
+      '<button id="fcBaixar" class="btn-acao fc-baixar" type="button" style="width:100%">⬇ Salvar no celular</button>' +
       '<button id="fcCorrigir2" class="btn-acao fc-baixar" type="button" style="width:100%">✏️ Errou? Corrigir este fechamento</button>' +
       '<button id="fcNovo" class="btn-link btn-limpar" type="button">Novo fechamento</button>';
     $('fcEnviar').onclick = async () => {
       try {
-        const blob = await (await fetch(enviado.imagem)).blob();
-        const arq = new File([blob], enviado.nome, { type: 'image/jpeg' });
-        if (navigator.canShare && navigator.canShare({ files: [arq] })) await navigator.share({ files: [arq], text: 'Fechamento de caixa – ' + enviado.total });
-        else { $('fcBaixar').click(); App.toast('Imagem salva. Envie pela galeria.'); }
-      } catch (e) { if (e.name !== 'AbortError') App.toast('⚠ Não deu para compartilhar. Use "Salvar imagem".'); }
+        if (navigator.canShare && navigator.canShare({ files: pac })) await navigator.share({ files: pac, text: 'Fechamento de caixa – ' + enviado.total });
+        else { baixar(pac); App.toast('Imagens salvas. Envie pela galeria.'); }
+      } catch (e) { if (e.name !== 'AbortError') App.toast('⚠ Não deu para compartilhar. Use "Salvar no celular".'); }
     };
+    $('fcBaixar').onclick = () => { baixar(pac); App.toast('✓ Salvando ' + pac.length + (pac.length === 1 ? ' imagem.' : ' imagens.')); };
     $('fcCorrigir2').onclick = corrigir;
     $('fcNovo').onclick = () => { enviado = null; tela(); };
   }
 
   // ---------- Imagem no layout do CAIXA DIÁRIO (alto contraste: preto no branco, amarelo só de fundo) ----------
   function desenhar(c) {
-    const W = 1080, H = 1910, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const W = 1080, H = 1910 + (abErrada() ? 44 : 0), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const g = cv.getContext('2d'), F = s => '700 ' + s + 'px "Baloo 2", system-ui, sans-serif', N = s => '500 ' + s + 'px "Baloo 2", system-ui, sans-serif';
     g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H);
     const caixa = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x, y, w, h); };
@@ -348,7 +433,7 @@
     y = titulo('DINHEIRO – RESUMO DO DIA', y);
     y = par('Total em dinheiro do dia', reais(c.contado), y);
     y = par('Valor de abertura do caixa', reais(c.abertura), y, true);
-    if (abErrada(c)) y = erro('⚠ ABERTURA DIFERENTE: no último fechamento ficou ' + reais(ficou()), y);
+    if (abErrada()) { y = erro('⚠ ABERTURA NO DEGUST: ' + reais(num(st.abDegust)) + ' (diferente)', y); txt('Motivo: ' + st.abJust.trim().replace(/\s+/g, ' ').slice(0, 70), 60, y + 32, N(24)); y += 44; }
     y = par('Acréscimos (entradas)', reais(c.acrescimos), y);
     y = par('Saídas', reais(c.saidas), y);
     if (c.saidas || c.acrescimos) { txt('Justificativa: ' + st.just.trim().slice(0, 70), 60, y + 32, N(24)); y += 44; }

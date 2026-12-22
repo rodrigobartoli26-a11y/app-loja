@@ -8,6 +8,9 @@
   const num = v => { const n = Number(String(v).replace(',', '.')); return String(v).trim() === '' || isNaN(n) ? 0 : n; };
   const GABRIEL = 'Carnes do Gabriel', IRINEU = 'Irineu';     // chegam sempre sem nota: botão próprio, só com os itens deles
   const direto = t => t === GABRIEL || t === IRINEU;
+  const fmtq = v => v ? String(Math.round(v * 100) / 100).replace('.', ',') : '0';
+  // Ovos chegam em caixa fechada: a pessoa digita caixas; no estoque entra na unidade do Cadastro (12 cartelas).
+  const caixa = it => tipo !== 'Com nota' && (CONFIG.CAIXA_FECHADA || {})[it] || null, porCx = it => caixa(it) ? caixa(it).cada : 1;
   const fornIrineu = () => ((((dados && dados.fornecedores) || []).find(f => /irineu/i.test(f.nome)) || {}).nome) || 'Irineu Citrus';
   const isoHoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
@@ -216,7 +219,6 @@
       else if (!a.conhecido && /^(CX|CXA|FD|FDO|DZ|PCT|PC|PAC|PCTE|SC|SAC|BD|BDJ)$/.test(a.un)) h += '<small class="alerta">⚠ confira a unidade (nota em ' + esc(a.un) + ')</small>';
       return h;
     };
-    const fmtq = v => v ? String(v).replace('.', ',') : '0';
     // Lista para escolher: primeiro os do fornecedor, depois os outros.
     const opcoesDe = (excluir) => {
       const doF = itensF.filter(i => !excluir.has(i.item)), outros = todos.filter(i => i.forn !== f && !excluir.has(i.item));
@@ -253,10 +255,10 @@
       todos.filter(i => i.forn !== f && !incluidos.has(i.item)).map(i => `<option value="${esc(i.item)}">${esc(i.item)} (${esc(i.forn)})</option>`).join('');
     $('rItensBloco').hidden = !gab && (!f || !itens.length);
     $('rItensRot').textContent = tipo === GABRIEL ? '2. Quantos sacos o Gabriel entregou?' : gab ? '2. Quanto o Irineu entregou?' : '4. O que chegou (obrigatório)';
-    $('rItens').innerHTML = itens.map(it => `<div class="item-rec"><span>${esc(it.item)}<small>${esc(it.un)}</small></span>
+    $('rItens').innerHTML = itens.map(it => `<div class="item-rec"><span>${esc(it.item)}<small>${caixa(it.item) ? 'caixa fechada (' + esc(caixa(it.item).detalhe) + ')' : esc(it.un)}</small></span>
       <div class="linha-passo mini">
         <button type="button" class="btn-passo" data-item="${esc(it.item)}" data-d="-1" aria-label="Menos">−</button>
-        <input class="campo num" inputmode="decimal" data-item="${esc(it.item)}" value="${qtd[it.item] ? String(qtd[it.item]).replace('.', ',') : ''}" placeholder="0">
+        <input class="campo num" inputmode="decimal" data-item="${esc(it.item)}" value="${qtd[it.item] ? fmtq(qtd[it.item] / porCx(it.item)) : ''}" placeholder="0">
         <button type="button" class="btn-passo" data-item="${esc(it.item)}" data-d="1" aria-label="Mais">+</button></div></div>`).join('');
   }
   // Acha o pedido da nota: mesmo fornecedor, feito até a data da nota e com algum item igual (mesma regra da planilha, em Pedido.gs).
@@ -297,13 +299,13 @@
     }
     if (ti) { const it = ti.dataset.tirarItem; incluidos.delete(it); editando.delete(it); delete qtd[it]; manual.delete(it); formulario(); return; }
     const b = e.target.closest('.btn-passo'); if (!b) return;
-    const it = b.dataset.item; manual.add(it); qtd[it] = Math.max(0, (qtd[it] || 0) + Number(b.dataset.d));
+    const it = b.dataset.item; manual.add(it); qtd[it] = Math.max(0, (qtd[it] || 0) + Number(b.dataset.d) * porCx(it));
     const i = [...$('rItens').querySelectorAll('input')].find(x => x.dataset.item === it);
-    if (i) i.value = qtd[it] ? String(qtd[it]).replace('.', ',') : '';
+    if (i) i.value = qtd[it] ? fmtq(qtd[it] / porCx(it)) : '';
   });
   $('rItens').addEventListener('input', e => {
     const i = e.target.closest('input[data-item]'); if (!i || tipo === 'Com nota') return; // com nota: só vale ao tocar OK
-    manual.add(i.dataset.item); qtd[i.dataset.item] = num(i.value); mostrarPedido();
+    manual.add(i.dataset.item); qtd[i.dataset.item] = num(i.value) * porCx(i.dataset.item); mostrarPedido();
   });
   $('rIncluir').onclick = () => { $('rIncluirSel').hidden = false; $('rIncluirSel').focus(); };
   $('rIncluirSel').addEventListener('change', () => {
@@ -354,7 +356,7 @@
       decisao = await App.confirmar(duvida.join(' e ') + ': nenhuma nota foi marcada como "Foi para o Gabriel triturar".\n\nSe a nota desse produto já somou no estoque, escolha "Só guardar", para não contar duas vezes.', '✓ Somar no estoque', 'Só guardar') ? 'somar' : 'guardar';
     }
     if (!perguntou && !(duvida.length && App.ehGestao())) {
-      const l = itens.map(i => '• ' + i.item + ': ' + String(i.qtd).replace('.', ',') + (tipo === 'Com nota' && vaiGabriel(i.item) ? ' (foi para o Gabriel)' : '')).join('\n');
+      const l = itens.map(i => '• ' + i.item + ': ' + (caixa(i.item) ? fmtq(i.qtd / porCx(i.item)) + (i.qtd === porCx(i.item) ? ' caixa' : ' caixas') + ' (' + fmtq(i.qtd) + ' cartelas)' : String(i.qtd).replace('.', ',')) + (tipo === 'Com nota' && vaiGabriel(i.item) ? ' (foi para o Gabriel)' : '')).join('\n');
       if (!await App.confirmar('Tem certeza que quer registrar este recebimento?\n\n' + forn + (num($('rValor').value) ? ' – ' + reais(num($('rValor').value)) : '') + (l ? '\n' + l : ''), '✓ Registrar', 'Voltar')) return;
     }
     await Fila.adicionar('recebimento', {

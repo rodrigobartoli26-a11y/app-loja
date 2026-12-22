@@ -59,6 +59,8 @@ function doPost(e) {
     if (req.acao === 'checklist') return json_(gravarChecklist_(req.id, req.dados));
     if (req.acao === 'pendencia') return json_(gravarPendencia_(req.id, req.dados));
     if (req.acao === 'pendenciaResolvida') return json_(resolverPendencia_(req.id, req.dados));
+    if (req.acao === 'lembreteAdm') return json_(lembreteAdm_(req.dados || {}));
+    if (req.acao === 'lembreteFeito') return json_(lembreteFeito_(req.id, req.dados || {}));
     if (req.acao === 'recebimento') return json_(gravarRecebimento_(req.id, req.dados));
     if (req.acao === 'recebimentoExcluir') return json_(excluirRecebimento_(req.id, req.dados || {}));
     if (req.acao === 'recebimentoConferir') return json_(conferirRecebimento_(req.id, req.dados || {}));
@@ -125,6 +127,9 @@ function json_(o) {
 
 /* ===================== HORTIFRUTI E MASSAS (tela do app) ===================== */
 const HORTI_FORN = ['Eco Frutas', 'Irineu Citrus', 'Ricco'];
+// Comprado só em caixa fechada: quantas unidades do Cadastro vêm em 1 caixa (igual a CONFIG.CAIXA_FECHADA no app).
+const CAIXA_FECHADA = { 'Ovo': 12 };
+function pedirTxt_(item, q) { const c = CAIXA_FECHADA[item], n = Number(q) / c; return c && Number(q) > 0 ? String(Math.round(n * 100) / 100).replace('.', ',') + (n === 1 ? ' caixa' : ' caixas') + ' (' + q + ' cartelas)' : String(q); }
 const HORTI_ABA = 'Hortifruti pedidos'; // Data | Quem | Fornecedor | Item | Tem agora | Pedir | Status | Enviado em | ID
 const MASSAS_ABA = 'Massas';            // Data | Quem | Item | Rodei hoje | Tem agora | Consumo do dia | ID
 const RODADAS_ABA = 'Rodadas de massa'; // Data | Registrado por | Quem rodou | Massa | Baldes | Discos | Discos por balde | ID
@@ -213,7 +218,7 @@ function gravarHorti_(id, d) {
   if (ped.length) sh.getRange(sh.getLastRow() + 1, 1, ped.length, 9).setValues(ped);
 
   if (ped.length && !d.gestao) {
-    const txt = ped.map(r => '• ' + r[2] + ' – ' + r[3] + ': tem ' + r[4] + ', pedir ' + r[5]).join('\n');
+    const txt = ped.map(r => '• ' + r[2] + ' – ' + r[3] + ': tem ' + r[4] + ', pedir ' + pedirTxt_(r[3], r[5])).join('\n');
     MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Hortifruti aguardando envio – ' + d.quem,
       'Contagem do hortifruti de ' + d.quem + '. Abra o app (Hortifruti e Massas) para conferir e enviar:\n\n' + txt);
   }
