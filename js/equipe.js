@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let eq = JSON.parse(localStorage.getItem('equipe') || 'null');
-  let alvo = null, digitos = '', primeiro = '', criando = false, ocupado = false;
+  let grupo = '', alvo = null, digitos = '', primeiro = '', criando = false, ocupado = false;
   const tamanho = p => p.papel === 'Equipe' ? 4 : 6;
 
   async function post(acao, dados) {
@@ -51,11 +51,13 @@
 
   // ---------- Quem está usando? ----------
   function desenharQuem() {
-    const ativos = eq ? eq.pessoas.filter(p => p.ativo) : [];
-    $('qNomes').hidden = !!alvo; $('qPin').hidden = !alvo;
+    const ativos = eq ? eq.pessoas.filter(p => p.ativo && (p.papel === 'Equipe') === (grupo === 'equipe')) : [];
+    // Primeiro Gestão ou Funcionários, depois o nome, depois o PIN.
+    $('qGrupos').hidden = !!alvo || !!grupo; $('qNomes').hidden = $('qGrupoVoltar').hidden = !!alvo || !grupo; $('qPin').hidden = !alvo;
+    $('qH1').textContent = !grupo ? 'Quem está usando?' : grupo === 'gestao' ? 'Gestão' : 'Funcionários'; $('qH1').hidden = !!alvo;
     if (!alvo) {
-      $('qNomes').innerHTML = ativos.length ? ativos.map(p => `<button type="button" class="opcao q-nome" data-id="${esc(p.id)}"><b>${esc(p.nome)}</b><small>${p.papel === 'Equipe' ? '' : esc(p.papel)}${p.temPin ? '' : (p.papel === 'Equipe' ? '' : ' • ') + '1º acesso'}</small></button>`).join('')
-        : `<p class="info">${navigator.onLine ? '⏳ Carregando os nomes…' : '⚠ Sem internet. Abra o app com internet uma vez.'}</p>`;
+      $('qNomes').innerHTML = ativos.length ? ativos.map(p => `<button type="button" class="opcao q-nome" data-id="${esc(p.id)}"><b>${esc(p.nome)}</b><small>${p.papel === 'Equipe' ? '' : p.papel === 'Gestão' ? 'Sócio' : esc(p.papel)}${p.temPin ? '' : (p.papel === 'Equipe' ? '' : ' • ') + '1º acesso'}</small></button>`).join('')
+        : eq ? '<p class="info">Nenhum nome ativo aqui. A Gestão inclui em Equipe e ajustes.</p>' : `<p class="info">${navigator.onLine ? '⏳ Carregando os nomes…' : '⚠ Sem internet. Abra o app com internet uma vez.'}</p>`;
       return;
     }
     const n = tamanho(alvo);
@@ -67,6 +69,8 @@
   function erroQ(m) { $('qErro').textContent = m || ''; $('qErro').hidden = !m; }
   function escolher(p) { alvo = p; criando = !!p && !p.temPin; digitos = primeiro = ''; erroQ(''); desenharQuem(); }
   $('qNomes').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) escolher(eq.pessoas.find(p => p.id === b.dataset.id)); });
+  $('qGrupos').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { grupo = b.dataset.g; desenharQuem(); } });
+  $('qGrupoVoltar').onclick = () => { grupo = ''; desenharQuem(); };
   $('qVoltar').onclick = () => { if (!ocupado) escolher(null); };
   function tecla(t) {
     if (ocupado || !alvo) return;
@@ -114,12 +118,12 @@
       }
     })();
   }
-  async function abrirQuem() { alvo = null; digitos = primeiro = ''; erroQ(''); desenharQuem(); await atualizar();
+  async function abrirQuem() { alvo = null; grupo = ''; digitos = primeiro = ''; erroQ(''); desenharQuem(); await atualizar();
     if (alvo && !digitos && !primeiro && !ocupado) { const x = eq.pessoas.find(p => p.id === alvo.id); if (x && x.ativo) { alvo = x; criando = !x.temPin; } } // a lista nova pode dizer que o PIN já existe
     desenharQuem(); }
 
   // ---------- Equipe e ajustes ----------
-  let editando = null; // id, ou 'novo'
+  let editando = null, tocado = ''; // editando = id, ou 'novo'; tocado = de quem são os botões à mostra
   const linhaEdita = p => `<div class="cartao destaque" data-ed="${p ? esc(p.id) : ''}">
       <label for="eqNome">Nome</label><input id="eqNome" class="campo" maxlength="30" autocomplete="off" value="${p ? esc(p.nome) : ''}">
       <label for="eqPapel">O que pode ver</label><select id="eqPapel" class="campo">${[['Equipe', 'Equipe: dia a dia e rotinas'], ['Supervisora', 'Supervisora: também Pedido, Embalagens, Entregas e Histórico'], ['Gestão', 'Gestão: tudo, inclusive esta tela']].map(([v, t]) => `<option value="${v}"${(p ? p.papel : 'Equipe') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
@@ -127,9 +131,10 @@
   function desenhar() {
     if (!eq) { $('eqLista').innerHTML = '<p class="info">⏳ Carregando…</p>'; return; }
     const s = App.sessao() || {};
+    // Os botões só aparecem depois de tocar no nome, para ninguém zerar um PIN sem querer.
     const linha = p => editando === p.id ? linhaEdita(p) : `<div class="cartao" data-id="${esc(p.id)}">
-      <div class="cartao-topo"><b>${esc(p.nome)}</b><small>${esc(p.papel)} • ${!p.ativo ? '✕ desativado' : p.temPin ? '✓ PIN criado' : '⏳ ainda não criou o PIN'}</small></div>
-      <div class="eq-acoes">${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏️ Editar</button>${p.temPin ? '<button type="button" class="btn-acao" data-op="zerar">Zerar PIN</button>' : ''}${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
+      <button type="button" class="eq-nome" data-op="abrir" aria-expanded="${tocado === p.id}"><span><b>${esc(p.nome)}</b><small>${esc(p.papel)} • ${!p.ativo ? '✕ desativado' : p.temPin ? '✓ PIN criado' : '⏳ ainda não criou o PIN'}</small></span><span aria-hidden="true">${tocado === p.id ? '▲' : '▼'}</span></button>
+      <div class="eq-acoes"${tocado === p.id ? '' : ' hidden'}>${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏️ Editar</button>${p.temPin ? '<button type="button" class="btn-acao" data-op="zerar">Zerar PIN</button>' : ''}${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
         : '<button type="button" class="btn-acao" data-op="ativar">↩ Ativar de novo</button>'}</div></div>`;
     const at = eq.pessoas.filter(p => p.ativo), ina = eq.pessoas.filter(p => !p.ativo);
     $('eqLista').innerHTML = at.map(linha).join('') + (editando === 'novo' ? linhaEdita(null) : '<button type="button" class="btn-principal" data-op="novo">+ Nova pessoa</button>') +
@@ -144,11 +149,12 @@
     let j; try { j = await post('equipeAdm', Object.assign({ token: (App.sessao() || {}).token }, d)); } catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; }
     if (j.sessao) { App.sair(); App.toast('⚠ ' + j.erro); return false; }
     if (!j.ok) { App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
-    geracao++; editando = null; guardar(j); desenhar(); App.toast('✓ ' + msg); return true;
+    geracao++; editando = null; tocado = ''; guardar(j); desenhar(); App.toast('✓ ' + msg); return true;
   }
   $('eqLista').addEventListener('click', async e => {
     const b = e.target.closest('[data-op]'); if (!b) return;
     const cx = b.closest('[data-id]'), p = cx && eq.pessoas.find(x => x.id === cx.dataset.id), op = b.dataset.op;
+    if (op === 'abrir') { tocado = tocado === p.id ? '' : p.id; editando = null; desenhar(); }
     if (op === 'novo') { editando = 'novo'; desenhar(); $('eqNome').focus(); }
     if (op === 'editar') { editando = p.id; desenhar(); }
     if (op === 'fechar') { editando = null; desenhar(); }
@@ -160,7 +166,7 @@
   $('eqSup').addEventListener('click', e => { const b = e.target.closest('.opcao'); if (b) $('eqSup').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   $('eqSalvar').onclick = () => adm({ op: 'ajustes', ajustes: { aberturaAte: $('eqAbertura').value, massasAte: $('eqMassas').value, tolerancia: $('eqTol').value.replace(',', '.'),
     supHorti: $('eqSup').querySelector('[data-v="sim"]').getAttribute('aria-pressed') === 'true' } }, 'Ajustes salvos.');
-  async function abrirEquipe() { editando = null; desenhar(); await atualizar(); if (!editando && !$('tela-equipe').hidden) desenhar(); }
+  async function abrirEquipe() { editando = null; tocado = ''; desenhar(); await atualizar(); if (!editando && !$('tela-equipe').hidden) desenhar(); }
 
   document.addEventListener('tela', e => { if (e.detail === 'quem') abrirQuem(); if (e.detail === 'equipe') abrirEquipe(); });
   if (!$('tela-quem').hidden) abrirQuem(); else { if (!$('tela-equipe').hidden) abrirEquipe(); else atualizar(); }

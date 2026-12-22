@@ -95,12 +95,13 @@
       desenhar();
     } catch (e) { if (meu === pedido) $('vdInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
-  function aba(k) { // C = contas, V = vendas, R = resultado (resultado.js)
-    [['C', 'fiContas'], ['V', 'fiVendas'], ['R', 'fiResultado']].forEach(([x, bloco]) => { $('fiAba' + x).setAttribute('aria-selected', x === k); $(bloco).hidden = x !== k; });
+  function aba(k) { // C = contas, V = vendas, R = CMV e D = DRE (resultado.js)
+    ['C', 'V', 'R', 'D'].forEach(x => $('fiAba' + x).setAttribute('aria-selected', x === k));
+    $('fiContas').hidden = k !== 'C'; $('fiVendas').hidden = k !== 'V'; $('fiResultado').hidden = k !== 'R' && k !== 'D';
     if (k === 'V' && !dados) carregar();
-    if (k === 'R') document.dispatchEvent(new Event('abaResultado'));
+    if (k === 'R' || k === 'D') document.dispatchEvent(new CustomEvent('abaResultado', { detail: k }));
   }
-  ['C', 'V', 'R'].forEach(k => { $('fiAba' + k).onclick = () => aba(k); });
+  ['C', 'V', 'R', 'D'].forEach(k => { $('fiAba' + k).onclick = () => aba(k); });
   // Saiu ou entrou na tela: apaga as vendas da memória e volta para Contas a pagar.
   document.addEventListener('tela', () => { pedido++; dados = null; modo = 'D'; $('vdInfo').textContent = ''; desenhar(); aba('C'); });
   desenhar();

@@ -32,8 +32,13 @@
 <main id="app">
   <!-- Tela: quem está usando? (nome + PIN) -->
   <section id="tela-quem" class="tela" hidden>
-    <h1>Quem está usando?</h1>
-    <div id="qNomes" class="q-nomes"></div>
+    <h1 id="qH1">Quem está usando?</h1>
+    <div id="qGrupos" class="q-grupos">
+      <button type="button" class="opcao q-grupo" data-g="gestao"><span class="ico" aria-hidden="true">★</span><span><b>Gestão</b><small>sócio e supervisora</small></span></button>
+      <button type="button" class="opcao q-grupo" data-g="equipe"><span class="ico" aria-hidden="true">☺</span><span><b>Funcionários</b><small>equipe da loja</small></span></button>
+    </div>
+    <div id="qNomes" class="q-nomes" hidden></div>
+    <button id="qGrupoVoltar" class="btn-link" type="button" hidden>◀ Voltar</button>
     <div id="qPin" hidden>
       <p class="q-tit" id="qTit"></p>
       <p id="qTxt" class="q-txt" aria-live="polite"></p>
@@ -170,7 +175,7 @@
   <section id="tela-financeiro" class="tela" hidden>
     <a href="#inicio" class="voltar">◀ Voltar</a>
     <h1>Financeiro</h1>
-    <div class="abas tres" role="tablist"><button id="fiAbaC" class="aba" type="button" role="tab" aria-selected="true">Contas a pagar</button><button id="fiAbaV" class="aba" type="button" role="tab" aria-selected="false">Vendas</button><button id="fiAbaR" class="aba" type="button" role="tab" aria-selected="false">Resultado</button></div>
+    <div class="abas quatro" role="tablist"><button id="fiAbaC" class="aba" type="button" role="tab" aria-selected="true">Contas</button><button id="fiAbaV" class="aba" type="button" role="tab" aria-selected="false">Vendas</button><button id="fiAbaR" class="aba" type="button" role="tab" aria-selected="false">CMV</button><button id="fiAbaD" class="aba" type="button" role="tab" aria-selected="false">DRE</button></div>
     <div id="fiContas">
     <p id="fiInfo" class="info" role="status"></p>
     <a id="fiConferir" class="aviso-topo" href="#entregas" hidden></a>
@@ -209,7 +214,7 @@
     <div id="fiResultado" hidden>
       <p id="rsInfo" class="info" role="status"></p>
       <div id="rsNav" hidden>
-        <div class="abas" role="tablist"><button id="rsM" class="aba" type="button" role="tab" aria-selected="true">Mês</button><button id="rsS" class="aba" type="button" role="tab" aria-selected="false">Semana</button></div>
+        <div class="abas" role="tablist" id="rsTipo"><button id="rsM" class="aba" type="button" role="tab" aria-selected="true">Mês</button><button id="rsS" class="aba" type="button" role="tab" aria-selected="false">Semana</button></div>
         <div class="hi-data"><button id="rsAntes" class="btn-acao" type="button" aria-label="Período anterior">◀</button><b id="rsNome" class="vd-nome" aria-live="polite"></b><button id="rsDepois" class="btn-acao" type="button" aria-label="Próximo período">▶</button></div>
       </div>
       <div id="rsCorpo"></div>

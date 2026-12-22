@@ -1,10 +1,11 @@
 /**
- * Financeiro › Resultado (só a Gestão, pelo POST 'ler' com PIN): limite de compras por categoria e resultado da semana e do mês.
+ * Financeiro › CMV e DRE (só a Gestão, pelo POST 'ler' com PIN): limite de compras por categoria e resultado da semana e do mês.
  * Só lê. Nada é gravado, e nenhum valor do negócio fica no código (o repositório é público).
  *  - Vendas: fechamento de caixa do app; no dia em que não houver, as Movimentações da cópia de consulta da franquia.
  *  - Compras: pela DATA DA NOTA (aba Preços e, enquanto a nota não foi lançada lá, o Recebimento do app). A franquia conta pela data do pagamento.
  *  - Metas de cada categoria: aba "CMV" da cópia de consulta (coluna C). Mudou lá, muda aqui.
  *  - Contas: média por dia dos 3 últimos meses fechados (fixas, variáveis e embalagens), para o aluguel não pesar numa semana só.
+ *  - DRE: valor bruto das Movimentações da cópia, por mês, nas mesmas divisões da franquia.
  *  - Estoque: cada contagem x custo do Cadastro, para o custo real (o que tinha + o que comprou - o que sobrou).
  */
 const FRANQ_ID = '16NotfAru48fu4DjTH_t-PZFjyRtpkxYgalnv5EN7Ljg';
@@ -28,7 +29,7 @@ function dadosResultado_() {
   // Meses de antes das notas item a item: vale o que foi pago, como na franquia.
   const comeco = (compras.filter(c => c.nota).map(c => c.d).sort()[0] || '9999-99').slice(0, 7) + '-01';
   if (fr) fr.pagos.filter(p => p.d < comeco && RS_SEM_NOTA.indexOf(p.c) < 0).forEach(p => compras.push({ d: p.d, c: p.c, v: p.v, pago: true }));
-  return { ok: true, hoje: hoje, franquia: !!fr, metas: fr ? fr.metas : [], contasDia: fr ? fr.contasDia : 0, contasMes: fr ? fr.contasMes : {}, taxas: taxasVendas_(ss),
+  return { ok: true, hoje: hoje, franquia: !!fr, metas: fr ? fr.metas : [], contasDia: fr ? fr.contasDia : 0, dre: fr ? fr.dre : {}, taxas: taxasVendas_(ss),
     vendas: Object.keys(vendas).filter(d => d >= lim && d <= hoje).sort().map(d => Object.assign({ d: d }, vendas[d], { b: rsCent_(vendas[d].b) })),
     compras: rsSoma_(compras.filter(c => c.d >= lim && c.d <= hoje)), comecoNotas: comeco, ultimaNota: notas.length ? notas[notas.length - 1] : '', contagens: rsContagens_(ss, cad, lim, hoje) };
 }
@@ -103,10 +104,17 @@ function rsContagens_(ss, cad, lim, hoje) {
 function rsFranquia_(lim, hoje) {
   const f = SpreadsheetApp.openById(FRANQ_ID), tz = f.getSpreadsheetTimeZone(), mv = f.getSheetByName('Movimentações');
   const forma = { 'ENTRADA CRÉDITO': 'cred', 'ENTRADA DÉBITO': 'deb', 'ENTRADA DINHEIRO': 'din', 'ENTRADA PIX': 'pix', 'ENTRADA IFOOD': 'ifood' };
-  const vendas = {}, pagos = [], contas = {}, comVenda = {}, mes = hoje.slice(0, 7);
+  const vendas = {}, pagos = [], contas = {}, comVenda = {}, mes = hoje.slice(0, 7), dre = {}, dreDe = (+hoje.slice(0, 4) - 1) + hoje.slice(4, 7) + '-01';
   mv.getRange(9, 7, Math.max(1, mv.getLastRow() - 8), 12).getValues().forEach(r => { // G Data ... N Subcategoria, P Centro de custo, R Valor bruto
     if (!(r[0] instanceof Date)) return;
-    const v = Number(r[11]) || 0, d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), sub = rsMaiu_(r[7]), centro = rsMaiu_(r[9]); if (!v || d < lim) return;
+    const v = Number(r[11]) || 0, d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), sub = rsMaiu_(r[7]), centro = rsMaiu_(r[9]); if (!v || d > hoje) return;
+    // DRE: valor bruto por mês, com as mesmas divisões da aba "DRE" da franquia (as embalagens ficam dentro do CMV).
+    const bloco = { 'FATURAMENTO': 'vendas', 'CMV': 'cmv', 'VARIÁVEL': 'variavel', 'FIXO': 'fixo' }[centro];
+    if (bloco && d >= dreDe) {
+      const x = dre[d.slice(0, 7)] = dre[d.slice(0, 7)] || { vendas: {}, cmv: {}, variavel: {}, fixo: {}, ate: '' }, k = bloco === 'vendas' ? forma[sub] || 'outras' : sub || 'SEM CATEGORIA';
+      x[bloco][k] = (x[bloco][k] || 0) + v; if (bloco === 'vendas' && d > x.ate) x.ate = d;
+    }
+    if (d < lim) return;
     if (centro === 'FATURAMENTO') { const x = vendas[d] = vendas[d] || { b: 0 }; x.b += v; if (forma[sub]) x[forma[sub]] = (x[forma[sub]] || 0) + v; comVenda[d.slice(0, 7)] = 1; return; }
     if (centro === 'CMV') pagos.push({ d: d, c: sub, v: v });
     if (centro === 'FIXO' || centro === 'VARIÁVEL' || sub === 'EMBALAGENS') contas[d.slice(0, 7)] = (contas[d.slice(0, 7)] || 0) + v;
@@ -114,9 +122,9 @@ function rsFranquia_(lim, hoje) {
   // Só meses inteiros dentro do período lido.
   const fechados = Object.keys(contas).filter(m => m < mes && m + '-01' >= lim && comVenda[m]).sort().slice(-3);
   const dias = fechados.reduce((s, m) => s + new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate(), 0);
-  const contasMes = {}; fechados.forEach(m => { contasMes[m] = rsCent_(contas[m]); });
   const metas = f.getSheetByName('CMV').getRange('B11:C20').getValues().filter(r => r[0] && Number(r[1]) > 0).map(r => ({ c: rsMaiu_(r[0]), p: Number(r[1]) }));
-  return { vendas: vendas, pagos: pagos, metas: metas, contasMes: contasMes, contasDia: dias ? rsCent_(fechados.reduce((s, m) => s + contas[m], 0) / dias) : 0 };
+  Object.keys(dre).forEach(m => ['vendas', 'cmv', 'variavel', 'fixo'].forEach(b => Object.keys(dre[m][b]).forEach(k => { dre[m][b][k] = rsCent_(dre[m][b][k]); })));
+  return { vendas: vendas, dre: dre, pagos: pagos, metas: metas, contasDia: dias ? rsCent_(fechados.reduce((s, m) => s + contas[m], 0) / dias) : 0 };
 }
 
 // Contas fixas da franquia com valor: [{ oque, valor }]. Servem para não incluir de novo um boleto que já é conta fixa.
