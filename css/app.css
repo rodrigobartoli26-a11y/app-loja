@@ -182,7 +182,7 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .item-cont .nome small { display: block; }
 .item-cont .esperado { color: var(--amarelo); }
 .cont-acoes { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-.progresso { font-weight: 700; position: sticky; top: 0; }
+.progresso { font-weight: 700; }
 .cont-acoes .linha-passo { margin-left: auto; }
 .botao-lista { display: grid; gap: 4px; width: 100%; text-align: left; padding: 14px; margin: 8px 0; background: var(--bloco); color: var(--texto); border: 2px solid rgba(255,255,255,.35); border-radius: var(--raio); font: inherit; }
 .pegar { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; margin: 8px 0; background: var(--bloco); border-radius: var(--raio); border: 2px solid transparent; }
@@ -294,9 +294,8 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .ped-linha.emb { grid-template-columns: 1fr auto; }
 .emb-enviar { margin-top: 12px; }
 .ped-feito.travado { border-style: dashed; color: #fff; border-color: #fff; }
-.grupo-cab { scroll-margin-top: 160px; }
 /* Contagens: o que falta contar fica visível em cima enquanto a tela rola */
-.aviso.fixo { position: sticky; top: 122px; z-index: 4; font-size: 16px; max-height: 5.6em; overflow: auto; margin: 0 0 8px; }
+.aviso.fixo { position: sticky; top: calc(var(--cab, 170px) + 4px); z-index: 3; font-size: 16px; max-height: 5.6em; overflow: auto; margin: 0 0 8px; }
 
 /* Fechamento: erro bem visível (cor + seta + palavra) */
 .fc-dif.falta, .fc-dif.sobra { justify-self: end; padding: 3px 12px; border-radius: 8px; font-size: 17px; }
@@ -387,7 +386,7 @@ textarea.campo { resize: vertical; font-size: 18px; }
 #fcDatas::before { content: none; }
 /* Erro no fechamento: moldura grossa e o texto logo em cima (não depende só da cor) */
 .fc-errado { border: 4px solid #fff !important; outline: 4px solid #C00000; outline-offset: 0; }
-.fc-err { background: #C00000; color: #fff; border-color: #fff; font-weight: 700; font-size: 18px; margin: 10px 0 8px; scroll-margin-top: 150px; }
+.fc-err { background: #C00000; color: #fff; border-color: #fff; font-weight: 700; font-size: 18px; margin: 10px 0 8px; }
 .hi-st { display: inline-block; background: #000; color: #fff; border-radius: 8px; padding: 4px 10px; margin-top: 6px; font-size: 17px; font-weight: 800; }
 .hi-item.alerta .hi-st { background: var(--amarelo); color: #000; }
 .fc-recusa::before { content: none; }
@@ -538,3 +537,9 @@ main:has(> .tela:not(#tela-inicio, #tela-quem):not([hidden])) { padding: 8px 12p
 .tela fieldset { margin-top: 12px; } .tela fieldset legend { margin-top: 0; } .tela .nome b { line-height: 1.2; }
 #rSoma { font-size: 16px; line-height: 1.35; } #rOutraFoto { width: 100%; margin-top: 8px; background: var(--amarelo); color: #000; border-color: var(--amarelo); }
 .item-rec .travado { flex-wrap: nowrap; } .item-rec .qtd-grande { min-width: 40px; }
+/* Título da tela fixo: só o que vem abaixo rola. --topo e --cab são medidos em js/app.js (até onde vai o que está fixo). */
+html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
+.cab-tela { position: sticky; top: var(--topo, 122px); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; margin: -8px -12px 8px; padding: 6px 12px; background: var(--fundo); border-bottom: 2px solid var(--amarelo); }
+.tela .cab-tela h1 { flex: 1; min-width: 0; margin: 0; font-size: 23px; } .tela .cab-tela .voltar { min-height: 40px; display: inline-flex; align-items: center; white-space: nowrap; } .tela .cab-tela .voltar[hidden] { display: none; }
+.cab-tela .abas, .cab-tela .progresso { flex: 0 0 100%; box-sizing: border-box; margin: 4px 0 2px; } .cab-tela .progresso:empty { display: none; }
+@media (max-height: 480px) { .cab-tela { position: static; } } /* celular deitado: sobra pouco espaço */

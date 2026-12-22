@@ -53,9 +53,11 @@
 
   <!-- Tela: Ajustes (só Gestão): menu + um painel por vez (js/ajustes.js e js/equipe.js) -->
   <section id="tela-equipe" class="tela" hidden>
-    <a href="#inicio" class="voltar" id="ajSair">◀ Voltar</a>
-    <button type="button" class="voltar" id="ajVoltar" hidden>◀ Ajustes</button>
-    <h1 id="ajTit">Ajustes</h1>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar" id="ajSair">◀ Voltar</a>
+      <button type="button" class="voltar" id="ajVoltar" hidden>◀ Ajustes</button>
+      <h1 id="ajTit">Ajustes</h1>
+    </div>
     <p id="ajDica" class="dica" hidden></p>
     <p id="ajInfo" class="info" role="status"></p>
     <div id="ajMenu" class="fi-grupo"></div>
@@ -79,11 +81,13 @@
 
   <!-- Tela: Contagem semanal -->
   <section id="tela-contagem" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Contagem semanal</h1>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Contagem semanal</h1>
+      <p id="ctProg" class="progresso"></p>
+    </div>
     <p class="dica">Conte o que tem agora. Se for igual ao esperado, toque em "✓ igual". Pacote aberto conta como pacote.</p>
     <p id="ctInfo" class="info"></p>
-    <p id="ctProg" class="progresso"></p>
     <p id="ctErro" class="aviso fixo" role="alert" hidden></p>
     <div id="ctLista"></div>
     <button id="ctProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
@@ -93,8 +97,10 @@
 
   <!-- Tela: Buscar no depósito -->
   <section id="tela-deposito" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Buscar no depósito</h1>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Buscar no depósito</h1>
+    </div>
     <p id="dInfo" class="info"></p>
     <div id="dInicio">
       <button id="dNova" class="btn-principal" type="button">+ Nova lista</button>
@@ -137,8 +143,10 @@
 
   <!-- Tela: Pedido a fornecedores (Gestão) -->
   <section id="tela-pedido" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Pedido a fornecedores</h1>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Pedido a fornecedores</h1>
+    </div>
     <p id="pdInfo" class="info"></p>
     <div id="pdLista"></div>
     <div id="pdEnviar"></div>
@@ -153,8 +161,10 @@
 
   <!-- Tela: Histórico do dia (Gestão) -->
   <section id="tela-historico" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Histórico do dia</h1>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Histórico do dia</h1>
+    </div>
     <div class="hi-data">
       <button id="hiAntes" class="btn-acao" type="button" aria-label="Dia anterior">◀</button>
       <input id="hiData" class="campo" type="date" aria-label="Data">
@@ -170,9 +180,11 @@
 
   <!-- Tela: Financeiro: Contas a pagar e Vendas (só Gestão) -->
   <section id="tela-financeiro" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Financeiro</h1>
-    <div class="abas quatro" role="tablist"><button id="fiAbaC" class="aba" type="button" role="tab" aria-selected="true">Contas</button><button id="fiAbaV" class="aba" type="button" role="tab" aria-selected="false">Vendas</button><button id="fiAbaR" class="aba" type="button" role="tab" aria-selected="false">CMV</button><button id="fiAbaD" class="aba" type="button" role="tab" aria-selected="false">DRE</button></div>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Financeiro</h1>
+      <div class="abas quatro" role="tablist"><button id="fiAbaC" class="aba" type="button" role="tab" aria-selected="true">Contas</button><button id="fiAbaV" class="aba" type="button" role="tab" aria-selected="false">Vendas</button><button id="fiAbaR" class="aba" type="button" role="tab" aria-selected="false">CMV</button><button id="fiAbaD" class="aba" type="button" role="tab" aria-selected="false">DRE</button></div>
+    </div>
     <div id="fiContas">
     <p id="fiInfo" class="info" role="status"></p>
     <a id="fiConferir" class="aviso-topo" href="#entregas" hidden></a>
@@ -228,8 +240,10 @@
 
   <!-- Tela: Entregas (Gestão) -->
   <section id="tela-entregas" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Entregas</h1>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Entregas</h1>
+    </div>
     <div id="enVenc"></div>
     <h2 class="secao">Pedidos a chegar</h2>
     <p id="enDica" class="dica"></p>
@@ -245,9 +259,11 @@
 
   <!-- Tela: Embalagens (Gestão) -->
   <section id="tela-embalagens" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Embalagens</h1>
-    <div class="abas" role="tablist"><button id="emAbaContar" class="aba" type="button" role="tab" aria-selected="true">1. Contar</button><button id="emAbaPedir" class="aba" type="button" role="tab" aria-selected="false">2. Pedir</button></div>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Embalagens</h1>
+      <div class="abas" role="tablist"><button id="emAbaContar" class="aba" type="button" role="tab" aria-selected="true">1. Contar</button><button id="emAbaPedir" class="aba" type="button" role="tab" aria-selected="false">2. Pedir</button></div>
+    </div>
     <div id="emContar">
       <p id="emInfo" class="info"></p>
       <p id="emProg" class="progresso"></p>
@@ -262,15 +278,19 @@
 
   <!-- Tela: Fechamento de caixa -->
   <section id="tela-fechamento" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Fechamento de caixa</h1>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Fechamento de caixa</h1>
+    </div>
     <div id="fcCorpo"></div>
   </section>
 
   <!-- Tela: Descarte -->
   <section id="tela-descarte" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Descarte</h1>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Descarte</h1>
+    </div>
     <form id="formDescarte" novalidate>
       <label for="dItem">1. Item</label>
       <input id="dItem" class="campo" autocomplete="off" placeholder="Digite e escolha o item" required>
@@ -310,11 +330,13 @@
   </section>
   <!-- Tela: Hortifruti e Massas (contagem diária) -->
   <section id="tela-hortifruti" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Hortifruti e Massas</h1>
-    <div class="abas" role="tablist">
-      <button type="button" class="aba" id="abaH" role="tab" aria-selected="true">Hortifruti</button>
-      <button type="button" class="aba" id="abaM" role="tab" aria-selected="false">Massas</button>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Hortifruti e Massas</h1>
+      <div class="abas" role="tablist">
+        <button type="button" class="aba" id="abaH" role="tab" aria-selected="true">Hortifruti</button>
+        <button type="button" class="aba" id="abaM" role="tab" aria-selected="false">Massas</button>
+      </div>
     </div>
     <p id="hInfo" class="info"></p>
 
@@ -358,9 +380,11 @@
   </section>
   <!-- Tela: Checklists (abertura, fechamento, limpeza do dia) -->
   <section id="tela-checklists" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Checklists</h1>
-    <div class="abas tres" id="cAbas" role="tablist"></div>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Checklists</h1>
+      <div class="abas tres" id="cAbas" role="tablist"></div>
+    </div>
     <p id="cStatus" class="info"></p>
     <p id="cProgresso" class="secao"></p>
     <div id="cLista"></div>
@@ -374,8 +398,10 @@
   </section>
   <!-- Tela: Pendências (conserto, falta ou aviso) -->
   <section id="tela-pendencias" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Pendências</h1>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Pendências</h1>
+    </div>
     <button id="pNovaBtn" class="btn-principal" type="button">+ Nova pendência</button>
     <form id="formPend" class="cartao" novalidate hidden>
       <label for="pOque">1. O que aconteceu?</label>
@@ -419,8 +445,10 @@
   </section>
   <!-- Tela: Recebimento (chegou mercadoria ou nota) -->
   <section id="tela-recebimento" class="tela" hidden>
-    <a href="#inicio" class="voltar">◀ Voltar</a>
-    <h1>Recebimento</h1>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Recebimento</h1>
+    </div>
     <fieldset><legend>1. Como chegou?</legend>
       <div class="opcoes" id="rTipo">
         <button type="button" class="opcao larga" data-v="Com nota" aria-pressed="false">📷 Lançar nota</button>

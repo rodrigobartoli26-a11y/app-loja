@@ -67,13 +67,22 @@
   usarEquipe();
   $('btnAjuda').onclick = abrirAjuda;
 
+  // ---------- Título fixo ----------
+  // Mede o topo e o título da tela aberta, para o que é fixo ficar um embaixo do outro e nada parar escondido atrás.
+  const topoEl = document.querySelector('.topo');
+  function medirTopo() {
+    const cab = document.querySelector('.tela:not([hidden]) > .cab-tela'), t = topoEl.offsetHeight, raiz = document.documentElement.style;
+    raiz.setProperty('--topo', t + 'px'); raiz.setProperty('--cab', t + (cab && getComputedStyle(cab).position === 'sticky' ? cab.offsetHeight : 0) + 'px');
+  }
+  const olho = new ResizeObserver(medirTopo); olho.observe(topoEl); document.querySelectorAll('.cab-tela').forEach(c => olho.observe(c));
+
   // ---------- Rotas simples por # ----------
   function rota() {
     document.querySelectorAll('.tela').forEach(s => s.hidden = true);
     let tela = usuario() ? ((location.hash || '#inicio').slice(1)) : 'quem';
     if ((SO_GESTAO.includes(tela) && !ehGestao()) || (SO_DONO.includes(tela) && !ehDono())) tela = 'inicio';
     const el = $('tela-' + tela) || $('tela-inicio');
-    el.hidden = false;
+    el.hidden = false; medirTopo();
     document.dispatchEvent(new CustomEvent('tela', { detail: tela }));
     window.scrollTo(0, 0);
   }
