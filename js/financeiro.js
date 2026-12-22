@@ -1,5 +1,5 @@
 // Financeiro › Contas a pagar (só Gestão). Dados da planilha "Lançamentos pendentes", sempre com o PIN conferido lá.
-// Nada fica guardado no celular: sem internet a tela não abre as contas.
+// Nada fica gravado no celular: sem internet a tela não abre as contas. Enquanto a Gestão usa o app, a última lista fica na memória e a tela abre na hora.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -8,7 +8,7 @@
   const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7), dma = iso => dm(iso) + '/' + iso.slice(0, 4);
   const dias = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5); // de a até b
   const plural = n => n + (n === 1 ? ' dia' : ' dias');
-  let dados = null, aberta = '', grupos = {}, ocupado = false, pedido = 0, novaId = '';
+  let dados = null, aberta = '', grupos = {}, ocupado = false, pedido = 0, novaId = '', dono = '';
 
   function quando(c) {
     if (!c.venc) return ['Sem vencimento', false];
@@ -131,17 +131,19 @@
   // ---------- Abrir ----------
   async function carregar() {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { dados = null; desenhar(); $('fiInfo').textContent = '⚠ Sem internet. As contas não ficam guardadas no celular.'; return; }
-    const meu = ++pedido; if (!dados) $('fiInfo').textContent = '⏳ Carregando…';
+    const meu = ++pedido, quem = (App.sessao() || {}).id; $('fiInfo').textContent = dados ? '⏳ Atualizando…' : '⏳ Carregando…';
     try {
       const j = await App.ler('financeiro'); if (meu !== pedido || $('tela-financeiro').hidden) return;
       if (!j.ok) throw new Error(j.erro);
-      dados = j; $('fiInfo').textContent = ''; desenhar();
-    } catch (e) { if (meu === pedido) $('fiInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
+      dados = j; dono = quem; $('fiInfo').textContent = ''; desenhar();
+    } catch (e) { if (meu === pedido) $('fiInfo').textContent = '⚠ Não consegui ' + (dados ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
-  // Saiu da tela (ou o app saiu sozinho): apaga as contas da memória.
+  // Saiu do app ou trocou de pessoa: apaga as contas da memória. Só saiu da tela: guarda na memória e limpa o que estava desenhado.
   document.addEventListener('tela', e => {
-    if (e.detail === 'financeiro') return carregar();
-    pedido++; dados = null; aberta = ''; grupos = {}; $('fiPer').value = 'todas'; $('fiDe').value = $('fiAte').value = ''; document.querySelectorAll('.fiDatas').forEach(x => { x.hidden = true; }); fecharDlg(); $('fiInfo').textContent = ''; if (!$('fiForm').hidden) fecharForm(); else desenhar();
+    if (!App.ehDono() || (App.sessao() || {}).id !== dono) dados = null;
+    if (e.detail === 'financeiro') { if (dados) desenhar(); return carregar(); }
+    const guarda = dados; pedido++; dados = null; aberta = ''; grupos = {}; $('fiPer').value = 'todas'; $('fiDe').value = $('fiAte').value = ''; document.querySelectorAll('.fiDatas').forEach(x => { x.hidden = true; }); fecharDlg(); $('fiInfo').textContent = ''; if (!$('fiForm').hidden) fecharForm(); else desenhar();
+    dados = guarda;
   });
   App.contas = { gravar }; // usado por boletos.js
   if (!$('tela-financeiro').hidden) carregar();
