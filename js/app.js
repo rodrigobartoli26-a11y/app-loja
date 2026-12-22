@@ -90,10 +90,9 @@
   // ---------- Lista de itens (guardada no celular para funcionar offline) ----------
   async function carregarItens() {
     let itens = JSON.parse(localStorage.getItem('itens') || '[]');
-    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
+    if (usuario() && navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
-        const r = await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=itens');
-        const j = await r.json();
+        const j = await ler('itens');
         if (j.ok && Array.isArray(j.itens)) { itens = j.itens; localStorage.setItem('itens', JSON.stringify(itens)); if (Array.isArray(j.det)) localStorage.setItem('itensDet', JSON.stringify(j.det)); }
       } catch (e) { /* usa a lista guardada */ }
     }
@@ -103,10 +102,9 @@
   // ---------- Dados do hortifruti/massas/fornecedores (guardados no celular) ----------
   async function carregarDados() {
     let d = JSON.parse(localStorage.getItem('dados') || 'null');
-    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
+    if (usuario() && navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
-        const r = await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=dados');
-        const j = await r.json();
+        const j = await ler('dados');
         if (j.ok) { d = j; localStorage.setItem('dados', JSON.stringify(d)); }
       } catch (e) { /* usa os guardados */ }
     }
@@ -144,7 +142,7 @@
     return `Falta contar ${n} ite${n > 1 ? 'ns' : 'm'}: ${mostra}. Se não tiver nenhum, coloque 0.`;
   }
 
-  // ---------- Pedidos com a entrada do PIN (vendas, caixa e contas) ----------
+  // ---------- Pedidos com a entrada do PIN (tudo que o app lê da planilha) ----------
   // Só com internet; a planilha confere quem está pedindo. Entrada vencida: volta para "Quem está usando?".
   async function comPin(acao, dados, id) {
     await App.confirmado(); // PIN conferido no celular: espera a planilha confirmar
@@ -155,8 +153,9 @@
     if (j.sessao && s && agora && agora.id === s.id) { sair(); toast('Digite o seu PIN de novo para continuar.'); }
     return j;
   }
+  const token = () => (sessao() || {}).token || '';
   const ler = (que, mais) => comPin('ler', Object.assign({ que }, mais));
 
-  window.App = { comPin, ler, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto, motivo };
+  window.App = { comPin, ler, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto, motivo };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar();
 })();

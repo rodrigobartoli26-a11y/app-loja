@@ -122,7 +122,7 @@
     fo.estado = 'lendo';
     try {
       const r = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ acao: 'lerFechamento', dados: { tipo: k, dataUrl: fo.dataUrl } }) });
+        body: JSON.stringify({ acao: 'lerFechamento', token: App.token(), dados: { tipo: k, dataUrl: fo.dataUrl } }) });
       const j = await r.json();
       if (st.fotos[k] !== fo) return; // trocou a foto enquanto lia
       if (!j.ok) throw new Error(j.erro || 'erro');

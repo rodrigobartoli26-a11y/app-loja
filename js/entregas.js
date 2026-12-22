@@ -157,7 +157,7 @@
     if (!dados) $('enLista').innerHTML = navigator.onLine ? '<p class="info">Carregando…</p>' : '<p class="info">⚠ Sem internet. Abra com internet uma vez para ver as entregas.</p>';
     // Com envio pendente, a planilha ainda está atrasada: mostra o que está no celular.
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !(dados && await Fila.pendente(['entrega', 'pedidoFeito', 'recebimento', 'recebimentoConferir', 'recebimentoExcluir']))) {
-      try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=entregas')).json(); if (j.ok) { if (!gestao) j.conferir = []; dados = j; localStorage.setItem('entDados', JSON.stringify(j)); desenhar(); } } catch (err) { if (!dados) $('enLista').innerHTML = '<p class="info">⚠ Não consegui carregar. Motivo: ' + esc(App.motivo(err)) + '.</p>'; }
+      try { const j = await App.ler('entregas'); if (j.ok) { if (!gestao) j.conferir = []; dados = j; localStorage.setItem('entDados', JSON.stringify(j)); desenhar(); } } catch (err) { if (!dados) $('enLista').innerHTML = '<p class="info">⚠ Não consegui carregar. Motivo: ' + esc(App.motivo(err)) + '.</p>'; }
     }
   }
   document.addEventListener('tela', e => { if (e.detail === 'entregas') abrir(); });

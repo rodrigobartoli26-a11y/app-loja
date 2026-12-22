@@ -108,7 +108,7 @@
     desenhar();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
-        const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=contagem')).json();
+        const j = await App.ler('contagem');
         if (j.ok) { dados = j; localStorage.setItem('contagemDados', JSON.stringify(j)); }
       } catch (e) { /* usa a guardada */ }
     }
