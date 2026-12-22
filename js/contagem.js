@@ -91,11 +91,16 @@
     if (faltam) return irFalta();
     erro('');
     if (!(await App.confirmar('Tem certeza que quer enviar a contagem? O pedido vai ser atualizado com ela.', 'Enviar'))) return;
-    await Fila.adicionar('contagem', { quem: App.usuario(), quando: new Date().toISOString(), valores });
+    await Fila.adicionar('contagem', { quem: App.usuario(), quando: new Date().toISOString(), valores, lista: true });
     cont = {}; abertos = {}; buscando = false; guardar(); desenhar(); window.scrollTo(0, 0);
     App.toast(navigator.onLine ? '✓ Contagem enviada. O pedido já vai ser atualizado.' : '✓ Guardada no celular. Vai sozinha quando voltar a internet.');
     location.hash = '#inicio';
   };
+  // A planilha recebeu a contagem e devolveu o que comprar: vira imagem e vai por e-mail para a Gestão.
+  document.addEventListener('respondido', e => {
+    const x = e.detail; if (x.acao !== 'contagem' || !x.j.lista || !x.j.lista.length) return;
+    Fila.adicionar('contagemImagem', { contagem: x.id, imagem: Envio.imagem('', x.j.lista, { titulo: 'LISTA DE COMPRAS', fim: ' · contagem de ' + (x.dados.quem || '') }) });
+  });
   $('ctLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem que está na tela?')) { cont = {}; buscando = false; guardar(); erro(''); desenhar(); } };
 
   $('ctProxima').onclick = () => {

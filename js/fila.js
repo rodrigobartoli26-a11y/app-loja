@@ -34,7 +34,7 @@
     ultimoErro: '',
     async enviar() {
       if (Fila._enviando || !navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { Fila.atualizarBarra(); return; }
-      Fila._enviando = true; let foi = 0;
+      Fila._enviando = true; let foi = 0; const respostas = [];
       try {
         const itens = (await Fila.listar()).sort((a, b) => a.id.localeCompare(b.id));
         for (const reg of itens) {
@@ -49,11 +49,11 @@
             const agora = window.App ? App.token() : ''; let { r, j } = await mandar(reg.token || agora);
             if (j && j.sessao && agora && reg.token && agora !== reg.token) ({ r, j } = await mandar(agora));
             if (j && j.sessao) { Fila.ultimoErro = 'falta entrar com o PIN' + (window.App && App.usuario() && !App.ehGestao() ? ' da Gestão' : ''); continue; } // não segura os outros registros
-            if (j && j.ok) { await Fila.remover(reg.id); Fila.ultimoErro = ''; foi++; }
+            if (j && j.ok) { await Fila.remover(reg.id); Fila.ultimoErro = ''; foi++; respostas.push({ id: reg.id, acao: reg.acao, dados: reg.dados, j }); }
             else { Fila.ultimoErro = (j && j.erro) ? String(j.erro).slice(0, 160) : 'a planilha não respondeu certo (HTTP ' + r.status + ')'; break; }
           } catch (e) { Fila.ultimoErro = 'sem conexão com a planilha'; break; } // tenta de novo depois
         }
-      } finally { Fila._enviando = false; Fila.atualizarBarra(); if (foi) document.dispatchEvent(new CustomEvent('filaEnviada')); }
+      } finally { Fila._enviando = false; Fila.atualizarBarra(); respostas.forEach(detail => document.dispatchEvent(new CustomEvent('respondido', { detail }))); if (foi) document.dispatchEvent(new CustomEvent('filaEnviada')); }
     },
 
     async atualizarBarra() {

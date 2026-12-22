@@ -127,7 +127,10 @@
     const lista = Object.keys(ped).map(k => '• ' + k + ': ' + qtdTxt(k, ped[k])).join('\n');
     if (!await App.confirmar('Tem certeza que quer enviar a contagem do hortifruti?\n\n' + (lista ? 'Vai pedir:\n' + lista : 'Não vai pedir nada.'), '✓ Enviar', 'Voltar')) return;
     const gestao = App.hortiDireto(), quando = new Date().toISOString();
-    const id = await Fila.adicionar('horti', { quem: App.usuario(), quando, gestao, contagem, pedir: ped });
+    // Quem não envia direto manda a lista por e-mail ao Rodrigo, em imagem.
+    const pede = gestao ? [] : dados.horti.filter(h => ped[h.item]).sort((a, b) => a.forn.localeCompare(b.forn)).map(h => { const cx = caixa(h.item); return { grupo: h.forn, item: h.item, un: cx ? 'caixa' : h.un, qtd: cx ? ped[h.item] / cx.cada : ped[h.item] }; });
+    const imagem = pede.length ? Envio.imagem('', pede, { titulo: 'PEDIDO DE HORTIFRUTI', fim: ' · contagem de ' + App.usuario() }) : undefined;
+    const id = await Fila.adicionar('horti', { quem: App.usuario(), quando, gestao, contagem, pedir: ped, imagem });
     if (gestao && Object.keys(ped).length) {
       // Pedido feito pela gestão: aparece na hora em "Aguardando envio" (mesmo sem internet).
       const locais = JSON.parse(localStorage.getItem('hortiLocal') || '[]');

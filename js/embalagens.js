@@ -160,7 +160,6 @@
     if (!await App.confirmar('Enviar a contagem de embalagens? Depois o app mostra a sugestão do pedido.', 'Enviar')) return;
     const chegou = {};
     dados.itens.forEach(i => { if (i.chegou) chegou[i.item] = i.chegou; });
-    await Fila.adicionar('embalagens', { quem: App.usuario(), atual: r.atual, chegou });
     // Já aplica a contagem no celular (mesma conta que a planilha faz), para o pedido sair na hora, até sem internet.
     const hoje = new Date().toLocaleDateString('sv-SE'), denovo = dados.desde === hoje;
     dados.itens.forEach(i => {
@@ -170,6 +169,10 @@
     if (!denovo) { dados.antes = dados.desde; dados.desde = hoje; dados.feitos = {}; }
     const dias = Math.round((new Date(dados.desde + 'T12:00:00') - new Date(dados.antes + 'T12:00:00')) / 864e5);
     dados.itens.forEach(i => { const est = i.ultima * i.porPct, c = (i.ant - (est - i.ent)) / dias; i.dias = c > 0 ? Math.round(est / c) : null; });
+    // A lista vai junto em imagem, para o e-mail da Gestão mostrar as quantidades.
+    const imagem = Envio.imagemContagem(dados.itens.map(i => ({ grupo: curto(i.fornPed), item: i.item, tem: i.ultima, dias: i.dias, pedir: sugestao(i) })).sort((a, b) => a.grupo.localeCompare(b.grupo)),
+      { titulo: 'CONTAGEM DE EMBALAGENS', fim: 'Contagem de ' + App.usuario() + ' · ⚠ = menos de 60 dias em estoque' });
+    await Fila.adicionar('embalagens', { quem: App.usuario(), atual: r.atual, chegou, imagem });
     r = { atual: {}, chegou: {} }; aj = {}; guardar(); guardarPedido(); guardarDados();
     App.toast(navigator.onLine ? '✓ Contagem enviada. Agora confira o pedido.' : '✓ Guardada no celular (vai sozinha com internet). Agora confira o pedido.');
     etapa = 'pedir'; desenhar(); window.scrollTo(0, 0);

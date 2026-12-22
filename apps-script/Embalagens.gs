@@ -68,7 +68,9 @@ function dadosEmbalagens_() {
   return { ok: true, itens: itens, feitos: feitos, curto: curto, antes: d1 instanceof Date ? hoje_(ss, d1) : '', desde: desde ? hoje_(ss, desde) : '' };
 }
 
-// d = { quem, atual: {item: pacotes}, chegou: {item: pacotes} }
+// d = { quem, atual: {item: pacotes}, chegou: {item: pacotes}, imagem }
+// Com a imagem, o Código.gs não manda o e-mail dele (só tinha os dias e um link); vai a lista com as quantidades.
+var EMBALAGENS_PELO_APP = false;
 function gravarEmbalagens_(id, d) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('EMB_' + id)) return { ok: true, repetido: true };
@@ -77,12 +79,16 @@ function gravarEmbalagens_(id, d) {
   Object.keys(d.atual || {}).forEach(k => { nv[k] = [String(d.atual[k])]; });
   Object.keys(d.chegou || {}).forEach(k => { if (Number(d.chegou[k])) nv['Chegou – ' + k] = [String(d.chegou[k])]; });
   const ss = planilha_(), sh = ss.getSheetByName('Embalagens'), d2 = sh.getRange('D2').getValue();
+  const img = /^data:image\/jpeg;base64,/.test(String(d.imagem)) ? d.imagem : '';
+  EMBALAGENS_PELO_APP = !!img;
   if (d2 instanceof Date && hoje_(ss, d2) === hoje_(ss)) {
     // Contou de novo no mesmo dia (correção): troca só o estoque atual. Passar pelo caminho normal zeraria os dias e o consumo.
     const tab = sh.getRange(EMB_INI, 1, EMB_FIM - EMB_INI + 1, 12).getValues();
     tab.forEach((r, k) => { const v = d.atual && r[0] ? d.atual[r[0]] : null; if (v !== null && v !== undefined && v !== '') sh.getRange(EMB_INI + k, 7).setValue(Math.round(Number(v) * (Number(r[11]) || 1))); });
   } else aoReceberEmbalagens_(ss, nv);
   props.setProperty('EMB_' + id, '1');
+  // A contagem já está gravada: falha no e-mail não pode fazer o celular mandar de novo.
+  if (img) try { enviarEmailLista_('Contagem de embalagens – ' + (d.quem || ''), 'Quanto tem, para quantos dias dá e quanto pedir, em pacotes. Para ajustar e enviar aos fornecedores, abra Embalagens no app.', img, 'Contagem de embalagens'); } catch (e) { console.error(e); }
   return { ok: true };
 }
 

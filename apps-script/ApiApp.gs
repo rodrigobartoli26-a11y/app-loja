@@ -72,6 +72,7 @@ function doPost(e) {
     if (req.acao === 'recebimentoExcluir') return json_(excluirRecebimento_(req.id, req.dados || {}));
     if (req.acao === 'recebimentoConferir') return json_(conferirRecebimento_(req.id, req.dados || {}));
     if (req.acao === 'contagem') return json_(gravarContagem_(req.id, req.dados));
+    if (req.acao === 'contagemImagem') return json_(gravarImagemContagem_(req.dados || {}));
     if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
     if (req.acao === 'ciente') return json_(ciente_(req.dados || {}));
     if (req.acao === 'pedidoSalvar') return json_(salvarPedido_(req.dados || {}));
@@ -234,8 +235,8 @@ function gravarHorti_(id, d) {
 
   if (ped.length && !d.gestao) {
     const txt = ped.map(r => '• ' + r[2] + ' – ' + r[3] + ': tem ' + r[4] + ', pedir ' + pedirTxt_(r[3], r[5])).join('\n');
-    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Hortifruti aguardando envio – ' + d.quem,
-      'Contagem do hortifruti de ' + d.quem + '. Abra o app (Hortifruti e Massas) para conferir e enviar:\n\n' + txt);
+    const img = /^data:image\/jpeg;base64,/.test(String(d.imagem)) ? d.imagem : '';
+    enviarEmailLista_('Hortifruti aguardando envio – ' + d.quem, 'Contagem do hortifruti de ' + d.quem + '. Abra o app (Hortifruti e Massas) para conferir e enviar' + (img ? '.' : ':\n\n' + txt), img, 'Pedido de hortifruti');
   }
   return { ok: true, pedidos: ped.length };
 }
