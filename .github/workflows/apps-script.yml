@@ -54,6 +54,9 @@ jobs:
             if (!s.some(x => x.serviceId === "drive")) s.push({ userSymbol: "Drive", serviceId: "drive", version: "v3" });
             fs.writeFileSync("appsscript.json", JSON.stringify(m, null, 2));
             console.log("appsscript.json:", JSON.stringify(m.dependencies));'
+          # Código.gs: as contagens feitas pelo app não mandam mais o e-mail com o link (vai a lista em imagem, ver Contagem.gs e Embalagens.gs).
+          # Só acrescenta a condição na frente desse e-mail; se já estiver lá ou se o código mudou, não mexe.
+          node "$GITHUB_WORKSPACE/testes/sem-link.js" /tmp/live
           # Não publica se algum arquivo não carregar: um erro aqui derruba o app inteiro.
           node "$GITHUB_WORKSPACE/testes/carga.js" /tmp/live
           clasp push --force

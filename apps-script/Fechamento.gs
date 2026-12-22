@@ -173,18 +173,25 @@ function analisarFechamento_(tipo, texto) {
 }
 
 // ---------- Último fechamento (para conferir a abertura de hoje) ----------
-function dadosFechamento_() {
+// ultimo: o do dia mais novo, ou o do dia pedido (dia). fechados: dias que já têm caixa fechado (só pode um por dia).
+function dadosFechamento_(dia) {
   const ss = planilha_(), sh = abaFech_(ss);
-  if (!sh || sh.getLastRow() < 2) return { ok: true, ultimo: null };
-  const vals = linhas_(sh, FECH_CAB.length), r = vals[vals.length - 1], n = v => Number(v) || 0;
-  const data = r[0] instanceof Date ? hoje_(ss, r[0]) : String(r[0]);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, ultimo: null, fechados: [] };
+  const vals = linhas_(sh, FECH_CAB.length), n = v => Number(v) || 0, de = x => diaFech_(ss, x);
+  const quem = {}; vals.forEach(x => { quem[de(x)] = String(x[1]); });
+  const fechados = Object.keys(quem).sort().slice(-90).map(d => ({ d: d, q: quem[d] }));
+  const maisNovo = antesDe => vals.reduce((a, x) => (!antesDe || de(x) < antesDe) && (!a || de(x) >= de(a)) ? x : a, null);
+  const r = dia ? vals.filter(x => de(x) === dia).pop() : maisNovo();
+  if (!r) return { ok: true, ultimo: null, fechados: fechados };
+  const data = de(r), ant = maisNovo(data);
   // dados: tudo o que a tela precisa para corrigir o último fechamento (menos as fotos).
-  return { ok: true, ultimo: { data: data, seguinte: n(r[24]), quem: r[1], id: String(r[FECH_ID]), antes: vals.length > 1 ? n(vals[vals.length - 2][24]) : 0,
+  return { ok: true, fechados: fechados, ultimo: { data: data, seguinte: n(r[24]), quem: r[1], id: String(r[FECH_ID]), antes: ant ? n(ant[24]) : 0,
     dados: { abertura: n(r[2]), contado: n(r[3]), acrescimos: n(r[4]), saidas: n(r[5]), justificativa: String(r[6]),
       sistema: { credito: n(r[8]), debito: n(r[9]), dinheiro: n(r[10]), pix: n(r[11]), vale: n(r[12]) },
       real: { credito: n(r[13]), debito: n(r[14]), dinheiro: n(r[15]), pix: n(r[16]), vale: n(r[17]) },
       delivery: n(r[21]), totalDia: n(r[22]), cedulasHoje: lerCedulas_(r[25]), cedulasAmanha: lerCedulas_(r[26]), obs: String(r[28]) } } };
 }
+const diaFech_ = (ss, r) => r[0] instanceof Date ? hoje_(ss, r[0]) : String(r[0]);
 // "3× R$50, moedas R$ 4,50" → { 50: 3, moedas: '4,50' }
 function lerCedulas_(t) {
   const o = {};
@@ -198,6 +205,9 @@ function gravarFechamento_(id, d) {
   const ss = planilha_();
   const sh = abaFech_(ss, true), linhas = linhas_(sh, FECH_CAB.length);
   if (linhas.some(r => r[FECH_ID] === id || String(r[FECH_ID + 1]).indexOf('[' + id + ']') >= 0)) return { ok: true, repetido: true };
+  // Correção: acha a linha pelo ID, ou pelo ID de um envio repetido que ficou anotado nela.
+  const pos = d.corrige ? linhas.findIndex(r => r[FECH_ID] === d.corrige || String(r[FECH_ID + 1]).indexOf('[' + d.corrige + ']') >= 0) : -1;
+  const mesmoDia = pos < 0 ? linhas.findIndex(r => diaFech_(ss, r) === String(d.data)) : -1;
   const pasta = pastaFechamentos_();
   const salvar = (dataUrl, nome) => {
     const partes = String(dataUrl || '').split(',');
@@ -205,6 +215,16 @@ function gravarFechamento_(id, d) {
     const mime = (partes[0].match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
     return pasta.createFile(Utilities.newBlob(Utilities.base64Decode(partes[1]), mime, nome)).getUrl();
   };
+  // Um caixa por dia. O app já avisa antes; aqui chega só o que foi fechado sem internet ou em dois celulares. Não vira outra linha:
+  // fica anotado na linha do dia, com a imagem, e a Gestão recebe o aviso.
+  if (mesmoDia >= 0) {
+    const v = linhas[mesmoDia], img = d.imagem ? salvar(d.imagem, d.data + ' Fechamento de caixa REPETIDO - ' + d.totalTexto + '.jpg') : '';
+    const txt = 'fechado de novo por ' + d.quem + ' (total ' + (d.totalTexto || '') + '), não entrou';
+    v[27] = [v[27], txt].filter(Boolean).join(' | ');
+    v[FECH_ID + 1] = [v[FECH_ID + 1], Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm') + ' ' + txt + (img ? '. Imagem: ' + img : '') + ' [' + id + ']'].filter(Boolean).join('\n');
+    sh.getRange(mesmoDia + 2, 28).setValue(v[27]); sh.getRange(mesmoDia + 2, FECH_ID + 2).setValue(v[FECH_ID + 1]);
+    return { ok: true, jaFechado: true };
+  }
   const fotos = (d.fotos || []).map(f => f.tipo + ': ' + salvar(f.dataUrl, d.data + ' Fechamento ' + f.tipo + (d.corrige ? ' corrigido' : '') + '.jpg')).join('\n');
   const imagem = d.imagem ? salvar(d.imagem, d.data + ' Fechamento de caixa - ' + d.totalTexto + (d.corrige ? ' (corrigido)' : '') + '.jpg') : '';
   const s = d.sistema || {}, re = d.real || {}, n = v => Number(v) || 0;
@@ -215,7 +235,6 @@ function gravarFechamento_(id, d) {
     n(d.diferenca), n(d.delivery), n(d.totalDia), n(d.envelope), n(d.seguinte),
     ced(d.cedulasHoje), ced(d.cedulasAmanha), (d.alertas || []).join(' | '), d.obs || '', fotos, imagem, id, ''];
   // Correção: atualiza a mesma linha e deixa escrito quem corrigiu, o motivo e o que mudou (antes → depois).
-  const pos = d.corrige ? linhas.findIndex(r => r[FECH_ID] === d.corrige) : -1;
   if (pos >= 0) {
     const v = linhas[pos], br = x => n(x).toFixed(2).replace('.', ','), mudou = [];
     for (let k = 2; k <= 24; k++) if (k !== 6 && Math.abs(n(v[k]) - n(nova[k])) > 0.004) mudou.push(FECH_CAB[k] + ' ' + br(v[k]) + ' → ' + br(nova[k]));

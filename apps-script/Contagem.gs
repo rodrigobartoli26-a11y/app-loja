@@ -58,17 +58,55 @@ function dadosContagem_() {
 }
 
 // dados = { quem, quando, valores: { item: qtd } }
+// d.lista: o app sabe montar a imagem da lista de compras. Aí o Código.gs não manda o e-mail com o link (o robô põe essa condição
+// na hora de publicar, ver .github/workflows/apps-script.yml) e a resposta traz a lista, para o celular devolver como imagem.
+var CONTAGEM_PELO_APP = false;
 function gravarContagem_(id, d) {
   const props = PropertiesService.getScriptProperties();
-  if (props.getProperty('CONT_' + id)) return { ok: true, repetido: true };
+  if (props.getProperty('CONT_' + id)) return { ok: true, repetido: true, lista: d.lista ? listaParaImagem_(id) : undefined };
   if (typeof processarContagem_ !== 'function') return { ok: false, erro: 'Falta o processarContagem_ no Código.gs' };
   const nv = { 'Quem está contando?': [d.quem || ''] };
   Object.keys(d.valores || {}).forEach(k => { nv[k] = [String(d.valores[k])]; });
+  CONTAGEM_PELO_APP = !!d.lista;
   processarContagem_(planilha_(), nv);
   props.setProperty('CONT_' + id, '1');
   const q = new Date(d.quando || Date.now()); // guardada sem internet: vale a hora em que contou
   props.setProperty('CONT_ULTIMA', JSON.stringify({ id: String(id), quando: (isNaN(q) ? new Date() : q).getTime(), quem: String(d.quem || ''), n: Object.keys(d.valores || {}).length }));
+  return { ok: true, lista: d.lista ? listaParaImagem_(id) : undefined };
+}
+// O que comprar depois da contagem, por fornecedor. Se a imagem desta contagem já foi, não manda de novo.
+function listaParaImagem_(id) {
+  try {
+    const props = PropertiesService.getScriptProperties(), c = JSON.parse(props.getProperty('CONT_ULTIMA') || 'null');
+    if (!c || c.id !== String(id) || c.email) return undefined;
+    SpreadsheetApp.flush();
+    const p = dadosPedido_(), out = [];
+    p.forn.concat({ nome: '', curto: 'Sem fornecedor' }).forEach(f => p.itens.filter(i => i.forn === f.nome && i.fin > 0).forEach(i => out.push(i.cru // carne: kg cru, de 5 em 5, igual à tela Pedido
+      ? { grupo: f.curto, item: i.cru.nome, un: 'kg', qtd: Math.ceil(Math.round(i.fin / i.cru.rend / 5 * 1000) / 1000) * 5 } : { grupo: f.curto, item: i.item, un: i.un, qtd: i.fin })));
+    if (!out.length) emailLista_(id, c, 'Nada para comprar pela sugestão.', '');
+    return out;
+  } catch (e) { console.error(e); return undefined; } // a contagem já está gravada: a lista não pode atrapalhar
+}
+function emailLista_(id, c, texto, dataUrl) {
+  enviarEmailLista_('Lista de compras – contagem de ' + (c.quem || 'estoque'), 'Contagem semanal feita por ' + (c.quem || '?') + ', ' + c.n + ' itens. ' + texto, dataUrl, 'Lista de compras');
+  c.email = true; PropertiesService.getScriptProperties().setProperty('CONT_ULTIMA', JSON.stringify(c));
+}
+// d = { contagem: id da contagem, imagem }
+function gravarImagemContagem_(d) {
+  const c = JSON.parse(PropertiesService.getScriptProperties().getProperty('CONT_ULTIMA') || 'null');
+  if (!c || c.id !== String(d.contagem) || c.email || !/^data:image\/jpeg;base64,/.test(String(d.imagem))) return { ok: true, ignorado: true };
+  emailLista_(d.contagem, c, 'Para ajustar e enviar aos fornecedores, abra o Pedido no app.', d.imagem);
   return { ok: true };
+}
+// E-mail para a própria conta da loja, com a imagem dentro da mensagem e também anexada (para baixar ou encaminhar).
+function enviarEmailLista_(assunto, texto, dataUrl, nome) {
+  const op = {}, seguro = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>');
+  if (dataUrl) {
+    const blob = Utilities.newBlob(Utilities.base64Decode(String(dataUrl).split(',')[1]), 'image/jpeg', nome + '.jpg');
+    op.htmlBody = '<p style="font-size:16px">' + seguro(texto) + '</p><img src="cid:lista" style="width:100%;max-width:700px" alt="' + nome + '">';
+    op.inlineImages = { lista: blob }; op.attachments = [blob];
+  }
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), assunto, texto, op);
 }
 // Aviso da Gestão: a contagem semanal foi feita. Fica por 3 dias ou até tocar em "Estou ciente"; contagem nova traz outro aviso.
 const CONT_AVISO_DIAS = 3;
