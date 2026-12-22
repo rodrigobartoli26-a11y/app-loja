@@ -44,7 +44,7 @@
   let vezAv = 0, situacao = '', memoria = null, buscouEm = 0;
   // "Feito hoje" não é aviso: fica fora da conta e aparece numa linha só, embaixo (Gestão).
   let feito = null, verFeito = false;
-  const filtrar = av => { const gestao = App.ehGestao(); feito = gestao && localStorage.getItem('avisosDia') === new Date().toDateString() && av.find(a => a.feito) || null; return av.filter(a => !a.feito && (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
+  const filtrar = av => { const gestao = App.ehGestao(); feito = gestao && localStorage.getItem('avisosDia') === new Date().toDateString() && av.find(a => a.feito) || null; return av.filter(a => !a.feito && !(feito && a.naLinha) && (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
   async function carregarAvisos() {
     const minha = ++vezAv, dia = new Date().toDateString(), quem = (App.sessao() || {}).id, daqui = localStorage.getItem('avisosDia') === dia;
     const guardados = lerGuardados(), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;
@@ -90,9 +90,10 @@
   }
   function linhaFeito() {
     if (!feito) return '';
-    const falta = feito.feito.filter(x => !x.ok).length;
-    return '<div class="av-feito"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span>' + (falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b>' + (falta ? '' : ', tudo pronto') + '</span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
-      (verFeito ? '<ul>' + feito.feito.map(x => '<li><b>' + esc(x.n) + '</b><span' + (x.ok ? ' class="ok"' : '') + '>' + (x.ok ? '✓ ' + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') : 'ainda não') + '</span></li>').join('') + '</ul>' : '') + '</div>';
+    const falta = feito.feito.filter(x => !x.ok).length, atras = feito.feito.filter(x => x.atrasado).length;
+    const st = x => x.ok ? '<span class="ok">✓ ' + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + '</span>' : x.atrasado ? '<span class="atraso">⚠ atrasado</span>' : '<span>ainda não</span>';
+    return '<div class="av-feito' + (atras ? ' atraso' : '') + '"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span>' + (atras ? '⚠ ' : falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b>' + (atras ? ', ' + atras + (atras === 1 ? ' atrasado' : ' atrasados') : falta ? '' : ', tudo pronto') + '</span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
+      (verFeito ? '<ul>' + feito.feito.map(x => '<li><b>' + esc(x.n) + (x.ate ? '<small>até ' + x.ate + 'h</small>' : '') + '</b>' + st(x) + '</li>').join('') + '</ul>' : '') + '</div>';
   }
   function informa(a, i) {
     const ab = aberto === chaveDe(a);

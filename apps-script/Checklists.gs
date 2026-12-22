@@ -45,7 +45,7 @@ function avisoChecklist_() {
     const ate = ajustes_().aberturaAte;
     if (h < ate) return null;
     if (checklistsHoje_().feitos.some(f => f.nome === 'Abertura')) return null;
-    return { tipo: 'critico', icone: '✓', titulo: 'Checklist de abertura não feito', sub: 'passou das ' + ate + 'h', ir: 'checklists' };
+    return { tipo: 'critico', icone: '✓', titulo: 'Checklist de abertura não feito', sub: 'passou das ' + ate + 'h', ir: 'checklists', naLinha: true };
   } catch (e) { return null; }
 }
 

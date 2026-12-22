@@ -321,7 +321,7 @@ function avisosGerais_() {
   const shM = ss.getSheetByName(MASSAS_ABA);
   const contouHoje = shM && linhas_(shM, 1).some(r => r[0] instanceof Date && hoje_(ss, r[0]) === hoje_(ss, agora));
   const ate = ajustes_().massasAte;
-  if (!contouHoje && h >= ate - 4) av.push({ tipo: h >= ate ? 'critico' : '', icone: 'M', titulo: h >= ate ? 'Massas não contadas hoje' : 'Contagem das massas pendente', sub: (h >= ate ? 'passou das ' : 'até as ') + ate + 'h', ir: 'hortifruti' });
+  if (!contouHoje && h >= ate - 4) av.push({ tipo: h >= ate ? 'critico' : '', icone: 'M', titulo: h >= ate ? 'Massas não contadas hoje' : 'Contagem das massas pendente', sub: (h >= ate ? 'passou das ' : 'até as ') + ate + 'h', ir: 'hortifruti', naLinha: true }); // naLinha: a Gestão já vê em "Feito hoje"
 
   const pend = hortiPendentes_(ss);
   if (pend.length) {
@@ -360,6 +360,9 @@ function feitoHoje_(ss) {
   const sf = ss.getSheetByName(FECH_ABA), fc = sf ? linhas_(sf, FECH_CAB.length).filter(r => diaFech_(ss, r) === dia).pop() : null;
   const l = [ck('Checklist de abertura', 'Abertura'), passo('Hortifruti', 'hortifruti', h && h[1], h && h[0]), passo('Massas', 'hortifruti', m && m[1], m && m[0]),
     ck('Checklist de fechamento', 'Fechamento'), passo('Fechamento de caixa', 'fechamento', fc && fc[1], fc && new Date(Number(String(fc[FECH_ID]).split('-')[0])))];
+  // Hora combinada (Ajustes › Horários). Passou e não fez: atrasado.
+  const aj = ajustes_(), h0 = Number(Utilities.formatDate(agora, tz, 'H'));
+  [[0, aj.aberturaAte], [2, aj.massasAte]].forEach(x => { l[x[0]].ate = x[1]; l[x[0]].atrasado = !l[x[0]].ok && h0 >= x[1]; });
   const feitos = l.filter(x => x.ok), falta = l.filter(x => !x.ok);
   return { feito: l, gestao: true, icone: '✓', titulo: 'Feito hoje: ' + feitos.length + ' de ' + l.length, sub: falta.length ? 'Falta: ' + falta.map(x => x.n).join(', ') : 'Tudo feito' };
 }
