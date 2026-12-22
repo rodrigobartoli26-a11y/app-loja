@@ -96,7 +96,7 @@
   document.addEventListener('tela', e => { if (e.detail === 'inicio') atualizar(); });
   // O que estava na fila chegou à planilha: os avisos podem ter mudado (ex.: caixa corrigido).
   document.addEventListener('filaEnviada', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
-  montar();
+  montar(); hoje();
   // app.js já abriu a tela antes deste arquivo carregar: atualiza agora se a inicial estiver aberta.
   if (!$('tela-inicio').hidden) atualizar();
 })();

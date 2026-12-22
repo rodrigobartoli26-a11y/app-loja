@@ -15,15 +15,17 @@
 </head>
 <body>
 <header class="topo">
-  <img class="logo" src="icons/logo.png" alt="meu Crepe">
-  <div class="topo-dir">
-    <b>Shopping da Ilha</b>
-    <span class="topo-dia"><span id="conexao" class="conexao" role="status"></span><span id="hoje"></span></span>
-    <div class="usuario">
-      <span id="nomeUsuario">—</span>
-      <button id="btnTrocar" class="btn-topo" type="button">Trocar</button>
+  <div class="topo-cima">
+    <img class="logo" src="icons/logo.png" alt="meu Crepe">
+    <div class="topo-dir">
+      <div class="topo-loja"><b>Shopping da Ilha</b><span id="hoje"></span></div>
       <button id="btnAjuda" class="btn-topo ajuda" type="button" aria-label="Ajuda">?</button>
     </div>
+  </div>
+  <div class="topo-baixo">
+    <span id="conexao" class="conexao" role="status"></span>
+    <span id="nomeUsuario"></span>
+    <button id="btnTrocar" class="btn-topo" type="button">Trocar</button>
   </div>
 </header>
 
