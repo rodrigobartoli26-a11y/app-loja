@@ -47,8 +47,8 @@
   }
   async function decidir(b) {
     const x = dados.conferir.find(z => z.id === b.dataset.r), a = b.dataset.cf; if (!x) return;
-    const txt = { somar: 'Somar no estoque o que veio de ' + x.forn + '?', guardar: 'Guardar sem somar no estoque? Use quando a mercadoria já estava na contagem.', excluir: 'Excluir este recebimento de ' + x.forn + '? Ele fica no histórico como desfeito.' }[a];
-    if (!await App.confirmar(txt, { somar: '✓ Somar', guardar: 'Só guardar', excluir: '🗑 Excluir' }[a], 'Voltar')) return;
+    const txt = { somar: 'Tem certeza que quer somar no estoque o que veio de ' + x.forn + '?', guardar: 'Tem certeza que quer guardar sem somar no estoque? Use quando a mercadoria já estava na contagem.', excluir: 'Tem certeza que quer excluir este recebimento de ' + x.forn + '? Ele fica no histórico como desfeito.' }[a];
+    if (!await App.confirmar(txt, { somar: '✓ Somar', guardar: '✓ Só guardar', excluir: '🗑 Excluir' }[a], 'Voltar')) return;
     if (a === 'excluir') await Fila.adicionar('recebimentoExcluir', { rec: x.id, motivo: 'Excluído na conferência', quem: App.usuario() });
     else await Fila.adicionar('recebimentoConferir', { rec: x.id, decisao: a, quem: App.usuario() });
     dados.conferir = dados.conferir.filter(z => z !== x); localStorage.setItem('entDados', JSON.stringify(dados)); desenhar();
@@ -90,10 +90,10 @@
       const t = new Date(Date.now() + 864e5); $('enData').value = new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
       $('enDlg').hidden = false; return;
     }
-    const txt = { desfazer: 'Desfazer a chegada de ' + g.forn + ' (pedido de ' + ddmm(g.feito) + ')? O pedido volta para "aguardando".' +
+    const txt = { desfazer: 'Tem certeza que quer desfazer a chegada de ' + g.forn + ' (pedido de ' + ddmm(g.feito) + ')? O pedido volta para "aguardando".' +
         (g.comNota ? '\n\nOs itens dessa nota saem do estoque, e a nota terá que ser lançada de novo no Recebimento.' : '\n\nNada sai do estoque, porque a nota ainda não foi lançada.') +
         (g.contaLancada ? '\n\n⚠ O vencimento dessa nota já está em Contas a pagar e NÃO é apagado: tire lá se precisar.' : ''),
-      chegou: 'A mercadoria de ' + g.forn + ' chegou, mas a nota ainda não foi lançada? A loja recebe aviso para mandar a nota.', cancelado: 'Cancelar o pedido de ' + g.forn + ' de ' + ddmm(g.feito) + '?', encerrar: 'Encerrar ' + d.item + '? O que faltou não vai mais chegar.' }[d.acao];
+      chegou: 'Tem certeza que a mercadoria de ' + g.forn + ' chegou, mas a nota ainda não foi lançada? A loja recebe aviso para mandar a nota.', cancelado: 'Tem certeza que quer cancelar o pedido de ' + g.forn + ' de ' + ddmm(g.feito) + '?', encerrar: 'Tem certeza que quer encerrar ' + d.item + '? O que faltou não vai mais chegar.' }[d.acao];
     if (await App.confirmar(txt, { desfazer: '↩ Desfazer', chegou: '✓ Chegou', cancelado: '✕ Cancelar pedido', encerrar: '✕ Encerrar' }[d.acao], 'Voltar')) enviar(d);
   });
   $('enCancelar').onclick = () => { $('enDlg').hidden = true; alvo = null; };
@@ -126,12 +126,12 @@
     const c = e.target.closest('[data-rec]'); if (!c) return; const v = venc.itens.find(x => x.id === c.dataset.rec);
     if (e.target.dataset.vmais) { v.parc.push({ data: '', valor: '' }); desenharVenc(); return; }
     if (e.target.dataset.vsem) {
-      if (!await App.confirmar(v.forn + ': nota sem boleto (pago na hora)? Não entra em Contas a pagar.', 'Sem boleto', 'Voltar')) return;
+      if (!await App.confirmar(v.forn + ': tem certeza que é nota sem boleto (pago na hora)?\n\nNão entra em Contas a pagar.', '✓ Sem boleto', 'Voltar')) return;
       if (!await gravarVenc({ rec: v.id, semBoleto: true })) return;
     } else if (e.target.dataset.vok) {
       const parc = v.parc.filter(p => p.data && num(p.valor) > 0);
       if (!parc.length) return App.toast('⚠ Coloque a data e o valor do vencimento.');
-      if (!await App.confirmar('Lançar em Contas a pagar?\n' + parc.map(p => '• ' + ddmm(p.data) + '/' + p.data.slice(0, 4) + ' – ' + reais(num(p.valor))).join('\n') + '\n' + v.forn, '✓ Confirmar', 'Voltar')) return;
+      if (!await App.confirmar('Tem certeza que quer lançar em Contas a pagar?\n\n' + parc.map(p => '• ' + ddmm(p.data) + '/' + p.data.slice(0, 4) + ' – ' + reais(num(p.valor))).join('\n') + '\n' + v.forn, '✓ Lançar', 'Voltar')) return;
       if (!await gravarVenc({ rec: v.id, parcelas: parc.map(p => ({ data: p.data, valor: num(p.valor) })) })) return;
     } else return;
     venc.itens = venc.itens.filter(x => x !== v); desenharVenc();

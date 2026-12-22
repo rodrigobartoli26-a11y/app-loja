@@ -214,7 +214,7 @@
   });
   // Sem nota: some o que foi lido de alguma foto; volta para a foto se achar a nota.
   const trocarNota = v => { limpar(); marcarTipo(v); recalcular(); };
-  $('rNaoTenho').onclick = async () => { if (arquivos.length && !await App.confirmar('Tirar a foto da nota e lançar sem nota?', 'Sem nota')) return; trocarNota('Sem nota'); $('rMotivo').focus(); };
+  $('rNaoTenho').onclick = async () => { if (arquivos.length && !await App.confirmar('Tem certeza que quer tirar a foto da nota e lançar sem nota?', '✓ Sem nota')) return; trocarNota('Sem nota'); $('rMotivo').focus(); };
   $('rTemNota').onclick = () => trocarNota('Com nota');
   // Outra foto: joga fora a leitura e abre a câmera. A foto nova zera a tela (adicionar).
   $('rOutraFoto').onclick = () => { arquivos = []; paginas.clear(); miniaturas(); recalcular(); $('rCamera').click(); };
@@ -401,7 +401,7 @@
     if (tipo === 'Com nota' && valorEditando && $('rValor').value) return erro('Toque em OK no total da nota.');
     erro('');
     const difere = faltaProduto() ? soma.falta : 0;
-    if (difere && !await App.confirmar(textoSoma() + '\n\nO melhor é voltar e tirar outra foto.', 'Registrar assim mesmo', '← Voltar', '⚠ A soma não bate')) return;
+    if (difere && !await App.confirmar(textoSoma() + '\n\nO melhor é voltar e tirar outra foto.', '✓ Registrar assim mesmo', 'Voltar', '⚠ A soma não bate')) return;
     // A Gestão decide na hora (não faz sentido esperar por ela mesma). A equipe não responde nada.
     const espera = precisaConferir(); let decisao = '';
     if (App.ehGestao() && !direto(tipo)) {
@@ -428,7 +428,7 @@
     App.toast((espera || duvida.length) && !decisao ? '✓ Enviado. O Rodrigo vai conferir antes de entrar no estoque.' : navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     limpar(); location.hash = '#inicio';
   };
-  $('rLimpar').onclick = async () => { if (await App.confirmar('Apagar as fotos e tudo o que foi preenchido?')) { limpar(); window.scrollTo(0, 0); } };
+  $('rLimpar').onclick = async () => { if (await App.confirmar('Tem certeza que quer apagar as fotos e tudo o que foi preenchido?')) { limpar(); window.scrollTo(0, 0); } };
   function limpar() {
     $('rData').value = dataAuto = ''; $('rMotivo').value = '';
     tipo = ''; arquivos = []; qtd = {}; gabSim = {}; leitura = null; paginas.clear(); manual = new Set(); auto = {}; escolhas = {}; naoRec = []; incluidos = new Set(); editando = new Set(); info(''); $('rValor').value = ''; valorAuto = ''; fornTrocar = false; valorEditando = false; soma = null; $('rForn').value = '';
@@ -455,8 +455,8 @@
     if (b.dataset.ex === 'nao') { excluindo = ''; return recentes(); }
     const motivo = $('rExMotivo').value.trim();
     if (!motivo) return App.toast('⚠ Escreva por que vai excluir.');
-    if (!await App.confirmar('Excluir o recebimento de ' + (x.forn || 'sem fornecedor') + '? O que entrou no estoque sai, e o pedido volta a esperar a entrega.' +
-      (x.conta ? '\n\n⚠ O vencimento dessa nota já está em Contas a pagar e NÃO é apagado: tire lá se precisar.' : ''), 'Excluir')) return;
+    if (!await App.confirmar('Tem certeza que quer excluir o recebimento de ' + (x.forn || 'sem fornecedor') + '? O que entrou no estoque sai, e o pedido volta a esperar a entrega.' +
+      (x.conta ? '\n\n⚠ O vencimento dessa nota já está em Contas a pagar e NÃO é apagado: tire lá se precisar.' : ''), '🗑 Excluir')) return;
     await Fila.adicionar('recebimentoExcluir', { rec: id, motivo, quem: App.usuario() });
     dados.recentes = dados.recentes.filter(z => z.id !== id); localStorage.setItem('recebimento', JSON.stringify(dados)); excluindo = '';
     recentes(); App.toast(navigator.onLine ? '✓ Recebimento excluído.' : '✓ Guardado. Exclui quando voltar a internet.');

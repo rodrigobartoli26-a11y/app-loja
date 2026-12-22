@@ -158,7 +158,7 @@
     if (['produtos', 'fornecedores', 'metas', 'taxas'].includes(painel) && !dados) carregar();
   });
   $('ajVoltar').onclick = async () => {
-    if (painel === 'checklists') { fecharItem(); if (mudou && !await App.confirmar('Sair sem salvar as listas?', 'Sair sem salvar', 'Ficar')) return desenhar(); }
+    if (painel === 'checklists') { fecharItem(); if (mudou && !await App.confirmar('Tem certeza que quer sair sem salvar as listas?', '✕ Sair sem salvar', 'Voltar')) return desenhar(); }
     if (item) item = null; else { painel = ''; pedido++; $('ajInfo').textContent = ''; } desenhar(); window.scrollTo(0, 0);
   };
   $('ajCorpo').addEventListener('click', e => {

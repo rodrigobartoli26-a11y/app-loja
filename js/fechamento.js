@@ -287,8 +287,8 @@
     t('fcObsRot', precisaExplicar(c) && c.totalSistema && c.contado ? 'Explique a diferença (obrigatório)' : 'Explique a diferença (opcional)');
     t('fcRab', vazio(st.abertura) ? '…' : reais(c.abertura) + (ficou() && !vazio(st.abDegust) && !abErrada() ? ' ✓' : ''));
     t('fcAbDe', !st.corrige && ficou() ? 'ficou no caixa em ' + dm(ultimo.data) : '');
-    t('fcTotSis', reais(c.totalSistema)); t('fcTotReal', reais(c.totalReal));
-    t('fcTotDia', reais(c.totalDia)); t('fcEnv', c.envelope < 0 ? '⚠ fica mais do que tem' : reais(c.envelope));
+    t('fcTotSis', c.totalSistema ? reais(c.totalSistema) : '…'); t('fcTotReal', c.contado ? reais(c.totalReal) : '…');
+    t('fcTotDia', c.contado ? reais(c.totalDia) : '…'); t('fcEnv', c.envelope < 0 ? '⚠ fica mais do que tem' : reais(c.envelope));
     $('fcAbBox').hidden = !abErrada();
     t('fcAbAviso', abErrada() ? 'ABERTURA DIFERENTE: ficou ' + reais(ficou()) + ' no fechamento anterior, e o Degust mostra ' + reais(num(st.abDegust)) + '.' : '');
     if (!st.corrige) $('fcTopo').hidden = !emBranco();
@@ -326,7 +326,7 @@
     else if (b.id === 'fcCorrigirDia') corrigirDia();
     else if (b.id === 'fcCancelar') { st = novo(); tela(); window.scrollTo(0, 0); }
     else if (b.id === 'fcFechar') fechar();
-    else if (b.id === 'fcLimpar') { if (await App.confirmar('Apagar este fechamento do celular?', 'Apagar')) { st = novo(); localStorage.removeItem(RASCUNHO); tela(); } }
+    else if (b.id === 'fcLimpar') { if (await App.confirmar('Tem certeza que quer apagar este fechamento do celular?', '🗑 Apagar')) { st = novo(); localStorage.removeItem(RASCUNHO); tela(); } }
   });
 
   // ---------- Fechar ----------
@@ -390,11 +390,11 @@
     const c = contas();
     const dia = st.data.split('-').reverse().join('/'), resumo = 'Total do dia ' + reais(c.totalDia) + ', envelope ' + reais(c.envelope) + '.', sim = st.corrige ? 'Enviar correção' : 'Fechar caixa';
     const od = outraData();
-    if (od.length && !await App.confirmar('A foto ' + NOMES[od[0]] + ' parece ser do dia ' + dm(dataFoto(od[0])) + ', e este caixa é do dia ' + dm(st.data) + '.\n\nTem certeza que é a foto certa? O Rodrigo vai ser avisado.', 'Sim, é a certa', 'Voltar', '⚠ FOTO DE OUTRA DATA')) return;
-    if (retro() && !await App.confirmar('Hoje é ' + hojeISO().split('-').reverse().join('/') + ', e este caixa é de ' + dia + '.\n\nDeseja realmente fazer o fechamento com data retroativa?', 'Sim, é de ' + dm(st.data), 'Voltar', '⚠ DATA DIFERENTE DO DIA')) return;
+    if (od.length && !await App.confirmar('A foto ' + NOMES[od[0]] + ' parece ser do dia ' + dm(dataFoto(od[0])) + ', e este caixa é do dia ' + dm(st.data) + '.\n\nTem certeza que é a foto certa? O Rodrigo vai ser avisado.', '✓ É a certa', 'Voltar', '⚠ FOTO DE OUTRA DATA')) return;
+    if (retro() && !await App.confirmar('Hoje é ' + hojeISO().split('-').reverse().join('/') + ', e este caixa é de ' + dia + '.\n\nDeseja realmente fazer o fechamento com data retroativa?', '✓ É de ' + dm(st.data), 'Voltar', '⚠ DATA DIFERENTE DO DIA')) return;
     if (grande(c)) {
-      if (!await App.confirmar((c.diferenca < 0 ? '▼ FALTOU ' : '▲ SOBROU ') + reais(Math.abs(c.diferenca)) + '\n\nTem certeza que quer ' + (st.corrige ? 'enviar assim' : 'fechar o caixa assim') + '? Conte o dinheiro de novo antes.\n\n' + resumo, sim, 'Voltar e conferir', '⚠ DIFERENÇA NO CAIXA')) return;
-    } else if (!await App.confirmar((st.corrige ? 'Enviar a correção do caixa de ' : 'Fechar o caixa de ') + dia + '? ' + resumo, sim)) return;
+      if (!await App.confirmar((c.diferenca < 0 ? '▼ FALTOU ' : '▲ SOBROU ') + reais(Math.abs(c.diferenca)) + '\n\nTem certeza que quer ' + (st.corrige ? 'enviar assim' : 'fechar o caixa assim') + '? Conte o dinheiro de novo antes.\n\n' + resumo, sim, 'Voltar', '⚠ DIFERENÇA NO CAIXA')) return;
+    } else if (!await App.confirmar('Tem certeza que quer ' + (st.corrige ? 'enviar a correção do caixa de ' : 'fechar o caixa de ') + dia + '? ' + resumo, sim)) return;
     const alertas = [];
     if (Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push(difTxt(c.diferenca) + ' no total');
     if (retro()) alertas.push('fechado em ' + dm(hojeISO()) + ' com data retroativa');

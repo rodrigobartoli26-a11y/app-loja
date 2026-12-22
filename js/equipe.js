@@ -168,14 +168,14 @@
     if (op === 'editar') { editando = p.id; desenhar(); }
     if (op === 'fechar') { editando = null; desenhar(); }
     if (op === 'salvar') { const id = b.closest('[data-ed]').dataset.ed; if (!$('eqNome').value.trim()) return App.toast('⚠ Escreva o nome.'); adm({ op, id, nome: $('eqNome').value, papel: $('eqPapel').value }, 'Salvo.'); }
-    if (op === 'desativar' && await App.confirmar('Desativar ' + p.nome + '? Não entra mais no app. O que já registrou continua na planilha.', 'Desativar')) adm({ op: 'ativo', id: p.id, ativo: false }, p.nome + ' desativado.');
+    if (op === 'desativar' && await App.confirmar('Tem certeza que quer desativar ' + p.nome + '? Não entra mais no app. O que já registrou continua na planilha.', '✕ Desativar')) adm({ op: 'ativo', id: p.id, ativo: false }, p.nome + ' desativado.');
     if (op === 'ativar') adm({ op: 'ativo', id: p.id, ativo: true }, p.nome + ' ativo. Cria o PIN na próxima entrada.');
   });
   $('eqSenhas').addEventListener('click', async e => {
     const b = e.target.closest('[data-senha]'); if (b) { senhaDe = senhaDe === b.dataset.senha ? '' : b.dataset.senha; return desenhar(); }
     if (e.target.id !== 'eqZerar') return;
     const p = eq.pessoas.find(x => x.id === senhaDe); if (!p) return;
-    if (await App.confirmar('Zerar o PIN de ' + p.nome + '? Na próxima entrada, a pessoa cria outro.', 'Zerar PIN')) { if (await adm({ op: 'zerar', id: p.id }, 'PIN zerado.')) { senhaDe = ''; desenhar(); } }
+    if (await App.confirmar('Tem certeza que quer zerar o PIN de ' + p.nome + '? Na próxima entrada, a pessoa cria outro.', '↩ Zerar PIN')) { if (await adm({ op: 'zerar', id: p.id }, 'PIN zerado.')) { senhaDe = ''; desenhar(); } }
   });
   // Usado pelos outros painéis dos Ajustes (ajustes.js).
   App.equipe = { adm, dados: () => eq, limpar: () => { editando = null; tocado = senhaDe = ''; desenhar(); }, ajustes: a => { eq.ajustes = Object.assign({}, eq.ajustes, a); localStorage.setItem('equipe', JSON.stringify(eq)); App.usarEquipe(); } };

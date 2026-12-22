@@ -77,7 +77,7 @@
     const id = b.dataset.resolver;
     const obs = (document.querySelector(`[data-obs="${CSS.escape(id)}"]`) || {}).value || '';
     const lb = lista.abertas.find(p => p.id === id && p.lembrete);
-    if (!await App.confirmar(lb ? 'Tem certeza que já foi feito?\n\n' + lb.oque + (lb.freq === 'Uma vez só' ? '' : '\n\nO app marca a próxima data sozinho (' + lb.freq.toLowerCase() + ').') : 'Marcar esta pendência como resolvida?', lb ? '✓ Já foi feito' : '✓ Resolvida', 'Voltar')) return;
+    if (!await App.confirmar(lb ? 'Tem certeza que já foi feito?\n\n' + lb.oque + (lb.freq === 'Uma vez só' ? '' : '\n\nO app marca a próxima data sozinho (' + lb.freq.toLowerCase() + ').') : 'Tem certeza que esta pendência foi resolvida?', lb ? '✓ Já foi feito' : '✓ Resolvida', 'Voltar')) return;
     if (lb) await Fila.adicionar('lembreteFeito', { lembrete: lb.lembrete, prevista: lb.aberta.slice(0, 10), quem: App.usuario(), quando: new Date().toISOString(), obs: obs.trim() });
     else await Fila.adicionar('pendenciaResolvida', { idPend: id, quem: App.usuario(), obs: obs.trim() });
     const r = JSON.parse(localStorage.getItem('pendResolvidasAqui') || '[]'); r.push(id);
@@ -131,7 +131,7 @@
     const b = e.target.closest('[data-l]'); if (!b) return;
     const l = lista.lembretes.find(x => x.id === b.closest('[data-lemb]').dataset.lemb); if (!l) return;
     if (b.dataset.l === 'editar') return abrirL(l);
-    if (await App.confirmar('Apagar o lembrete "' + l.oque + '"? O que já foi feito continua no histórico.', '🗑 Apagar', 'Voltar')) admL({ op: 'apagar', id: l.id }, 'Lembrete apagado.');
+    if (await App.confirmar('Tem certeza que quer apagar o lembrete "' + l.oque + '"? O que já foi feito continua no histórico.', '🗑 Apagar', 'Voltar')) admL({ op: 'apagar', id: l.id }, 'Lembrete apagado.');
   });
   function receber(j) { lista = { abertas: j.abertas || [], resolvidas: j.resolvidas || [], lembretes: j.lembretes || [] }; // O que é só da Gestão não fica guardado no celular.
     const pub = l => l.filter(x => !x.soGestao); localStorage.setItem('pendencias', JSON.stringify({ abertas: pub(lista.abertas), resolvidas: lista.resolvidas, lembretes: pub(lista.lembretes) })); }

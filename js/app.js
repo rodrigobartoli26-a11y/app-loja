@@ -143,7 +143,7 @@
   function confirmar(txt, sim, nao, titulo) {
     return new Promise(ok => {
       $('confirmaTit').textContent = titulo || ''; $('confirmaTit').hidden = !titulo; $('confirma').classList.toggle('grave', !!titulo);
-      $('confirmaTxt').textContent = txt; $('confirmaSim').textContent = sim || 'Apagar'; $('confirmaNao').textContent = nao || 'Cancelar'; $('confirma').hidden = false;
+      $('confirmaTxt').textContent = txt; $('confirmaSim').textContent = sim || '🗑 Apagar'; $('confirmaNao').textContent = nao || 'Voltar'; $('confirma').hidden = false;
       const fim = v => { $('confirma').hidden = true; $('confirmaSim').onclick = $('confirmaNao').onclick = null; ok(v); };
       $('confirmaSim').onclick = () => fim(true); $('confirmaNao').onclick = () => fim(false);
     });

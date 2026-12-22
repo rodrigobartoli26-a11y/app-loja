@@ -94,7 +94,7 @@
   }
   async function marcarCiente(a) {
     if (!navigator.onLine) return App.toast('⚠ Precisa de internet para marcar.');
-    if (!await App.confirmar('Tirar este aviso da sua tela?\n\n' + a.titulo + '\n\nFica anotado que você viu.', '✓ Estou ciente', 'Voltar')) return;
+    if (!await App.confirmar('Tem certeza que quer tirar este aviso da sua tela?\n\n' + a.titulo + '\n\nFica anotado que você viu.', '✓ Estou ciente', 'Voltar')) return;
     let j; try { j = await App.comPin('ciente', { titulo: a.titulo, chaves: a.ciente }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); }
     if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui marcar.'));
     const fora = l => l.filter(x => chaveDe(x) !== chaveDe(a));
