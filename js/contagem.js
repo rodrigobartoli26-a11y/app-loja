@@ -45,6 +45,7 @@
     $('ctProg').textContent = `Contados: ${n} de ${dados.itens.length}`;
     $('ctProxima').hidden = !buscando || n === dados.itens.length;
     $('ctProxima').textContent = `Próximo que falta ▸ (${dados.itens.length - n})`;
+    if (buscando) { const f = dados.itens.filter(i => cont[i.item] == null).map(i => i.item); $('ctErro').textContent = App.textoFalta(f); $('ctErro').hidden = !f.length; }
   }
   // Depois de tentar enviar com falta: leva ao primeiro item sem contar e segue para o próximo.
   let buscando = false;
@@ -81,14 +82,13 @@
     const v = num(i.value); if (v == null) delete cont[i.dataset.item]; else cont[i.dataset.item] = v;
     guardar(); marcar(i.dataset.item);
   });
-  function erro(m) { $('ctErro').textContent = m; $('ctErro').hidden = !m; if (m) $('ctErro').scrollIntoView({ block: 'center' }); }
+  function erro(m) { $('ctErro').textContent = m; $('ctErro').hidden = !m; }
   $('ctEnviar').onclick = async () => {
     if (!dados) return erro('Sem a lista de itens. Abra com internet uma vez.');
     const valores = {};
     dados.itens.forEach(i => { if (cont[i.item] != null) valores[i.item] = cont[i.item]; });
     const n = Object.keys(valores).length, faltam = dados.itens.length - n;
-    if (!n) return erro('Nenhum item contado ainda.');
-    if (faltam) { erro(`Faltam ${faltam} ite${faltam > 1 ? 'ns' : 'm'} sem contar. Vou mostrar o primeiro.`); setTimeout(() => irFalta(), 1200); return; }
+    if (faltam) return irFalta();
     erro('');
     if (!(await App.confirmar('Tem certeza que quer enviar a contagem? O pedido vai ser atualizado com ela.', 'Enviar'))) return;
     await Fila.adicionar('contagem', { quem: App.usuario(), quando: new Date().toISOString(), valores });

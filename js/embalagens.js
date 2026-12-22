@@ -38,7 +38,7 @@
     $('emProg').textContent = `Contados: ${n} de ${dados.itens.length}`;
     const faltam = dados.itens.filter(i => r.atual[i.item] == null);
     if (!faltam.length) buscando = false;
-    erro(buscando ? `Falta contar ${faltam.length} ite${faltam.length > 1 ? 'ns' : 'm'}: ` + faltam.map(i => i.item).join(', ') + '. Se não tiver nenhum, coloque 0.' : '');
+    erro(buscando ? App.textoFalta(faltam.map(i => i.item)) : '');
     $('emProxima').hidden = !buscando || etapa !== 'contar';
     $('emProxima').textContent = `Próximo que falta ▸ (${dados.itens.length - n})`;
   }

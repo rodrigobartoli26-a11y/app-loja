@@ -7,7 +7,7 @@
     inicio: { t: 'Tela inicial', p: ['Toque no botão da tarefa que vai fazer.', 'Seu nome aparece no topo. Se não for você, toque em "Trocar".', 'Faixa preta no topo = registros guardados esperando internet. Eles vão sozinhos.'] },
     quem: { t: 'Quem está usando?', p: ['Toque no seu nome.', 'No 1º acesso, crie o seu PIN: 4 números (Gestão: 6). Não conte para ninguém.', 'Depois é só digitar o PIN. Tudo o que você registrar fica com o seu nome.', 'Esqueceu? Peça para a Gestão zerar o seu PIN.', 'Terminou? Toque em "Trocar" no alto.'] },
     equipe: { t: 'Equipe e ajustes', p: ['Troque "Funcionária 1" pelo nome certo em ✏️ Editar.', 'Cada pessoa cria o próprio PIN na 1ª entrada. Você não vê o PIN.', 'Esqueceu o PIN? Zerar PIN. Saiu da loja? Desativar.', 'Embaixo: os horários dos avisos e a diferença de caixa que gera aviso.', 'Esqueceu o PIN da Gestão? Na Planilha de Compras, aba Equipe, apague a palavra "criado" do seu nome.'] },
-    hortifruti: { t: 'Hortifruti e Massas', p: ['Escolha Hortifruti ou Massas no alto.', 'Hortifruti: conte e coloque em "Tem agora". O app sugere quanto pedir; dá para mudar com − e +.', 'Massas: coloque quantos discos rodou hoje e quantos tem na geladeira.', 'Toque em Enviar. O pedido do hortifruti vai para o Rodrigo conferir antes do fornecedor.', 'Gestão: em "Aguardando envio", toque em Enviar…, escolha o WhatsApp (pode ser o do 2º número) e o contato do fornecedor.'] },
+    hortifruti: { t: 'Hortifruti e Massas', p: ['Escolha Hortifruti ou Massas no alto.', 'Hortifruti: conte e coloque em "Tem agora". O app sugere quanto pedir; dá para mudar com − e +.', 'Massas: coloque quantos discos rodou hoje e quantos tem na geladeira.', 'Toque em Enviar. Se faltar item, o app leva até ele; toque em "Próximo que falta". O pedido do hortifruti vai para o Rodrigo conferir antes do fornecedor.', 'Gestão: em "Aguardando envio", toque em Enviar…, escolha o WhatsApp (pode ser o do 2º número) e o contato do fornecedor.'] },
     recebimento: { t: 'Recebimento', p: ['Primeiro diga como chegou: com nota, sem nota ou carnes do Gabriel.', 'Com nota: tire a foto da frente da nota (ou escolha da galeria). Com internet, o app lê e já preenche fornecedor, valor e vencimento. Confira.', 'Sem nota: escolha o fornecedor e coloque quanto chegou de cada item. Foto da mercadoria só se ajudar (avaria, item diferente).', 'Carnes do Gabriel: coloque quantos pacotes prontos ele entregou. É isso que entra no estoque; a nota da carne crua do RR não entra.', 'Toque em Registrar. Vira entrada no estoque.'] },
     checklists: { t: 'Checklists', p: ['Escolha no alto: Abertura, Fechamento ou Limpeza do dia.', 'Toque em cada item quando terminar (fica ✓ amarelo).', 'Itens com 📷 precisam de foto.', 'Pode fechar o app no meio: o que marcou fica guardado.', 'No fim, toque em Concluir. Se faltou algo, escreva o motivo.'] },
     deposito: { t: 'Buscar no depósito', p: ['Toque em "+ Nova lista". Os itens ficam separados por lugar (Caixa, Geladeira, Armários…): toque no nome para abrir, escolha os itens e toque de novo para fechar.', 'Item que não está na lista? Use a busca.', 'Toque em "Pronto: ir ao depósito".', 'No depósito, toque no quadrado de cada item que pegou. Pegou menos? Ajuste no − / +.', 'Quer mandar a lista para alguém? 🖼️ Enviar imagem.', 'No fim, toque em Concluir: só o que marcou sai do estoque.', 'Pode ter várias listas no dia; elas ficam guardadas no celular.'] },
@@ -124,6 +124,12 @@
       $('confirmaSim').onclick = () => fim(true); $('confirmaNao').onclick = () => fim(false);
     });
   }
-  window.App = { toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto };
+  // Aviso das contagens: o que falta contar (lista curta, para dar para ler).
+  function textoFalta(itens) {
+    const n = itens.length, mostra = itens.slice(0, 4).join(', ') + (n > 4 ? ' e mais ' + (n - 4) : '');
+    return `Falta contar ${n} ite${n > 1 ? 'ns' : 'm'}: ${mostra}. Se não tiver nenhum, coloque 0.`;
+  }
+
+  window.App = { textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar();
 })();

@@ -294,7 +294,7 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .emb-enviar { margin-top: 12px; }
 .ped-feito.travado { border-style: dashed; color: #fff; border-color: #fff; }
 .grupo-cab { scroll-margin-top: 150px; }
-/* Embalagens: o que falta contar fica visível em cima enquanto a tela rola */
+/* Contagens: o que falta contar fica visível em cima enquanto a tela rola */
 .aviso.fixo { position: sticky; top: 130px; z-index: 4; font-size: 16px; max-height: 5.6em; overflow: auto; margin: 0 0 8px; }
 
 /* Fechamento: erro bem visível (cor + seta + palavra) */
@@ -345,3 +345,5 @@ textarea.campo { resize: vertical; font-size: 18px; }
 #rTipo .opcao[data-v="Carnes do Gabriel"] { grid-column: 1 / -1; }
 .fc-r > .fc-dif { white-space: nowrap; } .fc-f.fc-tot .fc-r > span { padding-left: 4px; }
 .fc-res #fcVer { width: 100%; margin-top: 8px; }
+.cartao.falta { border: 2px dashed #fff; }
+.cartao.falta .cartao-topo > b::before { content: "⚠ FALTA CONTAR: "; color: #fff; }

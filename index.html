@@ -82,8 +82,8 @@
     <p class="dica">Conte o que tem agora. Se for igual ao esperado, toque em "✓ igual". Pacote aberto conta como pacote.</p>
     <p id="ctInfo" class="info"></p>
     <p id="ctProg" class="progresso"></p>
+    <p id="ctErro" class="aviso fixo" role="alert" hidden></p>
     <div id="ctLista"></div>
-    <p id="ctErro" class="aviso" role="alert" hidden></p>
     <button id="ctProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
     <button id="ctEnviar" class="btn-principal" type="button">Enviar contagem</button>
     <button id="ctLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
@@ -244,13 +244,15 @@
 
     <div id="painelH">
       <div id="hPendentes"></div>
+      <p id="hErro" class="aviso fixo" role="alert" hidden></p>
       <div id="hLista"></div>
-      <p id="hErro" class="aviso" role="alert" hidden></p>
+      <button id="hProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
       <button id="hEnviar" class="btn-principal" type="button">Enviar contagem</button>
       <button id="hLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
     </div>
 
     <div id="painelM" hidden>
+      <p id="mErro" class="aviso fixo" role="alert" hidden></p>
       <div id="mRodadas" class="cartao">
         <b class="passo">1. Alguém rodou massa hoje?</b>
         <div class="opcoes" id="mRodou">
@@ -273,7 +275,7 @@
       <b class="passo">2. Conte a geladeira agora</b>
       <p class="dica">Conte tudo que tem, já com o que rodou hoje.</p>
       <div id="mLista"></div>
-      <p id="mErro" class="aviso" role="alert" hidden></p>
+      <button id="mProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
       <button id="mEnviar" class="btn-principal" type="button">Enviar contagem das massas</button>
       <button id="mLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
     </div>
