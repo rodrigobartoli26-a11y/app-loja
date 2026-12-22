@@ -53,6 +53,7 @@ function doPost(e) {
     const req = JSON.parse(e.postData.contents);
     if (req.acao === 'entrar') return json_(entrar_(req.dados || {}));
     if (req.acao === 'equipeAdm') return json_(equipeAdm_(req.dados || {}));
+    if (req.acao === 'ajuste') return json_(ajusteAdm_(req.dados || {}));
     if (req.acao === 'descarte') return json_(gravarDescarte_(req.id, req.dados));
     if (req.acao === 'horti') return json_(gravarHorti_(req.id, req.dados));
     if (req.acao === 'hortiEnviado') return json_(marcarHortiEnviado_(req.id, req.dados));
@@ -288,7 +289,7 @@ function avisos_() {
   try {
     const crit = ss.getSheetByName('Estoque agora').getRange('A5:G40').getValues()
       .filter(r => r[0] && r[6] === 'ABAIXO DO MÍNIMO').map(r => r[0]);
-    if (crit.length) av.push({ tipo: 'critico', icone: '!', titulo: 'Estoque crítico: ' + crit.slice(0, 3).join(', ') + (crit.length > 3 ? ' e mais ' + (crit.length - 3) : ''), sub: 'abaixo do mínimo' });
+    if (crit.length) av.push({ tipo: 'critico', icone: '!', titulo: 'Estoque crítico: ' + crit.length + (crit.length === 1 ? ' item' : ' itens'), sub: crit.join(', ') });
   } catch (e) { /* aba pode não existir */ }
 
   const agora = new Date(), h = Number(Utilities.formatDate(agora, ss.getSpreadsheetTimeZone(), 'H'));

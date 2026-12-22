@@ -14,7 +14,11 @@
   const chave = () => 'check_' + tipo + '_' + hojeTxt();
   function rascunho() {
     const r = JSON.parse(localStorage.getItem(chave()) || 'null');
-    return r || { inicio: new Date().toISOString(), ok: {}, fotos: {} };
+    const nomes = definicao(tipo).itens.map(i => i.t);
+    if (!r) return { inicio: new Date().toISOString(), ok: {}, fotos: {}, nomes };
+    // A lista mudou nos Ajustes no meio do dia: as marcações seguem o item, não a posição.
+    if (r.nomes && JSON.stringify(r.nomes) !== JSON.stringify(nomes)) ['ok', 'fotos'].forEach(k => { const v = {}; nomes.forEach((t, i) => { const a = r.nomes.indexOf(t); if (a >= 0 && r[k][a] !== undefined) v[i] = r[k][a]; }); r[k] = v; });
+    r.nomes = nomes; return r;
   }
   function salvar(r) {
     try { localStorage.setItem(chave(), JSON.stringify(r)); }

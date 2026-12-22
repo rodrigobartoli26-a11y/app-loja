@@ -28,7 +28,7 @@
     const t = (s, x, y, f, cor, al) => { c.font = f; c.fillStyle = cor || '#000'; c.textAlign = al || 'left'; c.fillText(s, x, y); };
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
     cabecalho(c, W, op.titulo || 'PEDIDO – ' + curto.toUpperCase(), 'Shopping da Ilha · ' + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }));
-    c.fillStyle = '#272B12'; c.fillRect(40, 180, W - 80, 56);
+    c.fillStyle = '#17181B'; c.fillRect(40, 180, W - 80, 56);
     t('Item', 60, 219, F(700, 28), '#fff'); t('Qtd', 800, 219, F(700, 28), '#fff', 'right'); t('Unidade', 830, 219, F(700, 28), '#fff');
     let y = 236;
     itens.forEach((i, k) => {

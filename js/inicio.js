@@ -22,7 +22,7 @@
       { l: '→', t: 'Entregas', s: 'pedidos que vão chegar', h: 'entregas', pronto: true },
       { l: '◷', t: 'Histórico do dia', s: 'tudo que foi lançado', h: 'historico', pronto: true },
       { l: '$', t: 'Financeiro', s: 'contas, vendas, CMV', h: 'financeiro', pronto: true, dono: true },
-      { l: '≡', t: 'Equipe e ajustes', s: 'nomes, PIN e horários', h: 'equipe', pronto: true, dono: true }
+      { l: '≡', t: 'Ajustes', s: 'senhas, produtos, metas', h: 'equipe', pronto: true, dono: true }
     ]
   };
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -49,17 +49,26 @@
         const j = await App.ler('avisos');
         if (minha === vezAv && j.ok && Array.isArray(j.avisos)) {
           av = j.avisos; localStorage.setItem('avisos', JSON.stringify(av.filter(a => !a.dono))); // contas a pagar não ficam guardadas no celular
-          if (j.semPin && App.ehGestao()) av = [{ icone: '!', titulo: 'Entre de novo com o seu PIN', sub: 'toque em "Trocar" para ver os avisos da Gestão', gestao: true }].concat(av);
+          if (j.semPin && App.ehGestao()) av = [{ tipo: 'critico', titulo: 'Entre de novo com o seu PIN', sub: 'toque em "Trocar" para ver os avisos da Gestão', gestao: true }].concat(av);
         }
       } catch (e) { /* usa os guardados */ }
     }
     if (minha !== vezAv) return; // já há uma busca mais nova
     const gestao = App.ehGestao();
-    $('avisos').innerHTML = av.filter(a => (gestao || !a.gestao) && (!a.dono || App.ehDono())).map(a =>
-      `<a class="aviso-topo ${a.tipo === 'critico' ? 'critico' : ''}" href="#${esc(a.ir || 'inicio')}">
-        <span class="ico">${esc(a.icone || '!')}</span>
-        <span class="txt"><b>${esc(a.titulo)}</b><small>${esc(a.sub || '')}</small></span></a>`).join('');
+    lista = av.filter(a => (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico'));
+    desenharAvisos();
   }
+  // Um bloco só: os urgentes sempre à vista, o resto em "ver mais". Cada aviso ocupa pouco espaço.
+  let lista = [], todos = false;
+  function desenharAvisos() {
+    const urg = lista.filter(a => a.tipo === 'critico').length, ver = todos ? lista.length : Math.max(urg, Math.min(2, lista.length)), resto = lista.length - ver;
+    $('avisos').innerHTML = !lista.length ? '' : '<div class="av-cab"><b>Avisos</b><small>' + (urg ? '⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') : 'nada urgente') + '</small></div>' + lista.slice(0, ver).map(a =>
+      `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" data-abre'}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
+        <span class="txt"><b>${esc(a.titulo)}</b><small>${esc(a.sub || '')}</small></span><span class="av-ir" aria-hidden="true">${a.ir ? '▶' : '▼'}</span></a>`).join('') +
+      (resto > 0 || todos && lista.length > Math.max(urg, 2) ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto) + '</button>' : '');
+  }
+  $('avisos').addEventListener('click', e => { if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
+    const l = e.target.closest('[data-abre]'); if (l) l.classList.toggle('abre'); }); // aviso sem tela própria: mostra o texto inteiro
 
   function hoje() {
     const d = new Date();
