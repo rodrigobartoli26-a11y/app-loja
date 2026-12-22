@@ -55,7 +55,7 @@
       if (minha === vezAv && j.ok && Array.isArray(j.avisos)) {
         av = j.avisos; certo = true; buscouEm = Date.now();
         localStorage.setItem('avisos', JSON.stringify(av.filter(a => !a.dono))); localStorage.setItem('avisosDia', dia); // contas a pagar não ficam guardadas no celular
-        if (j.semPin) av = [{ tipo: 'critico', titulo: 'Entre de novo com o seu PIN', sub: 'toque em "Trocar" para ver os avisos' }].concat(av);
+        if (j.semPin) av = [{ tipo: 'critico', titulo: 'Entre de novo com o seu PIN', sub: 'toque aqui para digitar', pin: true }].concat(av);
         memoria = { quem, dia, av };
       }
     } catch (e) { /* ficam os guardados */ }
@@ -74,12 +74,12 @@
     const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (urg ? '<small class="urg">⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') + '</small>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + lista.slice(0, ver).map(a =>
-      `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" data-abre'}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
-        <span class="txt"><b>${esc(a.titulo)}</b><small>${esc(a.sub || '')}</small></span><span class="av-ir" aria-hidden="true">${a.ir ? '▶' : '▼'}</span></a>`).join('') +
+      `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
+        <span class="txt"><b>${esc(a.titulo)}</b><small>${esc(a.sub || '')}</small></span><span class="av-ir" aria-hidden="true">${a.ir || a.pin ? '▶' : '▼'}</span></a>`).join('') +
       (resto > 0 || todos && lista.length > MOSTRA ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       (situacao === 'falhou' && navigator.onLine ? '<button type="button" class="av-mais" data-denovo>↻ Tentar de novo</button>' : '');
   }
-  $('avisos').addEventListener('click', e => { if (e.target.closest('[data-denovo]')) return carregarAvisos(); if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
+  $('avisos').addEventListener('click', e => { if (e.target.closest('[data-denovo]')) return carregarAvisos(); if (e.target.closest('[data-pin]')) return App.sair(); if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
     const l = e.target.closest('[data-abre]'); if (l) l.classList.toggle('abre'); }); // aviso sem tela própria: mostra o texto inteiro
 
   function hoje() {

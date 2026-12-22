@@ -48,7 +48,7 @@
     const el = $('nomeUsuario'), n = document.createElement('span'), p = document.createElement('small'); el.textContent = '';
     if (usuario()) { n.textContent = usuario(); p.textContent = ehDono() ? 'Gestão' : ehGestao() ? 'Supervisora' : 'Equipe'; el.append(n, p); }
     $('btnTrocar').hidden = !usuario(); }
-  $('btnTrocar').onclick = sair;
+  $('btnTrocar').onclick = () => sair();
   let tocou = 0;
   function mexeu() { if (Date.now() - tocou < 15000) return; tocou = Date.now(); const s = sessao(); if (s) { s.visto = tocou; localStorage.setItem('sessao', JSON.stringify(s)); } }
   ['pointerdown', 'keydown', 'input'].forEach(ev => document.addEventListener(ev, mexeu, true));
