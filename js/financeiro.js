@@ -30,7 +30,7 @@
       '<small class="det">' + esc(nomeDe(c)[1]) + '</small><small class="qd' + (alerta ? ' alerta' : '') + '">' + txt + '</small></button>' + (ab ? '<div class="eq-acoes">' + acoes + '</div>' : '') + '</div>';
   }
   function desenhar() {
-    const tem = !!dados; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;
+    const tem = !!dados; $('fiRel').hidden = !tem || !dados.abertas.length; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;
     if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = ''; $('fiConferir').hidden = true; return; }
     const g = [['Vencidas', []], ['Hoje e próximos 7 dias', []], ['Depois', []], ['Sem vencimento', []]];
     dados.abertas.forEach(c => { const n = c.venc ? dias(dados.hoje, c.venc) : null; g[n === null ? 3 : n < 0 ? 0 : n <= 7 ? 1 : 2][1].push(c); });
@@ -53,6 +53,9 @@
     if (!j.ok) { App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); if (j.mudou) carregar(); return false; }
     dados = j; aberta = ''; desenhar(); App.toast('✓ ' + msg); return true;
   }
+
+  // Relatório em imagem: as contas em aberto, como estão na tela.
+  $('fiRel').onclick = () => Relatorio.enviar('CONTAS A PAGAR', 'em aberto em ' + dma(dados.hoje), $('fiLista'), [{ t: 'lin', grande: true, forte: true, a: 'Total em aberto', v: reais(dados.abertas.reduce((s, c) => s + c.valor, 0)), cor: '#000' }]);
 
   // ---------- Pago: pede o dia ----------
   let pagando = null, comValor = false; // comValor: a caixa está pedindo o valor, não o dia

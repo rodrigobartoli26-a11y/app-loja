@@ -120,7 +120,7 @@
   }
 
   function desenhar() {
-    $('rsNav').hidden = !dados; if (!dados) { $('rsCorpo').innerHTML = ''; return; }
+    $('rsNav').hidden = $('rsRelArea').hidden = !dados; if (!dados) { $('rsCorpo').innerHTML = ''; return; }
     const doMes = aba === 'R' || modo === 'M', [ini, fim] = periodo(), cedo = dados.vendas.length ? dados.vendas[0].d : dados.hoje;
     $('rsTipo').hidden = aba === 'R';
     ['M', 'S'].forEach(m => $('rs' + m).setAttribute('aria-selected', m === modo));
@@ -130,6 +130,12 @@
     else $('rsAntes').disabled = doMes ? mais(ini, -1).slice(0, 7) <= cedo.slice(0, 7) : ini <= cedo; // o 1º mês lido vem cortado
     $('rsCorpo').innerHTML = (dados.franquia ? '' : '<p class="aviso">Não consegui abrir a cópia da franquia: faltam as metas, as contas e as vendas antigas.</p>') + (aba === 'R' ? limites(ini, fim) : doMes ? (dados.franquia ? dre(ini) : '') : resultado(ini, fim));
   }
+  // Relatório em imagem. No DRE do mês vão todas as linhas abertas, mesmo as fechadas na tela.
+  $('rsRel').onclick = () => {
+    const caixa = document.createElement('div'), antes = abertos, doMes = aba === 'D' && modo === 'M';
+    if (doMes) { abertos = { v: true, c: true, a: true, f: true }; caixa.innerHTML = dre(periodo()[0]); abertos = antes; }
+    Relatorio.enviar(aba === 'R' ? 'RELATÓRIO DE CMV' : doMes ? 'DRE' : 'RESULTADO DA SEMANA', $('rsNome').textContent, doMes ? caixa : $('rsCorpo'));
+  };
   $('rsCorpo').addEventListener('click', e => { const b = e.target.closest('[data-dre]'); if (!b) return; abertos[b.dataset.dre] = !abertos[b.dataset.dre]; desenhar(); });
   // Trocou entre mês e semana dentro do período atual: vai para o de hoje.
   const trocar = m => { const [a, b] = periodo(); if (dados.hoje >= a && dados.hoje <= b) ref = dados.hoje; modo = m; desenhar(); };

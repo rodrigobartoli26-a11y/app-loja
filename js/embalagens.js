@@ -65,7 +65,10 @@
   const guardarPedido = () => localStorage.setItem('embPedido', JSON.stringify(aj));
   const curto = f => (dados.curto || {})[f] || f;
   const reais = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
-  const itensDe = f => dados.itens.filter(i => i.fornPed === f && final(i) > 0).map(i => ({ item: i.cad, un: 'pacotes', qtd: final(i) }));
+  // Cada item no jeito que vem: pacote, rolo (RL) ou caixa (CX). "300 pacotes", "1 rolo".
+  const unDe = i => /^RL/i.test(i.medida) ? 'rolo' : /^CX/i.test(i.medida) ? 'caixa' : 'pacote';
+  const comUn = (i, n) => fmt(n) + ' ' + unDe(i) + (n > 1 ? 's' : '');
+  const itensDe = f => dados.itens.filter(i => i.fornPed === f && final(i) > 0).map(i => ({ item: i.cad, un: unDe(i) + (final(i) > 1 ? 's' : ''), qtd: final(i) }));
   function linhaPedido(i) {
     const fin = final(i), sug = sugestao(i);
     return `<div class="ped-linha emb${fin > 0 ? ' vai' : ''}"><div class="nome"><b>${esc(i.item)}</b>
@@ -114,7 +117,6 @@
       guardarPedido(); desenharPedido(); return App.toast('✓ Pedido limpo.');
     }
     if (d.sugerir) { aPedir().forEach(i => { delete aj[i.item]; }); guardarPedido(); return desenharPedido(); }
-    if (d.enviar) return Envio.enviarTexto(itensDe(d.enviar));
     if (d.copiar) return Envio.copiar(itensDe(d.copiar));
     if (d.imagem) return Envio.enviarImagem(curto(d.imagem), itensDe(d.imagem));
     if (d.feito) {
@@ -170,7 +172,7 @@
     const dias = Math.round((new Date(dados.desde + 'T12:00:00') - new Date(dados.antes + 'T12:00:00')) / 864e5);
     dados.itens.forEach(i => { const est = i.ultima * i.porPct, c = (i.ant - (est - i.ent)) / dias; i.dias = c > 0 ? Math.round(est / c) : null; });
     // A lista vai junto em imagem, para o e-mail da Gestão mostrar as quantidades.
-    const imagem = Envio.imagemContagem(dados.itens.map(i => ({ grupo: curto(i.fornPed), item: i.item, tem: i.ultima, dias: i.dias, pedir: sugestao(i) })).sort((a, b) => a.grupo.localeCompare(b.grupo)),
+    const imagem = Envio.imagemContagem(dados.itens.map(i => ({ grupo: curto(i.fornPed), item: i.item, cada: '1 ' + unDe(i) + ' = ' + String(i.porPct).replace(/\B(?=(\d{3})+$)/g, '.') + ' un', tem: comUn(i, i.ultima), dias: i.dias, pedir: sugestao(i) > 0 ? comUn(i, sugestao(i)) : '' })).sort((a, b) => a.grupo.localeCompare(b.grupo)),
       { titulo: 'CONTAGEM DE EMBALAGENS', fim: 'Contagem de ' + App.usuario() + ' · ⚠ = menos de 60 dias em estoque' });
     await Fila.adicionar('embalagens', { quem: App.usuario(), atual: r.atual, chegou, imagem });
     r = { atual: {}, chegou: {} }; aj = {}; guardar(); guardarPedido(); guardarDados();
