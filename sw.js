@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos do app para abrir sem internet.
 // Ao publicar mudança, suba o número da versão: o celular atualiza sozinho na próxima abertura com internet.
-const VERSAO = 'loja-v0.36.0';
+const VERSAO = 'loja-v0.37.0';
 const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/status.js', 'js/fila.js', 'js/app.js', 'js/equipe.js', 'js/ajustes.js', 'js/inicio.js', 'js/descarte.js', 'js/hortifruti.js', 'js/pendencias.js', 'js/contagem.js', 'js/deposito.js', 'js/envio.js', 'js/pedido.js', 'js/casar.js', 'js/recebimento.js', 'js/fechamento.js', 'js/embalagens.js', 'js/entregas.js', 'js/historico.js', 'js/financeiro.js', 'js/vendas.js', 'js/resultado.js', 'js/boletos.js', 'js/checklists.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/logo.png', 'icons/icone-192.png', 'icons/icone-512.png'];
 
@@ -18,15 +18,15 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.hostname.endsWith('script.google.com') || url.hostname.endsWith('googleusercontent.com')) return;
   // Manifesto e ícones: internet primeiro (para o celular ver logo/ícone novos ao instalar).
-  if (url.pathname.endsWith('.webmanifest') || url.pathname.includes('/icons/')) {
+  if (url.pathname.endsWith('.webmanifest') || url.pathname.includes('/icons/icon')) {
     e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { const cp = r.clone(); caches.open(VERSAO).then(c => c.put(req, cp)); return r; })
       .catch(() => caches.match(req)));
     return;
   }
-  // Arquivos do app e fontes: cache primeiro, atualiza em segundo plano.
+  // Arquivos do app e fontes: o que está guardado vale até a próxima versão (VERSAO). Não baixa tudo de novo a cada abertura.
   e.respondWith(caches.open(VERSAO).then(async c => {
     const salvo = await c.match(req);
-    const rede = fetch(req).then(r => { if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone()); return r; }).catch(() => salvo);
-    return salvo || rede;
+    if (salvo) return salvo;
+    const r = await fetch(req); if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone()); return r;
   }));
 });

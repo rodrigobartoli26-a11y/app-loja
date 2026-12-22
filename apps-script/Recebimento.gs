@@ -26,11 +26,16 @@ function cabRec_(sh) {
 function dadosRecebimento_() {
   const ss = planilha_(), cad = ss.getSheetByName('Cadastro').getRange('A2:P301').getValues();
   const forn = [], itens = {};
+  const recs = ss.getSheetByName(REC_ABA) ? linhas_(ss.getSheetByName(REC_ABA), REC_CAB.length) : [], tri = triturados_(ss, cad); // cada aba lida uma vez só
   cad.forEach(r => { if (r[10]) forn.push({ nome: String(r[10]), curto: String(r[15] || r[10]) }); });
   cad.forEach(r => { if (r[0] && r[2]) (itens[String(r[2])] = itens[String(r[2])] || []).push({ item: String(r[0]), un: String(r[1] || '') }); });
   return { ok: true, fornecedores: forn, itens: itens, mapa: mapaNota_(), carnes: Object.keys(carnesCruas_(ss)),
-    tritura: triturados_(ss), foramGabriel: ss.getSheetByName(REC_ABA) ? foramGabriel_(ss, linhas_(ss.getSheetByName(REC_ABA), REC_CAB.length)) : [],
-    pedidos: pedidosAbertos_(ss), recentes: recebimentosRecentes_(ss) };
+    tritura: tri, foramGabriel: foramGabriel_(ss, recs, tri),
+    pedidos: pedidosAbertos_(ss), recentes: recebimentosRecentes_(ss, recs) };
+}
+// Só os fornecedores, para a leitura da nota não esperar a tela inteira.
+function fornecedores_() {
+  return planilha_().getSheetByName('Cadastro').getRange('K2:P301').getValues().filter(r => r[0]).map(r => ({ nome: String(r[0]), curto: String(r[5] || r[0]) }));
 }
 // Pedidos que ainda esperam nota (a tela mostra se achou), com o hortifruti já enviado ao fornecedor.
 function pedidosAbertos_(ss) {
@@ -45,23 +50,22 @@ function notaRepetida_(ss, linhas, d) {
 }
 const soNum_ = v => String(v || '').replace(/\D/g, '');
 // Itens que o Gabriel tritura: [{ item, un, sempre }]. sempre = nunca fica na loja antes de triturar.
-function triturados_(ss) {
-  const nomes = ss.getSheetByName('Cadastro').getRange('A2:B301').getValues().map(r => String(r[0]));
+function triturados_(ss, cad) {
+  const nomes = (cad || ss.getSheetByName('Cadastro').getRange('A2:B301').getValues()).map(r => String(r[0]));
   return [[/^Queijo Mussarela/i, 'sacos de 1 kg', false], [/^Presunto/i, 'sacos de 1 kg', false], [/^Peito de Peru/i, 'sacos de 250 g', true]]
     .map(t => ({ item: nomes.find(n => t[0].test(n)), un: t[1], sempre: t[2] })).filter(t => t.item);
 }
 // Itens que alguma nota recente mandou para o Gabriel.
-function foramGabriel_(ss, linhas) {
+function foramGabriel_(ss, linhas, tri) {
   const lim = Date.now() - GAB_DIAS * 864e5, notas = linhas.filter(r => r[8] !== 'Desfeito' && r[1] instanceof Date && r[1].getTime() >= lim).map(r => String(r[12]).split(' | ').find(x => x.indexOf(GAB_FOI) === 0) || '');
-  return triturados_(ss).map(t => t.item).filter(i => notas.some(n => n.slice(GAB_FOI.length).split('; ').indexOf(i) >= 0));
+  return (tri || triturados_(ss)).map(t => t.item).filter(i => notas.some(n => n.slice(GAB_FOI.length).split('; ').indexOf(i) >= 0));
 }
 const textoItens_ = l => l.map(it => it.item + ': ' + it.qtd).join('; ');
 
 // Lançados nos últimos 7 dias, para excluir em caso de erro.
-function recebimentosRecentes_(ss) {
-  const sh = ss.getSheetByName(REC_ABA); if (!sh) return [];
+function recebimentosRecentes_(ss, linhas) {
   const lim = Date.now() - 7 * 864e5, tz = ss.getSpreadsheetTimeZone();
-  return linhas_(sh, REC_CAB.length).filter(r => r[1] instanceof Date && r[1].getTime() >= lim && r[8] !== 'Desfeito').slice(-15).reverse()
+  return linhas.filter(r => r[1] instanceof Date && r[1].getTime() >= lim && r[8] !== 'Desfeito').slice(-15).reverse()
     .map(r => ({ id: String(r[0]), dia: hoje_(ss, r[1]), hora: Utilities.formatDate(r[1], tz, 'HH:mm'), quem: r[2], tipo: r[3], forn: r[4], valor: Number(r[5]) || 0, itens: itensDoTexto_(r[6]), conta: r[11] === 'Vencimento lançado',
       espera: r[14] === 'Esperando', numero: soNum_(r[17]), dataNota: r[13] instanceof Date ? hoje_(ss, r[13]) : '' }));
 }
@@ -210,6 +214,12 @@ function avisosConferir_(ss) {
 }
 
 function pastaNotas_() {
+  // Procurar a pasta pelo nome demora: guarda qual é por 6 horas.
+  const cache = CacheService.getScriptCache(), id = cache.get('PASTA_NOTAS');
+  if (id) { try { const p = DriveApp.getFolderById(id); if (!p.isTrashed()) return p; } catch (e) { /* procura de novo */ } }
+  const p = acharPastaNotas_(); cache.put('PASTA_NOTAS', p.getId(), 21600); return p;
+}
+function acharPastaNotas_() {
   const ps = DriveApp.getFoldersByName('02 - Entrada');
   const entrada = ps.hasNext() ? ps.next() : DriveApp.getRootFolder();
   const sub = entrada.getFoldersByName('Notas e boletos');

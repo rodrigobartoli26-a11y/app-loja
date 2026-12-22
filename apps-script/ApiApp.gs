@@ -15,6 +15,8 @@
 
 // Sem PIN só saem os nomes da equipe, para a tela de entrada. Todo o resto é por POST 'ler' com a entrada do PIN (Financeiro.gs).
 function apiGet_(e) {
+  // Tela do PIN aberta: já deixa os avisos prontos no Google enquanto a pessoa digita. Não devolve dado nenhum.
+  if (e.parameter.acao === 'preparar') { try { avisos_({ papel: 'Equipe' }); } catch (err) { console.error(err); } return json_({ ok: true }); }
   return json_(e.parameter.acao === 'equipe' ? dadosEquipe_() : semPin_());
 }
 
@@ -32,11 +34,20 @@ function podeEnviar_(r) {
   return !!p && (SO_GESTAO_ENVIA.indexOf(r.acao) < 0 || p.papel !== 'Equipe');
 }
 
+// Entrada pelo PIN. Com d.avisos, já devolve os avisos da tela inicial: uma ida à planilha em vez de duas.
+function entrarJa_(d) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  let r; try { r = entrar_(d); } finally { lock.releaseLock(); }
+  if (r.ok && d.avisos) try { r.avisos = avisosPara_(r.pessoa); } catch (e) { console.error(e); }
+  return r;
+}
+
 function doPost(e) {
   // Leitura da nota (OCR): só lê, não grava nada; fica fora da trava para não segurar os outros envios.
   try {
     const r0 = JSON.parse(e.postData.contents);
     if (['ler', 'entrar', 'vencimento'].indexOf(r0.acao) < 0 && !podeEnviar_(r0)) return json_(semPin_()); // esses três conferem sozinhos
+    if (r0.acao === 'entrar') return json_(entrarJa_(r0.dados || {}));
     if (r0.acao === 'lerNota') return json_(lerNota_(r0.dados || {}));
     if (r0.acao === 'ler') return json_(lerComPin_(r0.dados || {}));
     if (r0.acao === 'lerBoletos') return json_(lerBoletos_(r0.dados || {}));
@@ -46,7 +57,6 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const req = JSON.parse(e.postData.contents);
-    if (req.acao === 'entrar') return json_(entrar_(req.dados || {}));
     if (req.acao === 'equipeAdm') return json_(equipeAdm_(req.dados || {}));
     if (req.acao === 'ajuste') return json_(ajusteAdm_(req.dados || {}));
     if (req.acao === 'descarte') return json_(gravarDescarte_(req.id, req.dados));
@@ -79,6 +89,7 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, erro: String(err) });
   } finally {
+    mudouAlgo_();
     lock.releaseLock();
   }
 }
@@ -280,10 +291,21 @@ function rendTrad_(shR) {
 
 // Avisos da tela inicial. gestao: true = só Rodrigo/supervisora veem.
 // p = quem está vendo. ciente: chaves do aviso que a pessoa pode tirar da tela com "Estou ciente" (Ciente.gs).
+// O que é igual para todos fica pronto por 5 minutos (avisosGerais_); só o que cada pessoa já viu é conferido na hora.
 function avisos_(p) {
-  const ss = planilha_();
-  let vi = {}; try { if (p && p.papel !== 'Equipe') vi = vistos_(ss, p); } catch (e) { console.error(e); }
-  const av = [];
+  const ss = planilha_(), gestao = !p || p.papel !== 'Equipe';
+  let vi = {}; try { if (p && gestao) vi = vistos_(ss, p); } catch (e) { console.error(e); }
+  const av = guardado_('avisos' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H'), avisosGerais_, r => !r.falhou, 300).avisos;
+  if (gestao) { // a equipe não recebe estes
+    try { avisosDeposito_(ss, vi).forEach(a => av.push(a)); } catch (e) { console.error(e); }
+    try { avisosPreco_(ss, vi).forEach(a => av.push(a)); } catch (e) { console.error(e); }
+  }
+  return av.filter(a => !a.ciente || !a.ciente.every(c => vi[c]));
+}
+function avisosGerais_() {
+  const ss = planilha_(), av = [];
+  let falhou = false; // um pedaço não respondeu: mostra o resto, mas não guarda
+  const junta = (fn, antes) => { try { fn(ss).forEach(a => antes ? av.unshift(a) : av.push(a)); } catch (e) { falhou = true; console.error(e); } };
   try {
     const crit = ss.getSheetByName('Estoque agora').getRange('A5:G40').getValues()
       .filter(r => r[0] && r[6] === 'ABAIXO DO MÍNIMO')
@@ -312,20 +334,14 @@ function avisos_(p) {
       rr.filter(r => r.data instanceof Date && r.data.getTime() >= lim && r.d / r.b < ref * 0.9).forEach(r =>
         av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: Math.round(r.d / r.b) + ' discos por balde (normal ' + Math.round(ref) + ')', gestao: true, ciente: [ciChave_('massa', [r.data.getTime(), r.quem])] }));
     }
-  } catch (e) {}
-  try { avisosPedidos_(ss).forEach(a => av.push(a)); } catch (e) {}
-  try { avisosLembretes_(ss).forEach(a => av.push(a)); } catch (e) {}
-  try { avisosContas_(ss).forEach(a => av.push(a)); } catch (e) {}
-  try { avisosFechamento_(ss).forEach(a => av.push(a)); } catch (e) {}
-  try { avisosDeposito_(ss, vi).forEach(a => av.push(a)); } catch (e) {}
-  try { avisosEmbalagens_(ss).forEach(a => av.push(a)); } catch (e) {}
-  try { avisosConferir_(ss).forEach(a => av.unshift(a)); } catch (e) {}
-  try { avisosPreco_(ss, vi).forEach(a => av.push(a)); } catch (e) {}
+  } catch (e) { falhou = true; console.error(e); }
+  [avisosPedidos_, avisosLembretes_, avisosContas_, avisosFechamento_, avisosEmbalagens_].forEach(fn => junta(fn));
+  junta(avisosConferir_, true);
   const ac = avisoChecklist_();
   if (ac) av.unshift(ac);
   const ap = avisoPendencias_();
   if (ap) av.push(ap);
-  return av.filter(a => !a.ciente || !a.ciente.every(c => vi[c]));
+  return { ok: true, avisos: av, falhou: falhou };
 }
 
 // Preço que subiu mais de 5% em relação à compra anterior (coluna Y da aba "Preços", já calculada lá). Só Gestão.
