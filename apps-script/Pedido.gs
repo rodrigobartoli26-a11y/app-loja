@@ -14,6 +14,13 @@ function ultimoPedido_(vals, forn) {
   return { id: id, data: data, travado: vals.some(r => r[7] === id && ['Aguardando entrega', 'Desfeito', 'Cancelado'].indexOf(String(r[6])) < 0) };
 }
 
+// Carnes: compradas cruas no RR, voltam desfiadas em pacotes de 1 kg. Rendimento em Consumo!B7 (frango) e B8 (carne).
+function carnesCruas_(ss) {
+  const r = ss.getSheetByName('Consumo').getRange('B7:B8').getValues();
+  const rend = (v, padrao) => (Number(v) > 0 && Number(v) <= 1 ? Number(v) : padrao);
+  return { 'Frango Desfiado 1kg': { nome: 'Filé de frango (cru)', rend: rend(r[0][0], 0.6) }, 'Carne Desfiada 1kg': { nome: 'Bife do vazio (cru)', rend: rend(r[1][0], 0.5) } };
+}
+
 function dadosPedido_() {
   const ss = planilha_(), tz = ss.getSpreadsheetTimeZone();
   const sh = ss.getSheetByName('Pedido');
@@ -30,12 +37,13 @@ function dadosPedido_() {
   const preco = {};
   ss.getSheetByName('Preços').getRange('A5:D300').getValues().forEach(r => { if (r[0] && typeof r[3] === 'number') preco[r[0]] = r[3]; });
   const n = x => (typeof x === 'number' ? x : null);
+  const cruas = carnesCruas_(ss);
   const itens = [];
   v.forEach(r => {
     if (!r[8]) return;
     itens.push({ item: String(r[8]), un: String(r[9] || ''), forn: String(r[7] || ''), padrao: String(padrao[r[8]] || r[7] || ''), est: n(r[2]),
       sug: n(r[3]) || 0, aj: r[4] === '' ? null : n(r[4]), fin: n(r[5]) || 0, min: n(r[10]) || 0, alvo: n(r[11]) || 0,
-      mult: n(r[12]) || 1, preco: preco[r[8]] == null ? null : preco[r[8]] });
+      mult: n(r[12]) || 1, preco: preco[r[8]] == null ? null : preco[r[8]], cru: cruas[r[8]] || null });
   });
   const forn = [];
   todos.concat(itens.map(x => x.forn)).forEach(f => { if (f && forn.indexOf(f) < 0) forn.push(f); });
@@ -95,13 +103,16 @@ function baixarPedidos_(forn, itens, recId) {
   const temItens = Object.keys(veio).length > 0;
   if (pf.getRange('I1').getValue() === '') pf.getRange('I1').setValue('Chegou (qtd)');
   if (pf.getRange('J1').getValue() === '') pf.getRange('J1').setValue('Recebimento (ID)');
+  // Vendido por peso (kg, carnes): a nota nunca vem no peso exato. Até 5% a menos conta como recebido.
+  const peso = {}, cruas = carnesCruas_(ss);
+  ss.getSheetByName('Cadastro').getRange('A2:B301').getValues().forEach(r => { if (r[0] && (String(r[1]).trim() === 'kg' || cruas[r[0]])) peso[r[0]] = 1; });
   linhas_(pf, 8).forEach((r, k) => {
     if (r[2] !== forn || (r[6] !== 'Aguardando entrega' && r[6] !== 'Chegou, falta nota')) return;
     pf.getRange(k + 2, 10).setValue(recId || '');
     if (!temItens) { pf.getRange(k + 2, 7).setValue('Recebido'); return; }
     const q = veio[r[3]] || 0, pedido = Number(r[4]) || 0;
     const usado = Math.min(q, pedido); veio[r[3]] = q - usado;
-    pf.getRange(k + 2, 7, 1, 3).setValues([[usado >= pedido - 1e-9 ? 'Recebido' : 'Faltou', r[7], usado]]);
+    pf.getRange(k + 2, 7, 1, 3).setValues([[usado >= pedido * (peso[r[3]] ? 0.95 : 1) - 1e-9 ? 'Recebido' : 'Faltou', r[7], usado]]);
   });
 }
 

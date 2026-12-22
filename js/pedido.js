@@ -1,5 +1,5 @@
 // Tela Pedido a fornecedores (Gestão). Grupos por fornecedor: o que vai no pedido primeiro, sugerido grande ao lado do campo,
-// trocar fornecedor só desta vez, Enviar (WhatsApp direto) / Copiar, Feito → pergunta a previsão de entrega e recolhe o grupo.
+// trocar fornecedor só desta vez, Enviar / Copiar, Feito → pergunta a previsão de entrega e recolhe o grupo.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -7,9 +7,19 @@
   const fmt = n => n == null ? '' : String(Math.round(n * 100) / 100).replace('.', ',');
   const reais = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
   let dados = null, aj = {}, fo = {}, todos = {};
+  // Frango e carne são comprados crus: na planilha a conta é em pacotes prontos (i.cru.rend = quanto rende); na tela e no
+  // pedido vai em kg cru, de 5 em 5 kg. Só converte na entrada (preparar) e na saída (pacotes).
+  const kgCru = (pct, c) => Math.ceil(Math.round(pct / c.rend / 5 * 1000) / 1000) * 5;
+  const pacotes = (kg, c) => Math.round(kg * c.rend * 100) / 100;
+  function preparar(j) {
+    j.itens.forEach(i => { if (!i.cru) return;
+      i.pct = i.sug; i.sug = kgCru(i.sug, i.cru); if (i.aj != null) i.aj = Math.round(i.aj / i.cru.rend * 100) / 100;
+      i.un = 'kg cru'; i.mult = 5; if (i.preco != null) i.preco = i.preco * i.cru.rend; });
+    return j;
+  }
   const fornDe = i => fo[i.item] != null ? (fo[i.item] || i.padrao) : i.forn;
   const finalDe = i => aj[i.item] !== undefined ? (aj[i.item] == null ? i.sug : aj[i.item]) : (i.aj != null ? i.aj : i.sug);
-  const salvarLocal = () => localStorage.setItem('pedidoRascunho', JSON.stringify({ aj, fo }));
+  const salvarLocal = () => localStorage.setItem('pedidoRascunho2', JSON.stringify({ aj, fo }));
   const feitoDe = f => (dados.forn.find(x => x.nome === f) || {}).feito;
 
   function grupos() {
@@ -21,7 +31,8 @@
   function linha(i, f) {
     const fin = finalDe(i), mud = fin !== i.sug, troc = fo[i.item];
     return `<div class="ped-linha${fin > 0 ? ' vai' : ''}">
-      <div class="nome"><b>${esc(i.item)}</b><small>tem <b class="num-tem">${i.est == null ? '?' : fmt(i.est)}</b> sug. <b class="num-sug">${fmt(i.sug)}</b>${mud ? ' • ✏️' : ''}${troc ? ' • ⇄ ' + esc(f.curto) : ''}</small></div>
+      <div class="nome"><b>${esc(i.item)}</b><small>tem <b class="num-tem">${i.est == null ? '?' : fmt(i.est)}</b> sug. <b class="num-sug">${fmt(i.sug)}</b>${mud ? ' • ✏️' : ''}${troc ? ' • ⇄ ' + esc(f.curto) : ''}</small>
+        ${i.cru ? `<small class="cru">${fmt(fin)} kg CRU ≈ ${fmt(pacotes(fin, i.cru))} pacotes prontos${i.pct ? ' (falta ' + fmt(i.pct) + ')' : ''}</small>` : ''}</div>
       <button type="button" class="btn-troca" data-abrirtroca="${esc(i.item)}" aria-label="Trocar fornecedor de ${esc(i.item)}">⇄</button>
       <div class="linha-passo mini">
         <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
@@ -46,18 +57,21 @@
     const prontos = abertos.filter(g => vaiDe(g).length);
     $('pdEnviar').innerHTML = (prontos.length ? '<h2 class="secao">Conferir e enviar</h2>' : '') + prontos.map(g => `<div class="cartao ped-resumo">
         <div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vaiDe(g).length} ite${vaiDe(g).length === 1 ? "m" : "ns"}${totalDe(g) ? ' • ≈ ' + reais(totalDe(g)) : ''}</small></div>
-        <ul>${vaiDe(g).map(i => `<li>${esc(i.item)}: <b>${fmt(finalDe(i))}</b> ${esc(i.un)}</li>`).join('')}</ul>
+        <ul>${vaiDe(g).map(i => `<li>${esc(nomeDe(i))}: <b>${fmt(finalDe(i))}</b> ${esc(i.un)}</li>`).join('')}</ul>
         ${Envio.botoes(esc(g.f.nome))}</div>`).join('') +
       feitos.map(g => Envio.feito(esc(g.f.nome), esc(g.f.curto), vaiDe(g).length, g.f.travado)).join('');
     $('pdInfo').textContent = 'Sugestão da contagem de ' + (dados.dataContagem || '?') + '. Monte as listas; no fim, confira e envie.';
   }
   // Itens que vão no pedido do fornecedor, no formato do Envio.
-  const itensDe = f => { const g = grupos().find(x => x.f.nome === f); return g ? g.itens.filter(i => finalDe(i) > 0).map(i => ({ item: i.item, un: i.un, qtd: finalDe(i) })) : []; };
+  const itensDe = f => { const g = grupos().find(x => x.f.nome === f); return g ? g.itens.filter(i => finalDe(i) > 0).map(i => ({ item: nomeDe(i), un: i.cru ? 'kg' : i.un, qtd: finalDe(i) })) : []; };
+  const nomeDe = i => i.cru ? i.cru.nome : i.item;
+  // Para a planilha: sempre o item do Cadastro e, nas carnes, em pacotes prontos (é assim que a nota dá entrada).
+  const paraPlanilha = f => grupos().find(x => x.f.nome === f).itens.filter(i => finalDe(i) > 0).map(i => ({ item: i.item, qtd: i.cru ? pacotes(finalDe(i), i.cru) : finalDe(i) }));
   const curtoDe = f => (dados.forn.find(x => x.nome === f) || {}).curto || f;
   function salvarRemoto(nomes) {
     const a = {}, f = {};
     dados.itens.forEach(i => { if (!nomes || nomes.includes(fornDe(i)) || nomes.includes(i.forn)) {
-      if (aj[i.item] !== undefined) a[i.item] = aj[i.item] == null ? '' : aj[i.item];
+      if (aj[i.item] !== undefined) a[i.item] = aj[i.item] == null ? '' : i.cru ? pacotes(aj[i.item], i.cru) : aj[i.item];
       if (fo[i.item] !== undefined) f[i.item] = fo[i.item]; } });
     return { ajustes: a, fornecedores: f };
   }
@@ -90,7 +104,7 @@
   // ---------- Feito: previsão de entrega ----------
   async function abrirPrevisao(f) {
     const previsao = await Envio.previsao(f, curtoDe(f)); if (!previsao) return;
-    const itens = itensDe(f).map(i => ({ item: i.item, qtd: i.qtd }));
+    const itens = paraPlanilha(f);
     await Fila.adicionar('pedidoFeito', Object.assign({ quem: App.usuario(), quando: new Date().toISOString(), forn: f, feito: true, previsao, itens }, salvarRemoto([f])));
     const x = dados.forn.find(y => y.nome === f); x.feito = true; x.travado = false;
     guardarDados(); desenhar();
@@ -101,7 +115,7 @@
   async function abrir() {
     if (!App.ehGestao()) { $('pdInfo').textContent = 'Só a Gestão usa esta tela.'; $('pdLista').innerHTML = ''; return; }
     dados = JSON.parse(localStorage.getItem('pedidoDados') || 'null');
-    const r = JSON.parse(localStorage.getItem('pedidoRascunho') || '{}'); aj = r.aj || {}; fo = r.fo || {};
+    const r = JSON.parse(localStorage.getItem('pedidoRascunho2') || '{}'); aj = r.aj || {}; fo = r.fo || {};
     desenhar();
     // Com envio pendente, a planilha ainda não sabe do último Feito: fica com o que está no celular.
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !(await Fila.pendente(['pedidoFeito', 'entrega', 'recebimento']))) {
@@ -110,7 +124,7 @@
         if (j.ok) {
           // contagem nova → o rascunho antigo não vale mais
           if (dados && dados.dataContagem !== j.dataContagem) { aj = {}; fo = {}; salvarLocal(); }
-          dados = j; localStorage.setItem('pedidoDados', JSON.stringify(j));
+          dados = preparar(j); localStorage.setItem('pedidoDados', JSON.stringify(j));
         }
       } catch (e) { /* guardado */ }
     }

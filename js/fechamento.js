@@ -43,6 +43,7 @@
     c.envelope = c.contado - c.seguinte;
     return c;
   }
+  const abErrada = c => !!(ultimo && ultimo.seguinte && !vazio(st.abertura) && Math.abs(ultimo.seguinte - c.abertura) > 0.005);
   const difTxt = v => Math.abs(v) < 0.005 ? '✓ igual' : (v > 0 ? '▲ sobrou ' : '▼ faltou ') + reais(Math.abs(v));
 
   // ---------- Fotos ----------
@@ -110,7 +111,7 @@
     if (fo.estado === 'erro' || fo.estado === 'nada') return '⚠ Não consegui ler. Tire outra foto mais de perto ou digite abaixo.';
     const d = st.avisoData[k] ? ' · ⚠ foto do dia ' + st.avisoData[k].slice(8, 10) + '/' + st.avisoData[k].slice(5, 7) : '';
     const conf = fo.res.confere === false ? ' · ⚠ a soma não bateu, confira' : '';
-    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + conf + d;
+    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abertura) ? ' · ⚠ não li a ABERTURA do caixa: digite na parte 4' : ', ABERTURA do caixa ' + reais(num(st.abertura))) + conf + d;
     if (k === 'getnet') return '✓ Lido: crédito ' + reais(v.credito || 0) + ', débito ' + reais(v.debito || 0) + (v.vale ? ', vale ' + reais(v.vale) : '') + conf + d;
     if (k === 'c6') return '✓ Lido: Pix ' + reais(v.pix || 0) + conf + (fo.res.cartao ? ' · ⚠ tem cartão no C6, confira' : '') + d;
     return '✓ Lido: delivery ' + reais(v.delivery || 0) + d;
@@ -165,10 +166,11 @@
     const t = (id, v) => { const e = $(id); if (e) e.textContent = v; };
     t('fcTothoje', reais(c.contado)); t('fcTotamanha', reais(c.seguinte));
     t('fcDinReal', reais(c.real.dinheiro));
-    FORMAS.forEach(([k]) => t('fcDif' + k, vazio(st.sis[k]) && (k === 'dinheiro' ? !c.contado : vazio(st.real[k])) ? '' : difTxt(c.dif[k])));
-    t('fcTotSis', reais(c.totalSistema)); t('fcTotReal', reais(c.totalReal)); t('fcDifTot', difTxt(c.diferenca));
+    const td = (id, v, nada) => { t(id, nada ? '' : difTxt(v)); const e = $(id); if (e) { e.classList.toggle('falta', !nada && v < -0.004); e.classList.toggle('sobra', !nada && v > 0.004); } };
+    FORMAS.forEach(([k]) => td('fcDif' + k, c.dif[k], vazio(st.sis[k]) && (k === 'dinheiro' ? !c.contado : vazio(st.real[k]))));
+    t('fcTotSis', reais(c.totalSistema)); t('fcTotReal', reais(c.totalReal)); td('fcDifTot', c.diferenca);
     t('fcTotDia', reais(c.totalDia)); t('fcEnv', c.envelope < 0 ? '⚠ fica mais do que tem' : reais(c.envelope));
-    t('fcAbAviso', ultimo && ultimo.seguinte && !vazio(st.abertura) && Math.abs(ultimo.seguinte - c.abertura) > 0.005 ? '⚠ ficou ' + reais(ultimo.seguinte) + ' no último fechamento' : '');
+    t('fcAbAviso', abErrada(c) ? '⚠ ficou ' + reais(ultimo.seguinte) + ' no último fechamento' : '');
     guardar();
   }
 
@@ -225,7 +227,7 @@
     const alertas = [];
     if (Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('diferença ' + reais(c.diferenca) + ' (sistema × real)');
     if (Math.abs(c.dif.dinheiro) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('dinheiro ' + difTxt(c.dif.dinheiro));
-    if (ultimo && ultimo.seguinte && Math.abs(ultimo.seguinte - c.abertura) > 0.005) alertas.push('abertura ' + reais(c.abertura) + ' ≠ deixado no último fechamento ' + reais(ultimo.seguinte));
+    if (abErrada(c)) alertas.push('abertura ' + reais(c.abertura) + ' ≠ deixado no último fechamento ' + reais(ultimo.seguinte));
     Object.keys(st.avisoData).forEach(k => alertas.push('foto ' + k + ' é do dia ' + st.avisoData[k].split('-').reverse().join('/')));
     if (c.saidas) alertas.push('saída de ' + reais(c.saidas) + ': ' + st.just.trim());
     const imagem = desenhar(c);
@@ -262,7 +264,7 @@
 
   // ---------- Imagem no layout do CAIXA DIÁRIO (alto contraste: preto no branco, amarelo só de fundo) ----------
   function desenhar(c) {
-    const W = 1080, H = 1840, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const W = 1080, H = 1910, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const g = cv.getContext('2d'), F = s => '700 ' + s + 'px "Baloo 2", system-ui, sans-serif', N = s => '500 ' + s + 'px "Baloo 2", system-ui, sans-serif';
     g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H);
     const caixa = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x, y, w, h); };
@@ -270,16 +272,16 @@
     const linha = (x1, y1, x2, y2) => { g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
     const dataLonga = new Date(st.data + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     // Cabeçalho
-    caixa(0, 0, W, 130, '#FFB62C');
-    txt('FECHAMENTO DO CAIXA', W / 2, 62, F(46), '#000', 'center');
-    txt(dataLonga + ' · Meu Crepe São Luís', W / 2, 110, N(30), '#000', 'center');
+    Envio.cabecalho(g, W, 'FECHAMENTO DO CAIXA', dataLonga + ' · São Luís');
     // Resumo do dinheiro
-    let y = 170;
+    let y = 190;
     const titulo = (s, yy) => { caixa(40, yy, W - 80, 48, '#272B12'); txt(s, W / 2, yy + 35, F(28), '#FFFFFF', 'center'); return yy + 48; };
     const par = (rot, val, yy, forte) => { txt(rot, 60, yy + 36, forte ? F(28) : N(28)); txt(val, W - 60, yy + 36, F(28), '#000', 'right'); linha(40, yy + 50, W - 40, yy + 50); return yy + 50; };
+    const erro = (s, yy) => { caixa(40, yy, W - 80, 50, '#C00000'); txt(s, 60, yy + 36, F(28), '#FFFFFF'); return yy + 50; };
     y = titulo('DINHEIRO – RESUMO DO DIA', y);
     y = par('Total em dinheiro do dia', reais(c.contado), y);
-    y = par('Valor de abertura do caixa', reais(c.abertura), y);
+    y = par('Valor de abertura do caixa', reais(c.abertura), y, true);
+    if (abErrada(c)) y = erro('⚠ ABERTURA DIFERENTE: no último fechamento ficou ' + reais(ultimo.seguinte), y);
     y = par('Acréscimos (entradas)', reais(c.acrescimos), y);
     y = par('Saídas', reais(c.saidas), y);
     if (c.saidas || c.acrescimos) { txt('Justificativa: ' + st.just.trim().slice(0, 70), 60, y + 32, N(24)); y += 44; }
@@ -289,11 +291,16 @@
     const X = [60, 520, 760, W - 60];
     const cab = yy => { txt('Forma de pagamento', X[0], yy + 34, F(24)); txt('Sistema', X[1], yy + 34, F(24), '#000', 'right'); txt('Real', X[2], yy + 34, F(24), '#000', 'right'); txt('Diferença', X[3], yy + 34, F(24), '#000', 'right'); linha(40, yy + 48, W - 40, yy + 48); return yy + 48; };
     y = cab(y);
-    const difC = v => Math.abs(v) < 0.005 ? '✓ 0,00' : (v > 0 ? '▲ +' : '▼ ') + reais(v).replace('R$ ', '');
+    // Como na planilha da franquia: faltou = célula vermelha. Para ler sem depender da cor: ▼ e a palavra. Sobrou = amarela com ▲.
+    const dif = (v, yy, alt) => {
+      if (Math.abs(v) < 0.005) return txt('✓ 0,00', X[3], yy + 36, F(28), '#000', 'right');
+      caixa(778, yy + 2, W - 40 - 778, alt - 4, v < 0 ? '#C00000' : '#FFB62C');
+      txt((v < 0 ? '▼ faltou ' : '▲ sobrou ') + reais(Math.abs(v)).replace('R$ ', ''), X[3], yy + 36, F(28), v < 0 ? '#FFFFFF' : '#000', 'right');
+    };
     FORMAS.forEach(([k, n]) => { txt(n, X[0], y + 36, N(28)); txt(reais(c.sis[k]), X[1], y + 36, N(28), '#000', 'right'); txt(reais(c.real[k]), X[2], y + 36, N(28), '#000', 'right');
-      txt(difC(c.dif[k]), X[3], y + 36, F(28), '#000', 'right'); linha(40, y + 50, W - 40, y + 50); y += 50; });
+      dif(c.dif[k], y, 50); linha(40, y + 50, W - 40, y + 50); y += 50; });
     caixa(40, y, W - 80, 52, '#EDEDED');
-    txt('Total vendas balcão', X[0], y + 37, F(28)); txt(reais(c.totalSistema), X[1], y + 37, F(28), '#000', 'right'); txt(reais(c.totalReal), X[2], y + 37, F(28), '#000', 'right'); txt(difC(c.diferenca), X[3], y + 37, F(28), '#000', 'right');
+    txt('Total vendas balcão', X[0], y + 37, F(28)); txt(reais(c.totalSistema), X[1], y + 37, F(28), '#000', 'right'); txt(reais(c.totalReal), X[2], y + 37, F(28), '#000', 'right'); dif(c.diferenca, y, 52);
     y += 52; linha(40, y, W - 40, y);
     txt('Total vendas delivery (iFood)', X[0], y + 37, N(28)); txt(reais(c.delivery), X[2], y + 37, F(28), '#000', 'right'); y += 52; linha(40, y, W - 40, y);
     caixa(40, y, W - 80, 64, '#000'); txt('TOTAL DE VENDAS DO DIA', X[0], y + 44, F(30), '#FFFFFF'); txt(reais(c.totalDia), X[3], y + 44, F(34), '#FFB62C', 'right'); y += 64;
@@ -304,7 +311,7 @@
     y = par('Caixa pro dia seguinte', reais(c.seguinte), y);
     y = par('Valor total em dinheiro', reais(c.envelope + c.seguinte), y);
     const ok = Math.abs(c.envelope + c.seguinte - c.contado) < 0.005;
-    caixa(40, y + 10, W - 80, 56, ok ? '#FFB62C' : '#000'); txt('STATUS DO DINHEIRO: ' + (ok ? '✓ OK' : '⚠ CONFERIR'), W / 2, y + 50, F(30), ok ? '#000' : '#FFFFFF', 'center'); y += 80;
+    caixa(40, y + 10, W - 80, 56, ok ? '#FFB62C' : '#C00000'); txt('STATUS DO DINHEIRO: ' + (ok ? '✓ OK' : '⚠ CONFERIR'), W / 2, y + 50, F(30), ok ? '#000' : '#FFFFFF', 'center'); y += 80;
     // Cédulas (dia atual × dia seguinte)
     y += 10;
     const ced = (x, rot, cc, tot) => {

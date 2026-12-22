@@ -79,10 +79,13 @@
   $('dCancelarMontar').onclick = () => { atual = null; desenharInicio(); };
 
   // ---------- 2. No depósito: marcar o que pegou ----------
+  function emOrdem(itens) {
+    const ord = it => { const i = dados ? lista().findIndex(x => x.item === it) : -1; return i < 0 ? 9999 : i; };
+    return itens.sort((a, b) => ord(a) - ord(b));
+  }
   function desenharPegar() {
     mostrar('dPegar');
-    const ord = it => { const i = dados ? lista().findIndex(x => x.item === it) : -1; return i < 0 ? 9999 : i; };
-    const itens = Object.keys(atual.itens).sort((a, b) => ord(a) - ord(b));
+    const itens = emOrdem(Object.keys(atual.itens));
     let local = '';
     $('dLista').innerHTML = itens.map(it => {
       const inf = info(it), pegou = atual.peguei[it] != null;
@@ -105,9 +108,10 @@
     }
   });
   $('dEditar').onclick = () => desenharMontar();
-  $('dEnviarTxt').onclick = async () => {
-    const txt = 'Buscar no depósito:\n' + Object.keys(atual.itens).map(it => '• ' + it + ': ' + fmt(atual.itens[it])).join('\n');
-    try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); App.toast('Copiado ✓'); } } catch (e) { /* cancelou */ }
+  // Manda a lista como imagem, separada por lugar (mesmo visual das outras imagens do app).
+  $('dEnviarImg').onclick = () => {
+    const itens = emOrdem(Object.keys(atual.itens)).map(it => { const i = info(it); return { item: it, un: i.un, qtd: atual.itens[it], grupo: i.local }; });
+    Envio.enviarImagem('', itens, { titulo: 'BUSCAR NO DEPÓSITO', fim: ' · lista de ' + (atual.quem || App.usuario()), nome: 'Buscar no deposito' });
   };
   $('dConcluir').onclick = async () => {
     const pegou = Object.keys(atual.peguei), falta = Object.keys(atual.itens).filter(it => atual.peguei[it] == null);

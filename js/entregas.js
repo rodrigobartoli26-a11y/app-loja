@@ -25,7 +25,7 @@
     const itens = g.itens.map(i => i.status === 'Faltou'
       ? `<div class="ent-falta"><span>⚠ <b>${esc(i.item)}</b>: pediu ${fmt(i.qtd)}, chegou ${fmt(i.chegou || 0)}</span>
          <div class="dois"><button type="button" class="btn-acao" data-a="depois" data-p="${esc(g.id)}" data-i="${esc(i.item)}">📅 Vai chegar depois</button><button type="button" class="btn-acao" data-a="encerrar" data-p="${esc(g.id)}" data-i="${esc(i.item)}">✕ Encerrar</button></div></div>`
-      : `<li>${esc(i.item)}: <b>${fmt(i.qtd)}</b>${i.status === 'Recebido' ? ' ✓' : ''}</li>`);
+      : `<li>${esc(i.item)}: <b>${fmt(i.qtd)}</b>${i.cru ? ' (' + i.cru + ' kg cru)' : ''}${i.status === 'Recebido' ? ' ✓' : ''}</li>`);
     return `<div class="cartao${aguard && situacao(g).startsWith('⚠') ? ' destaque' : ''}">
       <div class="cartao-topo"><b>${esc(g.forn)} – pedido de ${ddmm(g.feito)}</b><small>previsto ${ddmm(g.prev)} · <b>${situacao(g)}</b></small></div>
       <ul class="ent-itens">${itens.filter(x => x.startsWith('<li')).join('')}</ul>${itens.filter(x => !x.startsWith('<li')).join('')}

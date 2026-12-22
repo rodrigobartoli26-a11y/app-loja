@@ -10,13 +10,14 @@ function dadosEntregas_() {
   const lim = iso(new Date(Date.now() - 10 * 864e5));
   const pagos = {}, shR = ss.getSheetByName(REC_ABA);
   if (shR) linhas_(shR, 12).forEach(r => { if (r[11] === 'Vencimento lançado') pagos[r[0]] = 1; });
-  const vals = pf.getRange(2, 1, pf.getLastRow() - 1, 10).getValues(), grupos = {};
+  const vals = pf.getRange(2, 1, pf.getLastRow() - 1, 10).getValues(), grupos = {}, cruas = carnesCruas_(ss);
   vals.forEach(r => {
     const st = String(r[6]), ativo = ['Aguardando entrega', 'Chegou, falta nota', 'Faltou'].indexOf(st) >= 0;
     if (!ativo && !(st === 'Recebido' && iso(r[0]) >= lim)) return;
     const g = grupos[r[7]] || (grupos[r[7]] = { id: r[7], forn: r[2], feito: iso(r[0]), quem: r[1], prev: iso(r[5]), itens: [], comNota: false, contaLancada: false });
     if (r[9]) { g.comNota = true; if (pagos[r[9]]) g.contaLancada = true; }
-    g.itens.push({ item: r[3], qtd: Number(r[4]) || 0, status: st, chegou: r[8] === '' ? null : Number(r[8]) });
+    g.itens.push({ item: r[3], qtd: Number(r[4]) || 0, status: st, chegou: r[8] === '' ? null : Number(r[8]),
+      cru: cruas[r[3]] ? Math.round((Number(r[4]) || 0) / cruas[r[3]].rend) : null });
   });
   const lista = Object.keys(grupos).map(k => grupos[k]).sort((a, b) => (a.prev || '9').localeCompare(b.prev || '9'));
   return { ok: true, hoje: iso(new Date()), pedidos: lista };
