@@ -18,11 +18,11 @@
 :root { --raio: 14px; }
 html, body { margin: 0; background: var(--fundo); color: var(--texto);
   font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 700; font-size: 18px; }
-.topo { position: sticky; top: 0; z-index: 5; padding: 10px 14px 8px; background: var(--amarelo); color: #000; }
+.topo { position: sticky; top: 0; z-index: 5; padding: 8px 14px 6px; background: var(--amarelo); color: #000; }
 /* Em cima: logo, loja e data, ajuda. Embaixo: conexão, quem está usando, Trocar. */
 .topo-cima, .topo-baixo, .topo-dir { display: flex; align-items: center; } .topo-cima { justify-content: space-between; gap: 10px; }
-.topo-baixo { gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 2px solid rgba(0,0,0,.18); min-height: 34px; }
-.logo { height: 52px; width: auto; display: block; }
+.topo-baixo { gap: 10px; margin-top: 5px; padding-top: 6px; border-top: 2px solid rgba(0,0,0,.18); min-height: 34px; }
+.logo { height: 48px; width: auto; display: block; }
 .topo-dir { gap: 12px; } .topo-loja { text-align: right; line-height: 1.2; font-size: 15px; font-weight: 600; } .topo-loja b { display: block; font-size: 17px; }
 #nomeUsuario { flex: 1; min-width: 0; font-weight: 800; font-size: 16px; line-height: 1.15; } #nomeUsuario small { display: block; font-size: 13px; font-weight: 700; }
 #nomeUsuario span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -33,7 +33,7 @@ html, body { margin: 0; background: var(--fundo); color: var(--texto);
 main { padding: 14px; max-width: 640px; margin: 0 auto; }
 h1, h2 { margin: 6px 0 14px; font-weight: 800; }
 .secao { margin: 20px 0 10px; font-size: 16px; letter-spacing: .5px; color: var(--amarelo); text-transform: uppercase; }
-.grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .botao { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 14px 12px; min-height: 96px;
   background: var(--bloco); color: var(--texto); text-decoration: none; border: 2px solid transparent;
   font: inherit; text-align: left; cursor: pointer; border-radius: 14px; }
@@ -296,7 +296,7 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .ped-feito.travado { border-style: dashed; color: #fff; border-color: #fff; }
 .grupo-cab { scroll-margin-top: 160px; }
 /* Contagens: o que falta contar fica visível em cima enquanto a tela rola */
-.aviso.fixo { position: sticky; top: 134px; z-index: 4; font-size: 16px; max-height: 5.6em; overflow: auto; margin: 0 0 8px; }
+.aviso.fixo { position: sticky; top: 122px; z-index: 4; font-size: 16px; max-height: 5.6em; overflow: auto; margin: 0 0 8px; }
 
 /* Fechamento: erro bem visível (cor + seta + palavra) */
 .fc-dif.falta, .fc-dif.sobra { justify-self: end; padding: 3px 12px; border-radius: 8px; font-size: 17px; }
@@ -483,3 +483,15 @@ body:has(#tela-quem:not([hidden])) main { flex: 1; width: 100%; display: flex; f
 .av-vazio { margin: 0; padding: 8px 0 12px; border-top: 1px solid rgba(255,255,255,.18); color: var(--creme); font-size: 16px; font-weight: 600; }
 .av-linha.urgente .av-ico { color: var(--vermelho); } .fi-linha small.alerta { color: var(--vermelho); }
 .bom, .rs-dre.bom, .rs-frase.bom { color: var(--verde); } .ruim, .rs-dre.ruim, .rs-frase.ruim { color: var(--vermelho); } .rs-dre.bom em, .rs-dre.ruim em { color: inherit; }
+
+/* Tela inicial cabe inteira, sem rolar (22/12): os botões dividem a altura que sobra. Em celular baixo, encolhem até 46px e aí rola. */
+body:has(#tela-inicio:not([hidden])) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+body:has(#tela-inicio:not([hidden])) main { flex: 1; width: 100%; display: flex; flex-direction: column; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); }
+#tela-inicio, #blocoGestao { flex: 1 1 auto; display: flex; flex-direction: column; }
+#tela-inicio .grade { flex: var(--linhas, 1) 1 auto; gap: 7px; grid-auto-rows: minmax(46px, 1fr); max-height: calc(var(--linhas, 1) * 104px); } #blocoGestao { flex: 3 1 auto; }
+#tela-inicio .secao { margin: 8px 0 4px; font-size: 14px; line-height: 1.2; }
+#tela-inicio .botao { min-height: 0; padding: 3px 10px; align-items: center; } #tela-inicio .botao.largo { grid-column: 1 / -1; }
+#tela-inicio .botao .ico { flex: 0 0 32px; height: 32px; font-size: 17px; } #tela-inicio .botao b { font-size: 17px; line-height: 1.1; }
+#tela-inicio .botao small { margin-top: 2px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #tela-inicio.muitos .botao small { display: none; }
+#tela-inicio .av-cab { padding: 5px 0 2px; } #tela-inicio .av-linha { min-height: 46px; padding: 3px 0; } #tela-inicio .av-linha .txt b, #tela-inicio .av-linha .txt small { line-height: 1.15; } #tela-inicio .av-mais { min-height: 38px; }
+@media (max-height: 740px) { #tela-inicio .botao small { display: none; } }

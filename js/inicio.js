@@ -7,13 +7,13 @@
       { l: 'C', t: 'Contagem semanal', s: 'todo domingo', h: 'contagem', pronto: true },
       { l: 'H', t: 'Hortifruti e Massas', s: 'contagem diária', h: 'hortifruti', pronto: true },
       { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito', pronto: true },
-      { l: 'R', t: 'Recebimento', s: 'chegou mercadoria ou nota', h: 'recebimento', pronto: true },
-      { l: 'X', t: 'Descarte', s: 'perda, peso e motivo', h: 'descarte', pronto: true },
+      { l: 'R', t: 'Recebimento', s: 'chegou mercadoria', h: 'recebimento', pronto: true },
+      { l: 'X', t: 'Descarte', s: 'perda e motivo', h: 'descarte', pronto: true },
       { l: '→', t: 'Entregas', s: 'o que vai chegar', h: 'entregas', pronto: true, equipe: true },
-      { l: '!', t: 'Pendências', s: 'conserto, falta ou aviso', h: 'pendencias', pronto: true }
+      { l: '!', t: 'Pendências', s: 'conserto ou falta', h: 'pendencias', pronto: true }
     ],
     gradeRotinas: [
-      { l: '✓', t: 'Checklists', s: 'abrir, fechar e limpar', h: 'checklists', pronto: true },
+      { l: '✓', t: 'Checklists', s: 'abrir, fechar, limpar', h: 'checklists', pronto: true },
       { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento', pronto: true }
     ],
     gradeGestao: [
@@ -66,16 +66,17 @@
   // Voltou para o app depois de um tempo: busca de novo, para "Atualizado" ser verdade.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('tela-inicio').hidden && Date.now() - buscouEm > 12e4) carregarAvisos(); });
   window.addEventListener('online', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
-  // Um bloco só: os urgentes sempre à vista, o resto em "ver mais". Cada aviso ocupa pouco espaço.
+  // Um bloco só, com 3 avisos à vista (urgentes primeiro) para a tela inteira caber sem rolar. O resto fica em "ver mais", que diz se tem urgente lá.
+  const MOSTRA = 3;
   let lista = [], todos = false;
   function desenharAvisos() {
-    const urg = lista.filter(a => a.tipo === 'critico').length, ver = todos ? lista.length : Math.max(urg, Math.min(2, lista.length)), resto = lista.length - ver;
+    const urg = lista.filter(a => a.tipo === 'critico').length, ver = todos ? lista.length : Math.min(MOSTRA, lista.length), resto = lista.length - ver, urgResto = urg - lista.slice(0, ver).filter(a => a.tipo === 'critico').length;
     const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (urg ? '<small class="urg">⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') + '</small>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + lista.slice(0, ver).map(a =>
       `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" data-abre'}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
         <span class="txt"><b>${esc(a.titulo)}</b><small>${esc(a.sub || '')}</small></span><span class="av-ir" aria-hidden="true">${a.ir ? '▶' : '▼'}</span></a>`).join('') +
-      (resto > 0 || todos && lista.length > Math.max(urg, 2) ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto) + '</button>' : '') +
+      (resto > 0 || todos && lista.length > MOSTRA ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       (situacao === 'falhou' && navigator.onLine ? '<button type="button" class="av-mais" data-denovo>↻ Tentar de novo</button>' : '');
   }
   $('avisos').addEventListener('click', e => { if (e.target.closest('[data-denovo]')) return carregarAvisos(); if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
@@ -91,6 +92,9 @@
     $('blocoGestao').hidden = !App.ehGestao();
     document.querySelectorAll('[data-equipe]').forEach(b => { b.hidden = App.ehGestao(); }); // a Gestão tem o Entregas dela, com os botões
     document.querySelectorAll('[data-dono]').forEach(b => { b.hidden = !App.ehDono(); });
+    $('tela-inicio').classList.toggle('muitos', App.ehGestao()); // a Gestão tem mais botões: só o nome
+    // Número ímpar de botões: o último ocupa a linha toda.
+    document.querySelectorAll('#tela-inicio .grade').forEach(g => { const v = [...g.children].filter(b => !b.hidden); [...g.children].forEach(b => b.classList.toggle('largo', v.length % 2 === 1 && b === v[v.length - 1])); g.style.setProperty('--linhas', Math.ceil(v.length / 2)); });
     hoje(); carregarAvisos();
   }
   document.addEventListener('tela', e => { if (e.detail === 'inicio') atualizar(); });
