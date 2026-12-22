@@ -24,6 +24,28 @@
   $('abaH').onclick = () => trocarAba('H');
   $('abaM').onclick = () => trocarAba('M');
 
+  // ---------- Item que falta contar (igual às outras contagens) ----------
+  // Ao enviar com falta: leva ao item, mostra em cima o que falta e deixa o botão "Próximo que falta".
+  const guias = { H: { on: false, alvo: '', lista: 'hLista', erro: 'hErro', prox: 'hProxima', faltam: () => dados.horti.filter(h => tem[h.item] == null).map(h => h.item) },
+    M: { on: false, alvo: '', lista: 'mLista', erro: 'mErro', prox: 'mProxima', faltam: () => dados.massas.filter(m => !massa[m.item] || massa[m.item].tem == null).map(m => m.item) } };
+  function mostrarFalta(g) {
+    const f = dados ? g.faltam() : [], antes = g.on;
+    if (!f.length) g.on = false;
+    $(g.prox).hidden = !g.on; $(g.prox).textContent = `Próximo que falta ▸ (${f.length})`;
+    if (g.on || antes) { $(g.erro).textContent = g.on ? App.textoFalta(f) : ''; $(g.erro).hidden = !g.on; }
+    [...$(g.lista).querySelectorAll('[data-card]')].forEach(x => x.classList.toggle('falta', g.on && x.dataset.card === g.alvo && f.includes(g.alvo)));
+  }
+  function irFalta(g) {
+    const cards = [...$(g.lista).querySelectorAll('[data-card]')], f = g.faltam(), ordem = cards.map(x => x.dataset.card).filter(i => f.includes(i));
+    if (!ordem.length) return mostrarFalta(g);
+    const i0 = g.on ? cards.findIndex(x => x.dataset.card === g.alvo) : -1;
+    g.on = true; g.alvo = ordem.find(i => cards.findIndex(x => x.dataset.card === i) > i0) || ordem[0];
+    mostrarFalta(g);
+    cards.find(x => x.dataset.card === g.alvo).scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  $('hProxima').onclick = () => irFalta(guias.H);
+  $('mProxima').onclick = () => irFalta(guias.M);
+
   // ---------- Hortifruti ----------
   function sugerido(h) {
     const t = tem[h.item];
@@ -63,11 +85,13 @@
           <div>${stepper(h.item, 'pedir', tem[h.item] == null ? null : pedir[h.item], h.mult > 0 ? h.mult : 1, 'Pedir')}${linhaPedir(h)}</div>
         </div></div>`;
     }).join('')).join('');
+    mostrarFalta(guias.H);
     desenharPendentes();
   }
 
   function mudarH(item, campo, valor) {
     const h = dados.horti.find(x => x.item === item); if (!h) return;
+    if (!guias.H.on) erroH('');
     if (campo === 'tem') { tem[item] = valor == null ? null : Math.max(0, valor); if (!ajustado[item]) pedir[item] = sugerido(h); }
     else { pedir[item] = Math.max(0, valor || 0); ajustado[item] = pedir[item] !== sugerido(h); }
     desenharH();
@@ -85,12 +109,11 @@
     mudarH(i.dataset.item, i.dataset.campo, num(i.value));
   });
 
-  function erroH(msg) { $('hErro').textContent = msg; $('hErro').hidden = !msg; if (msg) $('hErro').scrollIntoView({ block: 'center' }); }
+  function erroH(msg) { $('hErro').textContent = msg; $('hErro').hidden = !msg; }
 
   $('hEnviar').onclick = async () => {
     if (!dados) return erroH('Sem lista do hortifruti. Abra com internet uma vez.');
-    const faltam = dados.horti.filter(h => tem[h.item] == null).map(h => h.item);
-    if (faltam.length) return erroH('Falta contar: ' + faltam.join(', ') + '.');
+    if (guias.H.faltam().length) { guias.H.on = false; return irFalta(guias.H); }
     erroH('');
     const contagem = {}, ped = {};
     dados.horti.forEach(h => { contagem[h.item] = tem[h.item]; if (pedir[h.item] > 0) ped[h.item] = pedir[h.item]; });
@@ -112,7 +135,7 @@
     if (gestao) $('hPendentes').scrollIntoView({ block: 'start' }); else location.hash = '#inicio';
   };
 
-  $('hLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem do hortifruti que está na tela?')) { tem = {}; pedir = {}; ajustado = {}; erroH(''); desenharH(); window.scrollTo(0, 0); } };
+  $('hLimpar').onclick = async () => { if (await App.confirmar('Apagar a contagem do hortifruti que está na tela?')) { tem = {}; pedir = {}; ajustado = {}; guias.H.on = false; erroH(''); desenharH(); window.scrollTo(0, 0); } };
 
   // ---------- Aguardando envio (só Gestão) ----------
   function pendentes() {
@@ -252,11 +275,12 @@
     if (!dados) return;
     $('mLista').innerHTML = dados.massas.map(m => {
       const v = massa[m.item] || {};
-      return `<div class="cartao">
+      return `<div class="cartao" data-card="${esc(m.item)}">
         <div class="cartao-topo"><b>${esc(m.item)}</b></div>
         <div class="stepper"><span class="rot">Discos na geladeira agora</span><input class="campo num" inputmode="numeric" data-massa="${esc(m.item)}" value="${fmt(v.tem)}" placeholder="?"></div>
         <div class="alerta-massa" data-alerta="${esc(m.item)}">${alertaMassa(m)}</div></div>`;
     }).join('');
+    mostrarFalta(guias.M);
   }
   $('mLista').addEventListener('input', e => {
     const i = e.target.closest('input[data-massa]'); if (!i) return;
@@ -264,9 +288,10 @@
     const m = dados.massas.find(x => x.item === it);
     const box = [...document.querySelectorAll('.alerta-massa')].find(x => x.dataset.alerta === it);
     if (m && box) box.innerHTML = alertaMassa(m);
+    mostrarFalta(guias.M);
   });
-  function erroM(msg) { $('mErro').textContent = msg; $('mErro').hidden = !msg; if (msg) $('mErro').scrollIntoView({ block: 'center' }); }
-  function zerarM() { massa = {}; rodou = null; rodadas = [{}]; integral = {}; erroM(''); desenharRod(); desenharM(); }
+  function erroM(msg) { $('mErro').textContent = msg; $('mErro').hidden = !msg; if (msg) $('mRodadas').scrollIntoView({ block: 'center' }); }
+  function zerarM() { guias.M.on = false; massa = {}; rodou = null; rodadas = [{}]; integral = {}; erroM(''); desenharRod(); desenharM(); }
   $('mEnviar').onclick = async () => {
     if (!dados) return erroM('Sem lista das massas. Abra com internet uma vez.');
     if (rodou === null) return erroM('Responda o passo 1: alguém rodou massa hoje?');
@@ -276,8 +301,7 @@
       if (integral.balde > 0 && !intOk()) return erroM('Passo 1: preencha quem rodou e os discos da Integral.');
       if (!rodadas.some(rodOk) && !intOk()) return erroM('Passo 1: preencha o que foi rodado, ou marque "Não".');
     }
-    const faltam = dados.massas.filter(m => !massa[m.item] || massa[m.item].tem == null).map(m => m.item);
-    if (faltam.length) return erroM('Passo 2: falta contar ' + faltam.join(', ') + '.');
+    if (guias.M.faltam().length) { guias.M.on = false; return irFalta(guias.M); }
     erroM('');
     const nomeDe = t => (dados.massas.find(m => tipoM(m) === t) || {}).item || '';
     const linhas = dados.massas.map(m => ({ item: m.item, rodei: rodeiDe(m), tem: massa[m.item].tem }));
