@@ -5,7 +5,7 @@
  */
 function dadosEntregas_() {
   const ss = planilha_(), pf = ss.getSheetByName(PF_ABA);
-  if (!pf || pf.getLastRow() < 2) return { ok: true, pedidos: [], recebidos: [] };
+  if (!pf || pf.getLastRow() < 2) return { ok: true, pedidos: [], recebidos: [], conferir: paraConferir_(ss) };
   const tz = ss.getSpreadsheetTimeZone(), iso = x => x instanceof Date ? Utilities.formatDate(x, tz, 'yyyy-MM-dd') : '';
   const lim = iso(new Date(Date.now() - 10 * 864e5));
   const pagos = {}, shR = ss.getSheetByName(REC_ABA);
@@ -20,7 +20,7 @@ function dadosEntregas_() {
       cru: cruas[r[3]] ? Math.round((Number(r[4]) || 0) / cruas[r[3]].rend) : null });
   });
   const lista = Object.keys(grupos).map(k => grupos[k]).sort((a, b) => (a.prev || '9').localeCompare(b.prev || '9'));
-  return { ok: true, hoje: iso(new Date()), pedidos: lista };
+  return { ok: true, hoje: iso(new Date()), pedidos: lista, conferir: paraConferir_(ss) };
 }
 
 // Desfaz a chegada de um pedido. Se já tinha recebimento lançado, tira do estoque o que ele deu de entrada
@@ -51,7 +51,9 @@ function tirarEntradas_(ss, recs, obs) {
   if (!shR || !bx) return tirados;
   linhas_(shR, REC_CAB.length).forEach((r, k) => {
     if (!recs[r[0]] || r[8] === 'Desfeito') return;
-    const falta = itensDoTexto_(r[6]);
+    // O que entrou de verdade: tudo menos o que ficou para conferir (que só entrou se a Gestão somou, em outra linha).
+    const esp = itensDoTexto_(r[15]), falta = itensDoTexto_(r[6]).map(f => { const e = esp.find(x => x.item === f.item); return { item: f.item, qtd: f.qtd - (e ? e.qtd : 0) }; }).filter(f => f.qtd > 1e-6)
+      .concat(r[14] === 'Somado no estoque' ? esp : []);
     const lin = linhas_(bx, 5), con = ss.getSheetByName('Consumo'), cont = con.getRange('B4').getValue(), carnes = Object.keys(carnesCruas_(ss));
     for (let i = lin.length - 1; i >= 0; i--) { // de baixo para cima: apagar linha muda a posição das seguintes
       const b = lin[i];

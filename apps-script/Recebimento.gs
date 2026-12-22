@@ -5,11 +5,14 @@
  * O estoque só sobe com o tipo "Carnes do Gabriel" (pacotes prontos entregues na loja), que também soma em Consumo!J19:J20.
  * Leitura automática da nota (OCR): LeituraNota.gs. Aba "Recebimentos":
  * ID | Data | Quem | Tipo | Fornecedor | Valor | Itens | Arquivos | Status | Vencimentos | CNPJ | Contas a pagar | Observação | Data da nota
+ * Conferência (colunas O a R): nota sem pedido, sem nota, repetida ou com item fora do pedido NÃO entra no estoque até a Gestão decidir
+ * em Entregas. O = Esperando / Somado no estoque / Só guardado; P = itens que ficaram esperando; Q = motivo; R = nº da nota.
  * Irineu (ovos e laranja) nunca tem nota: tipo próprio. "Sem nota" pede o motivo (Observação).
  */
 const GABRIEL = 'Carnes do Gabriel';
 const REC_ABA = 'Recebimentos';
-const REC_CAB = ['ID', 'Data', 'Quem', 'Tipo', 'Fornecedor', 'Valor', 'Itens', 'Arquivos', 'Status', 'Vencimentos', 'CNPJ', 'Contas a pagar', 'Observação', 'Data da nota'];
+const REC_CAB = ['ID', 'Data', 'Quem', 'Tipo', 'Fornecedor', 'Valor', 'Itens', 'Arquivos', 'Status', 'Vencimentos', 'CNPJ', 'Contas a pagar', 'Observação', 'Data da nota',
+  'Conferência', 'Itens a conferir', 'Por que conferir', 'Nº da nota'];
 // Aba criada antes destas colunas: completa o cabeçalho.
 function cabRec_(sh) {
   for (let c = 10; c <= REC_CAB.length; c++) { const x = sh.getRange(1, c); if (x.getValue() === '') x.setValue(REC_CAB[c - 1]).setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF'); }
@@ -24,24 +27,35 @@ function dadosRecebimento_() {
   return { ok: true, fornecedores: forn, itens: itens, mapa: mapaNota_(), carnes: Object.keys(carnesCruas_(ss)),
     pedidos: pedidosAbertos_(ss), recentes: recebimentosRecentes_(ss) };
 }
-// Pedidos esperando entrega (a tela mostra com qual a nota vai ser comparada).
+// Pedidos que ainda esperam nota (a tela mostra se achou) e hortifruti já enviado ao fornecedor nos últimos dias.
 function pedidosAbertos_(ss) {
-  const pf = ss.getSheetByName(PF_ABA); if (!pf) return [];
-  const g = {};
-  linhas_(pf, 8).forEach(r => {
-    if (!(r[0] instanceof Date)) return;
-    const o = g[r[7]] || (g[r[7]] = { forn: r[2], data: hoje_(ss, r[0]), espera: false }), d = hoje_(ss, r[0]);
-    if (d < o.data) o.data = d;
-    if (r[6] === 'Aguardando entrega' || r[6] === 'Chegou, falta nota') o.espera = true;
-  });
-  return Object.keys(g).map(k => g[k]).filter(o => o.espera).map(o => ({ forn: o.forn, data: o.data }));
+  const pf = ss.getSheetByName(PF_ABA), lista = pf ? pedidosEmAberto_(ss, linhas_(pf, 8)).map(o => ({ forn: o.forn, data: o.data, espera: o.espera, itens: o.itens })) : [];
+  return lista.concat(hortiEnviados_(ss));
 }
+const HORTI_DIAS = 3; // hortifruti chega logo: nota até 3 dias depois do envio é desse pedido
+function hortiEnviados_(ss) {
+  const sh = ss.getSheetByName(HORTI_ABA); if (!sh) return [];
+  const vistos = {}, lim = Date.now() - 20 * 864e5;
+  linhas_(sh, 9).forEach(r => { if (r[6] === 'Enviado' && r[0] instanceof Date && r[0].getTime() > lim) vistos[r[2] + '|' + hoje_(ss, r[0])] = { forn: r[2], data: hoje_(ss, r[0]), horti: true, itens: [] }; });
+  return Object.keys(vistos).map(k => vistos[k]);
+}
+function hortiDaNota_(ss, forn, dia) { return hortiEnviados_(ss).some(o => o.forn === forn && o.data <= dia && diasEntre_(o.data, dia) <= HORTI_DIAS); }
+// Mesma nota já lançada: mesmo fornecedor e número, e também a mesma data ou o mesmo valor (o número pode ser lido errado).
+function notaRepetida_(ss, linhas, d) {
+  if (!d.numero) return null;
+  return linhas.find(r => r[4] === d.forn && soNum_(r[17]) === soNum_(d.numero) && r[8] !== 'Desfeito' &&
+    ((r[13] instanceof Date && hoje_(ss, r[13]) === d.dataNota) || (Number(d.valor) > 0 && Math.abs(Number(r[5]) - Number(d.valor)) < 0.01))) || null;
+}
+const soNum_ = v => String(v || '').replace(/\D/g, '');
+const textoItens_ = l => l.map(it => it.item + ': ' + it.qtd).join('; ');
+
 // Lançados nos últimos 7 dias, para excluir em caso de erro.
 function recebimentosRecentes_(ss) {
   const sh = ss.getSheetByName(REC_ABA); if (!sh) return [];
   const lim = Date.now() - 7 * 864e5, tz = ss.getSpreadsheetTimeZone();
-  return linhas_(sh, 12).filter(r => r[1] instanceof Date && r[1].getTime() >= lim && r[8] !== 'Desfeito').slice(-15).reverse()
-    .map(r => ({ id: String(r[0]), dia: hoje_(ss, r[1]), hora: Utilities.formatDate(r[1], tz, 'HH:mm'), quem: r[2], tipo: r[3], forn: r[4], valor: Number(r[5]) || 0, itens: itensDoTexto_(r[6]), conta: r[11] === 'Vencimento lançado' }));
+  return linhas_(sh, REC_CAB.length).filter(r => r[1] instanceof Date && r[1].getTime() >= lim && r[8] !== 'Desfeito').slice(-15).reverse()
+    .map(r => ({ id: String(r[0]), dia: hoje_(ss, r[1]), hora: Utilities.formatDate(r[1], tz, 'HH:mm'), quem: r[2], tipo: r[3], forn: r[4], valor: Number(r[5]) || 0, itens: itensDoTexto_(r[6]), conta: r[11] === 'Vencimento lançado',
+      espera: r[14] === 'Esperando', numero: soNum_(r[17]), dataNota: r[13] instanceof Date ? hoje_(ss, r[13]) : '' }));
 }
 // Excluir um recebimento lançado errado: o estoque volta, o pedido volta a esperar. A linha fica, marcada "Desfeito", com quem e por quê.
 // d = { rec, motivo, quem }
@@ -104,26 +118,77 @@ function gravarRecebimento_(id, d) {
     return pasta.createFile(Utilities.newBlob(Utilities.base64Decode(partes[1]), mime, nome)).getUrl();
   });
   const itens = (d.itens || []).filter(it => Number(it.qtd) > 0);
-  const carnes = Object.keys(carnesCruas_(ss));
-  const entram = itens.filter(it => d.tipo !== 'Com nota' || carnes.indexOf(it.item) < 0); // carne crua da nota: vai para o Gabriel
-  if (entram.length) {
-    const bx = ss.getSheetByName('Baixas');
-    const rows = entram.map(it => [quando, d.quem, it.item, Number(it.qtd), 'Entrada']);
-    bx.getRange(bx.getLastRow() + 1, 1, rows.length, 5).setValues(rows);
+  const carnes = Object.keys(carnesCruas_(ss)), dia = d.dataNota || hoje_(ss, quando);
+  let entram = itens.filter(it => d.tipo !== 'Com nota' || carnes.indexOf(it.item) < 0); // carne crua da nota: vai para o Gabriel
+  // Precisa da conferência da Gestão? Gabriel, Irineu e o que a própria Gestão lança (decisao) não precisam.
+  let conf = '', porque = '', esperam = [];
+  const direto = d.tipo === GABRIEL || d.tipo === 'Irineu', rep = direto ? null : notaRepetida_(ss, linhas_(sh, REC_CAB.length), d);
+  const plano = direto ? null : baixarPedidos_(d.forn, itens, id, dia, true);
+  if (d.decisao === 'guardar') { conf = 'Só guardado'; porque = 'Não é de pedido em aberto'; }
+  else if (!direto && d.decisao !== 'somar') {
+    if (rep) porque = 'Nota repetida: nº ' + d.numero + ' já lançada em ' + Utilities.formatDate(rep[1], ss.getSpreadsheetTimeZone(), 'dd/MM');
+    else if (d.tipo === 'Sem nota') porque = 'Sem nota: ' + (d.semNotaMotivo || 'sem motivo');
+    else if (!plano.achou && !hortiDaNota_(ss, d.forn, dia)) porque = 'Não achei pedido desta compra';
+    if (porque) conf = 'Esperando';
   }
+  const tudo = !!conf; // nada entra e o pedido não baixa
+  if (tudo) { esperam = entram; entram = []; }
+  else if (!direto && d.decisao !== 'somar' && plano.achou) { // só a parte fora do pedido (ou a mais) espera
+    entram.forEach(it => { const x = plano.sobra[it.item]; if (x) esperam.push({ item: it.item, qtd: Math.min(x, Number(it.qtd)) }); });
+    if (esperam.length) {
+      conf = 'Esperando'; porque = 'Veio fora do pedido ou a mais';
+      entram = entram.map(it => { const e = esperam.find(x => x.item === it.item); return { item: it.item, qtd: Math.round((Number(it.qtd) - (e ? e.qtd : 0)) * 1000) / 1000 }; }).filter(it => it.qtd > 0);
+    }
+  }
+  if (entram.length) entradaBaixas_(ss, quando, d.quem, entram);
   if (d.tipo === GABRIEL) { // pacotes entregues na semana: Consumo J19 (frango) e J20 (carne)
     const con = ss.getSheetByName('Consumo');
     entram.forEach(it => { const k = carnes.indexOf(it.item); if (k >= 0) { const c = con.getRange(19 + k, 10); c.setValue((Number(c.getValue()) || 0) + Number(it.qtd)); } });
   }
   sh.appendRow([id, quando, d.quem, d.tipo, d.forn, d.valor ? Number(d.valor) : '',
-    itens.map(it => it.item + ': ' + it.qtd).join('; '), links.join('\n'), d.tipo === 'Com nota' ? 'Nota a lançar' : 'Entrada registrada',
+    textoItens_(itens), links.join('\n'), d.tipo === 'Com nota' ? 'Nota a lançar' : tudo ? 'Sem nota' : 'Entrada registrada',
     (d.vencimentos || []).map(v => v.data + (v.valor ? ' R$ ' + Number(v.valor).toFixed(2).replace('.', ',') : '')).join('; '),
     d.cnpj ? "'" + String(d.cnpj).replace(/\D/g, '') : '', '', d.semNotaMotivo ? 'Sem nota: ' + d.semNotaMotivo : '',
-    d.dataNota ? new Date(d.dataNota + 'T12:00:00') : '']);
+    d.dataNota ? new Date(d.dataNota + 'T12:00:00') : '', conf, textoItens_(esperam), porque, d.numero ? "'" + d.numero : '']);
   if (d.tipo === 'Com nota' && d.cnpj) aprenderCnpj_(d.cnpj, d.forn);
   if (d.tipo === 'Com nota') aprenderItens_(d.forn, d.aprender);
-  if (d.forn && d.tipo !== GABRIEL) try { baixarPedidos_(d.forn, itens, id, d.dataNota || hoje_(ss, quando)); } catch (e) {}
+  if (d.forn && d.tipo !== GABRIEL && !tudo) try { baixarPedidos_(d.forn, itens, id, dia); } catch (e) {}
+  return { ok: true, esperando: conf === 'Esperando' };
+}
+
+function entradaBaixas_(ss, quando, quem, itens) {
+  const bx = ss.getSheetByName('Baixas');
+  bx.getRange(bx.getLastRow() + 1, 1, itens.length, 5).setValues(itens.map(it => [quando, quem, it.item, Number(it.qtd), 'Entrada']));
+}
+
+// ---------- Conferência da Gestão ----------
+// Recebimentos esperando decisão (tela Entregas). contagem = última contagem semanal: nota de antes dela já deve estar contada.
+function paraConferir_(ss) {
+  const sh = ss.getSheetByName(REC_ABA); if (!sh) return [];
+  const tz = ss.getSpreadsheetTimeZone(), c = ss.getSheetByName('Consumo').getRange('B4').getValue(), cont = c instanceof Date ? hoje_(ss, c) : '';
+  return linhas_(sh, REC_CAB.length).filter(r => r[14] === 'Esperando' && r[8] !== 'Desfeito').map(r => {
+    const dn = r[13] instanceof Date ? hoje_(ss, r[13]) : '';
+    return { id: String(r[0]), dia: r[1] instanceof Date ? hoje_(ss, r[1]) : '', hora: r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'HH:mm') : '', quem: r[2], tipo: r[3], forn: r[4], valor: Number(r[5]) || 0,
+      dataNota: dn, itens: itensDoTexto_(r[15]), porque: String(r[16]), arquivos: String(r[7] || '').split('\n').filter(Boolean), jaContada: !!(dn && cont && dn < cont), contagem: cont };
+  });
+}
+// d = { rec, decisao: 'somar'|'guardar', quem }
+function conferirRecebimento_(id, d) {
+  const ss = planilha_(), sh = ss.getSheetByName(REC_ABA), todos = sh ? linhas_(sh, REC_CAB.length) : [], k = todos.findIndex(r => r[0] === d.rec);
+  if (k < 0) return { ok: false, erro: 'Recebimento não encontrado.' };
+  const r = todos[k];
+  if (r[14] !== 'Esperando' || r[8] === 'Desfeito') return { ok: true, repetido: true };
+  const somar = d.decisao === 'somar', itens = itensDoTexto_(r[15]);
+  sh.getRange(k + 2, 15).setValue(somar ? 'Somado no estoque' : 'Só guardado');
+  sh.getRange(k + 2, 13).setValue([r[12], (somar ? 'Somado' : 'Só guardado') + ' por ' + (d.quem || '')].filter(Boolean).join(' | '));
+  if (!somar) return { ok: true };
+  // Entra com a data em que chegou: se já houve contagem depois, a mercadoria estava na prateleira e não soma duas vezes.
+  if (itens.length) entradaBaixas_(ss, r[1], r[2], itens);
+  if (r[16].indexOf('Veio fora') !== 0 && r[16].indexOf('Nota repetida') !== 0) baixarPedidos_(r[4], itensDoTexto_(r[6]), r[0], r[13] instanceof Date ? hoje_(ss, r[13]) : hoje_(ss, r[1]));
   return { ok: true };
+}
+function avisosConferir_(ss) {
+  return paraConferir_(ss).map(x => ({ tipo: 'critico', icone: '?', titulo: 'Conferir recebimento: ' + (x.forn || 'sem fornecedor'), sub: x.porque + ' • ainda não entrou no estoque', ir: 'entregas', gestao: true }));
 }
 
 function pastaNotas_() {

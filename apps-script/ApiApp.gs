@@ -61,6 +61,7 @@ function doPost(e) {
     if (req.acao === 'pendenciaResolvida') return json_(resolverPendencia_(req.id, req.dados));
     if (req.acao === 'recebimento') return json_(gravarRecebimento_(req.id, req.dados));
     if (req.acao === 'recebimentoExcluir') return json_(excluirRecebimento_(req.id, req.dados || {}));
+    if (req.acao === 'recebimentoConferir') return json_(conferirRecebimento_(req.id, req.dados || {}));
     if (req.acao === 'contagem') return json_(gravarContagem_(req.id, req.dados));
     if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
     if (req.acao === 'pedidoSalvar') return json_(salvarPedido_(req.dados || {}));
@@ -300,6 +301,7 @@ function avisos_() {
   try { avisosPedidos_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosFechamento_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosEmbalagens_(ss).forEach(a => av.push(a)); } catch (e) {}
+  try { avisosConferir_(ss).forEach(a => av.unshift(a)); } catch (e) {}
   const ac = avisoChecklist_();
   if (ac) av.unshift(ac);
   const ap = avisoPendencias_();

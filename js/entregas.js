@@ -33,10 +33,29 @@
         <small class="nota">✓ Chegou = a mercadoria veio, mas falta a nota. O estoque só sobe quando a loja lança a nota no Recebimento.</small>` : ''}
       ${podeDesfazer(g) ? `<button type="button" class="btn-link" data-a="desfazer" data-p="${esc(g.id)}">↩ Desfazer chegada</button>` : ''}</div>`;
   }
+  // Recebimentos que não entraram no estoque: nota sem pedido, sem nota, repetida ou com item fora do pedido.
+  function conferir() {
+    const l = dados.conferir || []; if (!l.length) return '';
+    return '<h2 class="secao">Conferir antes de entrar no estoque</h2>' + l.map(x => `<div class="cartao destaque"><div class="cartao-topo"><b>⚠ ${esc(x.porque)}</b>
+        <small>${esc(x.forn || 'Sem fornecedor')}${x.valor ? ' · ' + reais(x.valor) : ''}${x.dataNota ? ' · nota de ' + ddmm(x.dataNota) : ''}<br>Lançado por ${esc(x.quem)} em ${ddmm(x.dia)} ${esc(x.hora)}</small></div>
+      ${x.jaContada ? `<p class="nota forte">A nota é de antes da contagem de ${ddmm(x.contagem)}: a mercadoria já deve estar contada. Nesse caso, toque em "Só guardar a nota".</p>` : ''}
+      ${x.itens.length ? `<ul class="ent-itens">${x.itens.map(i => `<li>${esc(i.item)}: <b>${fmt(i.qtd)}</b></li>`).join('')}</ul>` : '<p class="nota">Nenhum item para somar no estoque.</p>'}
+      ${x.arquivos.length ? `<div class="hi-links">${x.arquivos.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">📷 Foto${x.arquivos.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}</div>` : ''}
+      <div class="acoes">${x.itens.length ? `<button type="button" class="btn-acao forte" data-cf="somar" data-r="${esc(x.id)}">✓ Somar no estoque</button>` : ''}<button type="button" class="btn-acao" data-cf="guardar" data-r="${esc(x.id)}">${x.tipo === 'Sem nota' ? '📄 Só guardar o registro' : '📄 Só guardar a nota'}</button><button type="button" class="btn-acao" data-cf="excluir" data-r="${esc(x.id)}">🗑 Excluir</button></div></div>`).join('') + '<h2 class="secao">Pedidos</h2>';
+  }
+  async function decidir(b) {
+    const x = dados.conferir.find(z => z.id === b.dataset.r), a = b.dataset.cf; if (!x) return;
+    const txt = { somar: 'Somar no estoque o que veio de ' + x.forn + '?', guardar: 'Guardar sem somar no estoque? Use quando a mercadoria já estava na contagem.', excluir: 'Excluir este recebimento de ' + x.forn + '? Ele fica no histórico como desfeito.' }[a];
+    if (!await App.confirmar(txt, { somar: '✓ Somar', guardar: 'Só guardar', excluir: '🗑 Excluir' }[a], 'Voltar')) return;
+    if (a === 'excluir') await Fila.adicionar('recebimentoExcluir', { rec: x.id, motivo: 'Excluído na conferência', quem: App.usuario() });
+    else await Fila.adicionar('recebimentoConferir', { rec: x.id, decisao: a, quem: App.usuario() });
+    dados.conferir = dados.conferir.filter(z => z !== x); localStorage.setItem('entDados', JSON.stringify(dados)); desenhar();
+    App.toast(navigator.onLine ? '✓ Registrado.' : '✓ Guardado. Vai sozinho quando voltar a internet.');
+  }
   function desenhar() {
     if (!dados) return;
     const ativos = dados.pedidos.filter(g => g.itens.some(i => i.status !== 'Recebido')), rec = dados.pedidos.filter(g => !ativos.includes(g));
-    $('enLista').innerHTML = (ativos.length ? ativos.map(cartao).join('') : '<p class="info">✓ Nenhuma entrega pendente.</p>') +
+    $('enLista').innerHTML = conferir() + (ativos.length ? ativos.map(cartao).join('') : '<p class="info">✓ Nenhuma entrega pendente.</p>') +
       (rec.length ? `<button type="button" class="btn-link" id="enVerRec">${verRecebidos ? '▴ Esconder' : '▾ Ver'} recebidos (últimos 10 dias): ${rec.length}</button>` + (verRecebidos ? rec.map(cartao).join('') : '') : '');
   }
   function aplicar(d) {
@@ -60,6 +79,7 @@
   }
   $('enLista').addEventListener('click', async e => {
     if (e.target.id === 'enVerRec') { verRecebidos = !verRecebidos; desenhar(); return; }
+    const cf = e.target.closest('[data-cf]'); if (cf) return decidir(cf);
     const b = e.target.closest('[data-a]'); if (!b) return;
     const d = { pedido: b.dataset.p, acao: b.dataset.a, item: b.dataset.i || '' }, g = dados.pedidos.find(x => x.id === d.pedido);
     if (d.acao === 'atrasou' || d.acao === 'depois') {
@@ -123,7 +143,7 @@
     dados = JSON.parse(localStorage.getItem('entDados') || 'null'); desenhar();
     if (!dados) $('enLista').innerHTML = '<p class="info">Carregando…</p>';
     // Com envio pendente, a planilha ainda está atrasada: mostra o que está no celular.
-    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !(dados && await Fila.pendente(['entrega', 'pedidoFeito', 'recebimento']))) {
+    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !(dados && await Fila.pendente(['entrega', 'pedidoFeito', 'recebimento', 'recebimentoConferir', 'recebimentoExcluir']))) {
       try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=entregas')).json(); if (j.ok) { dados = j; localStorage.setItem('entDados', JSON.stringify(j)); desenhar(); } } catch (err) { /* usa a guardada */ }
     }
   }

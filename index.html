@@ -330,12 +330,16 @@
     <h1>Recebimento</h1>
     <fieldset><legend>1. Como chegou?</legend>
       <div class="opcoes" id="rTipo">
-        <button type="button" class="opcao" data-v="Com nota" aria-pressed="false">Com nota</button>
-        <button type="button" class="opcao" data-v="Sem nota" aria-pressed="false">Sem nota</button>
+        <button type="button" class="opcao larga" data-v="Com nota" aria-pressed="false">📷 Lançar nota</button>
         <button type="button" class="opcao" data-v="Carnes do Gabriel" aria-pressed="false">Carnes do Gabriel</button>
         <button type="button" class="opcao" data-v="Irineu" aria-pressed="false">Irineu: ovos e laranja</button>
       </div></fieldset>
     <div id="rCorpo" hidden>
+    <div id="rMotivoBloco" hidden>
+      <label for="rMotivo">2. Por que está sem nota?</label>
+      <textarea id="rMotivo" class="campo" rows="2" placeholder="Ex.: a nota se perdeu"></textarea>
+      <button id="rTemNota" type="button" class="btn-link">↩ Achei a nota: tirar a foto</button>
+    </div>
     <div id="rFotoBloco">
       <label id="rFotoRot">2. Foto da nota</label>
       <p id="rFotoDica" class="dica">Fotografe todas as folhas da nota, em qualquer ordem.</p>
@@ -345,6 +349,7 @@
       </div>
       <input id="rCamera" type="file" accept="image/*" capture="environment" hidden>
       <input id="rArquivo" type="file" accept="image/*" multiple hidden>
+      <button id="rNaoTenho" type="button" class="btn-acao">✕ Não tenho a nota</button>
       <div id="rMiniaturas" class="miniaturas"></div>
       <p id="rLeitura" class="info leitura" aria-live="polite" hidden></p>
     </div>
@@ -354,7 +359,6 @@
     <div id="rDataBloco" hidden>
       <label for="rData">Data da nota</label>
       <input id="rData" class="campo" type="date">
-      <p id="rPedido" class="nota forte" aria-live="polite"></p>
     </div>
     <div id="rValorBloco" hidden>
       <label for="rValor">Total da nota</label>
@@ -374,12 +378,9 @@
       <label>Na nota, não reconheci (escolha uma vez: o app aprende)</label>
       <div id="rNaoRecLista"></div>
     </div>
-    <div id="rMotivoBloco" hidden>
-      <label for="rMotivo">4. Por que está sem nota?</label>
-      <textarea id="rMotivo" class="campo" rows="2" placeholder="Ex.: a nota se perdeu"></textarea>
-    </div>
     <div id="rFotoFim"></div>
     </div>
+    <p id="rPedido" class="info" aria-live="polite" hidden></p>
     <p id="rErro" class="aviso" role="alert" hidden></p>
     <button id="rEnviar" class="btn-principal" type="button">Registrar recebimento</button>
     <button id="rLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar tudo</button>
@@ -416,6 +417,7 @@
 <script src="js/historico.js"></script>
   <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">
     <div class="confirma-caixa">
+      <h2 id="confirmaTit" hidden></h2>
       <p id="confirmaTxt"></p>
       <div class="dois"><button id="confirmaNao" type="button" class="btn-acao">Cancelar</button><button id="confirmaSim" type="button" class="btn-acao forte">Apagar</button></div>
     </div>

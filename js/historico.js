@@ -27,15 +27,16 @@
   }
 
   function item(x) {
-    return `<div class="hi-item${x.alerta ? ' alerta' : ''}"><div class="cab"><b class="h">${esc(x.hora)}</b><b>${esc(x.txt)}</b><small>${esc(x.quem)}</small></div>
+    return `<div class="hi-item${x.alerta ? ' alerta' : ''}${x.desfeito ? ' desfeito' : ''}">${x.desfeito ? '<strong class="hi-desf">✕ PEDIDO DESFEITO: não vale mais</strong>' : ''}<div class="cab"><b class="h">${esc(x.hora)}</b><b>${esc(x.txt)}</b><small>${esc(x.quem)}</small></div>
+      ${x.espera ? '<strong class="hi-espera">⏳ Esperando a sua conferência em Entregas: ainda não entrou no estoque</strong>' : ''}
       ${x.sub ? `<pre>${esc(x.sub)}</pre>` : ''}
       ${(x.links || []).length ? `<div class="hi-links">${x.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">📷 ${esc(l.t)}</a>`).join('')}</div>` : ''}</div>`;
   }
   function desenharGrupos() {
     $('hiGrupos').innerHTML = dados.grupos.map(g => {
-      const n = g.itens.length, ab = n && abertos[g.id], al = g.itens.filter(x => x.alerta).length;
-      return `<button type="button" class="grupo-cab${ab ? ' aberto' : ''}${al ? ' tem' : ''}" data-g="${esc(g.id)}" aria-expanded="${!!ab}" ${n ? '' : 'disabled'}>
-          <span class="seta" aria-hidden="true">${n ? (ab ? '▾' : '▸') : '–'}</span><b>${esc(g.titulo)}</b><small>${n ? n + (al ? ' • ⚠ ' + al : '') : 'nada'}</small></button>` +
+      const n = g.itens.filter(x => !x.desfeito).length, desf = g.itens.length - n, ab = g.itens.length && abertos[g.id], al = g.itens.filter(x => x.alerta).length;
+      return `<button type="button" class="grupo-cab${ab ? ' aberto' : ''}${al ? ' tem' : ''}" data-g="${esc(g.id)}" aria-expanded="${!!ab}" ${g.itens.length ? '' : 'disabled'}>
+          <span class="seta" aria-hidden="true">${g.itens.length ? (ab ? '▾' : '▸') : '–'}</span><b>${esc(g.titulo)}</b><small>${n || desf ? [n || '', al ? '⚠ ' + al : '', desf ? desf + ' desfeito' + (desf > 1 ? 's' : '') : ''].filter(Boolean).join(' • ') : 'nada'}</small></button>` +
         (ab ? `<div class="grupo-corpo">${g.itens.map(item).join('')}<button type="button" class="btn-link grupo-fechar" data-g="${esc(g.id)}">▴ Fechar ${esc(g.titulo)}</button></div>` : '');
     }).join('');
   }
