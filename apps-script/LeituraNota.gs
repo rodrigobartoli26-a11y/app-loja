@@ -158,7 +158,9 @@ function linhasProduto_(texto) {
     reQU.lastIndex = 0;
     while ((m = reQU.exec(x))) if (/,/.test(m[1]) || !/^[1-7]\d{3}$/.test(m[1])) ult = { idx: m.index, q: m[1], un: m[2] }; // 4 dígitos 5102 = CFOP
     const u = x.match(reUQ);
-    if (u && (!ult || !/,/.test(ult.q))) ult = { idx: u.index, q: u[2], un: u[1] };
+    // "7 UN 9,90 69,30": se 7 × 9,90 dá o subtotal, a quantidade é a de antes da unidade.
+    const certa = ult && valorLinha_(L, i, x.slice(ult.idx + ult.q.length), dinheiro_(ult.q), reQU, desc) !== undefined; reQU.lastIndex = 0;
+    if (u && !certa && (!ult || !/,/.test(ult.q))) ult = { idx: u.index, q: u[2], un: u[1] };
     if (!ult) return;
     const q = /,/.test(ult.q) ? Number(ult.q.replace(/\./g, '').replace(',', '.')) : Number(ult.q.replace(/\./g, ''));
     if (!(q > 0) || q > 100000) return;
@@ -167,9 +169,20 @@ function linhasProduto_(texto) {
     if (desc(antes)) { d = antes; usadas[i] = 1; }
     for (let k = i - 1; !d && k >= Math.max(0, i - 5); k--) if (!usadas[k] && desc(L[k]) && !reQU.test(L[k])) { d = limpa(L[k]); usadas[k] = 1; }
     reQU.lastIndex = 0;
-    if (d) out.push({ t: d.slice(0, 120), qtd: q, un: ult.un.toUpperCase() });
+    if (d) out.push({ t: d.slice(0, 120), qtd: q, un: ult.un.toUpperCase(), v: valorLinha_(L, i, x.slice(ult.idx + ult.q.length), q, reQU, desc) });
+    reQU.lastIndex = 0;
   });
   return out.slice(0, 80);
+}
+
+// Valor da linha de produto (para conferir a soma): procura "preço × quantidade = subtotal" no resto da linha e nas de baixo, até o próximo produto.
+function valorLinha_(L, i, resto, q, reQU, desc) {
+  const nums = [], junta = x => (x.match(/\d{1,3}(?:\.\d{3})*,\d{2,4}|\d+,\d{2,4}/g) || []).forEach(n => nums.push(dinheiro_(n)));
+  junta(resto);
+  for (let k = i + 1; k <= i + 5 && k < L.length; k++) { reQU.lastIndex = 0; if (reQU.test(L[k]) || desc(L[k])) break; junta(L[k]); }
+  for (let a = 0; a < nums.length; a++) for (let b = a + 1; b < Math.min(nums.length, a + 4); b++)
+    if (nums[b] > 0 && Math.abs(q * nums[a] - nums[b]) <= 0.011 + nums[b] * 0.0005) return nums[b];
+  return undefined;
 }
 
 function cnpjAprendidos_() {

@@ -536,3 +536,5 @@ main:has(> .tela:not(#tela-inicio, #tela-quem):not([hidden])) { padding: 8px 12p
 .tela :is(p, li, small, label, legend, .botao-lista, .check-item, .opcao, .aba, .grupo-cab, .linha, .rs-dre, .pend-linha) { line-height: 1.32; }
 .tela .cartao.fi-conta { padding: 0; } .tela .fi-grupo .cartao.fi-conta { margin: 0; }
 .tela fieldset { margin-top: 12px; } .tela fieldset legend { margin-top: 0; } .tela .nome b { line-height: 1.2; }
+#rSoma { font-size: 16px; line-height: 1.35; } #rOutraFoto { width: 100%; margin-top: 8px; background: var(--amarelo); color: #000; border-color: var(--amarelo); }
+.item-rec .travado { flex-wrap: nowrap; } .item-rec .qtd-grande { min-width: 40px; }

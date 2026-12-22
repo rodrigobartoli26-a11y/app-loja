@@ -21,7 +21,8 @@
   let dados = null, tipo = '', arquivos = [], qtd = {}, leitura = null, valorAuto = '', fornTrocar = false, valorEditando = false, soma = null, dataAuto = '';
 
   // ---------- Fotos e PDF ----------
-  function lerArquivo(f) {
+  // forte: maior e com mais contraste, para a segunda leitura (não é a que fica guardada).
+  function lerArquivo(f, forte) {
     return new Promise((ok, erroL) => {
       if (f.type === 'application/pdf') {
         if (f.size > 8e6) return erroL(new Error('PDF muito grande (máx. 8 MB).'));
@@ -29,9 +30,10 @@
       }
       const img = new Image();
       img.onload = () => {
-        const k = Math.min(1, 1600 / Math.max(img.width, img.height)); // nota precisa ficar legível
+        const k = Math.min(1, (forte ? 2600 : 1600) / Math.max(img.width, img.height)); // nota precisa ficar legível
         const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+        const cx = c.getContext('2d'); if (forte) cx.filter = 'grayscale(1) contrast(1.35)';
+        cx.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
         ok({ nome: f.name, dataUrl: c.toDataURL('image/jpeg', 0.8) });
       };
       img.onerror = () => erroL(new Error('Não consegui abrir esse arquivo.'));
@@ -45,12 +47,13 @@
       qtd = {}; manual = new Set(); auto = {}; escolhas = {}; naoRec = []; incluidos = new Set(); editando = new Set();
     }
     for (const f of lista) {
-      try { const a = await lerArquivo(f); arquivos.push(a); if (tipo === 'Com nota') lerNota(a); } catch (e) { App.toast('⚠ ' + e.message); }
+      try { const a = await lerArquivo(f); originais.set(a, f); arquivos.push(a); if (tipo === 'Com nota') lerNota(a); } catch (e) { App.toast('⚠ ' + e.message); }
     }
     miniaturas();
   }
 
   // ---------- Leitura da nota (OCR do Google): cada folha é lida ao entrar; o app junta tudo, em qualquer ordem ----------
+  const originais = new WeakMap(); // arquivo → foto como saiu da câmera
   const paginas = new Map();   // arquivo → { estado: 'lendo'|'ok'|'erro', res, erro }
   let manual = new Set(), auto = {}, escolhas = {}, naoRec = [], incluidos = new Set(), editando = new Set();
   function info(html) { $('rLeitura').innerHTML = html; $('rLeitura').hidden = !html; }
@@ -58,18 +61,58 @@
   const nrm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const PARADAS = new Set(['pacote', 'pct', 'und', 'unid', 'com', 'para', 'caixa', 'tipo', 'sabor', 'pote', 'cartela', 'saco', 'balde', 'rolo', 'pack']);
   const fichas = t => nrm(t).split(' ').filter(w => (w.length >= 3 || /^\d+(g|kg|ml|l)$/.test(w)) && !PARADAS.has(w));
+  async function pedirLeitura(dataUrl) {
+    const r = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ acao: 'lerNota', token: App.token(), dados: { dataUrl } }) });
+    return r.json();
+  }
+  // Soma dos itens lidos (valor de cada linha) x total dos produtos (ou da nota). falta > 0: não leu algum produto.
+  function conferirSoma(boas) {
+    const linhas = [].concat(...boas.map(r => r.linhas || [])), semPreco = linhas.filter(l => !(l.v > 0)).length;
+    const prod = (boas.find(r => r.valorProdutos) || {}).valorProdutos, ref = prod || (boas.find(r => r.valor && r.valorRotulado) || boas.find(r => r.valor) || {}).valor;
+    if (!linhas.length || !ref) return null;
+    const cent = v => Math.round(v * 100) / 100, itens = cent(linhas.reduce((a, l) => a + (l.v > 0 ? l.v : 0), 0)), falta = cent(ref - itens);
+    return { itens, ref, prod: !!prod, falta, semPreco, total: linhas.length, ok: !semPreco && Math.abs(falta) <= Math.max(1, ref * 0.005) };
+  }
+  const naoBate = s => !!s && !s.ok && !s.semPreco;
+  // A soma não deu o total: lê de novo, uma vez, com a foto maior e mais contraste. Fica a leitura que chegar mais perto do total.
+  let relendo = false;
+  async function reler() {
+    const alvo = arquivos.filter(a => { const p = paginas.get(a); return p && p.estado === 'ok' && !p.relida && !a.pdf && originais.get(a); });
+    if (!alvo.length || !navigator.onLine) return;
+    relendo = true; alvo.forEach(a => { paginas.get(a).relida = true; }); recalcular();
+    const novas = await Promise.all(alvo.map(async a => { try { const j = await pedirLeitura((await lerArquivo(originais.get(a), true)).dataUrl); return j.ok && j.lido ? j : null; } catch (e) { return null; } }));
+    relendo = false;
+    const boas = () => [...paginas.values()].filter(p => p.estado === 'ok').map(p => p.res);
+    const nota = s => !s ? 1e9 : Math.abs(s.falta) + (s.semPreco ? 0.5 : 0);
+    alvo.forEach((a, i) => {
+      const p = paginas.get(a), nova = novas[i]; if (!p || !nova) return; // foto tirada enquanto lia
+      const velha = p.res, antes = nota(conferirSoma(boas()));
+      p.res = Object.assign({}, nova); ['forn', 'cnpj', 'numero', 'folha', 'dataNota', 'valor', 'valorProdutos', 'valorRotulado'].forEach(k => { if (!p.res[k] && velha[k]) p.res[k] = velha[k]; });
+      if (!(nota(conferirSoma(boas())) < antes)) p.res = velha;
+    });
+    recalcular();
+  }
   async function lerNota(arq) {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { paginas.set(arq, { estado: 'erro', erro: 'sem internet' }); recalcular(); return; }
     paginas.set(arq, { estado: 'lendo' }); recalcular();
     let p;
     try {
-      const r = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ acao: 'lerNota', token: App.token(), dados: { dataUrl: arq.dataUrl } }) });
-      const j = await r.json();
+      const j = await pedirLeitura(arq.dataUrl);
       p = j.ok && j.lido ? { estado: 'ok', res: j } : { estado: 'erro', erro: j.erro || '' };
     } catch (e) { p = { estado: 'erro', erro: 'sem conexão' }; }
     if (!arquivos.includes(arq) || !paginas.has(arq)) return; // foto tirada enquanto lia
     paginas.set(arq, p); recalcular();
+  }
+  function fornPelosItens(boas) {
+    const mapa = (dados && dados.mapa) || [], todos = todosItens(), achados = {}; // item → fornecedor no Cadastro
+    boas.forEach(r => (r.linhas || []).forEach(l => {
+      const c = Casar.casar(l, todos, mapa, escolhas), i = c.item && todos.find(x => x.item === c.item);
+      if (i) achados[i.item] = i.forn;
+    }));
+    // Um item só é pouco para sugerir; e uma linha lida errada não pode derrubar as outras.
+    const v = Object.values(achados), conta = x => v.filter(y => y === x).length, f = v.slice().sort((a, b) => conta(b) - conta(a))[0];
+    return conta(f) >= 2 && conta(f) >= v.length * 0.7 && dados.fornecedores.some(x => x.nome === f) ? f : '';
   }
   function recalcular() {
     const lista = arquivos.filter(a => paginas.has(a)).map(a => paginas.get(a));
@@ -85,12 +128,14 @@
     const pri = c => (boas.find(r => r[c] && (!Array.isArray(r[c]) || r[c].length)) || {})[c];
     const comValor = boas.find(r => r.valor && r.valorRotulado) || boas.find(r => r.valor) || {}; // total da nota tem preferência
     leitura = boas.length ? { forn: pri('forn') || '', cnpj: pri('cnpj') || '', numero: pri('numero') || '', valor: comValor.valor || '', vencimentos: pri('vencimentos') || [] } : null;
-    // Conferência: soma dos itens lidos (valor de cada linha) x total dos produtos (ou da nota).
-    const linhasT = [].concat(...boas.map(r => r.linhas || []));
-    const somaV = linhasT.length && linhasT.every(l => l.v > 0) ? Math.round(linhasT.reduce((a, l) => a + l.v, 0) * 100) / 100 : null;
-    const ref = pri('valorProdutos') || (leitura && leitura.valor) || null;
-    soma = somaV != null && ref ? { itens: somaV, ref, prod: !!pri('valorProdutos'), ok: Math.abs(somaV - ref) <= Math.max(1, ref * 0.005) } : null;
+    soma = conferirSoma(boas);
     const nomes = ((dados && dados.fornecedores) || []).map(f => f.nome);
+    // A foto não mostrou o fornecedor nem o CNPJ: se quase todos os itens reconhecidos são do mesmo, sugere esse. Quem recebe confere.
+    // Com CNPJ lido e desconhecido não sugere: é fornecedor novo ou compra em outro lugar.
+    if (leitura && !leitura.forn && !leitura.cnpj && !fornTrocar) {
+      const s = fornPelosItens(boas);
+      if (s && (!$('rForn').value || $('rForn').value === s)) { leitura.forn = s; leitura.pelosItens = true; }
+    }
     if (leitura && leitura.forn && nomes.includes(leitura.forn) && !fornTrocar) $('rForn').value = leitura.forn; // a nota manda (só a pessoa trocando muda)
     if (leitura && leitura.valor) {
       const v = Number(leitura.valor).toFixed(2).replace('.', ',');
@@ -126,7 +171,7 @@
       const curto = leitura.forn && ((dados.fornecedores.find(x => x.nome === leitura.forn) || {}).curto || leitura.forn);
       const venc = (leitura.vencimentos || []).map(v => v.data + (v.valor ? ' (' + reais(v.valor) + ')' : '')).join(', ');
       partes.push('📄 <b>Lido da nota' + (boas.length > 1 ? ' (' + boas.length + ' folhas)' : '') + '. Confira:</b>');
-      if (curto || !lendoN) partes.push(curto ? '✓ Fornecedor: ' + esc(curto) : '⚠ Fornecedor não reconhecido' + (leitura.cnpj ? ' (CNPJ ' + esc(leitura.cnpj) + '). Escolha na lista: o app aprende para a próxima.' : '. Escolha na lista.'));
+      if (curto || !lendoN) partes.push(curto ? (leitura.pelosItens ? '⚠ Fornecedor: parece ' + esc(curto) + ', pelos itens. Confira.' : '✓ Fornecedor: ' + esc(curto)) : '⚠ Fornecedor não reconhecido' + (leitura.cnpj ? ' (CNPJ ' + esc(leitura.cnpj) + '). Escolha na lista: o app aprende para a próxima.' : '. Escolha na lista.'));
       if (leitura.valor) partes.push('✓ Valor: ' + reais(leitura.valor));
       if (venc) partes.push('✓ Vencimento: ' + esc(venc));
       const n = Object.keys(auto).length;
@@ -137,7 +182,10 @@
     if (lendoN) partes.push('🔎 Lendo ' + (lista.length > 1 ? 'folha ' + (lista.length - lendoN + 1) + ' de ' + lista.length : 'a nota') + '…');
     if (erros.length) partes.push('⚠ Não consegui ler ' + (erros.length > 1 ? erros.length + ' fotos' : (lista.length > 1 ? '1 foto' : 'a nota')) + '. Preencha abaixo.' +
       (erros[0].erro ? '<br><small>Motivo: ' + esc(erros[0].erro) + '</small>' : ''));
+    if (relendo) partes.push('🔎 A soma dos itens não deu o total. Lendo de novo…');
     info(partes.join('<br>'));
+    // Só com todas as folhas lidas; falta de preço em uma parte das linhas também vale uma segunda leitura.
+    if (!relendo && !lendoN && soma && !soma.ok && soma.semPreco < soma.total) reler();
   }
   $('rCamera').addEventListener('change', () => { adicionar([...$('rCamera').files]); $('rCamera').value = ''; });
   $('rArquivo').addEventListener('change', () => { adicionar([...$('rArquivo').files]); $('rArquivo').value = ''; });
@@ -168,6 +216,8 @@
   const trocarNota = v => { limpar(); marcarTipo(v); recalcular(); };
   $('rNaoTenho').onclick = async () => { if (arquivos.length && !await App.confirmar('Tirar a foto da nota e lançar sem nota?', 'Sem nota')) return; trocarNota('Sem nota'); $('rMotivo').focus(); };
   $('rTemNota').onclick = () => trocarNota('Com nota');
+  // Outra foto: joga fora a leitura e abre a câmera. A foto nova zera a tela (adicionar).
+  $('rOutraFoto').onclick = () => { arquivos = []; paginas.clear(); miniaturas(); recalcular(); $('rCamera').click(); };
   $('rFornTrocar').onclick = () => { fornTrocar = true; formulario(); $('rForn').focus(); };
   $('rValorEd').onclick = () => { valorEditando = true; formulario(); $('rValor').focus(); };
   $('rValorOk').onclick = () => {
@@ -192,7 +242,7 @@
     const fCurto = n => ((dados && dados.fornecedores.find(x => x.nome === n)) || {}).curto || n;
     $('rFornLido').hidden = !com || (lidas && !reconhecido);
     $('rFornTrocar').hidden = !reconhecido;
-    $('rFornTxt').textContent = !com ? '' : reconhecido ? '✓ ' + fCurto($('rForn').value) + ' (lido da nota)' : !arquivos.length ? 'Tire a foto da nota primeiro.' : 'Lendo a nota…';
+    $('rFornTxt').textContent = !com ? '' : reconhecido ? (leitura.pelosItens ? '⚠ ' + fCurto($('rForn').value) + ' (pelos itens, confira)' : '✓ ' + fCurto($('rForn').value) + ' (lido da nota)') : !arquivos.length ? 'Tire a foto da nota primeiro.' : 'Lendo a nota…';
     $('rForn').hidden = gab || (com && !(lidas && !reconhecido));
     $('rValorBloco').hidden = !com || !arquivos.length;
     $('rDataBloco').hidden = !com || !lidas; $('rMotivoBloco').hidden = tipo !== 'Sem nota';
@@ -201,10 +251,12 @@
     $('rValorVer').hidden = valorEditando; $('rValorEdit').hidden = !valorEditando;
     $('rValorTxt').textContent = $('rValor').value ? reais(num($('rValor').value)) : (lendo ? 'lendo…' : '—');
     $('rSoma').hidden = !com || !soma || lendo;
+    $('rSoma').hidden = $('rSoma').hidden || relendo; $('rOutraFoto').hidden = $('rSoma').hidden || !naoBate(soma);
     if (soma) {
-      $('rSoma').className = soma.ok ? 'lido' : 'alerta';
+      $('rSoma').className = soma.ok ? 'lido' : naoBate(soma) ? 'aviso' : 'alerta';
       $('rSoma').textContent = soma.ok ? '✓ Soma dos itens confere com a nota (' + reais(soma.itens) + ')'
-        : '⚠ Soma dos itens lidos (' + reais(soma.itens) + ') diferente do total ' + (soma.prod ? 'dos produtos' : 'da nota') + ' (' + reais(soma.ref) + '). Pode faltar folha ou item: confira.';
+        : naoBate(soma) ? textoSoma() + (soma.falta > 0 ? ' Tire outra foto, com a nota inteira e de perto. Se tiver outra folha, inclua também.' : ' Tire outra foto ou confira as quantidades.')
+          : '⚠ Não li o preço de ' + (soma.semPreco === soma.total ? 'nenhum item' : soma.semPreco + (soma.semPreco > 1 ? ' itens' : ' item')) + ', então não deu para conferir a soma. Veja se todos os produtos da nota estão aqui embaixo.';
     }
     const f = $('rForn').value, itensF = (dados && dados.itens[f]) || [], todos = todosItens();
     const nota = it => {
@@ -273,10 +325,13 @@
     return ((dados && dados.recentes) || []).find(x => x.forn === $('rForn').value && x.numero === leitura.numero && (x.dataNota === $('rData').value || Math.abs(x.valor - num($('rValor').value)) < 0.01)) || null;
   }
   // Por que este recebimento precisa da conferência da Gestão ('' = não precisa).
+  const textoSoma = () => 'Os itens lidos somam ' + reais(soma.itens) + ' e ' + (soma.prod ? 'os produtos da nota' : 'a nota') + ' ' + (soma.prod ? 'somam ' : 'soma ') + reais(soma.ref) + '. ' + (soma.falta > 0 ? 'Faltam ' + reais(soma.falta) + ': algum produto não foi lido.' : 'Sobram ' + reais(-soma.falta) + ': algum número foi lido errado.');
+  // Quem recebe já acertou à mão (corrigiu ou incluiu item)? Então a soma da leitura não vale mais.
+  const faltaProduto = () => tipo === 'Com nota' && naoBate(soma) && !incluidos.size && !manual.size;
   function precisaConferir() {
     if (direto(tipo)) return '';
     const r = repetida();
-    return r ? 'Essa nota já foi lançada em ' + dm(r.dia) : tipo === 'Sem nota' && !App.ehGestao() ? 'Está sem nota' : acharPedido() ? '' : 'Não achei um pedido desta compra';
+    return faltaProduto() && !r ? 'A soma dos itens não bate com a nota' : r ? 'Essa nota já foi lançada em ' + dm(r.dia) : tipo === 'Sem nota' && !App.ehGestao() ? 'Está sem nota' : acharPedido() ? '' : 'Não achei um pedido desta compra';
   }
   function mostrarPedido() {
     const pronto = tipo && !direto(tipo) && $('rForn').value && (tipo === 'Sem nota' || $('rData').value), pq = pronto ? precisaConferir() : '', p = pronto && acharPedido();
@@ -342,8 +397,11 @@
     if (tipo === 'Com nota' && !$('rData').value) return erro('Coloque a data da nota.');
     if (tipo === 'Com nota' && $('rData').value > isoHoje()) return erro('A data da nota está no futuro. Confira.');
     if (tipo === 'Com nota' && editando.size) return erro('Toque em OK no item que está corrigindo.');
+    if (tipo === 'Com nota' && relendo) return erro('Espere um pouco: estou lendo a nota de novo.');
     if (tipo === 'Com nota' && valorEditando && $('rValor').value) return erro('Toque em OK no total da nota.');
     erro('');
+    const difere = faltaProduto() ? soma.falta : 0;
+    if (difere && !await App.confirmar(textoSoma() + '\n\nO melhor é voltar e tirar outra foto.', 'Registrar assim mesmo', '← Voltar', '⚠ A soma não bate')) return;
     // A Gestão decide na hora (não faz sentido esperar por ela mesma). A equipe não responde nada.
     const espera = precisaConferir(); let decisao = '';
     if (App.ehGestao() && !direto(tipo)) {
@@ -361,7 +419,7 @@
     }
     await Fila.adicionar('recebimento', {
       gabriel: tipo === 'Com nota' ? itens.map(i => i.item).filter(vaiGabriel) : [],
-      decisao, numero: tipo === 'Com nota' && leitura ? leitura.numero || '' : '',
+      decisao, difere, numero: tipo === 'Com nota' && leitura ? leitura.numero || '' : '',
       quem: App.usuario(), quando: new Date().toISOString(), tipo, forn, valor: num($('rValor').value) || '', itens, arquivos,
       dataNota: tipo === 'Com nota' ? $('rData').value : '', semNotaMotivo: tipo === 'Sem nota' ? $('rMotivo').value.trim() : '',
       cnpj: tipo === 'Com nota' && leitura ? leitura.cnpj || '' : '', vencimentos: tipo === 'Com nota' && leitura ? leitura.vencimentos || [] : [],
