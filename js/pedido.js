@@ -59,6 +59,7 @@
         <div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vaiDe(g).length} ite${vaiDe(g).length === 1 ? "m" : "ns"}${totalDe(g) ? ' • ≈ ' + reais(totalDe(g)) : ''}</small></div>
         <ul>${vaiDe(g).map(i => `<li>${esc(nomeDe(i))}: <b>${fmt(finalDe(i))}</b> ${esc(i.un)}</li>`).join('')}</ul>
         ${Envio.botoes(esc(g.f.nome))}</div>`).join('') +
+      (feitos.length ? '<h2 class="secao">Pedidos feitos nesta semana</h2><p class="dica">Saem daqui na próxima contagem semanal. Depois ficam só no Histórico do dia.</p>' : '') +
       feitos.map(g => Envio.feito(esc(g.f.nome), esc(g.f.curto), vaiDe(g).length, g.f.travado)).join('');
     $('pdInfo').textContent = 'Sugestão da contagem de ' + (dados.dataContagem || '?') + '. Monte as listas; no fim, confira e envie.';
   }

@@ -81,6 +81,7 @@
     const obs = $('cObs').value.trim();
     if (faltam.length && obs.length < 3) { $('cObsBloco').hidden = false; return erro(`Faltam ${faltam.length} itens. Escreva o motivo para concluir assim.`); }
     erro('');
+    if (!await App.confirmar('Tem certeza que quer enviar o checklist de ' + def.nome + '?' + (faltam.length ? '\n\nFicou sem fazer:\n' + faltam.slice(0, 5).map(i => '• ' + i.t).join('\n') + (faltam.length > 5 ? '\n…e mais ' + (faltam.length - 5) : '') : '\n\nTudo marcado.'), '✓ Enviar', 'Voltar')) return;
     await Fila.adicionar('checklist', {
       quem: App.usuario(), tipo, nome: def.nome, inicio: r.inicio, fim: new Date().toISOString(), obs,
       itens: def.itens.map((it, i) => ({ t: it.t, ok: !!r.ok[i], foto: r.fotos[i] || '' }))

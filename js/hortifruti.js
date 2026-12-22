@@ -117,6 +117,8 @@
     erroH('');
     const contagem = {}, ped = {};
     dados.horti.forEach(h => { contagem[h.item] = tem[h.item]; if (pedir[h.item] > 0) ped[h.item] = pedir[h.item]; });
+    const lista = Object.keys(ped).map(k => '• ' + k + ': ' + fmt(ped[k])).join('\n');
+    if (!await App.confirmar('Tem certeza que quer enviar a contagem do hortifruti?\n\n' + (lista ? 'Vai pedir:\n' + lista : 'Não vai pedir nada.'), '✓ Enviar', 'Voltar')) return;
     const gestao = App.hortiDireto(), quando = new Date().toISOString();
     const id = await Fila.adicionar('horti', { quem: App.usuario(), quando, gestao, contagem, pedir: ped });
     if (gestao && Object.keys(ped).length) {
@@ -202,7 +204,9 @@
       try { await navigator.clipboard.writeText(mensagem(ps[b.dataset.copiar])); App.toast('Copiado ✓. Depois de mandar, toque em "✓ Já enviei".'); }
       catch (err) { App.toast('⚠ Não deu para copiar neste celular.'); }
     } else if (b.dataset.feito !== undefined) {
-      const p = ps[b.dataset.feito]; marcarEnviado(p); App.toast('✓ ' + nomeForn(p.forn) + ' marcado como enviado.');
+      const p = ps[b.dataset.feito];
+      if (!await App.confirmar('Tem certeza que o pedido já foi enviado para ' + nomeForn(p.forn) + '?', '✓ Já enviei', 'Voltar')) return;
+      marcarEnviado(p); App.toast('✓ ' + nomeForn(p.forn) + ' marcado como enviado.');
     }
   });
   // Ajuste de quantidade num pedido pendente fica guardado no celular até enviar.
@@ -303,6 +307,7 @@
     }
     if (guias.M.faltam().length) { guias.M.on = false; return irFalta(guias.M); }
     erroM('');
+    if (!await App.confirmar('Tem certeza que quer enviar a contagem das massas?\n\nNa geladeira agora:\n' + dados.massas.map(m => '• ' + m.item + ': ' + fmt(massa[m.item].tem)).join('\n'), '✓ Enviar', 'Voltar')) return;
     const nomeDe = t => (dados.massas.find(m => tipoM(m) === t) || {}).item || '';
     const linhas = dados.massas.map(m => ({ item: m.item, rodei: rodeiDe(m), tem: massa[m.item].tem }));
     const rod = !rodou ? [] : rodadas.filter(rodOk).map(r => ({ quem: r.quem, massa: nomeDe('trad') || 'Massa Tradicional', baldes: r.baldes, discos: r.trad || 0, mini: r.mini || 0 }));

@@ -3,6 +3,9 @@
  * obrigatório sem nota). Itens viram Entrada na aba Baixas. Fotos/PDF no Drive "02 - Entrada/Notas e boletos".
  * Carnes (frango e carne): a nota do RR é da carne crua, que vai para o Gabriel. Ela fica registrada, mas NÃO entra no estoque.
  * O estoque só sobe com o tipo "Carnes do Gabriel" (pacotes prontos entregues na loja), que também soma em Consumo!J19:J20.
+ * Queijo e presunto às vezes, e peito de peru sempre, vão para o Gabriel triturar: na nota, o item marcado (d.gabriel) não entra no estoque
+ * e fica na Observação ("Foi para o Gabriel: …"); entra quando o Gabriel entrega. Se ele entrega queijo ou presunto sem nota marcada,
+ * a nota já pode ter somado: essa parte espera a Gestão, para não contar duas vezes.
  * Leitura automática da nota (OCR): LeituraNota.gs. Aba "Recebimentos":
  * ID | Data | Quem | Tipo | Fornecedor | Valor | Itens | Arquivos | Status | Vencimentos | CNPJ | Contas a pagar | Observação | Data da nota
  * Conferência (colunas O a R): nota sem pedido, sem nota, repetida ou com item fora do pedido NÃO entra no estoque até a Gestão decidir
@@ -11,6 +14,7 @@
  */
 const GABRIEL = 'Carnes do Gabriel';
 const REC_ABA = 'Recebimentos';
+const GAB_FOI = 'Foi para o Gabriel: ', GAB_DIAS = 21;
 const REC_CAB = ['ID', 'Data', 'Quem', 'Tipo', 'Fornecedor', 'Valor', 'Itens', 'Arquivos', 'Status', 'Vencimentos', 'CNPJ', 'Contas a pagar', 'Observação', 'Data da nota',
   'Conferência', 'Itens a conferir', 'Por que conferir', 'Nº da nota'];
 // Aba criada antes destas colunas: completa o cabeçalho.
@@ -25,6 +29,7 @@ function dadosRecebimento_() {
   cad.forEach(r => { if (r[10]) forn.push({ nome: String(r[10]), curto: String(r[15] || r[10]) }); });
   cad.forEach(r => { if (r[0] && r[2]) (itens[String(r[2])] = itens[String(r[2])] || []).push({ item: String(r[0]), un: String(r[1] || '') }); });
   return { ok: true, fornecedores: forn, itens: itens, mapa: mapaNota_(), carnes: Object.keys(carnesCruas_(ss)),
+    tritura: triturados_(ss), foramGabriel: ss.getSheetByName(REC_ABA) ? foramGabriel_(ss, linhas_(ss.getSheetByName(REC_ABA), REC_CAB.length)) : [],
     pedidos: pedidosAbertos_(ss), recentes: recebimentosRecentes_(ss) };
 }
 // Pedidos que ainda esperam nota (a tela mostra se achou) e hortifruti já enviado ao fornecedor nos últimos dias.
@@ -47,6 +52,17 @@ function notaRepetida_(ss, linhas, d) {
     ((r[13] instanceof Date && hoje_(ss, r[13]) === d.dataNota) || (Number(d.valor) > 0 && Math.abs(Number(r[5]) - Number(d.valor)) < 0.01))) || null;
 }
 const soNum_ = v => String(v || '').replace(/\D/g, '');
+// Itens que o Gabriel tritura: [{ item, un, sempre }]. sempre = nunca fica na loja antes de triturar.
+function triturados_(ss) {
+  const nomes = ss.getSheetByName('Cadastro').getRange('A2:B301').getValues().map(r => String(r[0]));
+  return [[/^Queijo Mussarela/i, 'sacos de 1 kg', false], [/^Presunto/i, 'sacos de 1 kg', false], [/^Peito de Peru/i, 'sacos de 250 g', true]]
+    .map(t => ({ item: nomes.find(n => t[0].test(n)), un: t[1], sempre: t[2] })).filter(t => t.item);
+}
+// Itens que alguma nota recente mandou para o Gabriel.
+function foramGabriel_(ss, linhas) {
+  const lim = Date.now() - GAB_DIAS * 864e5, notas = linhas.filter(r => r[8] !== 'Desfeito' && r[1] instanceof Date && r[1].getTime() >= lim).map(r => String(r[12]).split(' | ').find(x => x.indexOf(GAB_FOI) === 0) || '');
+  return triturados_(ss).map(t => t.item).filter(i => notas.some(n => n.slice(GAB_FOI.length).split('; ').indexOf(i) >= 0));
+}
 const textoItens_ = l => l.map(it => it.item + ': ' + it.qtd).join('; ');
 
 // Lançados nos últimos 7 dias, para excluir em caso de erro.
@@ -101,7 +117,8 @@ function aprenderItens_(forn, lista) {
   if (novos.length) sh.getRange(sh.getLastRow() + 1, 1, novos.length, 5).setValues(novos);
 }
 
-// dados = { quem, quando, tipo: 'Com nota'|'Sem nota'|'Carnes do Gabriel'|'Irineu', dataNota: 'aaaa-mm-dd', semNotaMotivo, forn, valor, itens: [{item, qtd}], arquivos: [{nome, dataUrl}] }
+// dados = { quem, quando, tipo: 'Com nota'|'Sem nota'|'Carnes do Gabriel'|'Irineu', dataNota: 'aaaa-mm-dd', semNotaMotivo, forn, valor, itens: [{item, qtd}], arquivos: [{nome, dataUrl}],
+//   gabriel: [itens da nota que foram para o Gabriel triturar] }
 function gravarRecebimento_(id, d) {
   const ss = planilha_();
   const sh = aba_(ss, REC_ABA, REC_CAB);
@@ -119,13 +136,15 @@ function gravarRecebimento_(id, d) {
   });
   const itens = (d.itens || []).filter(it => Number(it.qtd) > 0);
   const carnes = Object.keys(carnesCruas_(ss)), dia = d.dataNota || hoje_(ss, quando);
-  let entram = itens.filter(it => d.tipo !== 'Com nota' || carnes.indexOf(it.item) < 0); // carne crua da nota: vai para o Gabriel
+  const foi = d.tipo === 'Com nota' ? (d.gabriel || []).filter(x => itens.some(it => it.item === x)) : [];
+  let entram = itens.filter(it => d.tipo !== 'Com nota' || (carnes.indexOf(it.item) < 0 && foi.indexOf(it.item) < 0)); // carne crua e o que vai triturar: Gabriel
   // Precisa da conferência da Gestão? Gabriel, Irineu e o que a própria Gestão lança (decisao) não precisam.
   let conf = '', porque = '', esperam = [];
   const direto = d.tipo === GABRIEL || d.tipo === 'Irineu', rep = direto ? null : notaRepetida_(ss, linhas_(sh, REC_CAB.length), d);
   const plano = direto ? null : baixarPedidos_(d.forn, itens, id, dia, true);
-  if (d.decisao === 'guardar') { conf = 'Só guardado'; porque = 'Não é de pedido em aberto'; }
-  else if (!direto && d.decisao !== 'somar') {
+  if (direto) { /* Gabriel: conferido abaixo */ }
+  else if (d.decisao === 'guardar') { conf = 'Só guardado'; porque = 'Não é de pedido em aberto'; }
+  else if (d.decisao !== 'somar') {
     if (rep) porque = 'Nota repetida: nº ' + d.numero + ' já lançada em ' + Utilities.formatDate(rep[1], ss.getSpreadsheetTimeZone(), 'dd/MM');
     else if (d.tipo === 'Sem nota') porque = 'Sem nota: ' + (d.semNotaMotivo || 'sem motivo');
     else if (!plano.achou && !hortiDaNota_(ss, d.forn, dia)) porque = 'Não achei pedido desta compra';
@@ -140,6 +159,12 @@ function gravarRecebimento_(id, d) {
       entram = entram.map(it => { const e = esperam.find(x => x.item === it.item); return { item: it.item, qtd: Math.round((Number(it.qtd) - (e ? e.qtd : 0)) * 1000) / 1000 }; }).filter(it => it.qtd > 0);
     }
   }
+  if (d.tipo === GABRIEL && d.decisao !== 'somar') {
+    const marc = foramGabriel_(ss, linhas_(sh, REC_CAB.length)), duvida = triturados_(ss).filter(t => !t.sempre && marc.indexOf(t.item) < 0).map(t => t.item);
+    esperam = itens.filter(it => duvida.indexOf(it.item) >= 0); entram = itens.filter(it => duvida.indexOf(it.item) < 0);
+    conf = !esperam.length ? '' : d.decisao === 'guardar' ? 'Só guardado' : 'Esperando';
+    porque = esperam.length ? 'Nenhuma nota marcou que foi para o Gabriel: pode já ter somado pela nota' : '';
+  }
   if (entram.length) entradaBaixas_(ss, quando, d.quem, entram);
   if (d.tipo === GABRIEL) { // pacotes entregues na semana: Consumo J19 (frango) e J20 (carne)
     const con = ss.getSheetByName('Consumo');
@@ -148,7 +173,7 @@ function gravarRecebimento_(id, d) {
   sh.appendRow([id, quando, d.quem, d.tipo, d.forn, d.valor ? Number(d.valor) : '',
     textoItens_(itens), links.join('\n'), d.tipo === 'Com nota' ? 'Nota a lançar' : tudo ? 'Sem nota' : 'Entrada registrada',
     (d.vencimentos || []).map(v => v.data + (v.valor ? ' R$ ' + Number(v.valor).toFixed(2).replace('.', ',') : '')).join('; '),
-    d.cnpj ? "'" + String(d.cnpj).replace(/\D/g, '') : '', '', d.semNotaMotivo ? 'Sem nota: ' + d.semNotaMotivo : '',
+    d.cnpj ? "'" + String(d.cnpj).replace(/\D/g, '') : '', '', [d.semNotaMotivo ? 'Sem nota: ' + d.semNotaMotivo : '', foi.length ? GAB_FOI + foi.join('; ') : ''].filter(Boolean).join(' | '),
     d.dataNota ? new Date(d.dataNota + 'T12:00:00') : '', conf, textoItens_(esperam), porque, d.numero ? "'" + d.numero : '']);
   if (d.tipo === 'Com nota' && d.cnpj) aprenderCnpj_(d.cnpj, d.forn);
   if (d.tipo === 'Com nota') aprenderItens_(d.forn, d.aprender);

@@ -104,16 +104,32 @@
       <input id="dBusca" class="campo" type="search" placeholder="🔎 Procurar item…" autocomplete="off">
       <p id="dResumo" class="progresso"></p>
       <div id="dItens"></div>
-      <button id="dIr" class="btn-principal" type="button">Pronto: ir ao depósito</button>
+      <button id="dIr" class="btn-principal" type="button">Pronto: ver a lista</button>
+      <button id="dLimparMontar" class="btn-acao btn-largo" type="button" hidden>🗑 Limpar</button>
       <button id="dCancelarMontar" class="btn-link" type="button">Voltar sem salvar</button>
     </div>
     <div id="dPegar" hidden>
-      <p class="dica">2. No depósito, toque no quadrado de cada item que pegar. Pegou menos? Ajuste no − / +.</p>
+      <p id="dPasso" class="dica">2. Confira a lista e mande a imagem para quem vai buscar.</p>
+      <div id="dAviso" class="cartao destaque" hidden><b>3. Agora é buscar no depósito</b><p class="nota">Depois de buscar tudo e conferir, marque ✓ o que pegou e toque em dar baixa. Pegou menos? Ajuste no − / +.</p></div>
       <p id="dProg" class="progresso"></p>
       <div id="dLista"></div>
-      <button id="dConcluir" class="btn-principal" type="button">Concluir: dar baixa</button>
-      <div class="dois"><button id="dEditar" class="btn-acao" type="button">✏️ Mudar a lista</button><button id="dEnviarImg" class="btn-acao" type="button">🖼️ Enviar imagem…</button></div>
+      <div id="dAntes">
+        <button id="dEnviarImg" class="btn-principal" type="button">🖼️ Enviar imagem da lista</button>
+        <button id="dSemImagem" class="btn-acao btn-largo" type="button">Eu mesma vou buscar, sem imagem</button>
+      </div>
+      <div id="dDepois" hidden>
+        <button id="dConcluir" class="btn-principal" type="button"></button>
+        <button id="dDesmarcar" class="btn-acao btn-largo" type="button" hidden>↩ Desmarcar tudo</button>
+      </div>
+      <div class="dois"><button id="dEditar" class="btn-acao" type="button">✏️ Mudar a lista</button><button id="dReenviar" class="btn-acao" type="button" hidden>🖼️ Enviar de novo</button></div>
       <button id="dApagar" class="btn-link btn-limpar" type="button">🗑 Apagar esta lista</button>
+    </div>
+    <div id="dFalta" hidden>
+      <h2 id="dFaltaTit" class="secao"></h2>
+      <div id="dFaltaLista"></div>
+      <p id="dFaltaErro" class="aviso" role="alert" hidden></p>
+      <button id="dFaltaOk" class="btn-principal" type="button">Continuar</button>
+      <button id="dFaltaVoltar" class="btn-acao btn-largo" type="button">◀ Peguei sim: voltar e marcar</button>
     </div>
   </section>
 
@@ -331,7 +347,7 @@
     <fieldset><legend>1. Como chegou?</legend>
       <div class="opcoes" id="rTipo">
         <button type="button" class="opcao larga" data-v="Com nota" aria-pressed="false">📷 Lançar nota</button>
-        <button type="button" class="opcao" data-v="Carnes do Gabriel" aria-pressed="false">Carnes do Gabriel</button>
+        <button type="button" class="opcao" data-v="Carnes do Gabriel" aria-pressed="false">Gabriel: carnes, queijo, presunto e peru</button>
         <button type="button" class="opcao" data-v="Irineu" aria-pressed="false">Irineu: ovos e laranja</button>
       </div></fieldset>
     <div id="rCorpo" hidden>

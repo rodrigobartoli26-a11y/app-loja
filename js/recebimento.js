@@ -12,6 +12,9 @@
   const isoHoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   const carnes = () => (dados && dados.carnes) || ['Frango Desfiado 1kg', 'Carne Desfiada 1kg'];
+  const tritura = () => (dados && dados.tritura) || [];       // queijo, presunto e peru: às vezes vão para o Gabriel triturar
+  const vaiGabriel = it => { const t = tritura().find(x => x.item === it); return !!t && (gabSim[it] === undefined ? t.sempre : gabSim[it]); };
+  let gabSim = {};
   let dados = null, tipo = '', arquivos = [], qtd = {}, leitura = null, valorAuto = '', fornTrocar = false, valorEditando = false, soma = null, dataAuto = '';
 
   // ---------- Fotos e PDF ----------
@@ -202,8 +205,11 @@
     }
     const f = $('rForn').value, itensF = (dados && dados.itens[f]) || [], todos = todosItens();
     const nota = it => {
-      const a = com && auto[it.item]; if (!a) return '';
-      let h = carnes().includes(it.item) ? '<small class="gabriel">🥩 Vai para o Gabriel: não entra no estoque</small>' : '';
+      const a = com && auto[it.item], tri = com && tritura().some(x => x.item === it.item);
+      let h = tri ? `<button type="button" class="opcao gab-btn" data-gab="${esc(it.item)}" aria-pressed="${vaiGabriel(it.item)}">Foi para o Gabriel triturar</button>` +
+        (vaiGabriel(it.item) ? '<small class="gabriel">🥩 Entra no estoque quando o Gabriel entregar</small>' : '') : '';
+      if (!a) return h;
+      h += carnes().includes(it.item) ? '<small class="gabriel">🥩 Vai para o Gabriel: não entra no estoque</small>' : '';
       h += '<small class="lido">📄 lido da nota: ' + String(a.qtdNota).replace('.', ',') + ' ' + esc(a.un) + '</small>';
       if (a.outro) h += '<small class="alerta">⚠ no Cadastro é do ' + esc(a.outro) + ', confira</small>';
       if (a.dup.length) h += '<small class="alerta">⚠ apareceu ' + (a.dup.length + 1) + ' vezes na nota (' + [a.q].concat(a.dup).map(v => String(v).replace('.', ',')).join(' e ') + '), confira</small>';
@@ -241,12 +247,12 @@
     }
     // Sem nota: lista do fornecedor + itens de outros fornecedores incluídos à mão.
     const extras = [...incluidos].filter(n => !itensF.some(i => i.item === n)).map(n => todos.find(i => i.item === n) || { item: n, un: '' });
-    const itens = tipo === GABRIEL ? carnes().map(n => ({ item: n, un: 'pacotes prontos' })) : tipo === IRINEU ? (dados && dados.itens[fornIrineu()]) || [] : itensF.concat(extras);
+    const itens = tipo === GABRIEL ? carnes().map(n => ({ item: n, un: 'pacotes prontos de 1 kg' })).concat(tritura()) : tipo === IRINEU ? (dados && dados.itens[fornIrineu()]) || [] : itensF.concat(extras);
     $('rIncluirBloco').hidden = gab || !f;
     $('rIncluirSel').innerHTML = '<option value="">Escolha o item…</option>' +
       todos.filter(i => i.forn !== f && !incluidos.has(i.item)).map(i => `<option value="${esc(i.item)}">${esc(i.item)} (${esc(i.forn)})</option>`).join('');
     $('rItensBloco').hidden = !gab && (!f || !itens.length);
-    $('rItensRot').textContent = tipo === GABRIEL ? '2. Quantos pacotes o Gabriel entregou?' : gab ? '2. Quanto o Irineu entregou?' : '4. O que chegou (obrigatório)';
+    $('rItensRot').textContent = tipo === GABRIEL ? '2. Quantos sacos o Gabriel entregou?' : gab ? '2. Quanto o Irineu entregou?' : '4. O que chegou (obrigatório)';
     $('rItens').innerHTML = itens.map(it => `<div class="item-rec"><span>${esc(it.item)}<small>${esc(it.un)}</small></span>
       <div class="linha-passo mini">
         <button type="button" class="btn-passo" data-item="${esc(it.item)}" data-d="-1" aria-label="Menos">−</button>
@@ -282,6 +288,7 @@
     return out;
   }
   $('rItens').addEventListener('click', e => {
+    const gb = e.target.closest('[data-gab]'); if (gb) { gabSim[gb.dataset.gab] = !vaiGabriel(gb.dataset.gab); formulario(); return; }
     const ed = e.target.closest('[data-editar]'), ok = e.target.closest('[data-ok]'), ti = e.target.closest('[data-tirar-item]');
     if (ed) { editando.add(ed.dataset.editar); formulario(); const i = [...$('rItens').querySelectorAll('input')].find(x => x.dataset.item === ed.dataset.editar); if (i) i.focus(); return; }
     if (ok) {
@@ -326,7 +333,7 @@
     if (!tipo) return erro('Escolha: Lançar nota, Gabriel ou Irineu.');
     if (tipo === 'Com nota' && !arquivos.length) return erro('Falta a foto da nota.');
     if (!forn) return erro('Escolha o fornecedor.');
-    if (tipo === GABRIEL && !itens.length) return erro('Coloque quantos pacotes chegaram de frango ou de carne.');
+    if (tipo === GABRIEL && !itens.length) return erro('Coloque quantos sacos chegaram de cada item.');
     if (tipo === IRINEU && !itens.length) return erro('Coloque quanto chegou de ovos ou de laranja.');
     if (tipo === 'Sem nota' && !itens.length) return erro('Sem nota: coloque quanto chegou de cada item.');
     if (tipo === 'Sem nota' && !$('rMotivo').value.trim()) return erro('Escreva por que está sem nota.');
@@ -340,20 +347,31 @@
     if (App.ehGestao() && !direto(tipo)) {
       decisao = !espera || await App.confirmar(espera + '.\n\nEssa mercadoria deve somar no estoque agora? Se ela já estava na última contagem, escolha "Só guardar".', '✓ Somar no estoque', 'Só guardar') ? 'somar' : 'guardar';
     }
+    const perguntou = App.ehGestao() && !direto(tipo) && !!espera; // já respondeu somar ou só guardar
+    // Gabriel trouxe queijo ou presunto e nenhuma nota foi marcada: a nota do fornecedor já pode ter somado.
+    const duvida = tipo === GABRIEL ? itens.map(i => i.item).filter(i => tritura().some(t => t.item === i && !t.sempre) && !((dados && dados.foramGabriel) || []).includes(i)) : [];
+    if (duvida.length && App.ehGestao()) {
+      decisao = await App.confirmar(duvida.join(' e ') + ': nenhuma nota foi marcada como "Foi para o Gabriel triturar".\n\nSe a nota desse produto já somou no estoque, escolha "Só guardar", para não contar duas vezes.', '✓ Somar no estoque', 'Só guardar') ? 'somar' : 'guardar';
+    }
+    if (!perguntou && !(duvida.length && App.ehGestao())) {
+      const l = itens.map(i => '• ' + i.item + ': ' + String(i.qtd).replace('.', ',') + (tipo === 'Com nota' && vaiGabriel(i.item) ? ' (foi para o Gabriel)' : '')).join('\n');
+      if (!await App.confirmar('Tem certeza que quer registrar este recebimento?\n\n' + forn + (num($('rValor').value) ? ' – ' + reais(num($('rValor').value)) : '') + (l ? '\n' + l : ''), '✓ Registrar', 'Voltar')) return;
+    }
     await Fila.adicionar('recebimento', {
+      gabriel: tipo === 'Com nota' ? itens.map(i => i.item).filter(vaiGabriel) : [],
       decisao, numero: tipo === 'Com nota' && leitura ? leitura.numero || '' : '',
       quem: App.usuario(), quando: new Date().toISOString(), tipo, forn, valor: num($('rValor').value) || '', itens, arquivos,
       dataNota: tipo === 'Com nota' ? $('rData').value : '', semNotaMotivo: tipo === 'Sem nota' ? $('rMotivo').value.trim() : '',
       cnpj: tipo === 'Com nota' && leitura ? leitura.cnpj || '' : '', vencimentos: tipo === 'Com nota' && leitura ? leitura.vencimentos || [] : [],
       aprender: tipo === 'Com nota' ? aprender() : []
     });
-    App.toast(espera && !decisao ? '✓ Enviado. O Rodrigo vai conferir antes de entrar no estoque.' : navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
+    App.toast((espera || duvida.length) && !decisao ? '✓ Enviado. O Rodrigo vai conferir antes de entrar no estoque.' : navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     limpar(); location.hash = '#inicio';
   };
   $('rLimpar').onclick = async () => { if (await App.confirmar('Apagar as fotos e tudo o que foi preenchido?')) { limpar(); window.scrollTo(0, 0); } };
   function limpar() {
     $('rData').value = dataAuto = ''; $('rMotivo').value = '';
-    tipo = ''; arquivos = []; qtd = {}; leitura = null; paginas.clear(); manual = new Set(); auto = {}; escolhas = {}; naoRec = []; incluidos = new Set(); editando = new Set(); info(''); $('rValor').value = ''; valorAuto = ''; fornTrocar = false; valorEditando = false; soma = null; $('rForn').value = '';
+    tipo = ''; arquivos = []; qtd = {}; gabSim = {}; leitura = null; paginas.clear(); manual = new Set(); auto = {}; escolhas = {}; naoRec = []; incluidos = new Set(); editando = new Set(); info(''); $('rValor').value = ''; valorAuto = ''; fornTrocar = false; valorEditando = false; soma = null; $('rForn').value = '';
     $('rTipo').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', 'false'));
     miniaturas(); formulario(); erro('');
   }

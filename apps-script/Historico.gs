@@ -40,8 +40,13 @@ function historico_(dataTxt) {
     const k = hora(r[0]) + '|' + r[1];
     (dep[k] = dep[k] || { o: ord(r[0]), hora: hora(r[0]), quem: r[1], lista: [] }).lista.push(r[2] + ' – ' + num(r[3]));
   });
+  aba(DEPF_ABA, 6).forEach(r => { // o que não pegou, na mesma busca
+    if (!ehDia(r[0])) return;
+    const k = hora(r[0]) + '|' + r[1], x = dep[k] = dep[k] || { o: ord(r[0]), hora: hora(r[0]), quem: r[1], lista: [] };
+    (x.falta = x.falta || []).push(r[2] + ': ' + r[4]);
+  });
   grupo('deposito', 'Buscar no depósito', Object.keys(dep).map(k => { const d = dep[k];
-    return { o: d.o, hora: d.hora, quem: d.quem, txt: d.lista.length + ' ite' + (d.lista.length > 1 ? 'ns' : 'm') + ' saíram do estoque', sub: d.lista.join('\n') }; }));
+    return { o: d.o, hora: d.hora, quem: d.quem, txt: d.lista.length + ' ite' + (d.lista.length > 1 ? 'ns saíram' : 'm saiu') + ' do estoque', alerta: !!d.falta, sub: d.lista.join('\n') + (d.falta ? '\n\nNão pegou:\n' + d.falta.join('\n') : '') }; }));
 
   // Recebimentos: ID | Data | Quem | Tipo | Fornecedor | Valor | Itens | Arquivos | Status | Vencimentos | CNPJ
   grupo('recebimento', 'Recebimentos', aba('Recebimentos', REC_CAB.length).filter(r => ehDia(r[1])).map(r => ({ o: ord(r[1]) + (r[8] === 'Desfeito' ? 1e12 : 0), desfeito: r[8] === 'Desfeito', // desfeitos por último
