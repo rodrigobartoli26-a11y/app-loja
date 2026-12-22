@@ -18,7 +18,7 @@
     return l.sort((a, b) => a.venc.localeCompare(b.venc));
   }
 
-  const ROTULO = { ja: '✓ Já está na lista', paga: '✓ Já está marcada como paga', naoAut: '✕ Parece uma cobrança não autorizada', parecida: '⚠ Parecida com uma conta da lista', nova: '+ Nova' };
+  const ROTULO = { ja: '✓ Já está na lista', paga: '✓ Já está marcada como paga', naoAut: '✕ Parece uma cobrança não autorizada', parecida: '⚠ Parecida com uma conta da lista', fixa: '⚠ Parece conta fixa da franquia', nova: '+ Nova' };
   function desenhar() {
     const esc2 = itens.filter(b => b.sim), novas = itens.filter(b => b.sit !== 'ja' && b.sit !== 'paga'), tem = itens.filter(b => b.sit === 'ja' || b.sit === 'paga');
     const linha = b => '<button type="button" class="check-item bo-item" data-i="' + itens.indexOf(b) + '" aria-pressed="' + b.sim + '"><span class="caixa">' + (b.sim ? '✓' : '') + '</span><span><b>' + esc(b.nome) + '</b><b>' + reais(b.valor) + ' • vence ' + dma(b.venc) + '</b><small>' +

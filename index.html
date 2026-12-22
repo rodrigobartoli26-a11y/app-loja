@@ -170,7 +170,7 @@
   <section id="tela-financeiro" class="tela" hidden>
     <a href="#inicio" class="voltar">◀ Voltar</a>
     <h1>Financeiro</h1>
-    <div class="abas" role="tablist"><button id="fiAbaC" class="aba" type="button" role="tab" aria-selected="true">Contas a pagar</button><button id="fiAbaV" class="aba" type="button" role="tab" aria-selected="false">Vendas</button></div>
+    <div class="abas tres" role="tablist"><button id="fiAbaC" class="aba" type="button" role="tab" aria-selected="true">Contas a pagar</button><button id="fiAbaV" class="aba" type="button" role="tab" aria-selected="false">Vendas</button><button id="fiAbaR" class="aba" type="button" role="tab" aria-selected="false">Resultado</button></div>
     <div id="fiContas">
     <p id="fiInfo" class="info" role="status"></p>
     <a id="fiConferir" class="aviso-topo" href="#entregas" hidden></a>
@@ -205,6 +205,14 @@
         <div class="hi-data"><button id="vdAntes" class="btn-acao" type="button" aria-label="Período anterior">◀</button><b id="vdNome" class="vd-nome" aria-live="polite"></b><button id="vdDepois" class="btn-acao" type="button" aria-label="Próximo período">▶</button></div>
       </div>
       <div id="vdCorpo"></div>
+    </div>
+    <div id="fiResultado" hidden>
+      <p id="rsInfo" class="info" role="status"></p>
+      <div id="rsNav" hidden>
+        <div class="abas" role="tablist"><button id="rsM" class="aba" type="button" role="tab" aria-selected="true">Mês</button><button id="rsS" class="aba" type="button" role="tab" aria-selected="false">Semana</button></div>
+        <div class="hi-data"><button id="rsAntes" class="btn-acao" type="button" aria-label="Período anterior">◀</button><b id="rsNome" class="vd-nome" aria-live="polite"></b><button id="rsDepois" class="btn-acao" type="button" aria-label="Próximo período">▶</button></div>
+      </div>
+      <div id="rsCorpo"></div>
     </div>
   </section>
   <div id="fiDlg" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="fiDlgTxt">
@@ -500,6 +508,7 @@
 <script src="js/financeiro.js"></script>
 <script src="js/boletos.js"></script>
 <script src="js/vendas.js"></script>
+<script src="js/resultado.js"></script>
   <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">
     <div class="confirma-caixa">
       <h2 id="confirmaTit" hidden></h2>

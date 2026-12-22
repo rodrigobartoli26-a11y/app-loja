@@ -411,3 +411,10 @@ textarea.campo { resize: vertical; font-size: 18px; }
 /* Financeiro › Boletos do C6 */
 .bo-item { margin-bottom: 8px; background: #272B12; } .bo-item b, .bo-item small { display: block; } .bo-item small { font-size: 15px; font-weight: 700; margin-top: 2px; }
 #boLista .cartao { background: #272B12; }
+/* Financeiro › Resultado */
+#fiResultado .linha { align-items: baseline; } #fiResultado .linha b { white-space: nowrap; } #fiResultado .linha .nota { margin-top: 0; }
+.rs-cat { background: var(--bloco); border: 2px solid transparent; border-radius: var(--raio); padding: 12px 14px; margin-bottom: 8px; }
+.rs-cat.alerta { border-color: var(--amarelo); }
+.rs-cat b, .rs-cat small { display: block; } .rs-cat b { font-size: 19px; } .rs-cat .nota { margin-top: 2px; }
+.rs-barra { height: 14px; margin: 6px 0; background: #000; border: 2px solid var(--borda); border-radius: 8px; overflow: hidden; }
+.rs-barra i { display: block; height: 100%; background: var(--amarelo); }

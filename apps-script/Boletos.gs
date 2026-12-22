@@ -55,10 +55,11 @@ function bolDias_(a, b) { return Math.abs(Math.round((Date.parse(a) - Date.parse
 // Palavras que identificam o fornecedor (sem Ltda, Comércio etc.).
 function bolPalavras_(t) { return normal_(t).split(' ').filter(p => p.length >= 4 && ['ltda', 'comercio', 'empresarial', 'servicos', 'distribuidora', 'boleto'].indexOf(p) < 0); }
 
-// Situação de cada boleto: 'ja' (mesmo valor e vencimento na lista), 'paga', 'naoAut', 'parecida' ou 'nova'.
+// Situação de cada boleto: 'ja' (mesmo valor e vencimento na lista), 'paga', 'naoAut', 'parecida', 'fixa' (conta fixa da planilha da franquia) ou 'nova'.
 // Cada conta da planilha só casa com um boleto: dois boletos iguais precisam de duas contas.
 function conferirBoletos_(itens) {
   const x = abaContas_(), na = x.lanc.getSheetByName(CP_NA_ABA), contas = contas_(x.lanc, x.cp), naoAut = na ? contas_(x.lanc, na) : [], usada = {};
+  let fixas = []; try { fixas = contasFixas_(); } catch (e) { console.error(e); } // sem a cópia da franquia, segue sem esta conferência
   const mesmo = (c, b) => Math.abs(c.valor - b.valor) < 0.005 && c.venc === b.venc;
   const out = itens.map(b => {
     const c = contas.find(k => !usada[k.chave] && mesmo(k, b));
@@ -72,6 +73,8 @@ function conferirBoletos_(itens) {
     if (n) { b.sit = 'naoAut'; b.com = n.oque; return; }
     const p = contas.find(c => !usada[c.chave] && Math.abs(c.valor - b.valor) < 0.005 && (!c.venc || bolDias_(c.venc, b.venc) <= 5));
     if (p) { usada[p.chave] = true; b.sit = 'parecida'; b.com = p.oque; b.comVenc = p.venc; return; }
+    const f = fixas.find(c => Math.abs(c.valor - b.valor) < 0.005 || bolPalavras_(c.oque).some(p => pal.indexOf(p) >= 0));
+    if (f) { b.sit = 'fixa'; b.com = f.oque; return; }
     b.sit = 'nova';
   });
   return out;

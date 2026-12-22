@@ -14,13 +14,14 @@ function lerComPin_(d) {
   if (d.que === 'avisos') {
     return { ok: true, semPin: !p, avisos: avisos_().filter(a => a.dono ? papel === 'Gestão' : a.gestao ? papel === 'Gestão' || papel === 'Supervisora' : true) };
   }
-  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS }[d.que];
+  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS }[d.que];
   if (!quem) return { ok: false, erro: 'acao desconhecida' };
   if (quem.indexOf(papel) < 0) return semPin_();
   if (d.que === 'financeiro') return dadosFinanceiro_();
   if (d.que === 'boletos') return { ok: true, itens: conferirBoletos_(bolLimpos_(d.itens)) };
   if (d.que === 'pendencias') return listaPendencias_(papel === 'Gestão');
   if (d.que === 'vendas') return dadosVendas_();
+  if (d.que === 'resultado') return dadosResultado_();
   if (d.que === 'vencimentos') return dadosVencimentos_();
   if (d.que === 'historico') return historico_(d.data);
   return dadosFechamento_();
