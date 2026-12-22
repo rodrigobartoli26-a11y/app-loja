@@ -52,13 +52,15 @@
   async function copiar(itens) {
     try { await navigator.clipboard.writeText(texto(itens)); App.toast('Copiado ✓ (cole no WhatsApp)'); } catch (x) { App.toast('⚠ Não consegui copiar.'); }
   }
+  // Devolve true se a imagem foi para a lista de apps (ou salva), false se a pessoa cancelou ou deu erro.
   async function enviarImagem(curto, itens, op) {
     const url = imagem(curto, itens, op), nome = ((op && op.nome) || 'Pedido ' + curto) + ' ' + new Date().toLocaleDateString('sv-SE') + '.jpg';
     try {
       const arq = new File([await (await fetch(url)).blob()], nome, { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [arq] })) await navigator.share({ files: [arq] });
       else { const a = document.createElement('a'); a.href = url; a.download = nome; a.click(); App.toast('Imagem salva. Envie pela galeria.'); }
-    } catch (x) { if (x.name !== 'AbortError') App.toast('⚠ Não deu para compartilhar a imagem. Tente de novo.'); }
+      return true;
+    } catch (x) { if (x.name !== 'AbortError') App.toast('⚠ Não deu para compartilhar a imagem. Tente de novo.'); return false; }
   }
   // Pergunta a previsão de entrega. Devolve 'aaaa-mm-dd', ou null se cancelar.
   function previsao(forn, curto) {

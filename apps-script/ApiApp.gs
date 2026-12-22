@@ -300,6 +300,7 @@ function avisos_() {
   } catch (e) {}
   try { avisosPedidos_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosFechamento_(ss).forEach(a => av.push(a)); } catch (e) {}
+  try { avisosDeposito_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosEmbalagens_(ss).forEach(a => av.push(a)); } catch (e) {}
   try { avisosConferir_(ss).forEach(a => av.unshift(a)); } catch (e) {}
   const ac = avisoChecklist_();

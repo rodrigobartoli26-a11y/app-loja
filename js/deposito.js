@@ -1,5 +1,5 @@
-// Tela Buscar no depósito: 1) monta a lista (itens + quantidade); 2) no depósito marca o que pegou;
-// 3) Concluir → só o que foi marcado vira Baixa. Várias listas por dia; tudo fica no celular até concluir.
+// Tela Buscar no depósito: 1) monta a lista (itens + quantidade); 2) manda a imagem (ou segue sem imagem);
+// 3) depois de buscar, marca o que pegou; 4) diz por que não pegou o resto; 5) Dar baixa → só o que foi marcado vira Baixa. Várias listas por dia; tudo fica no celular até concluir.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,20 +16,22 @@
   const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
   let modoAtual = ''; // só volta ao topo quando troca de etapa, não a cada toque num item
-  function mostrar(modo) { ['dInicio', 'dMontar', 'dPegar'].forEach(id => { $(id).hidden = id !== modo; }); if (modo !== modoAtual) window.scrollTo(0, 0); modoAtual = modo; }
+  function mostrar(modo) { ['dInicio', 'dMontar', 'dPegar', 'dFalta'].forEach(id => { $(id).hidden = id !== modo; }); if (modo !== modoAtual) window.scrollTo(0, 0); modoAtual = modo; }
 
   // ---------- Início: listas abertas ----------
   function desenharInicio() {
     mostrar('dInicio');
     $('dAbertas').innerHTML = listas.length ? listas.map((l, i) => {
       const n = Object.keys(l.itens).length, ok = Object.keys(l.peguei || {}).length;
-      return `<button type="button" class="botao-lista" data-abrir="${i}"><b>Lista das ${hora(l.criada)} • ${esc(l.quem)}</b><small>${n} itens • pegou ${ok}</small></button>`;
+      return `<button type="button" class="botao-lista" data-abrir="${i}"><b>Lista das ${hora(l.criada)} • ${esc(l.quem)}</b><small>${n} ite${n > 1 ? 'ns' : 'm'} • ${l.enviada ? 'pegou ' + ok : 'falta enviar a imagem'}</small></button>`;
     }).join('') : '<p class="dica">Nenhuma lista aberta.</p>';
   }
-  $('dNova').onclick = () => { atual = { criada: new Date().toISOString(), quem: App.usuario(), itens: {}, peguei: {} }; busca = ''; abertos = {}; $('dBusca').value = ''; desenharMontar(); };
+  $('dNova').onclick = () => { atual = { criada: new Date().toISOString(), quem: App.usuario(), itens: {}, peguei: {} }; montar(); };
   $('dAbertas').addEventListener('click', e => { const b = e.target.closest('[data-abrir]'); if (b) { atual = listas[Number(b.dataset.abrir)]; desenharPegar(); } });
 
   // ---------- 1. Montar ----------
+  let original = '{}'; // como a lista estava ao abrir: "Limpar" e "Voltar sem salvar" voltam para ela
+  function montar() { original = JSON.stringify(atual.itens); busca = ''; abertos = {}; $('dBusca').value = ''; desenharMontar(); }
   function linhaItem(i) {
     const v = atual.itens[i.item];
     return `<div class="item-cont${v ? ' feito' : ''}"><div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)}${i.min != null && !isNaN(i.min) ? ' • mínimo no quiosque: ' + fmt(i.min) : ''}</small></div>
@@ -43,6 +45,9 @@
     mostrar('dMontar');
     const q = nrm(busca).trim();
     const escolhidos = Object.keys(atual.itens);
+    $('dIr').disabled = !escolhidos.length;
+    $('dLimparMontar').hidden = JSON.stringify(atual.itens) === original;
+    $('dLimparMontar').textContent = original === '{}' ? '🗑 Limpar' : '↩ Voltar para a lista original';
     $('dResumo').textContent = escolhidos.length ? `Na lista: ${escolhidos.length} ite${escolhidos.length > 1 ? 'ns' : 'm'}` : 'Toque no nome do lugar para abrir. Depois toque em + nos itens.';
     if (q) {
       const achou = lista().concat(outros()).filter(i => nrm(i.item).includes(q));
@@ -74,9 +79,18 @@
   $('dIr').onclick = () => {
     if (!Object.keys(atual.itens).length) return App.toast('⚠ Coloque pelo menos 1 item.');
     if (!listas.includes(atual)) listas.push(atual);
+    if (JSON.stringify(atual.itens) !== original) atual.enviada = false; // mudou a lista: a imagem antiga não vale mais
+    Object.keys(atual.peguei).forEach(it => { if (!atual.itens[it]) delete atual.peguei[it]; });
     guardar(); desenharPegar();
   };
-  $('dCancelarMontar').onclick = () => { atual = null; desenharInicio(); };
+  $('dLimparMontar').onclick = async () => {
+    if (original === '{}' && !await App.confirmar('Tirar todos os itens escolhidos?', 'Limpar', 'Voltar')) return;
+    atual.itens = JSON.parse(original); desenharMontar();
+  };
+  $('dCancelarMontar').onclick = () => {
+    atual.itens = JSON.parse(original);
+    if (listas.includes(atual)) desenharPegar(); else { atual = null; desenharInicio(); }
+  };
 
   // ---------- 2. No depósito: marcar o que pegou ----------
   function emOrdem(itens) {
@@ -85,19 +99,24 @@
   }
   function desenharPegar() {
     mostrar('dPegar');
-    const itens = emOrdem(Object.keys(atual.itens));
+    const itens = emOrdem(Object.keys(atual.itens)), env = !!atual.enviada;
     let local = '';
     $('dLista').innerHTML = itens.map(it => {
       const inf = info(it), pegou = atual.peguei[it] != null;
       const cab = inf.local !== local ? `<h2 class="secao">${esc(local = inf.local)}</h2>` : '';
-      return cab + `<div class="pegar${pegou ? ' feito' : ''}">
-        <button type="button" class="check-grande" data-pegar="${esc(it)}" aria-pressed="${pegou}" aria-label="${pegou ? 'Peguei' : 'Ainda não peguei'}, ${esc(it)}">${pegou ? '✓' : ''}</button>
+      return cab + `<div class="pegar${pegou ? ' feito' : ''}${env ? '' : ' so-ver'}">
+        ${!env ? '' : `<button type="button" class="check-grande" data-pegar="${esc(it)}" aria-pressed="${pegou}" aria-label="${pegou ? 'Peguei' : 'Ainda não peguei'}, ${esc(it)}">${pegou ? '✓' : ''}</button>`}
         <span><b>${esc(it)}</b><small>${esc(inf.un)}</small></span>
-        ${pegou ? `<div class="linha-passo mini"><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="-1" aria-label="Pegou menos">−</button><b class="qtd-grande">${fmt(atual.peguei[it])}</b><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="1" aria-label="Pegou mais">+</button></div>`
+        ${pegou && env ? `<div class="linha-passo mini"><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="-1" aria-label="Pegou menos">−</button><b class="qtd-grande">${fmt(atual.peguei[it])}</b><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="1" aria-label="Pegou mais">+</button></div>`
           : `<b class="qtd-grande">${fmt(atual.itens[it])}</b>`}</div>`;
     }).join('');
     const n = Object.keys(atual.peguei).length;
-    $('dProg').textContent = `Pegou ${n} de ${itens.length}`;
+    // Uma coisa de cada vez: primeiro a imagem; o "Dar baixa" só aparece depois.
+    $('dAntes').hidden = env; $('dDepois').hidden = !env; $('dReenviar').hidden = !env;
+    $('dPasso').hidden = env; $('dAviso').hidden = !env;
+    $('dProg').hidden = !env; $('dProg').textContent = `Pegou ${n} de ${itens.length}`;
+    $('dConcluir').disabled = !n; $('dConcluir').textContent = n ? '✓ Já busquei e conferi: dar baixa' : 'Marque o que pegou para dar baixa';
+    $('dDesmarcar').hidden = !n;
   }
   $('dLista').addEventListener('click', e => {
     const c = e.target.closest('[data-pegar]'), m = e.target.closest('[data-p]');
@@ -107,28 +126,63 @@
       if (v > 0) atual.peguei[it] = v; else delete atual.peguei[it]; guardar(); desenharPegar();
     }
   });
-  $('dEditar').onclick = () => desenharMontar();
+  $('dEditar').onclick = montar;
+  $('dDesmarcar').onclick = async () => { if (await App.confirmar('Desmarcar tudo e voltar para a lista original?', 'Desmarcar', 'Voltar')) { atual.peguei = {}; guardar(); desenharPegar(); } };
   // Manda a lista como imagem, separada por lugar (mesmo visual das outras imagens do app).
-  $('dEnviarImg').onclick = () => {
+  async function enviarImg() {
     const itens = emOrdem(Object.keys(atual.itens)).map(it => { const i = info(it); return { item: it, un: i.un, qtd: atual.itens[it], grupo: i.local }; });
-    Envio.enviarImagem('', itens, { titulo: 'BUSCAR NO DEPÓSITO', fim: ' · lista de ' + (atual.quem || App.usuario()), nome: 'Buscar no deposito' });
+    const l = atual;
+    if (!await Envio.enviarImagem('', itens, { titulo: 'BUSCAR NO DEPÓSITO', fim: ' · lista de ' + (l.quem || App.usuario()), nome: 'Buscar no deposito' })) return;
+    if (!l.enviada) liberar(l);
+  }
+  function liberar(l) { l.enviada = true; guardar(); if (atual === l && !$('dPegar').hidden) { desenharPegar(); window.scrollTo(0, 0); } }
+  $('dEnviarImg').onclick = $('dReenviar').onclick = enviarImg;
+  $('dSemImagem').onclick = () => liberar(atual);
+  $('dConcluir').onclick = () => {
+    if (!Object.keys(atual.peguei).length) return;
+    if (naoPegou().length) desenharFalta(); else darBaixa();
   };
-  $('dConcluir').onclick = async () => {
-    const pegou = Object.keys(atual.peguei), falta = Object.keys(atual.itens).filter(it => atual.peguei[it] == null);
-    if (!pegou.length) {
-      if (await App.confirmar('Nada marcado. Apagar esta lista?', 'Apagar lista')) { listas = listas.filter(l => l !== atual); guardar(); atual = null; desenharInicio(); }
-      return;
-    }
-    // Conferência antes da baixa: mostra o que vai sair do estoque e o que não pegou. "Voltar" deixa corrigir na lista.
-    const fmt = q => String(q).replace('.', ',');
+
+  // ---------- 3. O que não pegou: por quê? ----------
+  const MOTIVOS = ['Não tem no depósito', 'Não precisa mais', 'Outro motivo'];
+  const naoPegou = () => emOrdem(Object.keys(atual.itens).filter(it => atual.peguei[it] == null));
+  const motivoDe = it => { const m = (atual.motivos || {})[it]; return !m ? '' : m.op === 'Outro motivo' ? (m.txt || '').trim() : m.op; };
+  function desenharFalta() {
+    mostrar('dFalta');
+    const f = naoPegou(), m = atual.motivos = atual.motivos || {};
+    $('dFaltaTit').textContent = f.length === 1 ? 'Você não pegou 1 item. Por quê?' : `Você não pegou ${f.length} itens. Por quê?`;
+    $('dFaltaLista').innerHTML = f.map(it => { const x = m[it] || {};
+      return `<div class="cartao" data-falta="${esc(it)}"><b>${esc(it)}</b> <small>pediu ${fmt(atual.itens[it])} ${esc(info(it).un)}</small>
+        <div class="opcoes">${MOTIVOS.map((o, k) => `<button type="button" class="opcao${k ? '' : ' larga-1'}" data-motivo="${o}" aria-pressed="${x.op === o}">${o}</button>`).join('')}</div>
+        ${x.op === 'Outro motivo' ? `<input class="campo" data-txt value="${esc(x.txt || '')}" placeholder="Escreva o motivo" aria-label="Motivo de ${esc(it)}">` : ''}</div>`; }).join('');
+    $('dFaltaErro').hidden = true;
+  }
+  $('dFaltaLista').addEventListener('click', e => {
+    const b = e.target.closest('[data-motivo]'); if (!b) return;
+    const it = b.closest('[data-falta]').dataset.falta;
+    atual.motivos[it] = { op: b.dataset.motivo, txt: (atual.motivos[it] || {}).txt || '' }; guardar(); desenharFalta();
+    if (b.dataset.motivo === 'Outro motivo') { const c = [...$('dFaltaLista').children].find(x => x.dataset.falta === it); c.querySelector('[data-txt]').focus(); }
+  });
+  $('dFaltaLista').addEventListener('input', e => { if (e.target.dataset.txt !== undefined) { atual.motivos[e.target.closest('[data-falta]').dataset.falta].txt = e.target.value; guardar(); } });
+  $('dFaltaVoltar').onclick = desenharPegar;
+  $('dFaltaOk').onclick = () => {
+    const sem = naoPegou().filter(it => !motivoDe(it));
+    if (sem.length) { $('dFaltaErro').textContent = 'Falta o motivo de: ' + sem.join(', ') + '.'; $('dFaltaErro').hidden = false; $('dFaltaErro').scrollIntoView({ block: 'center' }); return; }
+    darBaixa();
+  };
+
+  // ---------- 4. Conferência final e baixa ----------
+  async function darBaixa() {
+    const pegou = emOrdem(Object.keys(atual.peguei)), falta = naoPegou();
     const txt = 'Vai sair do estoque:\n' + pegou.map(it => '• ' + it + ' – ' + fmt(atual.peguei[it])).join('\n') +
-      (falta.length ? '\n\nNão pegou (fica no estoque):\n' + falta.map(it => '• ' + it).join('\n') : '') + '\n\nEstá certo?';
-    if (!(await App.confirmar(txt, '✓ OK, dar baixa', '◀ Voltar e corrigir'))) return;
-    await Fila.adicionar('deposito', { quem: App.usuario(), quando: new Date().toISOString(), itens: pegou.map(it => ({ item: it, qtd: atual.peguei[it] })) });
+      (falta.length ? '\n\nNão pegou (fica no estoque):\n' + falta.map(it => '• ' + it + ': ' + motivoDe(it)).join('\n') : '') + '\n\nEstá certo?';
+    if (!(await App.confirmar(txt, '✓ OK, dar baixa', '◀ Voltar e corrigir'))) return desenharPegar();
+    await Fila.adicionar('deposito', { quem: App.usuario(), quando: new Date().toISOString(), itens: pegou.map(it => ({ item: it, qtd: atual.peguei[it] })),
+      faltaram: falta.map(it => ({ item: it, qtd: atual.itens[it], motivo: motivoDe(it) })) });
     listas = listas.filter(l => l !== atual); guardar(); atual = null;
     App.toast(navigator.onLine ? '✓ Baixa registrada.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     desenharInicio();
-  };
+  }
   $('dApagar').onclick = async () => {
     if (await App.confirmar('Apagar esta lista? Nada sai do estoque.')) { listas = listas.filter(l => l !== atual); guardar(); atual = null; desenharInicio(); }
   };

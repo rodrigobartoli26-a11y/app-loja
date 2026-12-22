@@ -368,3 +368,12 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .hi-item.desfeito { background: transparent; border: 2px dashed rgba(255,255,255,.5); }
 .hi-item.desfeito .cab b:not(.h) { text-decoration: line-through; opacity: .75; }
 .hi-espera { display: block; color: var(--amarelo); font-weight: 800; margin-top: 6px; }
+
+/* v0.18: depósito em etapas, saída/entrada do caixa discreta */
+.btn-largo { width: 100%; margin: 10px 0; }
+#dFaltaLista .campo { margin-top: 8px; }
+#dConcluir:disabled, #dIr:disabled { opacity: 1; background: transparent; color: var(--texto); border: 2px dashed rgba(255,255,255,.5); font-size: 18px; }
+.pegar.so-ver { grid-template-columns: 1fr auto; }
+.opcao.larga-1 { grid-column: 1 / -1; }
+.fc-mov { border: 2px solid var(--amarelo); } .fc-mov .opcao { width: 100%; }
+.gab-btn { display: block; width: 100%; margin: 8px 0 4px; min-height: 46px; font-size: 16px; }

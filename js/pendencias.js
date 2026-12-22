@@ -29,6 +29,7 @@
     if (!tipo) return erro('Escolha o tipo.');
     if (urgente === null) return erro('Diga se é urgente.');
     erro('');
+    if (!await App.confirmar('Tem certeza que quer registrar esta pendência?\n\n' + (urgente ? 'URGENTE: ' : '') + oque, '✓ Registrar', 'Voltar')) return;
     const dados = { quem: App.usuario(), quando: new Date().toISOString(), oque, tipo, urgente, foto };
     const id = await Fila.adicionar('pendencia', dados);
     // Aparece na lista na hora (mesmo sem internet), até a planilha devolver.
@@ -72,6 +73,7 @@
     const b = e.target.closest('[data-resolver]'); if (!b) return;
     const id = b.dataset.resolver;
     const obs = (document.querySelector(`[data-obs="${CSS.escape(id)}"]`) || {}).value || '';
+    if (!await App.confirmar('Marcar esta pendência como resolvida?', '✓ Resolvida', 'Voltar')) return;
     await Fila.adicionar('pendenciaResolvida', { idPend: id, quem: App.usuario(), obs: obs.trim() });
     const r = JSON.parse(localStorage.getItem('pendResolvidasAqui') || '[]'); r.push(id);
     localStorage.setItem('pendResolvidasAqui', JSON.stringify(r.slice(-100)));

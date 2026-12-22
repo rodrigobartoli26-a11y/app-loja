@@ -120,7 +120,7 @@ function analisarFechamento_(tipo, texto) {
     let modo = '', achou = false; const tot = { credito: 0, debito: 0, vale: 0, pix: 0 };
     for (let i = 0; i < U.length; i++) {
       const u = U[i];
-      if (/VOUCHER|REFEICAO|ALIMENTACAO/.test(u) && !/SUB\s*TOTAL/.test(u)) modo = 'vale';
+      if (/VOUCHER|REFEICAO|ALIMENTACAO|ALELO|SODEXO|PLUXEE|TICKET(?!\s*MEDIO)/.test(u) && !/SUB\s*TOTAL/.test(u)) modo = 'vale';
       else if (/^\s*CREDITO\b/.test(u)) modo = 'credito';
       else if (/^\s*DEBITO\b/.test(u)) modo = 'debito';
       else if (/^\s*PIX\b/.test(u)) modo = 'pix';

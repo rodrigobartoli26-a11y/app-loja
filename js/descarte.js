@@ -101,6 +101,7 @@
     if (!fotoBase64) return erro('Falta a foto.');
     erro('');
     const f = fracao();
+    if (!await App.confirmar('Tem certeza que quer registrar este descarte?\n\n• ' + item + ': ' + (modo === 'peso' ? fmt(q, 3) + ' kg' : fmt(q, 2) + (modo === 'pedaco' ? ' (1 = inteiro)' : ' un')) + '\n• ' + motivoFinal, '✓ Registrar', 'Voltar')) return;
     await Fila.adicionar('descarte', {
       quem: App.usuario(), item, motivo: motivoFinal, foto: fotoBase64, quando: new Date().toISOString(),
       pesoKg: modo === 'peso' ? q : '',
