@@ -357,7 +357,7 @@
     } else if (!await App.confirmar((st.corrige ? 'Enviar a correção do caixa de ' : 'Fechar o caixa de ') + dia + '? ' + resumo, sim)) return;
     const alertas = [];
     if (Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('diferença ' + reais(c.diferenca) + ' (sistema × real)');
-    if (Math.abs(c.dif.dinheiro) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('dinheiro ' + difTxt(c.dif.dinheiro));
+    if (Math.abs(c.dif.dinheiro) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('dinheiro ' + difTxt(c.dif.dinheiro) + (grande(c) ? '' : ', mas o total bate (' + difTxt(c.diferenca) + '): veja se alguma venda foi lançada na forma errada'));
     if (retro()) alertas.push('fechado em ' + dm(hojeISO()) + ' com data retroativa');
     const limpo = s => String(s).replace(/\s*[|\n]+\s*/g, ' ').trim();
     if (abErrada()) alertas.push('abertura no Degust ' + reais(num(st.abDegust)) + ' ≠ ficou no caixa ' + reais(ficou()) + ': ' + limpo(st.abJust));
@@ -373,7 +373,7 @@
       fotos: Object.keys(st.fotos).map(k => ({ tipo: k, dataUrl: st.fotos[k].dataUrl })), imagem, totalTexto };
     const r2 = o => { Object.keys(o).forEach(k => { if (typeof o[k] === 'number') o[k] = Math.round(o[k] * 100) / 100; else if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) r2(o[k]); }); return o; };
     r2(dados);
-    if (st.corrige) { dados.corrige = st.corrige; dados.motivo = st.motivo.trim(); }
+    if (st.corrige) { dados.corrige = st.corrige; dados.motivo = st.motivo.trim(); dados.dono = App.ehDono(); }
     const pacote = Object.assign({}, st.corrige && fotosEnviadas && fotosEnviadas.id === st.corrige ? fotosEnviadas.fotos : {});
     Object.keys(st.fotos).forEach(k => pacote[k] = st.fotos[k].dataUrl);
     if (st.semIfood) delete pacote.ifood;

@@ -28,6 +28,7 @@
 
   function item(x) {
     return `<div class="hi-item${x.alerta ? ' alerta' : ''}${x.desfeito ? ' desfeito' : ''}">${x.desfeito ? '<strong class="hi-desf">✕ PEDIDO DESFEITO: não vale mais</strong>' : ''}<div class="cab"><b class="h">${esc(x.hora)}</b><b>${esc(x.txt)}</b><small>${esc(x.quem)}</small></div>
+      ${x.st && !x.desfeito ? `<strong class="hi-st">${esc(x.st)}</strong>` : ''}
       ${x.espera ? '<strong class="hi-espera">⏳ Esperando a sua conferência em Entregas: ainda não entrou no estoque</strong>' : ''}
       ${x.sub ? `<pre>${esc(x.sub)}</pre>` : ''}
       ${(x.links || []).length ? `<div class="hi-links">${x.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">📷 ${esc(l.t)}</a>`).join('')}</div>` : ''}</div>`;

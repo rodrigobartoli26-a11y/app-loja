@@ -121,7 +121,7 @@
   let editando = null; // id, ou 'novo'
   const linhaEdita = p => `<div class="cartao destaque" data-ed="${p ? esc(p.id) : ''}">
       <label for="eqNome">Nome</label><input id="eqNome" class="campo" maxlength="30" autocomplete="off" value="${p ? esc(p.nome) : ''}">
-      <label for="eqPapel">O que pode ver</label><select id="eqPapel" class="campo">${[['Equipe', 'Equipe: dia a dia e rotinas'], ['Supervisora', 'Supervisora: também a Gestão'], ['Gestão', 'Gestão: tudo, inclusive esta tela']].map(([v, t]) => `<option value="${v}"${(p ? p.papel : 'Equipe') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <label for="eqPapel">O que pode ver</label><select id="eqPapel" class="campo">${[['Equipe', 'Equipe: dia a dia e rotinas'], ['Supervisora', 'Supervisora: também Pedido, Embalagens, Entregas e Histórico'], ['Gestão', 'Gestão: tudo, inclusive esta tela']].map(([v, t]) => `<option value="${v}"${(p ? p.papel : 'Equipe') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <div class="dois"><button type="button" class="btn-acao" data-op="fechar">Cancelar</button><button type="button" class="btn-acao forte" data-op="salvar">✓ Salvar</button></div></div>`;
   function desenhar() {
     if (!eq) { $('eqLista').innerHTML = '<p class="info">⏳ Carregando…</p>'; return; }

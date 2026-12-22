@@ -20,7 +20,7 @@
       { l: 'E', t: 'Embalagens', s: 'contagem Caixa Mix', h: 'embalagens', pronto: true },
       { l: '→', t: 'Entregas', s: 'pedidos que vão chegar', h: 'entregas', pronto: true },
       { l: '◷', t: 'Histórico do dia', s: 'tudo que foi lançado', h: 'historico', pronto: true },
-      { l: '$', t: 'Financeiro', s: 'C6 e contas a pagar', h: 'financeiro' },
+      { l: '$', t: 'Financeiro', s: 'C6 e contas a pagar', h: 'financeiro', dono: true },
       { l: '≡', t: 'Equipe e ajustes', s: 'nomes, PIN e horários', h: 'equipe', pronto: true, dono: true }
     ]
   };
@@ -30,7 +30,7 @@
     Object.keys(BOTOES).forEach(id => {
       $(id).innerHTML = BOTOES[id].map(b => b.pronto
         ? `<a class="botao"${b.dono ? ' data-dono' : ''} href="#${b.h}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span></a>`
-        : `<button type="button" class="botao em-breve" data-nome="${esc(b.t)}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small><em>EM BREVE</em></span></button>`
+        : `<button type="button" class="botao em-breve"${b.dono ? ' data-dono' : ''} data-nome="${esc(b.t)}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small><em>EM BREVE</em></span></button>`
       ).join('');
     });
     document.querySelectorAll('.botao.em-breve').forEach(b =>
@@ -39,15 +39,18 @@
 
   // Avisos: vêm da planilha (acao=avisos) e ficam guardados para abrir sem internet.
   // Formato: [{ tipo: 'critico'|'normal', icone: '!', titulo: '...', sub: '...', gestao: true|false, ir: 'hortifruti' }]
+  let vezAv = 0;
   async function carregarAvisos() {
+    const minha = ++vezAv;
     let av = JSON.parse(localStorage.getItem('avisos') || '[]');
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
         const r = await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=avisos');
         const j = await r.json();
-        if (j.ok && Array.isArray(j.avisos)) { av = j.avisos; localStorage.setItem('avisos', JSON.stringify(av)); }
+        if (minha === vezAv && j.ok && Array.isArray(j.avisos)) { av = j.avisos; localStorage.setItem('avisos', JSON.stringify(av)); }
       } catch (e) { /* usa os guardados */ }
     }
+    if (minha !== vezAv) return; // já há uma busca mais nova
     const gestao = App.ehGestao();
     $('avisos').innerHTML = av.filter(a => gestao || !a.gestao).map(a =>
       `<a class="aviso-topo ${a.tipo === 'critico' ? 'critico' : ''}" href="#${esc(a.ir || 'inicio')}">
@@ -72,6 +75,8 @@
     hoje(); rodape(); carregarAvisos();
   }
   document.addEventListener('tela', e => { if (e.detail === 'inicio') atualizar(); });
+  // O que estava na fila chegou à planilha: os avisos podem ter mudado (ex.: caixa corrigido).
+  document.addEventListener('filaEnviada', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
   montar();
   // app.js já abriu a tela antes deste arquivo carregar: atualiza agora se a inicial estiver aberta.
   if (!$('tela-inicio').hidden) atualizar();
