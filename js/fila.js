@@ -27,6 +27,7 @@
       return tx('readwrite', s => s.add(reg)).then(() => { Fila.atualizarBarra(); Fila.enviar(); return reg.id; });
     },
     listar() { return tx('readonly', s => s.getAll()); },
+    async pendente(acoes) { return (await Fila.listar()).some(r => acoes.includes(r.acao)); },
     remover(id) { return tx('readwrite', s => s.delete(id)); },
 
     _enviando: false,

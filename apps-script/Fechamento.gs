@@ -30,9 +30,11 @@ function lerFechamento_(d) {
   return Object.assign({ ok: true, tipo: d.tipo }, analisarFechamento_(d.tipo, texto));
 }
 
-const FECH_DIN = /\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2}/g;
+// O OCR às vezes troca ponto por vírgula ou põe espaço no meio do valor ("R$ 1,308, 20", "R$ 1 308,20").
+// Espaço só é aceito depois de "R$": sem isso "12 571,31" (quantidade e valor) viraria 12571,31.
+const FECH_DIN = /R\$\s*\d{1,3}(?:[.,\s]\s?\d{3})*\s?[.,]\s?\d{2}(?!\d)|(?<![\d.,])(?:\d{1,3}(?:[.,]\d{3})+|\d+)[.,]\d{2}(?![\d]|[.,]\d)/g;
 function fechSem_(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); }
-function fechValores_(linha) { return (String(linha).match(FECH_DIN) || []).map(v => Number(v.replace(/\./g, '').replace(',', '.'))); }
+function fechValores_(linha) { return (String(linha).match(FECH_DIN) || []).map(v => Number(v.replace(/\D/g, '')) / 100); }
 // Primeiro valor na linha da palavra; se a linha não tiver valor, procura nas 2 seguintes.
 function fechDepois_(L, i, ultimo) {
   for (let k = i; k < Math.min(L.length, i + 3); k++) {
@@ -42,10 +44,40 @@ function fechDepois_(L, i, ultimo) {
   return null;
 }
 function fechData_(t) {
+  const x = String(t).toUpperCase().match(/(\d{2})\s*\/\s*(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\.?\s*\/\s*(\d{4})/); // C6: 20/DEZ./2026
+  if (x) return x[3] + '-' + ('0' + ('JANFEVMARABRMAIJUNJULAGOSETOUTNOVDEZ'.indexOf(x[2]) / 3 + 1)).slice(-2) + '-' + x[1];
   const m = String(t).match(/(\d{2})\/(\d{2})\/(\d{2,4})/);
   if (!m) return '';
   const a = m[3].length === 2 ? '20' + m[3] : m[3];
   return a + '-' + m[2] + '-' + m[1];
+}
+
+// Degust: o OCR costuma separar a tabela (nomes numa parte, números em outra). As linhas são refeitas pela conta do
+// próprio relatório: Sistema, % do total, Manual, % do total. Devolve [{ chave: valor do sistema }] conferido, ou null.
+const FECH_FORMAS = [['dinheiro', /^\s*DINHEIRO\b/], ['debito', /^\s*DEBITO\b/], ['credito', /^\s*CREDITO\b/], ['pix', /^\s*PIX\b/],
+  ['ifood', /^\s*IFOOD/], ['vale', /^\s*(VALE|VOUCHER|TICKET|REFEI|VR\b|ALIMENT)/]];
+function fechTabelaDegust_(L, U, ini, total) {
+  let fim = U.length;
+  for (let i = ini; i < U.length; i++) if (/^\s*(EXPLIC|TROCO)/.test(U[i])) { fim = i; break; }
+  const nomes = [], v = [];
+  for (let i = ini; i < fim; i++) {
+    const f = FECH_FORMAS.find(x => x[1].test(U[i])); if (f) nomes.push(f[0]);
+    fechValores_(L[i]).forEach(x => v.push(x));
+  }
+  if (!nomes.length) return null;
+  const tentar = T => {
+    const linhas = [], bate = (a, p) => Math.abs(a / T * 100 - p) < 0.02;
+    for (let i = 0; i + 3 < v.length;) {
+      if (v[i] <= T + 0.005 && bate(v[i], v[i + 1]) && bate(v[i + 2], v[i + 3])) { linhas.push(v[i]); i += 4; } else i++;
+    }
+    return linhas.length === nomes.length && Math.abs(linhas.reduce((s, x) => s + x, 0) - T) < 0.05 ? linhas : null;
+  };
+  const totais = (typeof total === 'number' ? [total] : []).concat(v.filter(x => x > 0));
+  for (let k = 0; k < totais.length; k++) {
+    const linhas = tentar(totais[k]);
+    if (linhas) { const r = { total: totais[k], valores: {} }; nomes.forEach((n, i) => { r.valores[n] = linhas[i]; }); return r; }
+  }
+  return null;
 }
 
 // Separado para poder testar sem o Google.
@@ -58,14 +90,19 @@ function analisarFechamento_(tipo, texto) {
     const iD = achar(/DATA\s*ABERTURA/); if (iD >= 0) r.data = fechData_(L[iD]);
     const iR = achar(/RES\.?\s*OPERACIONAL/); if (iR >= 0) r.valores.totalSistema = fechDepois_(L, iR);
     const ini = Math.max(0, achar(/NUMERARIO/));
-    const chaves = { dinheiro: /^\s*DINHEIRO/, debito: /^\s*DEBITO/, credito: /^\s*CREDITO/, pix: /^\s*PIX/, vale: /^\s*(VALE|VOUCHER|TICKET|REFEI|VR\b|ALIMENT)/ };
-    Object.keys(chaves).forEach(k => {
-      const i = achar(chaves[k], ini);
-      if (i >= 0) { const v = fechValores_(L[i]); if (v.length) r.valores[k] = v[0]; }
+    const tab = fechTabelaDegust_(L, U, ini, r.valores.totalSistema);
+    if (tab) {
+      r.valores.totalSistema = tab.total;
+      Object.keys(tab.valores).forEach(k => { if (k !== 'ifood') r.valores[k] = tab.valores[k]; });
+      if (tab.valores.ifood) r.ifoodSistema = tab.valores.ifood;
+    } else FECH_FORMAS.forEach(f => {
+      if (f[0] === 'ifood') return;
+      const i = achar(f[1], ini);
+      if (i >= 0) { const v = fechValores_(L[i]); if (v.length) r.valores[f[0]] = v[0]; }
     });
     r.lido = ['dinheiro', 'debito', 'credito', 'pix'].some(k => typeof r.valores[k] === 'number');
     if (r.lido && typeof r.valores.totalSistema === 'number') {
-      const soma = ['dinheiro', 'debito', 'credito', 'pix', 'vale'].reduce((s, k) => s + (Number(r.valores[k]) || 0), 0);
+      const soma = ['dinheiro', 'debito', 'credito', 'pix', 'vale'].reduce((s, k) => s + (Number(r.valores[k]) || 0), 0) + (r.ifoodSistema || 0);
       r.confere = Math.abs(soma - r.valores.totalSistema) < 0.05;
     }
   } else if (tipo === 'getnet') {
@@ -87,9 +124,12 @@ function analisarFechamento_(tipo, texto) {
     }
     const iDe = achar(/\bDE\s*:/); r.data = fechData_(iDe >= 0 ? L[iDe] : L.join(' '));
   } else if (tipo === 'c6') {
-    let i = -1; for (let k = U.length - 1; k >= 0; k--) if (/TOTAL\s*VENDA/.test(U[k])) { i = k; break; }
-    if (i < 0) for (let k = U.length - 1; k >= 0; k--) if (/^\s*TOTAL/.test(U[k]) && fechValores_(L[k]).length) { i = k; break; }
-    if (i >= 0) { r.valores.pix = fechDepois_(L, i, true); r.lido = r.valores.pix !== null; }
+    // O mesmo total sai em até 3 linhas ("Total", "Total:", "Total VENDA:"): vale o que mais se repete, e avisa se não baterem.
+    const votos = {};
+    for (let k = 0; k < U.length; k++) if (/^\s*TOTAL/.test(U[k])) { const v = fechDepois_(L, k, true); if (v !== null) votos[v] = (votos[v] || 0) + (/VENDA/.test(U[k]) ? 1.5 : 1); }
+    const op = Object.keys(votos).sort((a, b) => votos[b] - votos[a]);
+    if (op.length) { r.valores.pix = Number(op[0]); r.lido = true; r.confere = op.length === 1; }
+    r.data = fechData_(L.join(' '));
     r.cartao = /CREDITO|DEBITO/.test(U.join(' ')); // C6 com venda de cartão: avisa para conferir
   } else if (tipo === 'ifood') {
     let i = -1; for (let k = U.length - 1; k >= 0; k--) if (/TOTAL\s*FATURADO/.test(U[k])) { i = k; break; }

@@ -45,7 +45,7 @@ function historico_(dataTxt) {
 
   // Recebimentos: ID | Data | Quem | Tipo | Fornecedor | Valor | Itens | Arquivos | Status | Vencimentos | CNPJ
   grupo('recebimento', 'Recebimentos', aba('Recebimentos', 11).filter(r => ehDia(r[1])).map(r => ({ o: ord(r[1]), hora: hora(r[1]), quem: r[2],
-    txt: (r[4] || 'Sem fornecedor') + ' – ' + r[3] + (r[5] ? ' – R$ ' + num(r[5]) : ''), sub: String(r[6] || '').split('; ').filter(Boolean).join('\n'),
+    txt: (r[8] === 'Desfeito' ? 'DESFEITO: ' : '') + (r[4] || 'Sem fornecedor') + ' – ' + r[3] + (r[5] ? ' – R$ ' + num(r[5]) : ''), sub: String(r[6] || '').split('; ').filter(Boolean).join('\n'),
     links: links(r[7]) })));
 
   // Descartes: Data | Quem | Item | Peso (kg) | Motivo | Foto | ID | Unidade | Fração

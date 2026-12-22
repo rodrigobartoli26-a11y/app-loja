@@ -147,12 +147,17 @@
   <section id="tela-embalagens" class="tela" hidden>
     <a href="#inicio" class="voltar">◀ Voltar</a>
     <h1>Embalagens</h1>
-    <p id="emInfo" class="info"></p>
-    <p id="emProg" class="progresso"></p>
-    <div id="emLista"></div>
-    <p id="emErro" class="aviso" role="alert" hidden></p>
-    <button id="emEnviar" class="btn-principal" type="button">Enviar contagem</button>
-    <button id="emLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
+    <div class="abas" role="tablist"><button id="emAbaContar" class="aba" type="button" role="tab" aria-selected="true">1. Contar</button><button id="emAbaPedir" class="aba" type="button" role="tab" aria-selected="false">2. Pedir</button></div>
+    <div id="emContar">
+      <p id="emInfo" class="info"></p>
+      <p id="emProg" class="progresso"></p>
+      <p id="emErro" class="aviso fixo" role="alert" hidden></p>
+      <div id="emLista"></div>
+      <button id="emEnviar" class="btn-principal" type="button">Enviar contagem</button>
+      <button id="emLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
+      <button id="emProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
+    </div>
+    <div id="emPedir" hidden><div id="emPedido"></div></div>
   </section>
 
   <!-- Tela: Fechamento de caixa -->
@@ -362,6 +367,7 @@
 <script src="js/pendencias.js"></script>
 <script src="js/contagem.js"></script>
 <script src="js/deposito.js"></script>
+<script src="js/envio.js"></script>
 <script src="js/pedido.js"></script>
 <script src="js/casar.js"></script>
 <script src="js/recebimento.js"></script>

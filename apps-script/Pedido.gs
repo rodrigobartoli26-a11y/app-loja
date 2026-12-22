@@ -6,6 +6,14 @@
 const PF_ABA = 'Pedidos feitos';
 const PF_CAB = ['Data', 'Quem', 'Fornecedor', 'Item', 'Qtd', 'Previsão de entrega', 'Status', 'ID'];
 
+// Último pedido (mesmo ID) do fornecedor que não foi desfeito nem cancelado. travado = alguma coisa dele já chegou.
+function ultimoPedido_(vals, forn) {
+  let id = '', data = null;
+  vals.forEach(r => { if (r[2] === forn && r[7] && ['Desfeito', 'Cancelado'].indexOf(String(r[6])) < 0 && r[0] instanceof Date && (!data || r[0] >= data)) { id = r[7]; data = r[0]; } });
+  if (!id) return null;
+  return { id: id, data: data, travado: vals.some(r => r[7] === id && ['Aguardando entrega', 'Desfeito', 'Cancelado'].indexOf(String(r[6])) < 0) };
+}
+
 function dadosPedido_() {
   const ss = planilha_(), tz = ss.getSpreadsheetTimeZone();
   const sh = ss.getSheetByName('Pedido');
@@ -32,7 +40,9 @@ function dadosPedido_() {
   const forn = [];
   todos.concat(itens.map(x => x.forn)).forEach(f => { if (f && forn.indexOf(f) < 0) forn.push(f); });
   const dc = ss.getSheetByName('Consumo').getRange('B4').getValue();
-  return { ok: true, itens: itens, forn: forn.map(f => ({ nome: f, curto: curto[f] || f, feito: !!feito[f], fone: fone[f] || '' })),
+  const pf = ss.getSheetByName(PF_ABA), feitos = pf ? linhas_(pf, 8) : [];
+  const travado = f => { const u = feito[f] ? ultimoPedido_(feitos, f) : null; return !!(u && u.travado); };
+  return { ok: true, itens: itens, forn: forn.map(f => ({ nome: f, curto: curto[f] || f, feito: !!feito[f], travado: travado(f), fone: fone[f] || '' })),
     dataContagem: dc instanceof Date ? Utilities.formatDate(dc, tz, 'dd/MM') : String(dc || '') };
 }
 
@@ -55,6 +65,8 @@ function salvarPedido_(d) {
 // dados = { quem, quando, forn, feito: bool, previsao: 'aaaa-mm-dd', itens: [{item, qtd}], ajustes, fornecedores }
 function pedidoFeito_(id, d) {
   const ss = planilha_();
+  const ult = d.feito ? null : ultimoPedido_(linhas_(aba_(ss, PF_ABA, PF_CAB), 8), d.forn);
+  if (ult && ult.travado) return { ok: true, travado: true }; // já chegou: só dá para mexer desfazendo a chegada em Entregas
   if (d.ajustes || d.fornecedores) salvarPedido_(d);
   const sh = ss.getSheetByName('Pedido'), t = sh.getRange('T4:T63').getValues();
   for (let k = 0; k < t.length; k++) if (t[k][0] === d.forn) { sh.getRange(4 + k, 23).setValue(!!d.feito); break; }
@@ -67,9 +79,8 @@ function pedidoFeito_(id, d) {
     const linhas = (d.itens || []).filter(x => Number(x.qtd) > 0).map(x => [quando, d.quem || '', d.forn, x.item, Number(x.qtd), prev, 'Aguardando entrega', id]);
     if (linhas.length) pf.getRange(pf.getLastRow() + 1, 1, linhas.length, 8).setValues(linhas);
   } else {
-    // Desfez o Feito: cancela o último pedido aguardando desse fornecedor (feito hoje).
-    const hoje = hoje_(ss);
-    vals.forEach((r, k) => { if (r[2] === d.forn && r[6] === 'Aguardando entrega' && r[0] instanceof Date && hoje_(ss, r[0]) === hoje) pf.getRange(k + 2, 7).setValue('Desfeito'); });
+    // Desfez o Feito: cancela o último pedido desse fornecedor (nada dele chegou ainda).
+    vals.forEach((r, k) => { if (ult && r[7] === ult.id && r[6] === 'Aguardando entrega') pf.getRange(k + 2, 7).setValue('Desfeito'); });
   }
   return { ok: true };
 }
@@ -77,17 +88,20 @@ function pedidoFeito_(id, d) {
 // Recebimento com nota → pedidos aguardando desse fornecedor viram "Recebido".
 // Recebimento do fornecedor: confere item a item com o que foi pedido (conciliação pedido × nota).
 // Chegou tudo → "Recebido". Chegou menos → "Faltou" (aparece em Entregas). Sem itens na nota → todos "Recebido".
-function baixarPedidos_(forn, itens) {
+// recId (coluna J) liga o pedido ao recebimento, para poder desfazer a chegada.
+function baixarPedidos_(forn, itens, recId) {
   const ss = planilha_(), pf = ss.getSheetByName(PF_ABA); if (!pf) return;
   const veio = {}; (itens || []).forEach(it => { veio[it.item] = (veio[it.item] || 0) + (Number(it.qtd) || 0); });
   const temItens = Object.keys(veio).length > 0;
   if (pf.getRange('I1').getValue() === '') pf.getRange('I1').setValue('Chegou (qtd)');
+  if (pf.getRange('J1').getValue() === '') pf.getRange('J1').setValue('Recebimento (ID)');
   linhas_(pf, 8).forEach((r, k) => {
     if (r[2] !== forn || (r[6] !== 'Aguardando entrega' && r[6] !== 'Chegou, falta nota')) return;
+    pf.getRange(k + 2, 10).setValue(recId || '');
     if (!temItens) { pf.getRange(k + 2, 7).setValue('Recebido'); return; }
     const q = veio[r[3]] || 0, pedido = Number(r[4]) || 0;
     const usado = Math.min(q, pedido); veio[r[3]] = q - usado;
-    pf.getRange(k + 2, 7, 1, 3).setValues([[usado >= pedido - 1e-9 ? 'Recebido' : 'Faltou', r[5], usado]]);
+    pf.getRange(k + 2, 7, 1, 3).setValues([[usado >= pedido - 1e-9 ? 'Recebido' : 'Faltou', r[7], usado]]);
   });
 }
 
