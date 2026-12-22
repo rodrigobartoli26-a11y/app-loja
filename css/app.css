@@ -342,7 +342,7 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .fc-f.fc-tot .fc-sr > span { background: transparent; padding: 0 4px; }
 .fc-ult { margin-bottom: 12px; } .fc-ult .btn-acao { width: 100%; margin-top: 8px; }
 .item-rec .gabriel { color: var(--amarelo); font-weight: 700; }
-#rTipo .opcao[data-v="Carnes do Gabriel"] { grid-column: 1 / -1; }
+#rRecentes { margin-top: 18px; } #rRecentes > .btn-acao { width: 100%; margin-bottom: 10px; }
 .fc-r > .fc-dif { white-space: nowrap; } .fc-f.fc-tot .fc-r > span { padding-left: 4px; }
 .fc-res #fcVer { width: 100%; margin-top: 8px; }
 .cartao.falta { border: 2px dashed #fff; }

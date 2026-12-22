@@ -41,7 +41,7 @@ function confirmarVencimento_(id, d) {
   const linhas = linhas_(sh, 10), k = linhas.findIndex(r => r[0] === d.rec);
   if (k < 0) return { ok: false, erro: 'Recebimento não encontrado.' };
   const r = linhas[k];
-  if (sh.getRange('L1').getValue() === '') sh.getRange('L1').setValue('Contas a pagar');
+  cabRec_(sh);
   if (d.semBoleto) { sh.getRange(k + 2, 12).setValue('Sem boleto'); return { ok: true }; }
   const cp = SpreadsheetApp.openById(LANC_ID).getSheetByName('Contas à Pagar');
   const origens = cp.getLastRow() > 1 ? cp.getRange(2, 9, cp.getLastRow() - 1, 1).getValues().map(x => String(x[0])) : [];

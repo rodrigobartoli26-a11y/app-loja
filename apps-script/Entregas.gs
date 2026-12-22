@@ -15,7 +15,7 @@ function dadosEntregas_() {
     const st = String(r[6]), ativo = ['Aguardando entrega', 'Chegou, falta nota', 'Faltou'].indexOf(st) >= 0;
     if (!ativo && !(st === 'Recebido' && iso(r[0]) >= lim)) return;
     const g = grupos[r[7]] || (grupos[r[7]] = { id: r[7], forn: r[2], feito: iso(r[0]), quem: r[1], prev: iso(r[5]), itens: [], comNota: false, contaLancada: false });
-    if (r[9]) { g.comNota = true; if (pagos[r[9]]) g.contaLancada = true; }
+    if (r[9]) { g.comNota = true; if (recsDe_(r[9]).some(x => pagos[x])) g.contaLancada = true; }
     g.itens.push({ item: r[3], qtd: Number(r[4]) || 0, status: st, chegou: r[8] === '' ? null : Number(r[8]),
       cru: cruas[r[3]] ? Math.round((Number(r[4]) || 0) / cruas[r[3]].rend) : null });
   });
@@ -25,32 +25,46 @@ function dadosEntregas_() {
 
 // Desfaz a chegada de um pedido. Se já tinha recebimento lançado, tira do estoque o que ele deu de entrada
 // (apaga as linhas "Entrada" daquele recebimento) e o pedido volta a "Aguardando entrega".
+const ENT_CHEGOU = ['Chegou, falta nota', 'Recebido', 'Faltou', 'Recebido em parte', 'Faltou – encerrado'];
 function desfazerChegada_(ss, pf, pedido) {
-  const vals = linhas_(pf, 10), recs = {};
-  const chegou = ['Chegou, falta nota', 'Recebido', 'Faltou', 'Recebido em parte', 'Faltou – encerrado'];
-  vals.forEach(r => { if (r[7] === pedido && r[9] && chegou.indexOf(String(r[6])) >= 0) recs[r[9]] = 1; });
-  const fora = {};
+  const recs = {};
+  linhas_(pf, 10).forEach(r => { if (r[7] === pedido && ENT_CHEGOU.indexOf(String(r[6])) >= 0) recsDe_(r[9]).forEach(x => { recs[x] = 1; }); });
+  voltarPedidos_(pf, r => r[7] === pedido || recsDe_(r[9]).some(x => recs[x]));
+  return tirarEntradas_(ss, recs, '');
+}
+// Pedidos que passam em cond voltam a "Aguardando entrega".
+function voltarPedidos_(pf, cond) {
+  const vals = linhas_(pf, 10), fora = {};
   vals.forEach((r, k) => {
     const st = String(r[6]);
     if (fora[k]) { pf.getRange(k + 2, 7).setValue('Desfeito'); return; }
-    if (chegou.indexOf(st) < 0 || !(r[7] === pedido || recs[r[9]])) return;
+    if (ENT_CHEGOU.indexOf(st) < 0 || !cond(r)) return;
     // "Vai chegar depois" tinha criado outra linha com o que faltava: ela sai, senão o item fica pedido duas vezes.
     if (st === 'Recebido em parte') vals.forEach((x, j) => { if (j > k && x[7] === r[7] && x[3] === r[3]) fora[j] = 1; });
     pf.getRange(k + 2, 7).setValue('Aguardando entrega'); pf.getRange(k + 2, 9, 1, 2).setValues([['', '']]);
   });
+}
+function itensDoTexto_(t) { return String(t || '').split('; ').filter(Boolean).map(x => { const i = x.lastIndexOf(': '); return { item: x.slice(0, i), qtd: Number(x.slice(i + 2)) }; }); }
+// Tira do estoque as entradas dos recebimentos em recs ({ id: 1 }) e marca cada um como "Desfeito". Devolve quantas linhas saíram.
+function tirarEntradas_(ss, recs, obs) {
   const shR = ss.getSheetByName(REC_ABA), bx = ss.getSheetByName('Baixas'); let tirados = 0;
   if (!shR || !bx) return tirados;
-  linhas_(shR, 9).forEach((r, k) => {
+  linhas_(shR, REC_CAB.length).forEach((r, k) => {
     if (!recs[r[0]] || r[8] === 'Desfeito') return;
-    const falta = String(r[6] || '').split('; ').filter(Boolean).map(t => { const i = t.lastIndexOf(': '); return { item: t.slice(0, i), qtd: Number(t.slice(i + 2)) }; });
-    const lin = linhas_(bx, 5);
+    const falta = itensDoTexto_(r[6]);
+    const lin = linhas_(bx, 5), con = ss.getSheetByName('Consumo'), cont = con.getRange('B4').getValue(), carnes = Object.keys(carnesCruas_(ss));
     for (let i = lin.length - 1; i >= 0; i--) { // de baixo para cima: apagar linha muda a posição das seguintes
       const b = lin[i];
       if (b[4] !== 'Entrada' || !(b[0] instanceof Date) || Math.abs(b[0] - r[1]) > 1500 || b[1] !== r[2]) continue;
       const j = falta.findIndex(f => f.item === b[2] && Math.abs(f.qtd - Number(b[3])) < 1e-6);
-      if (j >= 0) { bx.deleteRow(i + 2); falta.splice(j, 1); tirados++; }
+      if (j < 0) continue;
+      bx.deleteRow(i + 2); falta.splice(j, 1); tirados++;
+      // Carnes do Gabriel também somaram em Consumo J19:J20 (zerado a cada contagem semanal).
+      const c = r[3] === GABRIEL ? carnes.indexOf(b[2]) : -1;
+      if (c >= 0 && (!(cont instanceof Date) || r[1] > cont)) { const cel = con.getRange(19 + c, 10); cel.setValue(Math.max(0, (Number(cel.getValue()) || 0) - Number(b[3])) || ''); }
     }
     shR.getRange(k + 2, 9).setValue('Desfeito');
+    if (obs) { cabRec_(shR); shR.getRange(k + 2, 13).setValue([r[12], obs].filter(Boolean).join(' | ')); }
   });
   return tirados;
 }
