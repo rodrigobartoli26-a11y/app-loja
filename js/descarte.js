@@ -16,7 +16,19 @@
   // Pacote com N unidades (nome "c/6" ou Cadastro "pacote 6un", "cartela 30"): conta em unidades → fração = qtd ÷ N.
   // Cadastro "kg" ou peso no nome/unidade: pesa em kg (fração = kg ÷ peso da embalagem, se houver).
   // Resto (garrafa, frasco, Un...): conta em unidades da própria embalagem.
-  let modo = 'peso', info = { n: 1, kgEmb: 0, un: '' };
+  let modo = 'peso', info = { n: 1, kgEmb: 0, un: '', nomeUn: 'unidade', emb: 'pacote' };
+  // Nome do que se conta, para ficar escrito ao lado do número ("1 bandeja", "3 latas").
+  // Primeiro pelo nome do item (pacote com várias unidades e hortifruti); senão, a embalagem do Cadastro ("pote 200g" → pote).
+  const NOMES = [[/^alface/i, 'pé'], [/^r[uú]cula/i, 'maço'], [/^banana.*penca/i, 'penca'], [/^morango.*bandeja/i, 'bandeja'], [/^tomate$/i, 'tomate'], [/^massa /i, 'disco'], [/^ovo/i, 'ovo']];
+  const DENTRO = [[/coca|fanta|guaran/i, 'lata'], [/^[aá]gua (c\/|mineral)|h2o/i, 'garrafa'], [/^tampa/i, 'tampa'], [/^copo/i, 'copo'], [/^cone/i, 'cone'], [/^(delivery|emb)/i, 'embalagem'], [/^etiqueta/i, 'etiqueta'],
+    [/^guardanapo/i, 'guardanapo'], [/^papel forro/i, 'folha'], [/^saco/i, 'saco'], [/^canudo/i, 'canudo'], [/^luva/i, 'luva'], [/^esponja/i, 'esponja']];
+  function nomeUn(nome, un, n) {
+    const x = NOMES.concat(n > 1 ? DENTRO : []).find(p => p[0].test(nome)); if (x) return x[1];
+    const p = un.toLowerCase().split(/[\s\/]/)[0];
+    return n > 1 || !p || p === 'un' ? 'unidade' : p === 'kg' ? 'pacote' : p; // vendido em kg, contado: pacote de 1 kg
+  }
+  const plural = p => /ão$/.test(p) ? p.slice(0, -2) + 'ões' : /m$/.test(p) ? p.slice(0, -1) + 'ns' : p + 's';
+  const unDe = q => modo === 'peso' ? 'kg' : q > 0 && q < 2 ? info.nomeUn : plural(info.nomeUn);
   function infoItem(nome) {
     const det = JSON.parse(localStorage.getItem('itensDet') || '[]').find(x => x.n === nome);
     const un = det ? det.un : '';
@@ -27,7 +39,8 @@
     const porPeso = n === 1 && (/^kg$/i.test(un.trim()) || kgEmb > 0);
     // Hortifruti contado em "Un" (alface, rúcula, morango, tomate, banana): descarta em pedaços (¼ ½ ¾ 1).
     const horti = det && /^un$/i.test(un.trim()) && ['Eco Frutas', 'Ricco', 'Irineu Citrus'].includes(det.f);
-    return { n, kgEmb, un: un || 'un', padrao: horti ? 'pedaco' : porPeso ? 'peso' : 'unidade' };
+    const emb = un.toLowerCase().split(/[\s\/]/)[0];
+    return { n, kgEmb, un: un || 'un', nomeUn: nomeUn(nome, un.trim(), n), emb: !emb || emb === 'un' ? 'pacote' : emb, padrao: horti ? 'pedaco' : porPeso ? 'peso' : 'unidade' };
   }
   const ler = () => Number(String($('dPeso').value).replace(',', '.'));
   const fmt = (n, d) => String(Math.round(n * 10 ** d) / 10 ** d).replace('.', ',');
@@ -40,19 +53,20 @@
     const f = fracao(), q = ler();
     let t = '';
     document.querySelectorAll('#dPedacos .opcao').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === q)));
-    if (modo === 'pedaco' && q > 0) t = `= ${fmt(q, 2)} (1 = inteiro)`;
-    if (modo === 'unidade' && info.n > 1) t = q > 0 ? `= ${fmt(q, 2)} de ${info.n} = ${fmt(f, 3)} ${info.un}` : `Pacote com ${info.n}: conte só as unidades descartadas.`;
+    $('dUn').textContent = unDe(q); $('dPeso').style.width = Math.max(1, ($('dPeso').value || $('dPeso').placeholder).length) + 0.6 + 'ch';
+    const da = /a$/.test(info.emb) ? 'da ' : 'do ';
+    if (modo === 'unidade' && info.n > 1) t = q > 0 ? `= ${fmt(f, 3)} ${da}${info.emb} de ${info.n}` : `Conte ${plural(info.nomeUn)}, não ${da === 'da ' ? 'a' : 'o'} ${info.emb} de ${info.n}.`;
     else if (modo === 'peso' && info.kgEmb > 0 && q > 0) t = `= ${fmt(f, 3)} ${info.un}`;
     $('dFracao').textContent = t; $('dFracao').hidden = !t;
   }
   function definirModo(m) {
     modo = m; $('dPeso').value = '';
     const temItem = !!$('dItem').dataset.escolhido;
-    $('dQtdRot').textContent = modo === 'peso' ? '2. Peso (kg)' : modo === 'pedaco' ? '2. Quanto foi? (toque no pedaço)' : '2. Quantidade (unidades)';
+    $('dQtdRot').textContent = modo === 'peso' ? '2. Peso' : modo === 'pedaco' ? '2. Quanto foi? (toque no pedaço)' : '2. Quantidade';
     $('dPeso').placeholder = modo === 'peso' ? '0,000' : '0';
     $('dPedacos').hidden = modo !== 'pedaco';
     const volta = info.padrao === 'pedaco' ? 'pedaco' : 'unidade';
-    $('dTrocarModo').textContent = modo === 'peso' ? (volta === 'pedaco' ? '⇄ Trocar para pedaços' : '⇄ Trocar para unidade') : '⇄ Trocar para peso (kg)';
+    $('dTrocarModo').textContent = modo === 'peso' ? (volta === 'pedaco' ? '⇄ Trocar para pedaços' : '⇄ Trocar para ' + info.nomeUn) : '⇄ Trocar para peso (kg)';
     $('dTrocarModo').hidden = !temItem;
     mostrarFracao();
   }
@@ -100,12 +114,12 @@
     if (!motivo || (motivo === 'Outro' && !$('dMotivoOutro').value.trim())) return erro('Falta o motivo.');
     if (!fotoBase64) return erro('Falta a foto.');
     erro('');
-    const f = fracao();
-    if (!await App.confirmar('Tem certeza que quer registrar este descarte?\n\n• ' + item + ': ' + (modo === 'peso' ? fmt(q, 3) + ' kg' : fmt(q, 2) + (modo === 'pedaco' ? ' (1 = inteiro)' : ' un')) + '\n• ' + motivoFinal, '✓ Registrar', 'Voltar')) return;
+    const f = fracao(), quanto = fmt(q, modo === 'peso' ? 3 : 2) + ' ' + unDe(q);
+    if (!await App.confirmar('Tem certeza que quer registrar este descarte?\n\n• ' + item + ': ' + quanto + '\n• ' + motivoFinal, '✓ Registrar', 'Voltar')) return;
     await Fila.adicionar('descarte', {
       quem: App.usuario(), item, motivo: motivoFinal, foto: fotoBase64, quando: new Date().toISOString(),
       pesoKg: modo === 'peso' ? q : '',
-      unidade: modo === 'peso' ? fmt(q, 3) + ' kg' : fmt(q, 2) + (modo === 'pedaco' ? ' (1 = inteiro)' : ' un'),
+      unidade: quanto,
       fracao: f == null ? '' : Math.round(f * 1000) / 1000
     });
     App.toast(navigator.onLine ? '✓ Descarte registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');

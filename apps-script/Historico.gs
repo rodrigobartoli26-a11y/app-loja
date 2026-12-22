@@ -60,7 +60,7 @@ function historico_(dataTxt) {
 
   // Descartes: Data | Quem | Item | Peso (kg) | Motivo | Foto | ID | Unidade | Fração
   grupo('descarte', 'Descartes', aba('Descartes', 9).filter(r => ehDia(r[0])).map(r => ({ o: ord(r[0]), del: ['descarte', String(r[6])], hora: hora(r[0]), quem: r[1],
-    txt: r[2] + ' – ' + (r[7] && r[7] !== 'kg' ? num(r[8] || r[3]) + ' ' + r[7] : num(r[3]) + ' kg'), sub: r[4] ? 'Motivo: ' + r[4] : '',
+    txt: r[2] + ' – ' + (/^\d/.test(String(r[7])) ? r[7] : num(r[3]) + ' kg'), sub: r[4] ? 'Motivo: ' + r[4] : '',
     links: links(r[5]) })));
 
   // Hortifruti: Data | Quem | Fornecedor | Item | Tem agora | Pedir | Status | Enviado em | ID  (juntado por envio)
