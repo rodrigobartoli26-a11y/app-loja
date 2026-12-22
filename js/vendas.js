@@ -93,7 +93,7 @@
       dados = j; $('vdInfo').textContent = '';
       ref = dados.dias.length ? dados.dias[dados.dias.length - 1].d : dados.hoje; // abre no último dia fechado
       desenhar();
-    } catch (e) { if (meu === pedido) $('vdInfo').textContent = '⚠ Não consegui carregar. Volte e abra de novo.'; }
+    } catch (e) { if (meu === pedido) $('vdInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
   function aba(k) { // C = contas, V = vendas, R = resultado (resultado.js)
     [['C', 'fiContas'], ['V', 'fiVendas'], ['R', 'fiResultado']].forEach(([x, bloco]) => { $('fiAba' + x).setAttribute('aria-selected', x === k); $(bloco).hidden = x !== k; });

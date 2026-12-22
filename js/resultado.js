@@ -116,7 +116,7 @@
       const j = await App.ler('resultado'); if (meu !== pedido || $('tela-financeiro').hidden) return;
       if (!j.ok) throw new Error(j.erro);
       dados = j; ref = j.hoje; $('rsInfo').textContent = ''; desenhar();
-    } catch (e) { if (meu === pedido) $('rsInfo').textContent = '⚠ Não consegui carregar. Volte e abra de novo.'; }
+    } catch (e) { if (meu === pedido) $('rsInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   });
   document.addEventListener('tela', () => { pedido++; dados = null; modo = 'M'; $('rsInfo').textContent = ''; desenhar(); });
 })();
