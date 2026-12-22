@@ -16,6 +16,7 @@
     pendencias: { t: 'Pendências', p: ['Viu algo quebrado, faltando ou que precisa de aviso? Toque em "+ Nova pendência".', 'Escreva o que aconteceu, escolha o tipo e diga se é urgente.', 'Foto ajuda (opcional).', 'Urgente vai na hora para o Rodrigo por e-mail.', 'A lista mostra o que está aberto e há quantos dias. Só a Gestão marca como resolvida.', '🔔 LEMBRETE aparece sozinho no dia certo (ex.: limpar a caixa de gordura).'] },
     historico: { t: 'Histórico do dia', p: ['Mostra tudo o que a equipe lançou no dia escolhido.', 'Em cima: o fechamento de caixa (vendas, diferença, envelope e a imagem).', 'Embaixo: um grupo para cada tipo. Toque no nome para abrir e ver hora, quem fez e as fotos. Toque de novo para fechar.', 'Pedidos: o que foi pedido no dia aos fornecedores (com embalagens e hortifruti) e a situação de cada um: ⏳ aguardando, ✓ chegou, ⚠ faltou ou atrasou, ✕ cancelado.', 'Use ◀ ▶ ou a data para ver outro dia. ⚠ = algo para olhar (diferença, item faltando, descarte, urgente).'] },
     entregas: { t: 'Entregas', p: ['Em cima: o que chegou e o app não achou no pedido. Escolha Somar no estoque, Só guardar a nota (já estava na contagem) ou Excluir.', 'Embaixo: cada pedido feito que ainda não chegou, com a previsão de entrega.', 'Quando a loja lança a nota no Recebimento, o app confere item a item com o pedido.', 'Se veio faltando, o item aparece com ⚠: toque em "Vai chegar depois" (nova data) ou "Encerrar".', '✓ Chegou = veio sem a nota lançada (a loja recebe aviso para mandar). 📅 Atrasou = nova data. ✕ Cancelado = não vem mais.', 'O estoque sobe quando a nota é lançada no Recebimento. Confirmou por engano? ↩ Desfazer chegada tira do estoque o que essa nota deu de entrada.'] },
+    entregasEquipe: { t: 'Entregas', p: ['Mostra o que a loja pediu e ainda vai chegar, com o dia previsto. É só para olhar.', '⏳ = está para chegar. ⚠ = atrasou ou veio faltando item.', 'Chegou? Volte e abra Recebimento para lançar a nota.'] },
     embalagens: { t: 'Embalagens', p: ['Conte cada embalagem em PACOTES (pacote aberto: 0,5). O app mostra quantas unidades tem 1 pacote.', '"Chegou desde" vem sozinho das notas (só para informar; não precisa mexer).', 'Toque em Enviar contagem. O app abre a aba "2. Pedir" com a sugestão (mesma conta da planilha).', 'Ajuste quanto quer pedir no − / +, envie por imagem ou texto e toque em ✓ Feito. O pedido vai para Entregas.'] },
     financeiro: { t: 'Financeiro', p: ['Só abre com o PIN da Gestão e com internet. Escolha no alto: Contas a pagar, Vendas ou Resultado.', 'As contas aparecem por vencimento: vencidas, próximos 7 dias e depois. Toque numa conta para abrir os botões.', '✓ Pago: diga o dia do pagamento. Marcou errado? Em "Pagas", toque na conta e em ↩ Desfazer.', '✕ Não autorizada: cobrança indevida. Sai da lista e fica guardada; dá para voltar.', '📷 Importar boletos do C6: no app do C6, abra a Central de Boletos, tire prints da aba "A pagar" e escolha todos aqui. O app mostra o que já está na lista e inclui só o que você marcar.', 'Vendas: soma os fechamentos de caixa por dia, semana ou mês. Use ◀ ▶ para mudar o período.', '"Quanto deve cair" é estimativa. As taxas ficam na aba "Taxas" da Planilha de Compras; mude lá se precisar.', 'Resultado, Mês: quanto ainda dá para comprar de cada categoria sem passar da meta do CMV. O limite acompanha as vendas do mês, com 10% de folga. As metas ficam na aba "CMV" da cópia da franquia.', 'Resultado, Semana: vendas menos taxas, mercadoria e contas. "Parcial" quer dizer que ainda falta nota ou contagem. A carne que está no Gabriel no dia da contagem conta como usada naquela semana.', 'As contas ficam na planilha "Lançamentos pendentes". A planilha da franquia não é mexida por aqui.'] },
     fechamento: { t: 'Fechamento de caixa', p: ['Tire uma foto de cada relatório: Degust, Getnet, C6 e iFood (sem iFood no dia? toque em "Sem iFood hoje").', 'Cada lugar só aceita a foto do relatório certo: o nome (Getnet, C6…) precisa aparecer.', 'Com internet, o app lê e preenche. Se algum número estiver errado, toque em ✏️ Corrigir números.', 'Teve saída ou entrada de dinheiro no caixa? Toque no botão e escreva o valor. Se não teve, não precisa tocar.', 'A abertura vem sozinha: é o que ficou no caixa no fechamento anterior. Se o Degust mostrar outro valor, explique o motivo.', 'As fotos têm que ser do mesmo dia do caixa. Se forem de outro dia, o app não deixa fechar: tire a foto certa ou mude a data.', 'Conte só o que tem na gaveta. O app mostra quanto fica no caixa (meta R$ 350, mínimo R$ 250) e quanto vai no envelope. Separou de outro jeito? Toque em ✏️ Separei diferente e mude só essa nota: o app acerta o resto.', 'Olhe a diferença do Total balcão. Se for grande, conte de novo; se continuar, explique o motivo.', 'Toque em Fechar caixa e depois em Enviar: o relatório e as fotos vão juntos para o grupo Financeiro. Errou e já enviou? Toque em ✏️ Corrigir este fechamento.'] },
@@ -23,7 +24,7 @@
   };
   function abrirAjuda() {
     const tela = (location.hash || '#inicio').slice(1);
-    const a = AJUDA[usuario() ? tela : 'quem'] || AJUDA.inicio;
+    const a = AJUDA[!usuario() ? 'quem' : tela === 'entregas' && !ehGestao() ? 'entregasEquipe' : tela] || AJUDA.inicio;
     $('ajudaTitulo').textContent = '❓ ' + a.t;
     $('ajudaPassos').innerHTML = a.p.map(x => '<li>' + x + '</li>').join('');
     $('dlgAjuda').showModal();
@@ -31,7 +32,7 @@
 
   // ---------- Quem está usando (entrada com PIN: js/equipe.js) ----------
   // sessao = { id, nome, papel: 'Equipe'|'Supervisora'|'Gestão', token, visto }. Gestão e Supervisora saem sozinhas depois de 10 min paradas.
-  const PARADO_MIN = 10, SO_GESTAO = ['pedido', 'embalagens', 'entregas', 'historico', 'financeiro', 'equipe'];
+  const PARADO_MIN = 10, SO_GESTAO = ['pedido', 'embalagens', 'historico', 'financeiro', 'equipe'];
   const SO_DONO = ['financeiro', 'equipe']; // a Supervisora não entra
   const lerSessao = () => { try { return JSON.parse(localStorage.getItem('sessao') || 'null'); } catch (e) { return null; } };
   const expirou = s => s.papel !== 'Equipe' && Date.now() - (s.visto || 0) > PARADO_MIN * 6e4;
@@ -72,6 +73,13 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', rota);
+
+  // Por que uma tela não carregou, em palavras simples (resposta que não é da planilha = script com erro ou fora do ar).
+  function motivo(e) {
+    if (!navigator.onLine || e instanceof TypeError) return 'sem conexão com a planilha';
+    if (e instanceof SyntaxError) return 'a planilha não respondeu certo';
+    return String((e && e.message) || 'erro na planilha').slice(0, 160);
+  }
 
   // ---------- Aviso curto ----------
   let tt;
@@ -147,6 +155,6 @@
   }
   const ler = (que, mais) => comPin('ler', Object.assign({ que }, mais));
 
-  window.App = { comPin, ler, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto };
+  window.App = { comPin, ler, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto, motivo };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar();
 })();

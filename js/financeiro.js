@@ -96,7 +96,7 @@
       const j = await App.ler('financeiro'); if (meu !== pedido || $('tela-financeiro').hidden) return;
       if (!j.ok) throw new Error(j.erro);
       dados = j; $('fiInfo').textContent = ''; desenhar();
-    } catch (e) { if (meu === pedido) $('fiInfo').textContent = '⚠ Não consegui carregar. Volte e abra de novo.'; }
+    } catch (e) { if (meu === pedido) $('fiInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
   // Saiu da tela (ou o app saiu sozinho): apaga as contas da memória.
   document.addEventListener('tela', e => {

@@ -9,6 +9,7 @@
       { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito', pronto: true },
       { l: 'R', t: 'Recebimento', s: 'chegou mercadoria ou nota', h: 'recebimento', pronto: true },
       { l: 'X', t: 'Descarte', s: 'perda, peso e motivo', h: 'descarte', pronto: true },
+      { l: '→', t: 'Entregas', s: 'o que vai chegar', h: 'entregas', pronto: true, equipe: true },
       { l: '!', t: 'Pendências', s: 'conserto, falta ou aviso', h: 'pendencias', pronto: true }
     ],
     gradeRotinas: [
@@ -29,7 +30,7 @@
   function montar() {
     Object.keys(BOTOES).forEach(id => {
       $(id).innerHTML = BOTOES[id].map(b => b.pronto
-        ? `<a class="botao"${b.dono ? ' data-dono' : ''} href="#${b.h}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span></a>`
+        ? `<a class="botao"${b.dono ? ' data-dono' : ''}${b.equipe ? ' data-equipe' : ''} href="#${b.h}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span></a>`
         : `<button type="button" class="botao em-breve"${b.dono ? ' data-dono' : ''} data-nome="${esc(b.t)}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small><em>EM BREVE</em></span></button>`
       ).join('');
     });
@@ -73,6 +74,7 @@
 
   function atualizar() {
     $('blocoGestao').hidden = !App.ehGestao();
+    document.querySelectorAll('[data-equipe]').forEach(b => { b.hidden = App.ehGestao(); }); // a Gestão tem o Entregas dela, com os botões
     document.querySelectorAll('[data-dono]').forEach(b => { b.hidden = !App.ehDono(); });
     hoje(); rodape(); carregarAvisos();
   }

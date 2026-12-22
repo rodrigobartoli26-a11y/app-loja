@@ -1,4 +1,4 @@
-// Tela Entregas (Gestão): pedidos aguardando entrega e conferência pedido × nota.
+// Tela Entregas: pedidos aguardando entrega e conferência pedido × nota. A equipe só olha; os botões, os valores e a conferência são da Gestão.
 // Chegou (falta nota) / Atrasou (nova data) / Cancelado; o que faltou na nota: Vai chegar depois / Encerrar.
 (function () {
   const $ = id => document.getElementById(id);
@@ -20,24 +20,24 @@
     }
     return '✓ recebido';
   }
-  // Só a Gestão abre esta tela, então só ela desfaz.
-  const podeDesfazer = g => g.itens.some(i => ['Chegou, falta nota', 'Recebido', 'Faltou'].includes(i.status));
+  const diaSem = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '') + ', ' + ddmm(iso) : 'sem data';
+  const podeDesfazer = g => App.ehGestao() && g.itens.some(i => ['Chegou, falta nota', 'Recebido', 'Faltou'].includes(i.status));
   function cartao(g) {
-    const aguard = g.itens.some(i => i.status === 'Aguardando entrega');
+    const gestao = App.ehGestao(), aguard = g.itens.some(i => i.status === 'Aguardando entrega');
     const itens = g.itens.map(i => i.status === 'Faltou'
       ? `<div class="ent-falta"><span>⚠ <b>${esc(i.item)}</b>: pediu ${qtdTxt(i.item, i.qtd)}, chegou ${i.chegou ? qtdTxt(i.item, i.chegou) : 0}</span>
-         <div class="dois"><button type="button" class="btn-acao" data-a="depois" data-p="${esc(g.id)}" data-i="${esc(i.item)}">📅 Vai chegar depois</button><button type="button" class="btn-acao" data-a="encerrar" data-p="${esc(g.id)}" data-i="${esc(i.item)}">✕ Encerrar</button></div></div>`
+         ${gestao ? `<div class="dois"><button type="button" class="btn-acao" data-a="depois" data-p="${esc(g.id)}" data-i="${esc(i.item)}">📅 Vai chegar depois</button><button type="button" class="btn-acao" data-a="encerrar" data-p="${esc(g.id)}" data-i="${esc(i.item)}">✕ Encerrar</button></div>` : ''}</div>`
       : `<li>${esc(i.item)}: <b>${qtdTxt(i.item, i.qtd)}</b>${i.cru ? ' (' + i.cru + ' kg cru)' : ''}${i.status === 'Recebido' ? ' ✓' : ''}</li>`);
     return `<div class="cartao${aguard && situacao(g).startsWith('⚠') ? ' destaque' : ''}">
-      <div class="cartao-topo"><b>${esc(g.forn)} – pedido de ${ddmm(g.feito)}</b><small>previsto ${ddmm(g.prev)} · <b>${situacao(g)}</b></small></div>
+      <div class="cartao-topo"><b>${esc(g.forn)} – pedido de ${ddmm(g.feito)}</b><small>${gestao ? 'previsto ' + ddmm(g.prev) : 'Previsão: <b>' + diaSem(g.prev) + '</b>'} · <b>${situacao(g)}</b></small></div>
       <ul class="ent-itens">${itens.filter(x => x.startsWith('<li')).join('')}</ul>${itens.filter(x => !x.startsWith('<li')).join('')}
-      ${aguard ? `<div class="acoes"><button type="button" class="btn-acao forte" data-a="chegou" data-p="${esc(g.id)}">✓ Chegou</button><button type="button" class="btn-acao" data-a="atrasou" data-p="${esc(g.id)}">📅 Atrasou</button><button type="button" class="btn-acao" data-a="cancelado" data-p="${esc(g.id)}">✕ Cancelado</button></div>
+      ${gestao && aguard ? `<div class="acoes"><button type="button" class="btn-acao forte" data-a="chegou" data-p="${esc(g.id)}">✓ Chegou</button><button type="button" class="btn-acao" data-a="atrasou" data-p="${esc(g.id)}">📅 Atrasou</button><button type="button" class="btn-acao" data-a="cancelado" data-p="${esc(g.id)}">✕ Cancelado</button></div>
         <small class="nota">✓ Chegou = a mercadoria veio, mas falta a nota. O estoque só sobe quando a loja lança a nota no Recebimento.</small>` : ''}
       ${podeDesfazer(g) ? `<button type="button" class="btn-link" data-a="desfazer" data-p="${esc(g.id)}">↩ Desfazer chegada</button>` : ''}</div>`;
   }
   // Recebimentos que não entraram no estoque: nota sem pedido, sem nota, repetida ou com item fora do pedido.
   function conferir() {
-    const l = dados.conferir || []; if (!l.length) return '';
+    const l = dados.conferir || []; if (!l.length || !App.ehGestao()) return '';
     return '<h2 class="secao">Conferir antes de entrar no estoque</h2>' + l.map(x => `<div class="cartao destaque"><div class="cartao-topo"><b>⚠ ${esc(x.porque)}</b>
         <small>${esc(x.forn || 'Sem fornecedor')}${x.valor ? ' · ' + reais(x.valor) : ''}${x.dataNota ? ' · nota de ' + ddmm(x.dataNota) : ''}<br>Lançado por ${esc(x.quem)} em ${ddmm(x.dia)} ${esc(x.hora)}</small></div>
       ${x.jaContada ? `<p class="nota forte">A nota é de antes da contagem de ${ddmm(x.contagem)}: a mercadoria já deve estar contada. Nesse caso, toque em "Só guardar a nota".</p>` : ''}
@@ -81,6 +81,7 @@
   }
   $('enLista').addEventListener('click', async e => {
     if (e.target.id === 'enVerRec') { verRecebidos = !verRecebidos; desenhar(); return; }
+    if (!App.ehGestao()) return;
     const cf = e.target.closest('[data-cf]'); if (cf) return decidir(cf);
     const b = e.target.closest('[data-a]'); if (!b) return;
     const d = { pedido: b.dataset.p, acao: b.dataset.a, item: b.dataset.i || '' }, g = dados.pedidos.find(x => x.id === d.pedido);
@@ -150,12 +151,13 @@
     if (App.ehDono() && navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       App.ler('vencimentos').then(j => { if (j.ok) { venc = j; desenharVenc(); } }).catch(() => {});
     }
-    if (!App.ehGestao()) { location.hash = '#inicio'; return; }
+    const gestao = App.ehGestao();
+    $('enDica').textContent = gestao ? 'Pedidos feitos que ainda não chegaram e o que veio faltando na nota.' : 'O que a loja pediu e ainda vai chegar. É só para olhar: quando chegar, lance no Recebimento.';
     dados = JSON.parse(localStorage.getItem('entDados') || 'null'); desenhar();
-    if (!dados) $('enLista').innerHTML = '<p class="info">Carregando…</p>';
+    if (!dados) $('enLista').innerHTML = navigator.onLine ? '<p class="info">Carregando…</p>' : '<p class="info">⚠ Sem internet. Abra com internet uma vez para ver as entregas.</p>';
     // Com envio pendente, a planilha ainda está atrasada: mostra o que está no celular.
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !(dados && await Fila.pendente(['entrega', 'pedidoFeito', 'recebimento', 'recebimentoConferir', 'recebimentoExcluir']))) {
-      try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=entregas')).json(); if (j.ok) { dados = j; localStorage.setItem('entDados', JSON.stringify(j)); desenhar(); } } catch (err) { /* usa a guardada */ }
+      try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=entregas')).json(); if (j.ok) { if (!gestao) j.conferir = []; dados = j; localStorage.setItem('entDados', JSON.stringify(j)); desenhar(); } } catch (err) { if (!dados) $('enLista').innerHTML = '<p class="info">⚠ Não consegui carregar. Motivo: ' + esc(App.motivo(err)) + '.</p>'; }
     }
   }
   document.addEventListener('tela', e => { if (e.detail === 'entregas') abrir(); });
