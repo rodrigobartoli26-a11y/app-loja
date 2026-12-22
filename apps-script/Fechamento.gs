@@ -38,7 +38,26 @@ function lerFechamento_(d) {
   let texto = '';
   try { texto = DocumentApp.openById(doc.id).getBody().getText(); }
   finally { try { DriveApp.getFileById(doc.id).setTrashed(true); } catch (e) { /* fica na pasta */ } }
+  // Primeiro confirma de onde é o relatório; só depois lê os valores.
+  const de = fechOrigem_(d.tipo, texto);
+  if (de !== d.tipo) return de ? { ok: true, tipo: d.tipo, lido: false, valores: {}, trocada: de } : { ok: true, tipo: d.tipo, lido: false, valores: {}, naoReconhecida: true };
   return Object.assign({ ok: true, tipo: d.tipo }, analisarFechamento_(d.tipo, texto));
+}
+
+// De onde é o relatório, pelas palavras que só ele tem. Ganha quem tiver mais sinais; empate fica com o esperado. '' = não reconheceu.
+// O Degust também escreve "IFOOD" na lista de pagamentos, por isso só "iFood" não basta.
+const FECH_SINAIS = {
+  degust: [/NUMERARIO/, /FUNDO\s*INICIAL/, /RES(ULTADO|\.)?\s*OPERACIONAL/, /DATA\s*ABERTURA/, /FATURAMENTO\s*BRUTO/, /DEGUST|LINX/],
+  getnet: [/GET\s?NET/, /SANTANDER/, /FECHAMENTO\s*FINAL/, /SUB\s*TOTAL/, /VIA\s*ESTABELECIMENTO/],
+  c6: [/\bC6\s*PAY/, /\bC6\s*BANK/, /RELATORIO\s*TOTAIS/, /TOTAL\s*VENDA\b/, /\bC6\b/],
+  ifood: [/TOTAL\s*FATURADO/, /RESUMO\s*DE\s*VENDAS/, /VIA\s*IFOOD/, /PEDIDOS\s*CONCLUIDOS/, /GESTOR\s*DE\s*PEDIDOS/]
+};
+function fechOrigem_(esperado, texto) {
+  const u = fechSem_(texto).replace(/\s+/g, ' '), n = {};
+  Object.keys(FECH_SINAIS).forEach(k => { n[k] = FECH_SINAIS[k].filter(re => re.test(u)).length; });
+  const max = Math.max.apply(null, Object.keys(n).map(k => n[k]));
+  if (!max) return '';
+  return n[esperado] === max ? esperado : Object.keys(n).find(k => n[k] === max);
 }
 
 // O OCR às vezes troca ponto por vírgula ou põe espaço no meio do valor ("R$ 1,308, 20", "R$ 1 308,20").

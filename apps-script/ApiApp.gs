@@ -130,6 +130,7 @@ const HORTI_FORN = ['Eco Frutas', 'Irineu Citrus', 'Ricco'];
 // Comprado só em caixa fechada: quantas unidades do Cadastro vêm em 1 caixa (igual a CONFIG.CAIXA_FECHADA no app).
 const CAIXA_FECHADA = { 'Ovo': 12 };
 function pedirTxt_(item, q) { const c = CAIXA_FECHADA[item], n = Number(q) / c; return c && Number(q) > 0 ? String(Math.round(n * 100) / 100).replace('.', ',') + (n === 1 ? ' caixa' : ' caixas') + ' (' + q + ' cartelas)' : String(q); }
+const HORTI_PRAZO = 1; // dias até a entrega do hortifruti (previsão)
 const HORTI_ABA = 'Hortifruti pedidos'; // Data | Quem | Fornecedor | Item | Tem agora | Pedir | Status | Enviado em | ID
 const MASSAS_ABA = 'Massas';            // Data | Quem | Item | Rodei hoje | Tem agora | Consumo do dia | ID
 const RODADAS_ABA = 'Rodadas de massa'; // Data | Registrado por | Quem rodou | Massa | Baldes | Discos | Discos por balde | ID
@@ -225,16 +226,19 @@ function gravarHorti_(id, d) {
   return { ok: true, pedidos: ped.length };
 }
 
-// dados = { forn, pedir: {item: qtd final} } — marca o pedido daquele fornecedor como enviado.
+// dados = { idPedido, forn, pedir: {item: qtd final}, quem, quando } — marca o pedido daquele fornecedor como enviado.
+// O que foi enviado vira pedido em "Pedidos feitos": aparece em Entregas e o Recebimento confere item a item, como os outros.
 function marcarHortiEnviado_(id, d) {
   const ss = planilha_();
   const sh = ss.getSheetByName(HORTI_ABA); if (!sh) return { ok: true };
-  const vals = linhas_(sh, 9);
+  const vals = linhas_(sh, 9), quando = d.quando ? new Date(d.quando) : new Date(), novas = [];
   vals.forEach((r, i) => {
     if (r[8] !== d.idPedido || r[2] !== d.forn || r[6] !== 'Aguardando envio') return;
     const q = d.pedir && d.pedir[r[3]] !== undefined ? Number(d.pedir[r[3]]) : r[5];
     sh.getRange(i + 2, 6, 1, 3).setValues([[q, 'Enviado', new Date()]]);
+    if (q > 0) novas.push([quando, d.quem || r[1], d.forn, r[3], q, new Date(quando.getTime() + HORTI_PRAZO * 864e5), 'Aguardando entrega', d.idPedido + ' ' + d.forn]);
   });
+  if (novas.length) { const pf = aba_(ss, PF_ABA, PF_CAB); pf.getRange(pf.getLastRow() + 1, 1, novas.length, 8).setValues(novas); }
   return { ok: true };
 }
 

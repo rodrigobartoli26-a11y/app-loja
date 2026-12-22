@@ -19,9 +19,9 @@
   const FORMAS = [['credito', 'Cartão de crédito'], ['debito', 'Cartão de débito'], ['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['vale', 'Vale refeição/alimentação']];
   const RASCUNHO = 'fechamentoRascunho';
   const novo = () => ({ data: hojeISO(), fotos: {}, semIfood: false, hoje: {}, amanha: {}, mov: '', saidas: '', acrescimos: '', just: '',
-    sis: {}, real: {}, abertura: '', abDegust: '', abJust: '', trocas: {}, delivery: '', ver: false, obs: '', separei: false });
+    sis: {}, real: {}, abertura: '', abDegust: '', abJust: '', trocas: {}, delivery: '', ver: false, obs: '', separei: false, manual: {}, recusa: {}, recusas: {} });
   let st = novo(), ultimo = null, enviado = null, fotosEnviadas = null; // { id, fotos } do último fechamento, para o pacote da correção
-  try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) { st = Object.assign(novo(), r); if (r.separei === undefined && r.amanhaOk) st.separei = true; if (r.abDegust === undefined) st.abDegust = r.abertura || ''; } } catch (e) {}
+  try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) { st = Object.assign(novo(), r); if (!r.manual) st.separei = false; if (r.abDegust === undefined) st.abDegust = r.abertura || ''; } } catch (e) {}
   function guardar() {
     const leve = Object.assign({}, st, { fotos: {} });
     Object.keys(st.fotos).forEach(k => leve.fotos[k] = { dataUrl: st.fotos[k].dataUrl, estado: st.fotos[k].estado === 'lendo' ? 'erro' : st.fotos[k].estado, res: st.fotos[k].res });
@@ -30,11 +30,16 @@
 
   // ---------- Troco do dia seguinte ----------
   // Regra do Rodrigo (22/12): ficam todas as notas de 20, 10, 5 e 2 e as moedas; saem para o envelope só as de 200, 100 e 50.
-  // Se com isso ficar menos que CONFIG.TROCO_MINIMO, completa com notas de 50, se tiver.
+  // Se com isso ficar menos que CONFIG.TROCO_MINIMO (meta), completa com notas de 50. Sem notas de 50, usa 100 e 200 só até CONFIG.TROCO_PISO.
+  // st.manual: o que a pessoa mudou à mão em "Separei diferente". O resto o app recalcula sempre que a contagem muda.
+  const META = () => CONFIG.TROCO_MINIMO || 350, PISO = () => CONFIG.TROCO_PISO || 250;
   function separar() {
-    const h = st.hoje, tem = n => Number(h[n]) || 0, a = { 50: 0, 20: tem(20), 10: tem(10), 5: tem(5), 2: tem(2), moedas: h.moedas || '' };
-    const total = () => [50, 20, 10, 5, 2].reduce((s, n) => s + n * a[n], 0) + num(a.moedas);
-    while (total() < (CONFIG.TROCO_MINIMO || 350) && a[50] < tem(50)) a[50]++;
+    const h = st.hoje, tem = n => Number(h[n]) || 0, mao = n => st.manual[n] !== undefined, a = {};
+    NOTAS.forEach(n => { a[n] = mao(n) ? Math.min(st.manual[n], tem(n)) : n <= 20 ? tem(n) : 0; });
+    a.moedas = mao('moedas') && num(st.manual.moedas) < num(h.moedas) ? st.manual.moedas : h.moedas || '';
+    const total = () => NOTAS.reduce((s, n) => s + n * a[n], 0) + num(a.moedas);
+    const completar = (n, ate) => { while (!mao(n) && total() < ate && a[n] < tem(n)) a[n]++; };
+    completar(50, META()); completar(100, PISO()); completar(200, PISO());
     st.amanha = a;
   }
 
@@ -66,12 +71,14 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return '';
     const x = new Date(d + 'T12:00:00Z'); return !isNaN(x) && x.toISOString().slice(0, 10) === d ? d : '';
   }
+  const DE = { degust: 'do Degust', getnet: 'da Getnet', c6: 'do C6', ifood: 'do iFood' };
   const outraData = () => Object.keys(st.fotos).filter(k => dataFoto(k) && dataFoto(k) !== st.data);
   // Todas as fotos de outra data mostram o mesmo dia: dá para oferecer a troca da data do caixa.
   const diaFotos = () => { const d = [...new Set(Object.keys(st.fotos).map(dataFoto).filter(Boolean))]; return d.length === 1 && d[0] !== st.data && d[0] <= hojeISO() ? d[0] : ''; };
   // Foto de outra data bloqueia. Só passa (com aviso grande) uma única foto que já foi tirada de novo, com outra foto confirmando a data:
   // aí o provável é a leitura ter errado, e a loja não pode ficar sem fechar.
   const dataTravada = () => { const o = outraData(); return !!o.length && !(o.length === 1 && (st.trocas[o[0]] || 0) >= 1 && Object.keys(st.fotos).some(k => dataFoto(k) === st.data)); };
+  const poucoTroco = c => c.contado > 0 && c.seguinte < Math.min(PISO(), c.contado) - 0.004;
   const grande = c => Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20);          // pede confirmação com aviso grande
   const precisaExplicar = c => Math.abs(c.diferenca) >= (CONFIG.FECH_JUSTIFICA || 50);  // explicação obrigatória
   const retro = () => !st.corrige && st.data < hojeISO();
@@ -97,6 +104,7 @@
     try { st.fotos[k] = { dataUrl: await lerArquivo(f), estado: 'lendo' }; } catch (e) { return App.toast('⚠ ' + e.message); }
     // Trocou a foto: o que veio da foto antiga sai, para não ficar valor velho se a nova não for lida.
     if (antes && antes.res && antes.res.lido) limparLidos(k, antes.res.valores || {});
+    delete st.recusa[k];
     if (antes) st.trocas[k] = (st.trocas[k] || 0) + 1;
     if (k === 'ifood') st.semIfood = false;
     tela(); ler(k);
@@ -118,6 +126,13 @@
       const j = await r.json();
       if (st.fotos[k] !== fo) return; // trocou a foto enquanto lia
       if (!j.ok) throw new Error(j.erro || 'erro');
+      // Relatório de outro lugar não entra. Não reconheceu: pede outra foto uma vez; na segunda aceita sem ler (digita à mão e o Rodrigo é avisado).
+      if (j.trocada || (j.naoReconhecida && !st.recusas[k])) {
+        if (!j.trocada) st.recusas[k] = 1;
+        delete st.fotos[k];
+        st.recusa[k] = j.trocada ? 'Essa foto é ' + DE[j.trocada] + '. Aqui vai a foto ' + DE[k] + '.' : 'Não achei nessa foto o que confirma que ela é ' + DE[k] + '. Tire outra, de perto e com o nome aparecendo.';
+        App.toast('⛔ ' + st.recusa[k]); tela(); return;
+      }
       fo.res = j; fo.estado = j.lido ? 'ok' : 'nada';
       const v = j.valores || {};
       if (k === 'degust') {
@@ -156,7 +171,8 @@
     NOTAS.map(n => '<div class="fc-l4"><b>R$ ' + n + '</b>' + cedCampo('hoje', n) + (st.separei ? cedCampo('amanha', n) : '<b id="fcFica' + n + '"></b>') + '<b id="fcEnv' + n + '"></b></div>').join('') +
     '<div class="fc-l4"><b>Moedas</b>' + moeCampo('hoje') + (st.separei ? moeCampo('amanha') : '<b id="fcFicamoedas"></b>') + '<b id="fcEnvmoedas"></b></div>' +
     '<div class="fc-sr fc-sep"><span>Total na gaveta <b id="fcTothoje"></b></span><span>Fica no caixa <b id="fcTotamanha"></b></span></div>' +
-    '<p class="fc-grande fc-env">Envelope: <b id="fcEnv"></b></p><small class="nota">Escreva no envelope: valor, data e seu nome.</small>' +
+    '<p class="fc-grande fc-env">Envelope: <b id="fcEnv"></b></p><small class="nota">Escreva no envelope: valor, data e seu nome.</small><p class="aviso" id="fcPiso" hidden></p>' +
+    (st.separei ? '<small class="nota">Mude só o que separou diferente. O app acerta o resto e o envelope.</small>' : '') +
     '<button type="button" class="btn-acao" id="fcSepara">' + (st.separei ? '↩ Usar a separação do app' : '✏️ Separei diferente') + '</button></div>';
   // Cada forma: nome e diferença em cima; embaixo, sistema e real para conferir.
   const bloco = (k, n, sis, real, cls) => '<div class="fc-f' + (cls || '') + '" id="fcRl' + k + '"><div class="fc-r"><span>' + n + '</span><b class="fc-dif" id="fcR' + k + '"></b></div>' +
@@ -173,11 +189,17 @@
   function corrigir() {
     const u = ultimo, d = u.dados, v = x => virgula(Number(x) || 0);
     st = novo(); enviado = null;
-    Object.assign(st, { corrige: u.id, fechouQuem: u.quem || '', antes: u.antes || 0, data: u.data, separei: true, hoje: Object.assign({}, d.cedulasHoje), amanha: Object.assign({}, d.cedulasAmanha),
+    Object.assign(st, { corrige: u.id, fechouQuem: u.quem || '', antes: u.antes || 0, data: u.data, hoje: Object.assign({}, d.cedulasHoje),
       mov: d.saidas || d.acrescimos ? 'Sim' : '', saidas: d.saidas ? v(d.saidas) : '', acrescimos: d.acrescimos ? v(d.acrescimos) : '', just: d.justificativa || '',
       abertura: v(d.abertura), abDegust: d.abDegust ? v(d.abDegust) : '', abJust: d.abJust || '', delivery: d.delivery ? v(d.delivery) : '', semIfood: !d.delivery, obs: d.obs || '' });
     FORMAS.forEach(([k]) => { const zero = k === 'vale' && !d.sistema.vale && !d.real.vale; st.sis[k] = zero ? '' : v(d.sistema[k]); if (k !== 'dinheiro') st.real[k] = zero ? '' : v(d.real[k]); });
     st.real.pixC6 = st.real.pix;
+    // O que foi separado diferente da regra continua como estava; o resto o app recalcula se a contagem mudar.
+    separar();
+    const foi = d.cedulasAmanha || {}, auto = st.amanha;
+    NOTAS.forEach(n => { if ((Number(foi[n]) || 0) !== auto[n]) st.manual[n] = Number(foi[n]) || 0; });
+    if (Math.abs(num(foi.moedas) - num(auto.moedas)) > 0.004) st.manual.moedas = foi.moedas || '0';
+    st.separei = !!Object.keys(st.manual).length;
     tela(); window.scrollTo(0, 0);
   }
   function tela() {
@@ -187,6 +209,7 @@
       '<label for="fcData">Data do caixa</label><input id="fcData" class="campo" type="date" max="' + hojeISO() + '" value="' + st.data + '"><p id="fcRetro" class="aviso" role="alert" hidden></p><div id="fcDatas" class="aviso" role="alert" hidden></div>' +
       '<label>1. Fotos dos relatórios</label><p class="dica">Uma foto de cada, bem de perto e reta. Com internet o app lê sozinho.</p>' +
       FOTOS.map(f => '<div class="cartao fc-foto' + (st.fotos[f.k] || (f.k === 'ifood' && st.semIfood) ? ' feito' : '') + '"><div class="cartao-topo"><b>' + f.t + '</b><small>' + f.s + '</small></div>' +
+        (st.recusa[f.k] ? '<p class="aviso fc-err fc-recusa">⛔ ' + esc(st.recusa[f.k]) + '</p>' : '') +
         (st.fotos[f.k] ? '<img class="fc-mini" src="' + st.fotos[f.k].dataUrl + '" alt="Foto ' + f.t + '">' : '') +
         '<div class="dois"><label class="btn-foto" for="fcCam' + f.k + '">📷 ' + (st.fotos[f.k] ? 'Trocar' : 'Tirar foto') + '</label><label class="btn-foto" for="fcArq' + f.k + '">🖼️ ' + (st.fotos[f.k] ? 'Trocar pela galeria' : 'Galeria') + '</label></div>' +
         '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
@@ -218,7 +241,7 @@
     calcular();
   }
   function calcular() {
-    if (!st.separei) separar();
+    separar();
     puxarAbertura();
     const c = contas();
     const t = (id, v) => { const e = $(id); if (e) e.textContent = v; };
@@ -226,6 +249,7 @@
       const m = n === 'moedas', tem = m ? num(st.hoje[n]) : Number(st.hoje[n]) || 0, fica = m ? num(st.amanha[n]) : Number(st.amanha[n]) || 0, vai = tem - fica;
       const f = x => m ? virgula(x) : String(x);
       if (!st.separei) t('fcFica' + n, tem ? f(fica) : '–');
+      else { const e = $('fcCorpo').querySelector(m ? '[data-moedas="amanha"]' : '[data-cedq="amanha"][data-n="' + n + '"]'); if (e && e !== document.activeElement) e.value = fica ? f(fica) : ''; }
       t('fcEnv' + n, vai < -0.004 ? '⚠' : tem ? f(vai) : '–');
     });
     $('fcRetro').hidden = !retro(); t('fcRetro', '⚠ Data diferente do dia: hoje é ' + dm(hojeISO()) + ', e este caixa está como ' + dm(st.data) + '.');
@@ -235,6 +259,7 @@
       (dataTravada() ? 'Não dá para fechar assim: tire a foto do relatório certo' + (dia ? ' ou mude a data do caixa.' : '.') : 'A foto já foi trocada: confira bem antes de fechar.') +
       (dia ? '<button type="button" class="btn-acao forte" id="fcUsarData" data-dia="' + dia + '">Mudar a data do caixa para ' + dm(dia) + '</button>' : '');
     t('fcTothoje', reais(c.contado)); t('fcTotamanha', reais(c.seguinte));
+    $('fcPiso').hidden = !poucoTroco(c); t('fcPiso', 'Está ficando pouco no caixa: ' + reais(c.seguinte) + '. A meta é ' + reais(META()) + ' e o mínimo é ' + reais(Math.min(PISO(), c.contado)) + '.');
     FORMAS.forEach(([k]) => { t('fcS' + k, vazio(st.sis[k]) && k !== 'vale' ? '…' : reais(c.sis[k])); t('fcV' + k, (k === 'dinheiro' ? !c.contado : vazio(st.real[k]) && k !== 'vale') ? '…' : reais(c.real[k])); });
     t('fcVdel', !st.semIfood && vazio(st.delivery) ? '…' : reais(c.delivery));
     const td = (id, v, nada) => { t(id, nada ? '…' : difTxt(v)); const e = $(id); if (e) { e.classList.toggle('falta', !nada && v < -0.004); e.classList.toggle('sobra', !nada && v > 0.004); e.classList.toggle('igual', !nada && Math.abs(v) < 0.005); } };
@@ -257,8 +282,8 @@
   $('fcCorpo').addEventListener('input', e => {
     const el = e.target;
     if (el.dataset.c) { const [a, b] = el.dataset.c.split('.'); if (b) st[a][b] = el.value; else st[a] = el.value; }
-    else if (el.dataset.cedq) { st[el.dataset.cedq][el.dataset.n] = Math.max(0, parseInt(el.value, 10) || 0); if (el.dataset.cedq === 'amanha') travar(el.dataset.n, el); }
-    else if (el.dataset.moedas) { st[el.dataset.moedas].moedas = el.value; if (el.dataset.moedas === 'amanha') travar('moedas', el); }
+    else if (el.dataset.cedq) { if (el.dataset.cedq === 'amanha') mudarFica(el.dataset.n, el); else st.hoje[el.dataset.n] = Math.max(0, parseInt(el.value, 10) || 0); }
+    else if (el.dataset.moedas) { if (el.dataset.moedas === 'amanha') mudarFica('moedas', el); else st.hoje.moedas = el.value; }
     else if (el.id === 'fcJust') st.just = el.value;
     else if (el.id === 'fcAbJust') st.abJust = el.value;
     else if (el.id === 'fcMotivo') st.motivo = el.value;
@@ -271,16 +296,13 @@
     calcular();
   });
   $('fcCorpo').addEventListener('change', e => {
-    // Diminuiu a contagem depois de separar: o que fica no caixa acompanha (só ao sair do campo, para não atrapalhar quem digita).
-    if (e.target.dataset.cedq === 'hoje') { travar(e.target.dataset.n); return calcular(); }
-    if (e.target.dataset.moedas === 'hoje') { travar('moedas'); return calcular(); }
     if (e.target.id === 'fcData') tela(); else if (e.target.dataset.foto) { foto(e.target.dataset.foto, e.target.files[0]); e.target.value = ''; } });
   $('fcCorpo').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || !b.parentNode) return; // sem pai: a tela já foi trocada pelo próprio botão
     if (b.id === 'fcMov') { st.mov = st.mov === 'Sim' ? '' : 'Sim'; tela(); }
     else if (b.id === 'fcUsarData') { st.data = b.dataset.dia; tela(); window.scrollTo(0, 0); }
     else if (b.id === 'fcSemIfood') { st.semIfood = !st.semIfood; tela(); }
-    else if (b.id === 'fcSepara') { st.separei = !st.separei; tela(); $('fcSepara').scrollIntoView({ block: 'center' }); }
+    else if (b.id === 'fcSepara') { st.separei = !st.separei; st.manual = {}; tela(); $('fcSepara').scrollIntoView({ block: 'center' }); }
     else if (b.id === 'fcVer') { st.ver = !st.ver; tela(); }
     else if (b.id === 'fcCorrigir') corrigir();
     else if (b.id === 'fcCancelar') { st = novo(); tela(); window.scrollTo(0, 0); }
@@ -302,9 +324,8 @@
     if (st.mov === 'Sim' && !c.saidas && !c.acrescimos) erro('o valor da saída ou da entrada (se não teve, toque no botão para fechar)', ['[data-c="saidas"]', '[data-c="acrescimos"]']);
     if (st.mov === 'Sim' && (c.saidas || c.acrescimos) && !st.just.trim()) erro('justificar a saída/entrada', '#fcJust');
     if (!c.contado) erro('contar o dinheiro da gaveta', '[data-cedq="hoje"]');
-    const demais = NOTAS.filter(n => (Number(st.amanha[n]) || 0) > (Number(st.hoje[n]) || 0)).map(n => '[data-cedq="amanha"][data-n="' + n + '"]');
-    if (num(st.amanha.moedas) - num(st.hoje.moedas) > 0.004) demais.push('[data-moedas="amanha"]');
-    if (demais.length) erro('corrigir: fica no caixa mais do que tem na gaveta', demais);
+    if (poucoTroco(c)) erro('deixar no caixa pelo menos ' + reais(Math.min(PISO(), c.contado)) + ' (está ficando só ' + reais(c.seguinte) + ')',
+      Object.keys(st.manual).filter(n => (n === 'moedas' ? num(st.amanha[n]) < num(st.hoje[n]) : st.amanha[n] < (Number(st.hoje[n]) || 0))).map(n => n === 'moedas' ? '[data-moedas="amanha"]' : '[data-cedq="amanha"][data-n="' + n + '"]'));
     // Foto que ainda não foi tirada já está na lista: não pede de novo os números dela.
     const tem = k => st.corrige || !!st.fotos[k];
     if (tem('degust') && (vazio(st.abertura) || (!st.corrige && vazio(st.abDegust)))) erro('o valor da abertura que está no Degust', st.corrige ? '[data-c="abertura"]' : '[data-c="abDegust"]', true);
@@ -318,7 +339,7 @@
     return f;
   }
   // Destaca cada lugar com erro, escreve o que falta em cima dele e sobe a tela até o primeiro.
-  function limparErros() { $('fcCorpo').querySelectorAll('.fc-err').forEach(x => x.remove()); $('fcCorpo').querySelectorAll('.fc-errado').forEach(x => x.classList.remove('fc-errado')); }
+  function limparErros() { $('fcCorpo').querySelectorAll('.fc-err:not(.fc-recusa)').forEach(x => x.remove()); $('fcCorpo').querySelectorAll('.fc-errado').forEach(x => x.classList.remove('fc-errado')); }
   function mostrarErros(f) {
     limparErros();
     f.forEach(e => e.s.map(s => $('fcCorpo').querySelector(s)).filter(Boolean).forEach((el, i) => {
@@ -330,15 +351,14 @@
     }));
     $('fcErro').textContent = 'Falta: ' + f.map(e => e.t).join('; ') + '.'; $('fcErro').hidden = false;
     // Ordem da tela, não da lista de erros.
-    ($('fcCorpo').querySelector('.fc-err') || $('fcErro')).scrollIntoView({ block: 'center' });
+    ($('fcCorpo').querySelector('.fc-err:not(.fc-recusa)') || $('fcErro')).scrollIntoView({ block: 'center' });
   }
-  // Não pode ficar no caixa mais do que foi contado: o número volta para o máximo na hora.
-  function travar(n, el) {
-    const m = n === 'moedas', tem = m ? num(st.hoje.moedas) : Number(st.hoje[n]) || 0;
-    if (!st.separei || (m ? num(st.amanha.moedas) : Number(st.amanha[n]) || 0) <= tem) return;
-    st.amanha[n] = m ? (tem ? virgula(tem) : '') : tem;
-    const campoA = el || $('fcCorpo').querySelector(m ? '[data-moedas="amanha"]' : '[data-cedq="amanha"][data-n="' + n + '"]');
-    if (campoA) campoA.value = st.amanha[n] || '';
+  // A pessoa mudou quanto fica no caixa. Não pode ficar mais do que foi contado: o número volta para o máximo na hora.
+  function mudarFica(n, el) {
+    const m = n === 'moedas', tem = m ? num(st.hoje.moedas) : Number(st.hoje[n]) || 0, v = m ? num(el.value) : Math.max(0, parseInt(el.value, 10) || 0);
+    if (v <= tem) { st.manual[n] = m ? el.value : v; return; }
+    st.manual[n] = m ? virgula(tem) : tem;
+    el.value = tem ? st.manual[n] : '';
     App.toast('⚠ ' + (m ? 'Só tem ' + reais(tem) + ' em moedas' : tem ? 'Só tem ' + tem + (tem === 1 ? ' nota' : ' notas') + ' de R$ ' + n : 'Não tem nota de R$ ' + n) + ' na gaveta. Não pode ficar mais que isso.');
   }
   async function fechar() {
@@ -356,13 +376,14 @@
       if (!await App.confirmar((c.diferenca < 0 ? '▼ FALTOU ' : '▲ SOBROU ') + reais(Math.abs(c.diferenca)) + '\n\nTem certeza que quer ' + (st.corrige ? 'enviar assim' : 'fechar o caixa assim') + '? Conte o dinheiro de novo antes.\n\n' + resumo, sim, 'Voltar e conferir', '⚠ DIFERENÇA NO CAIXA')) return;
     } else if (!await App.confirmar((st.corrige ? 'Enviar a correção do caixa de ' : 'Fechar o caixa de ') + dia + '? ' + resumo, sim)) return;
     const alertas = [];
-    if (Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('diferença ' + reais(c.diferenca) + ' (sistema × real)');
-    if (Math.abs(c.dif.dinheiro) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('dinheiro ' + difTxt(c.dif.dinheiro) + (grande(c) ? '' : ', mas o total bate (' + difTxt(c.diferenca) + '): veja se alguma venda foi lançada na forma errada'));
+    if (Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push(difTxt(c.diferenca) + ' no total');
     if (retro()) alertas.push('fechado em ' + dm(hojeISO()) + ' com data retroativa');
     const limpo = s => String(s).replace(/\s*[|\n]+\s*/g, ' ').trim();
     if (abErrada()) alertas.push('abertura no Degust ' + reais(num(st.abDegust)) + ' ≠ ficou no caixa ' + reais(ficou()) + ': ' + limpo(st.abJust));
     od.forEach(k => alertas.push('foto ' + NOMES[k] + ' parece ser do dia ' + dataFoto(k).split('-').reverse().join('/')));
     if (Object.keys(st.fotos).length && !Object.keys(st.fotos).some(dataFoto)) alertas.push('data das fotos não conferida (o app não conseguiu ler)');
+    const semLer = Object.keys(st.fotos).filter(k => (st.fotos[k].res || {}).naoReconhecida);
+    if (semLer.length) alertas.push('o app não confirmou a foto ' + semLer.map(k => DE[k]).join(', ') + ': confira os valores');
     if (c.saidas) alertas.push('saída de ' + reais(c.saidas) + ': ' + st.just.trim());
     const imagem = desenhar(c);
     const totalTexto = reais(c.totalDia);

@@ -265,7 +265,7 @@
   function acharPedido() {
     const f = $('rForn').value, d = tipo === 'Com nota' ? $('rData').value : isoHoje(), nomes = Object.keys(qtd).filter(k => qtd[k] > 0);
     const dias = a => Math.round((new Date(d + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
-    return ((dados && dados.pedidos) || []).filter(p => p.forn === f && p.data <= d && (p.horti ? dias(p.data) <= 3 : (p.espera || dias(p.data) <= 7) && (!nomes.length || p.itens.some(i => nomes.includes(i)))))
+    return ((dados && dados.pedidos) || []).filter(p => p.forn === f && p.data <= d && (p.espera || dias(p.data) <= 7) && (!nomes.length || p.itens.some(i => nomes.includes(i))))
       .sort((a, b) => b.data.localeCompare(a.data))[0] || null;
   }
   function repetida() {

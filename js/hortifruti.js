@@ -184,7 +184,7 @@
     enviados.push(p.id + '|' + p.forn); localStorage.setItem('hortiEnviados', JSON.stringify(enviados.slice(-200)));
     localStorage.setItem('hortiLocal', JSON.stringify(JSON.parse(localStorage.getItem('hortiLocal') || '[]').filter(x => !(x.id === p.id && x.forn === p.forn))));
     const ped = {}; p.itens.forEach(i => ped[i.item] = i.pedir);
-    Fila.adicionar('hortiEnviado', { idPedido: p.id, forn: p.forn, pedir: ped });
+    Fila.adicionar('hortiEnviado', { idPedido: p.id, forn: p.forn, pedir: ped, quem: App.usuario(), quando: new Date().toISOString() });
     desenharPendentes();
   }
   $('hPendentes').addEventListener('click', async e => {

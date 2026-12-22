@@ -102,7 +102,7 @@ function pedidosDoDia_(ss, dia, num) {
     const todas = g[id], r0 = todas.reduce((a, b) => (b[0] < a[0] ? b : a)); // "Vai chegar depois" cria linha nova com data posterior
     if (hoje_(ss, r0[0]) !== dia) return;
     const vale = todas.filter(r => r[6] !== 'Desfeito'), base = { hora: f(r0[0], 'HH:mm'), quem: r0[1], links: [] };
-    const lin = (r, s) => r[3] + ': ' + num(r[4]) + (s ? ' – ' + s : '');
+    const lin = (r, s) => r[3] + ': ' + (CAIXA_FECHADA[r[3]] ? pedirTxt_(r[3], r[4]) : num(r[4])) + (s ? ' – ' + s : '');
     if (!vale.length) { out.push(Object.assign(base, { o: r0[0].getTime() + 1e12, txt: r0[2], desfeito: true, sub: todas.map(r => lin(r)).join('\n') })); return; }
     const tem = s => vale.some(r => String(r[6]) === s), ativos = vale.filter(r => r[6] !== 'Cancelado');
     if (!ativos.length) { out.push(Object.assign(base, { o: r0[0].getTime() + 5e11, txt: r0[2], st: '✕ Cancelado', sub: vale.map(r => lin(r)).join('\n') })); return; }
@@ -113,16 +113,16 @@ function pedidosDoDia_(ss, dia, num) {
     const iguais = vale.every(r => r[6] === vale[0][6]) && !faltou;
     out.push(Object.assign(base, { o: r0[0].getTime(), txt: r0[2] + ' – ' + ativos.length + (ativos.length === 1 ? ' item' : ' itens'), st: st, alerta: st.charAt(0) === '⚠', sub: vale.map(r => lin(r, iguais ? '' : sit(r))).join('\n') }));
   });
-  // Hortifruti: um pedido por fornecedor em cada contagem. A chegada não é ligada ao pedido, só o envio.
+  // Hortifruti contado e ainda não enviado. Depois do envio ele está em "Pedidos feitos", como os outros.
   const sh = ss.getSheetByName(HORTI_ABA), h = {};
   if (sh) linhas_(sh, 9).forEach(r => {
-    if (!(r[0] instanceof Date) || hoje_(ss, r[0]) !== dia || !(Number(r[5]) > 0)) return;
+    if (!(r[0] instanceof Date) || hoje_(ss, r[0]) !== dia || r[6] !== 'Aguardando envio' || !(Number(r[5]) > 0)) return;
     const k = r[8] + '|' + r[2]; (h[k] = h[k] || []).push(r);
   });
   Object.keys(h).forEach(k => {
-    const l = h[k], esp = l.some(r => r[6] === 'Aguardando envio');
+    const l = h[k];
     out.push({ o: l[0][0].getTime(), hora: f(l[0][0], 'HH:mm'), quem: l[0][1], links: [], txt: l[0][2] + ' (hortifruti) – ' + l.length + (l.length === 1 ? ' item' : ' itens'),
-      st: esp ? '⏳ Falta enviar ao fornecedor' : '✓ Enviado ao fornecedor', sub: l.map(r => r[3] + ': ' + (CAIXA_FECHADA[r[3]] ? pedirTxt_(r[3], r[5]) : num(r[5]))).join('\n') });
+      st: '⏳ Falta enviar ao fornecedor', sub: l.map(r => r[3] + ': ' + (CAIXA_FECHADA[r[3]] ? pedirTxt_(r[3], r[5]) : num(r[5]))).join('\n') });
   });
   return out;
 }

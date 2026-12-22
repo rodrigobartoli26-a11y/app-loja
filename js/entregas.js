@@ -8,6 +8,8 @@
   const dias = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
   let dados = null, verRecebidos = false, alvo = null;
 
+  // Ovos: compra em caixa fechada (12 cartelas).
+  const qtdTxt = (item, q) => { const c = (CONFIG.CAIXA_FECHADA || {})[item]; if (!c || !(q > 0)) return fmt(q); const n = q / c.cada; return fmt(n) + (n === 1 ? ' caixa' : ' caixas') + ' (' + fmt(q) + ' cartelas)'; };
   function situacao(g) {
     const st = g.itens.map(i => i.status);
     if (st.includes('Faltou')) return '⚠ chegou faltando item';
@@ -23,9 +25,9 @@
   function cartao(g) {
     const aguard = g.itens.some(i => i.status === 'Aguardando entrega');
     const itens = g.itens.map(i => i.status === 'Faltou'
-      ? `<div class="ent-falta"><span>⚠ <b>${esc(i.item)}</b>: pediu ${fmt(i.qtd)}, chegou ${fmt(i.chegou || 0)}</span>
+      ? `<div class="ent-falta"><span>⚠ <b>${esc(i.item)}</b>: pediu ${qtdTxt(i.item, i.qtd)}, chegou ${i.chegou ? qtdTxt(i.item, i.chegou) : 0}</span>
          <div class="dois"><button type="button" class="btn-acao" data-a="depois" data-p="${esc(g.id)}" data-i="${esc(i.item)}">📅 Vai chegar depois</button><button type="button" class="btn-acao" data-a="encerrar" data-p="${esc(g.id)}" data-i="${esc(i.item)}">✕ Encerrar</button></div></div>`
-      : `<li>${esc(i.item)}: <b>${fmt(i.qtd)}</b>${i.cru ? ' (' + i.cru + ' kg cru)' : ''}${i.status === 'Recebido' ? ' ✓' : ''}</li>`);
+      : `<li>${esc(i.item)}: <b>${qtdTxt(i.item, i.qtd)}</b>${i.cru ? ' (' + i.cru + ' kg cru)' : ''}${i.status === 'Recebido' ? ' ✓' : ''}</li>`);
     return `<div class="cartao${aguard && situacao(g).startsWith('⚠') ? ' destaque' : ''}">
       <div class="cartao-topo"><b>${esc(g.forn)} – pedido de ${ddmm(g.feito)}</b><small>previsto ${ddmm(g.prev)} · <b>${situacao(g)}</b></small></div>
       <ul class="ent-itens">${itens.filter(x => x.startsWith('<li')).join('')}</ul>${itens.filter(x => !x.startsWith('<li')).join('')}
