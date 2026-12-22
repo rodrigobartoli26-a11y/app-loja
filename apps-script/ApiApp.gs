@@ -13,29 +13,16 @@
  * Sem senhas nem credenciais aqui. Bancos e iFood NÃO passam por este script (ver /integrations).
  */
 
+// Sem PIN só saem os nomes da equipe, para a tela de entrada. Todo o resto é por POST 'ler' com a entrada do PIN (Financeiro.gs).
 function apiGet_(e) {
-  const a = e.parameter.acao;
-  if (a === 'itens') {
-    const cad = planilha_().getSheetByName('Cadastro');
-    const linhas = cad.getRange(2, 1, cad.getLastRow() - 1, 3).getValues().filter(r => String(r[0]).trim());
-    const itens = linhas.map(r => String(r[0]).trim());
-    // det: unidade de contagem (Cadastro B) para o Descarte saber se é peso ou unidade/fração.
-    const det = linhas.map(r => ({ n: String(r[0]).trim(), un: String(r[1] || '').trim(), f: String(r[2] || '').trim() }));
-    return json_({ ok: true, itens: itens, det: det });
-  }
-  if (a === 'equipe') return json_(dadosEquipe_());
-  if (a === 'dados') return json_(dadosApp2_());
-  if (a === 'avisos') return json_(lerComPin_({ que: 'avisos' })) /* sem PIN: só os avisos da equipe */;
-  if (a === 'checklists') return json_(checklistsHoje_());
-  if (a === 'pendencias') return json_(listaPendencias_());
-  if (a === 'recebimento') return json_(dadosRecebimento_());
-  if (a === 'contagem') return json_(dadosContagem_());
-  if (a === 'pedido') return json_(dadosPedido_());
-  if (a === 'embalagens') return json_(dadosEmbalagens_());
-  if (a === 'entregas') return json_(dadosEntregas_());
-  // Vendas, caixa e contas não saem por aqui: só por POST 'ler' com a entrada do PIN (Financeiro.gs).
-  if (['fechamento', 'vencimentos', 'historico', 'financeiro'].indexOf(a) >= 0) return json_(semPin_());
-  return json_({ ok: false, erro: 'acao desconhecida' });
+  return json_(e.parameter.acao === 'equipe' ? dadosEquipe_() : semPin_());
+}
+
+// Itens do Cadastro. det: unidade de contagem (Cadastro B), para o Descarte saber se é peso ou unidade/fração.
+function dadosItens_() {
+  const cad = planilha_().getSheetByName('Cadastro');
+  const det = cad.getRange(2, 1, cad.getLastRow() - 1, 3).getValues().filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), un: String(r[1] || '').trim(), f: String(r[2] || '').trim() }));
+  return { ok: true, itens: det.map(x => x.n), det: det };
 }
 
 function doPost(e) {

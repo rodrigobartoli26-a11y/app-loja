@@ -7,14 +7,15 @@
  */
 const CP_COLS = 11, CP_NA_ABA = 'Não autorizadas', CP_MANUAL = 'App manual ';
 
-/* ---------- Leituras que mostram dinheiro: só com a entrada pelo PIN ---------- */
+/* ---------- Tudo que o app lê: só com a entrada pelo PIN ---------- */
 // d = { token, que, data }
 function lerComPin_(d) {
   const p = pessoaDoToken_(d.token), papel = p ? p.papel : '';
   if (d.que === 'avisos') {
-    return { ok: true, semPin: !p, avisos: avisos_().filter(a => a.dono ? papel === 'Gestão' : a.gestao ? papel === 'Gestão' || papel === 'Supervisora' : true) };
+    return { ok: true, semPin: !p, avisos: !p ? [] : avisos_().filter(a => a.dono ? papel === 'Gestão' : a.gestao ? papel === 'Gestão' || papel === 'Supervisora' : true) };
   }
-  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], ajustes: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS }[d.que];
+  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], ajustes: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
+    fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS }[d.que];
   if (!quem) return { ok: false, erro: 'acao desconhecida' };
   if (quem.indexOf(papel) < 0) return semPin_();
   if (d.que === 'financeiro') return dadosFinanceiro_();
@@ -25,6 +26,14 @@ function lerComPin_(d) {
   if (d.que === 'resultado') return dadosResultado_();
   if (d.que === 'vencimentos') return dadosVencimentos_();
   if (d.que === 'historico') return historico_(d.data);
+  if (d.que === 'itens') return dadosItens_();
+  if (d.que === 'dados') return dadosApp2_();
+  if (d.que === 'checklists') return checklistsHoje_();
+  if (d.que === 'recebimento') return dadosRecebimento_();
+  if (d.que === 'contagem') return dadosContagem_();
+  if (d.que === 'pedido') return dadosPedido_();
+  if (d.que === 'embalagens') return dadosEmbalagens_();
+  if (d.que === 'entregas') { const e = dadosEntregas_(); if (papel === 'Equipe') e.conferir = []; return e; }
   return dadosFechamento_();
 }
 function semPin_() { return { ok: false, sessao: true, erro: 'Entre de novo com o seu PIN.' }; }

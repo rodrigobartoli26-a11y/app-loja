@@ -104,7 +104,7 @@
     desenhar();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
-        const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=checklists')).json();
+        const j = await App.ler('checklists');
         if (j.ok) { feitosHoje = j.feitos || []; desenhar(); }
       } catch (e) { /* sem status de hoje */ }
     }

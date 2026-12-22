@@ -182,7 +182,7 @@
     if (forcar) await Fila.enviar();
     if (dados && await Fila.pendente(['embalagens', 'pedidoFeito', 'entrega', 'recebimento'])) return;
     try {
-      const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=embalagens')).json();
+      const j = await App.ler('embalagens');
       if (!j.ok) { $('emInfo').textContent = '⚠ ' + (j.erro || 'erro'); return; }
       if (dados && dados.desde !== j.desde) { aj = {}; guardarPedido(); } // contagem nova: ajustes antigos não valem
       dados = j; guardarDados(); desenhar();

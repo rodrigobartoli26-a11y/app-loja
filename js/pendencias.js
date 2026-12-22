@@ -141,7 +141,7 @@
     desenhar();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
-        const j = App.ehDono() ? await App.ler('pendencias') : await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=pendencias')).json();
+        const j = await App.ler('pendencias');
         if (j.ok) receber(j);
       } catch (e) { /* usa a lista guardada */ }
     }

@@ -23,7 +23,7 @@
 
   const Fila = {
     adicionar(acao, dados) {
-      const reg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), acao, dados, criadoEm: new Date().toISOString(), tentativas: 0 };
+      const reg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), acao, dados, criadoEm: new Date().toISOString(), tentativas: 0, token: window.App ? App.token() : '' };
       return tx('readwrite', s => s.add(reg)).then(() => { Fila.atualizarBarra(); Fila.enviar(); return reg.id; });
     },
     listar() { return tx('readonly', s => s.getAll()); },
@@ -42,7 +42,7 @@
             // text/plain evita a checagem CORS (preflight) que o Apps Script não responde.
             const r = await fetch(CONFIG.APPS_SCRIPT_URL, {
               method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({ acao: reg.acao, id: reg.id, dados: reg.dados })
+              body: JSON.stringify({ acao: reg.acao, id: reg.id, dados: reg.dados, token: reg.token || (window.App ? App.token() : '') }) // quem registrou
             });
             const txt = await r.text();
             let j = null; try { j = JSON.parse(txt); } catch (e) { /* planilha devolveu página de erro */ }

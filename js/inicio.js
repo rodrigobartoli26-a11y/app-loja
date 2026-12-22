@@ -55,7 +55,7 @@
       if (minha === vezAv && j.ok && Array.isArray(j.avisos)) {
         av = j.avisos; certo = true; buscouEm = Date.now();
         localStorage.setItem('avisos', JSON.stringify(av.filter(a => !a.dono))); localStorage.setItem('avisosDia', dia); // contas a pagar não ficam guardadas no celular
-        if (j.semPin && App.ehGestao()) av = [{ tipo: 'critico', titulo: 'Entre de novo com o seu PIN', sub: 'toque em "Trocar" para ver os avisos da Gestão', gestao: true }].concat(av);
+        if (j.semPin) av = [{ tipo: 'critico', titulo: 'Entre de novo com o seu PIN', sub: 'toque em "Trocar" para ver os avisos' }].concat(av);
         memoria = { quem, dia, av };
       }
     } catch (e) { /* ficam os guardados */ }

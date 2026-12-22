@@ -121,7 +121,7 @@
     // Com envio pendente, a planilha ainda não sabe do último Feito: fica com o que está no celular.
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !(await Fila.pendente(['pedidoFeito', 'entrega', 'recebimento']))) {
       try {
-        const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=pedido')).json();
+        const j = await App.ler('pedido');
         if (j.ok) {
           // contagem nova → o rascunho antigo não vale mais
           if (dados && dados.dataContagem !== j.dataContagem) { aj = {}; fo = {}; salvarLocal(); }

@@ -64,7 +64,7 @@
     let p;
     try {
       const r = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ acao: 'lerNota', dados: { dataUrl: arq.dataUrl } }) });
+        body: JSON.stringify({ acao: 'lerNota', token: App.token(), dados: { dataUrl: arq.dataUrl } }) });
       const j = await r.json();
       p = j.ok && j.lido ? { estado: 'ok', res: j } : { estado: 'erro', erro: j.erro || '' };
     } catch (e) { p = { estado: 'erro', erro: 'sem conexão' }; }
@@ -409,7 +409,7 @@
     recentes();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
-        const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=recebimento')).json();
+        const j = await App.ler('recebimento');
         if (j.ok && !await Fila.pendente(['recebimentoExcluir'])) { dados = j; localStorage.setItem('recebimento', JSON.stringify(j)); }
       } catch (e) { /* usa o guardado */ }
     }
