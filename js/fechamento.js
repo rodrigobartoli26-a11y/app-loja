@@ -18,14 +18,24 @@
   ];
   const FORMAS = [['credito', 'Cartão de crédito'], ['debito', 'Cartão de débito'], ['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['vale', 'Vale refeição']];
   const RASCUNHO = 'fechamentoRascunho';
-  const novo = () => ({ data: hojeISO(), fotos: {}, semIfood: false, hoje: {}, amanha: {}, amanhaOk: false, mov: '', saidas: '', acrescimos: '', just: '',
-    sis: {}, real: {}, abertura: '', delivery: '', ver: false, obs: '', avisoData: {} });
+  const novo = () => ({ data: hojeISO(), fotos: {}, semIfood: false, hoje: {}, amanha: {}, mov: '', saidas: '', acrescimos: '', just: '',
+    sis: {}, real: {}, abertura: '', delivery: '', ver: false, obs: '', avisoData: {}, separei: false });
   let st = novo(), ultimo = null, enviado = null;
-  try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) st = Object.assign(novo(), r); } catch (e) {}
+  try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) { st = Object.assign(novo(), r); if (r.separei === undefined && r.amanhaOk) st.separei = true; } } catch (e) {}
   function guardar() {
     const leve = Object.assign({}, st, { fotos: {} });
     Object.keys(st.fotos).forEach(k => leve.fotos[k] = { dataUrl: st.fotos[k].dataUrl, estado: st.fotos[k].estado === 'lendo' ? 'erro' : st.fotos[k].estado, res: st.fotos[k].res });
     try { localStorage.setItem(RASCUNHO, JSON.stringify(leve)); } catch (e) { leve.fotos = {}; try { localStorage.setItem(RASCUNHO, JSON.stringify(leve)); } catch (e2) {} }
+  }
+
+  // ---------- Troco do dia seguinte ----------
+  // Manual de Rotinas da franquia: ficam 2 notas de 50, 5 de 20, todas as de 10, 5 e 2 e as moedas; o resto vai no envelope.
+  // Se com isso ficar menos que CONFIG.TROCO_MINIMO, completa com mais notas de 20 e depois de 50, se tiver.
+  function separar() {
+    const h = st.hoje, tem = n => Number(h[n]) || 0, a = { 50: Math.min(2, tem(50)), 20: Math.min(5, tem(20)), 10: tem(10), 5: tem(5), 2: tem(2), moedas: h.moedas || '' };
+    const total = () => [50, 20, 10, 5, 2].reduce((s, n) => s + n * a[n], 0) + num(a.moedas);
+    [20, 50].forEach(n => { while (total() < (CONFIG.TROCO_MINIMO || 300) && a[n] < tem(n)) a[n]++; });
+    st.amanha = a;
   }
 
   // ---------- Contas ----------
@@ -46,6 +56,9 @@
   // Quanto ficou no caixa no fechamento anterior (corrigindo o último, compara com o de antes dele).
   const ficou = () => st.corrige ? st.antes || 0 : (ultimo && ultimo.seguinte) || 0;
   const abErrada = c => !!(ficou() && !vazio(st.abertura) && Math.abs(ficou() - c.abertura) > 0.005);
+  const grande = c => Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20);          // pede confirmação com aviso grande
+  const precisaExplicar = c => Math.abs(c.diferenca) >= (CONFIG.FECH_JUSTIFICA || 50);  // explicação obrigatória
+  const retro = () => !st.corrige && st.data < hojeISO();
   const difTxt = v => Math.abs(v) < 0.005 ? '✓ igual' : (v > 0 ? '▲ sobrou ' : '▼ faltou ') + reais(Math.abs(v));
 
   // ---------- Fotos ----------
@@ -121,20 +134,21 @@
 
   // ---------- Tela ----------
   const campo = (id, val) => '<input class="campo num fc-num" inputmode="decimal" placeholder="0,00" data-c="' + id + '" value="' + esc(val) + '">';
-  // Uma linha por nota, com as duas contagens lado a lado: o que tem na gaveta e o que fica para amanhã.
-  const cedCampo = (qual, n) => '<input class="campo num" inputmode="numeric" data-cedq="' + qual + '" data-n="' + n + '" value="' + (st[qual][n] || '') + '" placeholder="0" aria-label="Notas de ' + n + (qual === 'hoje' ? ', tem na gaveta' : ', fica para amanhã') + '">';
-  const moeCampo = qual => '<input class="campo num" inputmode="decimal" data-moedas="' + qual + '" value="' + esc(st[qual].moedas || '') + '" placeholder="0,00" aria-label="Moedas em reais' + (qual === 'hoje' ? ', tem na gaveta' : ', fica para amanhã') + '">';
-  const dinheiro = () => '<div class="cartao fc-din"><div class="fc-l3 fc-cab"><span>Nota</span><span>Tem na gaveta</span><span>Fica amanhã</span></div>' +
-    NOTAS.map(n => '<div class="fc-l3"><b>R$ ' + n + '</b>' + cedCampo('hoje', n) + cedCampo('amanha', n) + '</div>').join('') +
-    '<div class="fc-l3"><b>Moedas R$</b>' + moeCampo('hoje') + moeCampo('amanha') + '</div>' +
-    '<div class="fc-l3 fc-tot"><b>Total</b><b id="fcTothoje"></b><b id="fcTotamanha"></b></div>' +
-    '<p class="fc-grande fc-env">Envelope: <b id="fcEnv"></b></p><small class="nota">Escreva no envelope: valor, data e seu nome.</small></div>';
+  // A pessoa conta só a gaveta. O app separa o que fica e o que vai no envelope; "Separei diferente" abre a coluna para digitar.
+  const cedCampo = (qual, n) => '<input class="campo num" inputmode="numeric" data-cedq="' + qual + '" data-n="' + n + '" value="' + (st[qual][n] || '') + '" placeholder="0" aria-label="Notas de ' + n + (qual === 'hoje' ? ', tem na gaveta' : ', fica no caixa') + '">';
+  const moeCampo = qual => '<input class="campo num" inputmode="decimal" data-moedas="' + qual + '" value="' + esc(st[qual].moedas || '') + '" placeholder="0,00" aria-label="Moedas em reais' + (qual === 'hoje' ? ', tem na gaveta' : ', fica no caixa') + '">';
+  const dinheiro = () => '<div class="cartao fc-din"><div class="fc-l4 fc-cab"><span>Nota</span><span>Tem na gaveta</span><span>Fica no caixa</span><span>Envelope</span></div>' +
+    NOTAS.map(n => '<div class="fc-l4"><b>R$ ' + n + '</b>' + cedCampo('hoje', n) + (st.separei ? cedCampo('amanha', n) : '<b id="fcFica' + n + '"></b>') + '<b id="fcEnv' + n + '"></b></div>').join('') +
+    '<div class="fc-l4"><b>Moedas</b>' + moeCampo('hoje') + (st.separei ? moeCampo('amanha') : '<b id="fcFicamoedas"></b>') + '<b id="fcEnvmoedas"></b></div>' +
+    '<div class="fc-sr fc-sep"><span>Total na gaveta <b id="fcTothoje"></b></span><span>Fica no caixa <b id="fcTotamanha"></b></span></div>' +
+    '<p class="fc-grande fc-env">Envelope: <b id="fcEnv"></b></p><small class="nota">Escreva no envelope: valor, data e seu nome.</small>' +
+    '<button type="button" class="btn-acao" id="fcSepara">' + (st.separei ? '↩ Usar a separação do app' : '✏️ Separei diferente') + '</button></div>';
   // Cada forma: nome e diferença em cima; embaixo, sistema e real para conferir.
   const bloco = (k, n, sis, real, cls) => '<div class="fc-f' + (cls || '') + '" id="fcRl' + k + '"><div class="fc-r"><span>' + n + '</span><b class="fc-dif" id="fcR' + k + '"></b></div>' +
     '<div class="fc-sr"><span>Sistema ' + sis + '</span><span>Real ' + real + '</span></div></div>';
   // Aviso no alto: corrigindo um fechamento já enviado, ou botão para corrigir o último (só com a tela em branco).
   const dm = iso => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
-  const emBranco = () => !st.corrige && !Object.keys(st.fotos).length && !st.mov && !st.amanhaOk && !contas().contado;
+  const emBranco = () => !st.corrige && !Object.keys(st.fotos).length && !st.mov && !contas().contado;
   function topo() {
     if (st.corrige) return '<div class="cartao destaque fc-ult"><b>✏️ Corrigindo o fechamento de ' + dm(st.data) + '</b><p class="nota">Mude só o que estava errado. As fotos já foram enviadas; tire outra só se precisar trocar.</p>' +
       '<button type="button" class="btn-acao" id="fcCancelar">Cancelar correção</button></div>';
@@ -144,7 +158,7 @@
   function corrigir() {
     const u = ultimo, d = u.dados, v = x => virgula(Number(x) || 0);
     st = novo(); enviado = null;
-    Object.assign(st, { corrige: u.id, fechouQuem: u.quem || '', antes: u.antes || 0, data: u.data, amanhaOk: true, hoje: Object.assign({}, d.cedulasHoje), amanha: Object.assign({}, d.cedulasAmanha),
+    Object.assign(st, { corrige: u.id, fechouQuem: u.quem || '', antes: u.antes || 0, data: u.data, separei: true, hoje: Object.assign({}, d.cedulasHoje), amanha: Object.assign({}, d.cedulasAmanha),
       mov: d.saidas || d.acrescimos ? 'Sim' : 'Não', saidas: d.saidas ? v(d.saidas) : '', acrescimos: d.acrescimos ? v(d.acrescimos) : '', just: d.justificativa || '',
       abertura: v(d.abertura), delivery: d.delivery ? v(d.delivery) : '', semIfood: !d.delivery, obs: d.obs || '' });
     FORMAS.forEach(([k]) => { const zero = k === 'vale' && !d.sistema.vale && !d.real.vale; st.sis[k] = zero ? '' : v(d.sistema[k]); if (k !== 'dinheiro') st.real[k] = zero ? '' : v(d.real[k]); });
@@ -155,7 +169,7 @@
     if (enviado) return telaEnviado();
     const lendo = Object.values(st.fotos).some(f => f.estado === 'lendo');
     $('fcCorpo').innerHTML = '<div id="fcTopo">' + topo() + '</div>' +
-      '<label for="fcData">Data do caixa</label><input id="fcData" class="campo" type="date" value="' + st.data + '">' +
+      '<label for="fcData">Data do caixa</label><input id="fcData" class="campo" type="date" max="' + hojeISO() + '" value="' + st.data + '"><p id="fcRetro" class="aviso" role="alert" hidden></p>' +
       '<label>1. Fotos dos relatórios</label><p class="dica">Uma foto de cada, bem de perto e reta. Com internet o app lê sozinho.</p>' +
       FOTOS.map(f => '<div class="cartao fc-foto' + (st.fotos[f.k] || (f.k === 'ifood' && st.semIfood) ? ' feito' : '') + '"><div class="cartao-topo"><b>' + f.t + '</b><small>' + f.s + '</small></div>' +
         (st.fotos[f.k] ? '<img class="fc-mini" src="' + st.fotos[f.k].dataUrl + '" alt="Foto ' + f.t + '">' : '') +
@@ -163,7 +177,7 @@
         '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
         (f.k === 'ifood' && !st.fotos.ifood ? '<button type="button" class="opcao fc-sem" id="fcSemIfood" aria-pressed="' + st.semIfood + '">Sem iFood hoje</button>' : '') +
         '<p class="nota forte" aria-live="polite">' + esc(lido(f.k)) + '</p></div>').join('') +
-      '<label>2. Conte o dinheiro</label><p class="dica">Digite quantas notas tem de cada. Ao lado, quantas ficam no caixa para amanhã.</p>' + dinheiro() +
+      '<label>2. Conte o dinheiro</label><p class="dica">Digite só quantas notas tem de cada na gaveta. O app separa o que fica no caixa e o que vai no envelope.</p>' + dinheiro() +
       '<label>3. Teve saída ou entrada de dinheiro no caixa?</label>' +
       '<div class="opcoes" id="fcMov"><button type="button" class="opcao" data-v="Não" aria-pressed="' + (st.mov === 'Não') + '">Não</button><button type="button" class="opcao" data-v="Sim" aria-pressed="' + (st.mov === 'Sim') + '">Sim</button></div>' +
       (st.mov === 'Sim' ? '<div class="cartao fc-mov"><div class="fc-ced"><span>Saídas (R$)</span>' + campo('saidas', st.saidas) + '</div><div class="fc-ced"><span>Entradas (R$)</span>' + campo('acrescimos', st.acrescimos) + '</div>' +
@@ -178,7 +192,7 @@
       '<p class="fc-grande">Total de vendas do dia: <b id="fcTotDia"></b></p>' +
       (st.ver ? '<small class="nota">Dinheiro real = dinheiro contado − abertura − entradas + saídas.</small>' : '') +
       '<button type="button" class="btn-acao" id="fcVer">' + (st.ver ? '✓ Pronto' : '✏️ Corrigir números') + '</button></div>' +
-      '<div id="fcObsBox"><label for="fcObs">Explique a diferença (opcional)</label><textarea id="fcObs" class="campo" rows="2" placeholder="Ex.: diferença no crédito porque…">' + esc(st.obs) + '</textarea></div>' +
+      '<div id="fcObsBox"><label for="fcObs" id="fcObsRot"></label><textarea id="fcObs" class="campo" rows="2" placeholder="Ex.: troco errado, venda lançada na forma errada…">' + esc(st.obs) + '</textarea></div>' +
       (st.corrige ? '<label for="fcMotivo">O que estava errado?</label><textarea id="fcMotivo" class="campo" rows="2" placeholder="Ex.: contei as notas de 20 errado">' + esc(st.motivo || '') + '</textarea>' : '') +
       '<p id="fcErro" class="aviso" role="alert" hidden></p>' +
       '<button id="fcFechar" class="btn-principal" type="button">' + (st.corrige ? 'Enviar correção e gerar imagem' : 'Fechar caixa e gerar imagem') + '</button>' +
@@ -186,16 +200,25 @@
     calcular();
   }
   function calcular() {
+    if (!st.separei) separar();
     const c = contas();
     const t = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+    NOTAS.concat('moedas').forEach(n => {
+      const m = n === 'moedas', tem = m ? num(st.hoje[n]) : Number(st.hoje[n]) || 0, fica = m ? num(st.amanha[n]) : Number(st.amanha[n]) || 0, vai = tem - fica;
+      const f = x => m ? virgula(x) : String(x);
+      if (!st.separei) t('fcFica' + n, tem ? f(fica) : '–');
+      t('fcEnv' + n, vai < -0.004 ? '⚠' : tem ? f(vai) : '–');
+    });
+    $('fcRetro').hidden = !retro(); t('fcRetro', '⚠ Data diferente do dia: hoje é ' + dm(hojeISO()) + ', e este caixa está como ' + dm(st.data) + '.');
     t('fcTothoje', reais(c.contado)); t('fcTotamanha', reais(c.seguinte));
     FORMAS.forEach(([k]) => { t('fcS' + k, vazio(st.sis[k]) && k !== 'vale' ? '…' : reais(c.sis[k])); t('fcV' + k, (k === 'dinheiro' ? !c.contado : vazio(st.real[k]) && k !== 'vale') ? '…' : reais(c.real[k])); });
     t('fcVdel', !st.semIfood && vazio(st.delivery) ? '…' : reais(c.delivery));
-    const td = (id, v, nada) => { t(id, nada ? '…' : difTxt(v)); const e = $(id); if (e) { e.classList.toggle('falta', !nada && v < -0.004); e.classList.toggle('sobra', !nada && v > 0.004); } };
+    const td = (id, v, nada) => { t(id, nada ? '…' : difTxt(v)); const e = $(id); if (e) { e.classList.toggle('falta', !nada && v < -0.004); e.classList.toggle('sobra', !nada && v > 0.004); e.classList.toggle('igual', !nada && Math.abs(v) < 0.005); } };
     FORMAS.forEach(([k]) => td('fcR' + k, c.dif[k], k === 'vale' ? false : vazio(st.sis[k]) || (k === 'dinheiro' ? !c.contado : vazio(st.real[k]))));
     $('fcRlvale').hidden = !st.ver && !c.sis.vale && !c.real.vale; // quase nunca tem: só aparece quando tem valor
     td('fcRtot', c.diferenca, !c.totalSistema || !c.contado);
     $('fcObsBox').hidden = !st.obs && (!c.totalSistema || !c.contado || FORMAS.every(([k]) => Math.abs(c.dif[k]) < 0.005));
+    t('fcObsRot', precisaExplicar(c) && c.totalSistema && c.contado ? 'Explique a diferença (obrigatório)' : 'Explique a diferença (opcional)');
     t('fcRab', vazio(st.abertura) ? '…' : reais(c.abertura) + (ficou() && !abErrada(c) ? ' ✓' : ''));
     t('fcTotSis', reais(c.totalSistema)); t('fcTotReal', reais(c.totalReal));
     t('fcTotDia', reais(c.totalDia)); t('fcEnv', c.envelope < 0 ? '⚠ fica mais do que tem' : reais(c.envelope));
@@ -208,8 +231,8 @@
   $('fcCorpo').addEventListener('input', e => {
     const el = e.target;
     if (el.dataset.c) { const [a, b] = el.dataset.c.split('.'); if (b) st[a][b] = el.value; else st[a] = el.value; }
-    else if (el.dataset.cedq) { st[el.dataset.cedq][el.dataset.n] = Math.max(0, parseInt(el.value, 10) || 0); if (el.dataset.cedq === 'amanha') st.amanhaOk = true; }
-    else if (el.dataset.moedas) { st[el.dataset.moedas].moedas = el.value; if (el.dataset.moedas === 'amanha') st.amanhaOk = true; }
+    else if (el.dataset.cedq) { st[el.dataset.cedq][el.dataset.n] = Math.max(0, parseInt(el.value, 10) || 0); }
+    else if (el.dataset.moedas) { st[el.dataset.moedas].moedas = el.value; }
     else if (el.id === 'fcJust') st.just = el.value;
     else if (el.id === 'fcMotivo') st.motivo = el.value;
     else if (el.id === 'fcObs') st.obs = el.value;
@@ -221,6 +244,7 @@
     const b = e.target.closest('button'); if (!b || !b.parentNode) return; // sem pai: a tela já foi trocada pelo próprio botão
     if (b.parentNode.id === 'fcMov') { st.mov = b.dataset.v; tela(); }
     else if (b.id === 'fcSemIfood') { st.semIfood = !st.semIfood; tela(); }
+    else if (b.id === 'fcSepara') { st.separei = !st.separei; tela(); $('fcSepara').scrollIntoView({ block: 'center' }); }
     else if (b.id === 'fcVer') { st.ver = !st.ver; tela(); }
     else if (b.id === 'fcCorrigir') corrigir();
     else if (b.id === 'fcCancelar') { st = novo(); tela(); window.scrollTo(0, 0); }
@@ -243,8 +267,9 @@
     if (!c.contado) f.push('contar o dinheiro da gaveta');
     if (!st.mov) f.push('responder se teve saída ou entrada de dinheiro');
     if (st.mov === 'Sim' && (c.saidas || c.acrescimos) && !st.just.trim()) f.push('justificar a saída/entrada');
-    if (!st.amanhaOk) f.push('contar o dinheiro que fica para amanhã');
-    if (c.envelope < 0) f.push('corrigir: o que fica para amanhã é maior que o dinheiro contado');
+    if (c.envelope < -0.004 || NOTAS.some(n => (Number(st.amanha[n]) || 0) > (Number(st.hoje[n]) || 0))) f.push('corrigir: fica no caixa mais nota do que tem na gaveta');
+    if (precisaExplicar(c) && !st.obs.trim()) f.push('explicar a diferença de ' + reais(Math.abs(c.diferenca)));
+    if (st.data > hojeISO()) f.push('corrigir a data, que está no futuro');
     if (st.corrige && !(st.motivo || '').trim()) f.push('escrever o que estava errado');
     return f;
   }
@@ -254,10 +279,15 @@
     if (f.length) { $('fcErro').textContent = 'Falta: ' + f.join('; ') + '.'; $('fcErro').hidden = false; $('fcErro').scrollIntoView({ block: 'center' }); return; }
     $('fcErro').hidden = true;
     const c = contas();
-    if (!await App.confirmar((st.corrige ? 'Enviar a correção do caixa de ' : 'Fechar o caixa de ') + st.data.split('-').reverse().join('/') + '? Total do dia ' + reais(c.totalDia) + ', envelope ' + reais(c.envelope) + '.', st.corrige ? 'Enviar correção' : 'Fechar caixa')) return;
+    const dia = st.data.split('-').reverse().join('/'), resumo = 'Total do dia ' + reais(c.totalDia) + ', envelope ' + reais(c.envelope) + '.', sim = st.corrige ? 'Enviar correção' : 'Fechar caixa';
+    if (retro() && !await App.confirmar('Hoje é ' + hojeISO().split('-').reverse().join('/') + ', e este caixa é de ' + dia + '.\n\nDeseja realmente fazer o fechamento com data retroativa?', 'Sim, é de ' + dm(st.data), 'Voltar', '⚠ DATA DIFERENTE DO DIA')) return;
+    if (grande(c)) {
+      if (!await App.confirmar((c.diferenca < 0 ? '▼ FALTOU ' : '▲ SOBROU ') + reais(Math.abs(c.diferenca)) + '\n\nTem certeza que quer ' + (st.corrige ? 'enviar assim' : 'fechar o caixa assim') + '? Conte o dinheiro de novo antes.\n\n' + resumo, sim, 'Voltar e conferir', '⚠ DIFERENÇA NO CAIXA')) return;
+    } else if (!await App.confirmar((st.corrige ? 'Enviar a correção do caixa de ' : 'Fechar o caixa de ') + dia + '? ' + resumo, sim)) return;
     const alertas = [];
     if (Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('diferença ' + reais(c.diferenca) + ' (sistema × real)');
     if (Math.abs(c.dif.dinheiro) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push('dinheiro ' + difTxt(c.dif.dinheiro));
+    if (retro()) alertas.push('fechado em ' + dm(hojeISO()) + ' com data retroativa');
     if (abErrada(c)) alertas.push('abertura ' + reais(c.abertura) + ' ≠ deixado no último fechamento ' + reais(ficou()));
     Object.keys(st.avisoData).forEach(k => alertas.push('foto ' + k + ' é do dia ' + st.avisoData[k].split('-').reverse().join('/')));
     if (c.saidas) alertas.push('saída de ' + reais(c.saidas) + ': ' + st.just.trim());

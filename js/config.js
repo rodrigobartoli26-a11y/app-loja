@@ -61,5 +61,7 @@ window.CONFIG = {
       1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
     }
   },
-  VERSAO: '0.16.1'
+  TROCO_MINIMO: 300,    // quanto deve ficar no caixa para o dia seguinte (R$)
+  FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
+  VERSAO: '0.17.0'
 };

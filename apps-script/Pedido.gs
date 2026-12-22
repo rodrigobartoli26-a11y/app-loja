@@ -99,26 +99,34 @@ function pedidoFeito_(id, d) {
 // Pedido que veio em 2 notas: a 2ª completa o que ficou "Faltou" (até 7 dias depois do pedido).
 // Coluna J: ID do(s) recebimento(s), separados por vírgula, para poder desfazer.
 const recsDe_ = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
-function pedidoDaNota_(ss, vals, forn, dataNota) {
+// Pedidos que ainda podem receber nota: [{ id, forn, data, espera, faltou, itens: só os que ainda não chegaram }]
+function pedidosEmAberto_(ss, vals) {
   const g = {};
   vals.forEach(r => {
-    if (r[2] !== forn || !(r[0] instanceof Date)) return;
-    const o = g[r[7]] || (g[r[7]] = { id: r[7], data: hoje_(ss, r[0]), espera: false, faltou: false }), d = hoje_(ss, r[0]);
+    if (!(r[0] instanceof Date)) return;
+    const d = hoje_(ss, r[0]), o = g[r[7]] || (g[r[7]] = { id: r[7], forn: r[2], data: d, espera: false, faltou: false, itens: [] });
     if (d < o.data) o.data = d;
-    if (r[6] === 'Aguardando entrega' || r[6] === 'Chegou, falta nota') o.espera = true;
-    if (r[6] === 'Faltou') o.faltou = true;
+    if (r[6] === 'Aguardando entrega' || r[6] === 'Chegou, falta nota') { o.espera = true; o.itens.push(String(r[3])); }
+    if (r[6] === 'Faltou') { o.faltou = true; o.itens.push(String(r[3])); }
   });
-  const dias = o => (new Date(dataNota + 'T12:00:00') - new Date(o.data + 'T12:00:00')) / 864e5;
-  return Object.keys(g).map(k => g[k]).filter(o => o.data <= dataNota && (o.espera || (o.faltou && dias(o) <= 7)))
+  return Object.keys(g).map(k => g[k]).filter(o => o.espera || o.faltou);
+}
+const diasEntre_ = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+// Se a nota tem itens, o pedido precisa ter pelo menos um deles. A tela do Recebimento usa a mesma regra (acharPedido).
+function pedidoDaNota_(ss, vals, forn, dataNota, itens) {
+  const nomes = (itens || []).map(i => i.item);
+  return pedidosEmAberto_(ss, vals).filter(o => o.forn === forn && o.data <= dataNota && (o.espera || diasEntre_(o.data, dataNota) <= 7) &&
+    (!nomes.length || o.itens.some(i => nomes.indexOf(i) >= 0)))
     .sort((x, y) => (y.data < x.data ? -1 : y.data > x.data ? 1 : 0))[0] || null;
 }
-function baixarPedidos_(forn, itens, recId, dataNota) {
-  const ss = planilha_(), pf = ss.getSheetByName(PF_ABA); if (!pf) return;
-  const vals = linhas_(pf, 10), ped = pedidoDaNota_(ss, vals, forn, dataNota || hoje_(ss)); if (!ped) return;
+// Dá baixa no pedido e devolve { achou, sobra: { item: qtd que veio fora do pedido ou a mais } }. simular = só calcula, não grava.
+function baixarPedidos_(forn, itens, recId, dataNota, simular) {
+  const ss = planilha_(), pf = ss.getSheetByName(PF_ABA); if (!pf) return { achou: false, sobra: {} };
+  const vals = linhas_(pf, 10), ped = pedidoDaNota_(ss, vals, forn, dataNota || hoje_(ss), itens); if (!ped) return { achou: false, sobra: {} };
   const veio = {}; (itens || []).forEach(it => { veio[it.item] = (veio[it.item] || 0) + (Number(it.qtd) || 0); });
   const temItens = Object.keys(veio).length > 0;
-  if (pf.getRange('I1').getValue() === '') pf.getRange('I1').setValue('Chegou (qtd)');
-  if (pf.getRange('J1').getValue() === '') pf.getRange('J1').setValue('Recebimento (ID)');
+  if (!simular && pf.getRange('I1').getValue() === '') pf.getRange('I1').setValue('Chegou (qtd)');
+  if (!simular && pf.getRange('J1').getValue() === '') pf.getRange('J1').setValue('Recebimento (ID)');
   // Vendido por peso (kg, carnes): a nota nunca vem no peso exato. Até 5% a menos conta como recebido.
   const peso = {}, cruas = carnesCruas_(ss);
   ss.getSheetByName('Cadastro').getRange('A2:B301').getValues().forEach(r => { if (r[0] && (String(r[1]).trim() === 'kg' || cruas[r[0]])) peso[r[0]] = 1; });
@@ -126,12 +134,15 @@ function baixarPedidos_(forn, itens, recId, dataNota) {
     const faltou = r[6] === 'Faltou';
     if (r[7] !== ped.id || r[2] !== forn || !(faltou || r[6] === 'Aguardando entrega' || r[6] === 'Chegou, falta nota')) return;
     const recs = recsDe_(r[9]).concat(recId || []).join(', ');
-    if (!temItens) { if (!faltou) { pf.getRange(k + 2, 7).setValue('Recebido'); pf.getRange(k + 2, 10).setValue(recs); } return; }
+    if (!temItens) { if (!faltou && !simular) { pf.getRange(k + 2, 7).setValue('Recebido'); pf.getRange(k + 2, 10).setValue(recs); } return; }
     const q = veio[r[3]] || 0, pedido = Number(r[4]) || 0, antes = faltou ? Number(r[8]) || 0 : 0;
     const usado = Math.min(q, Math.max(0, pedido - antes)), total = antes + usado; veio[r[3]] = q - usado;
-    if (faltou && !usado) return;
+    if (peso[r[3]] && usado && veio[r[3]] <= pedido * 0.1) veio[r[3]] = 0; // por peso: até 10% a mais é normal
+    if (simular || (faltou && !usado)) return;
     pf.getRange(k + 2, 7, 1, 4).setValues([[total >= pedido * (peso[r[3]] ? 0.95 : 1) - 1e-9 ? 'Recebido' : 'Faltou', r[7], total, recs]]);
   });
+  const sobra = {}; Object.keys(veio).forEach(k => { if (veio[k] > 1e-6) sobra[k] = Math.round(veio[k] * 1000) / 1000; });
+  return { achou: true, sobra: sobra };
 }
 
 // Avisos: entrega prevista hoje (equipe) e pedido atrasado (Gestão).

@@ -1,4 +1,5 @@
-// Tela Recebimento: primeiro Com nota / Sem nota.
+// Tela Recebimento: "Lançar nota" (com a saída "Não tenho a nota" dentro), Gabriel ou Irineu.
+// Nota sem pedido, sem nota ou repetida fica esperando a Gestão (Entregas) e não entra no estoque.
 // Com nota: foto da nota → (com internet) o Google lê e pré-preenche fornecedor, valor e vencimento → confere → itens (opcional).
 // Sem nota: fornecedor → itens (obrigatório) → foto da mercadoria (opcional). Itens viram Entrada no estoque (aba Baixas).
 (function () {
@@ -77,7 +78,7 @@
     });
     const pri = c => (boas.find(r => r[c] && (!Array.isArray(r[c]) || r[c].length)) || {})[c];
     const comValor = boas.find(r => r.valor && r.valorRotulado) || boas.find(r => r.valor) || {}; // total da nota tem preferência
-    leitura = boas.length ? { forn: pri('forn') || '', cnpj: pri('cnpj') || '', valor: comValor.valor || '', vencimentos: pri('vencimentos') || [] } : null;
+    leitura = boas.length ? { forn: pri('forn') || '', cnpj: pri('cnpj') || '', numero: pri('numero') || '', valor: comValor.valor || '', vencimentos: pri('vencimentos') || [] } : null;
     // Conferência: soma dos itens lidos (valor de cada linha) x total dos produtos (ou da nota).
     const linhasT = [].concat(...boas.map(r => r.linhas || []));
     const somaV = linhasT.length && linhasT.every(l => l.v > 0) ? Math.round(linhasT.reduce((a, l) => a + l.v, 0) * 100) / 100 : null;
@@ -148,7 +149,7 @@
   // ---------- Tipo, fornecedor e itens ----------
   function marcarTipo(v) {
     if (v !== tipo && (direto(v) || direto(tipo))) { qtd = {}; manual = new Set(); incluidos = new Set(); $('rForn').value = ''; } // não mistura com o que foi digitado no outro tipo
-    $('rTipo').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === v)));
+    $('rTipo').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === (v === 'Sem nota' ? 'Com nota' : v))));
     tipo = v; formulario();
   }
   $('rTipo').addEventListener('click', e => {
@@ -157,6 +158,10 @@
     if (tipo === 'Com nota') arquivos.forEach(a => { if (!paginas.has(a)) lerNota(a); });
     recalcular();
   });
+  // Sem nota: some o que foi lido de alguma foto; volta para a foto se achar a nota.
+  const trocarNota = v => { limpar(); marcarTipo(v); recalcular(); };
+  $('rNaoTenho').onclick = async () => { if (arquivos.length && !await App.confirmar('Tirar a foto da nota e lançar sem nota?', 'Sem nota')) return; trocarNota('Sem nota'); $('rMotivo').focus(); };
+  $('rTemNota').onclick = () => trocarNota('Com nota');
   $('rFornTrocar').onclick = () => { fornTrocar = true; formulario(); $('rForn').focus(); };
   $('rValorEd').onclick = () => { valorEditando = true; formulario(); $('rValor').focus(); };
   $('rValorOk').onclick = () => {
@@ -172,8 +177,8 @@
     const gab = direto(tipo);
     $('rFornRot').hidden = gab;
     $('rFotoRot').textContent = com ? '2. Foto da nota' : (gab ? '3.' : '5.') + ' Foto da mercadoria (opcional)';
-    $('rFotoDica').hidden = !com;
-    $('rFornRot').textContent = (com ? '3' : '2') + '. Fornecedor';
+    $('rFotoDica').hidden = $('rNaoTenho').hidden = !com;
+    $('rFornRot').textContent = '3. Fornecedor';
     if (!com) info('');
     // Com nota: fornecedor e total vêm da leitura. Só abre a lista se não reconheceu (ou se pedir para trocar).
     const lendo = [...paginas.values()].some(p => p.estado === 'lendo'), lidas = com && arquivos.length > 0 && !lendo;
@@ -185,7 +190,7 @@
     $('rForn').hidden = gab || (com && !(lidas && !reconhecido));
     $('rValorBloco').hidden = !com || !arquivos.length;
     $('rDataBloco').hidden = !com || !lidas; $('rMotivoBloco').hidden = tipo !== 'Sem nota';
-    if (com) mostrarPedido();
+    mostrarPedido();
     if (com && lidas && !$('rValor').value && !valorEditando) valorEditando = true; // não leu o total: pede para digitar
     $('rValorVer').hidden = valorEditando; $('rValorEdit').hidden = !valorEditando;
     $('rValorTxt').textContent = $('rValor').value ? reais(num($('rValor').value)) : (lendo ? 'lendo…' : '—');
@@ -241,19 +246,34 @@
     $('rIncluirSel').innerHTML = '<option value="">Escolha o item…</option>' +
       todos.filter(i => i.forn !== f && !incluidos.has(i.item)).map(i => `<option value="${esc(i.item)}">${esc(i.item)} (${esc(i.forn)})</option>`).join('');
     $('rItensBloco').hidden = !gab && (!f || !itens.length);
-    $('rItensRot').textContent = tipo === GABRIEL ? '2. Quantos pacotes o Gabriel entregou?' : gab ? '2. Quanto o Irineu entregou?' : '3. O que chegou (obrigatório)';
+    $('rItensRot').textContent = tipo === GABRIEL ? '2. Quantos pacotes o Gabriel entregou?' : gab ? '2. Quanto o Irineu entregou?' : '4. O que chegou (obrigatório)';
     $('rItens').innerHTML = itens.map(it => `<div class="item-rec"><span>${esc(it.item)}<small>${esc(it.un)}</small></span>
       <div class="linha-passo mini">
         <button type="button" class="btn-passo" data-item="${esc(it.item)}" data-d="-1" aria-label="Menos">−</button>
         <input class="campo num" inputmode="decimal" data-item="${esc(it.item)}" value="${qtd[it.item] ? String(qtd[it.item]).replace('.', ',') : ''}" placeholder="0">
         <button type="button" class="btn-passo" data-item="${esc(it.item)}" data-d="1" aria-label="Mais">+</button></div></div>`).join('');
   }
-  // Com qual pedido a nota vai ser comparada: o mais novo feito até a data da nota (mesma regra da planilha).
+  // Acha o pedido da nota: mesmo fornecedor, feito até a data da nota e com algum item igual (mesma regra da planilha, em Pedido.gs).
+  function acharPedido() {
+    const f = $('rForn').value, d = tipo === 'Com nota' ? $('rData').value : isoHoje(), nomes = Object.keys(qtd).filter(k => qtd[k] > 0);
+    const dias = a => Math.round((new Date(d + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+    return ((dados && dados.pedidos) || []).filter(p => p.forn === f && p.data <= d && (p.horti ? dias(p.data) <= 3 : (p.espera || dias(p.data) <= 7) && (!nomes.length || p.itens.some(i => nomes.includes(i)))))
+      .sort((a, b) => b.data.localeCompare(a.data))[0] || null;
+  }
+  function repetida() {
+    if (tipo !== 'Com nota' || !leitura || !leitura.numero) return null;
+    return ((dados && dados.recentes) || []).find(x => x.forn === $('rForn').value && x.numero === leitura.numero && (x.dataNota === $('rData').value || Math.abs(x.valor - num($('rValor').value)) < 0.01)) || null;
+  }
+  // Por que este recebimento precisa da conferência da Gestão ('' = não precisa).
+  function precisaConferir() {
+    if (direto(tipo)) return '';
+    const r = repetida();
+    return r ? 'Essa nota já foi lançada em ' + dm(r.dia) : tipo === 'Sem nota' && !App.ehGestao() ? 'Está sem nota' : acharPedido() ? '' : 'Não achei um pedido desta compra';
+  }
   function mostrarPedido() {
-    const f = $('rForn').value, d = $('rData').value, ab = ((dados && dados.pedidos) || []).filter(p => p.forn === f).map(p => p.data).sort();
-    const serve = ab.filter(x => x <= d).pop();
-    $('rPedido').textContent = !f || !d || !ab.length ? '' : serve ? '✓ Vai comparar com o pedido de ' + dm(serve) + '.'
-      : 'Nota de antes do pedido de ' + dm(ab[ab.length - 1]) + ': é de outra compra, não vou comparar. O pedido continua esperando.';
+    const pronto = tipo && !direto(tipo) && $('rForn').value && (tipo === 'Sem nota' || $('rData').value), pq = pronto ? precisaConferir() : '', p = pronto && acharPedido();
+    $('rPedido').hidden = !pronto;
+    $('rPedido').textContent = !pronto ? '' : pq ? '⏳ ' + pq + '. Pode registrar: ' + (App.ehGestao() ? 'o app pergunta se soma no estoque.' : 'o Rodrigo confere antes de entrar no estoque.') : '✓ Pedido de ' + dm(p.data) + ' encontrado.';
   }
   $('rData').addEventListener('change', mostrarPedido);
   function todosItens() {
@@ -276,7 +296,7 @@
   });
   $('rItens').addEventListener('input', e => {
     const i = e.target.closest('input[data-item]'); if (!i || tipo === 'Com nota') return; // com nota: só vale ao tocar OK
-    manual.add(i.dataset.item); qtd[i.dataset.item] = num(i.value);
+    manual.add(i.dataset.item); qtd[i.dataset.item] = num(i.value); mostrarPedido();
   });
   $('rIncluir').onclick = () => { $('rIncluirSel').hidden = false; $('rIncluirSel').focus(); };
   $('rIncluirSel').addEventListener('change', () => {
@@ -303,7 +323,7 @@
   $('rEnviar').onclick = async () => {
     const forn = tipo === GABRIEL ? 'Gabriel' : tipo === IRINEU ? fornIrineu() : $('rForn').value;
     const itens = Object.keys(qtd).filter(k => qtd[k] > 0).map(k => ({ item: k, qtd: qtd[k] }));
-    if (!tipo) return erro('Diga como chegou: com nota, sem nota, Gabriel ou Irineu.');
+    if (!tipo) return erro('Escolha: Lançar nota, Gabriel ou Irineu.');
     if (tipo === 'Com nota' && !arquivos.length) return erro('Falta a foto da nota.');
     if (!forn) return erro('Escolha o fornecedor.');
     if (tipo === GABRIEL && !itens.length) return erro('Coloque quantos pacotes chegaram de frango ou de carne.');
@@ -315,13 +335,19 @@
     if (tipo === 'Com nota' && editando.size) return erro('Toque em OK no item que está corrigindo.');
     if (tipo === 'Com nota' && valorEditando && $('rValor').value) return erro('Toque em OK no total da nota.');
     erro('');
+    // A Gestão decide na hora (não faz sentido esperar por ela mesma). A equipe não responde nada.
+    const espera = precisaConferir(); let decisao = '';
+    if (App.ehGestao() && !direto(tipo)) {
+      decisao = !espera || await App.confirmar(espera + '.\n\nEssa mercadoria deve somar no estoque agora? Se ela já estava na última contagem, escolha "Só guardar".', '✓ Somar no estoque', 'Só guardar') ? 'somar' : 'guardar';
+    }
     await Fila.adicionar('recebimento', {
+      decisao, numero: tipo === 'Com nota' && leitura ? leitura.numero || '' : '',
       quem: App.usuario(), quando: new Date().toISOString(), tipo, forn, valor: num($('rValor').value) || '', itens, arquivos,
       dataNota: tipo === 'Com nota' ? $('rData').value : '', semNotaMotivo: tipo === 'Sem nota' ? $('rMotivo').value.trim() : '',
       cnpj: tipo === 'Com nota' && leitura ? leitura.cnpj || '' : '', vencimentos: tipo === 'Com nota' && leitura ? leitura.vencimentos || [] : [],
       aprender: tipo === 'Com nota' ? aprender() : []
     });
-    App.toast(navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
+    App.toast(espera && !decisao ? '✓ Enviado. O Rodrigo vai conferir antes de entrar no estoque.' : navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     limpar(); location.hash = '#inicio';
   };
   $('rLimpar').onclick = async () => { if (await App.confirmar('Apagar as fotos e tudo o que foi preenchido?')) { limpar(); window.scrollTo(0, 0); } };
@@ -338,7 +364,7 @@
     const eu = App.ehGestao(), lista = ((dados && dados.recentes) || []).filter(x => eu || x.dia === isoHoje()); // equipe: só os de hoje
     $('rRecentes').innerHTML = !lista.length ? '' : `<button type="button" class="btn-acao" id="rVerRec" aria-expanded="${verRec}">${verRec ? '▴ Esconder' : '▾ Já lançados: ver ou excluir'} (${lista.length})</button>` +
       (!verRec ? '' : lista.map(x => `<div class="cartao" data-rec="${esc(x.id)}"><div class="cartao-topo"><b>${esc(x.forn || 'Sem fornecedor')}${x.valor ? ' – ' + reais(x.valor) : ''}</b><small>${dm(x.dia)} ${esc(x.hora)} • ${esc(x.quem)} • ${esc(x.tipo)}</small></div>
-        <ul class="ent-itens">${x.itens.map(i => `<li>${esc(i.item)}: <b>${String(i.qtd).replace('.', ',')}</b></li>`).join('')}</ul>
+        ${x.espera ? '<p class="nota forte">⏳ Esperando o Rodrigo conferir</p>' : ''}<ul class="ent-itens">${x.itens.map(i => `<li>${esc(i.item)}: <b>${String(i.qtd).replace('.', ',')}</b></li>`).join('')}</ul>
         ${excluindo === x.id ? `<label for="rExMotivo">Por que vai excluir?</label><textarea id="rExMotivo" class="campo" rows="2" placeholder="Ex.: nota lançada errada"></textarea>
           <div class="dois"><button type="button" class="btn-acao" data-ex="nao">Voltar</button><button type="button" class="btn-acao forte" data-ex="sim">🗑 Excluir</button></div>`
         : '<button type="button" class="btn-acao" data-ex="abrir">🗑 Excluir</button>'}</div>`).join(''));
