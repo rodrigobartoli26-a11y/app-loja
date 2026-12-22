@@ -34,10 +34,10 @@
   function montar() { original = JSON.stringify(atual.itens); busca = ''; abertos = {}; $('dBusca').value = ''; desenharMontar(); }
   function linhaItem(i) {
     const v = atual.itens[i.item];
-    return `<div class="item-cont${v ? ' feito' : ''}"><div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)}${i.min != null && !isNaN(i.min) ? ' • mínimo no quiosque: ' + fmt(i.min) : ''}</small></div>
+    return `<div class="item-cont${v ? ' feito' : ''}"><div class="nome"><b>${esc(App.nome(i.item))}</b><small>${esc(App.detalhe(i.item, i.un))}${i.min != null && !isNaN(i.min) ? ' • mínimo no quiosque: ' + fmt(i.min) : ''}</small></div>
         <div class="cont-acoes"><div class="linha-passo mini">
           <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
-          <input class="campo num" inputmode="decimal" data-item="${esc(i.item)}" value="${fmt(v)}" placeholder="0" aria-label="Quantidade de ${esc(i.item)}">
+          <input class="campo num" inputmode="decimal" data-item="${esc(i.item)}" value="${fmt(v)}" placeholder="0" aria-label="Quantidade de ${esc(App.nome(i.item))}">
           <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="1" aria-label="Mais">+</button></div></div></div>`;
   }
   // Sem busca: grupos por local (Caixa, Geladeira…) que abrem e fecham ao tocar no nome. Com busca: lista corrida (inclui itens fora da lista).
@@ -50,7 +50,7 @@
     $('dLimparMontar').textContent = original === '{}' ? '🗑 Limpar' : '↩ Voltar para a lista original';
     $('dResumo').textContent = escolhidos.length ? `Na lista: ${escolhidos.length} ite${escolhidos.length > 1 ? 'ns' : 'm'}` : 'Toque no nome do lugar para abrir. Depois toque em + nos itens.';
     if (q) {
-      const achou = lista().concat(outros()).filter(i => nrm(i.item).includes(q));
+      const achou = lista().concat(outros()).filter(i => nrm(i.item + ' ' + App.nome(i.item)).includes(q));
       $('dItens').innerHTML = achou.map(linhaItem).join('') || '<p class="dica">Nenhum item com esse nome.</p>';
       return;
     }
@@ -105,8 +105,8 @@
       const inf = info(it), pegou = atual.peguei[it] != null;
       const cab = inf.local !== local ? `<h2 class="secao">${esc(local = inf.local)}</h2>` : '';
       return cab + `<div class="pegar${pegou ? ' feito' : ''}${env ? '' : ' so-ver'}">
-        ${!env ? '' : `<button type="button" class="check-grande" data-pegar="${esc(it)}" aria-pressed="${pegou}" aria-label="${pegou ? 'Peguei' : 'Ainda não peguei'}, ${esc(it)}">${pegou ? '✓' : ''}</button>`}
-        <span><b>${esc(it)}</b><small>${esc(inf.un)}</small></span>
+        ${!env ? '' : `<button type="button" class="check-grande" data-pegar="${esc(it)}" aria-pressed="${pegou}" aria-label="${pegou ? 'Peguei' : 'Ainda não peguei'}, ${esc(App.nome(it))}">${pegou ? '✓' : ''}</button>`}
+        <span><b>${esc(App.nome(it))}</b><small>${esc(App.detalhe(it, inf.un))}</small></span>
         ${pegou && env ? `<div class="linha-passo mini"><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="-1" aria-label="Pegou menos">−</button><b class="qtd-grande">${fmt(atual.peguei[it])}</b><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="1" aria-label="Pegou mais">+</button></div>`
           : `<b class="qtd-grande">${fmt(atual.itens[it])}</b>`}</div>`;
     }).join('');
@@ -152,9 +152,9 @@
     const f = naoPegou(), m = atual.motivos = atual.motivos || {};
     $('dFaltaTit').textContent = f.length === 1 ? 'Você não pegou 1 item. Por quê?' : `Você não pegou ${f.length} itens. Por quê?`;
     $('dFaltaLista').innerHTML = f.map(it => { const x = m[it] || {};
-      return `<div class="cartao" data-falta="${esc(it)}"><b>${esc(it)}</b> <small>pediu ${fmt(atual.itens[it])} ${esc(info(it).un)}</small>
+      return `<div class="cartao" data-falta="${esc(it)}"><b>${esc(App.nome(it))}</b> <small>pediu ${fmt(atual.itens[it])} • ${esc(App.detalhe(it, info(it).un))}</small>
         <div class="opcoes">${MOTIVOS.map((o, k) => `<button type="button" class="opcao${k ? '' : ' larga-1'}" data-motivo="${o}" aria-pressed="${x.op === o}">${o}</button>`).join('')}</div>
-        ${x.op === 'Outro motivo' ? `<input class="campo" data-txt value="${esc(x.txt || '')}" placeholder="Escreva o motivo" aria-label="Motivo de ${esc(it)}">` : ''}</div>`; }).join('');
+        ${x.op === 'Outro motivo' ? `<input class="campo" data-txt value="${esc(x.txt || '')}" placeholder="Escreva o motivo" aria-label="Motivo de ${esc(App.nome(it))}">` : ''}</div>`; }).join('');
     $('dFaltaErro').hidden = true;
   }
   $('dFaltaLista').addEventListener('click', e => {
@@ -167,15 +167,15 @@
   $('dFaltaVoltar').onclick = desenharPegar;
   $('dFaltaOk').onclick = () => {
     const sem = naoPegou().filter(it => !motivoDe(it));
-    if (sem.length) { $('dFaltaErro').textContent = 'Falta o motivo de: ' + sem.join(', ') + '.'; $('dFaltaErro').hidden = false; $('dFaltaErro').scrollIntoView({ block: 'center' }); return; }
+    if (sem.length) { $('dFaltaErro').textContent = 'Falta o motivo de: ' + sem.map(App.nome).join(', ') + '.'; $('dFaltaErro').hidden = false; $('dFaltaErro').scrollIntoView({ block: 'center' }); return; }
     darBaixa();
   };
 
   // ---------- 4. Conferência final e baixa ----------
   async function darBaixa() {
     const pegou = emOrdem(Object.keys(atual.peguei)), falta = naoPegou();
-    const txt = 'Vai sair do estoque:\n' + pegou.map(it => '• ' + it + ' – ' + fmt(atual.peguei[it])).join('\n') +
-      (falta.length ? '\n\nNão pegou (fica no estoque):\n' + falta.map(it => '• ' + it + ': ' + motivoDe(it)).join('\n') : '') + '\n\nTem certeza?';
+    const txt = 'Vai sair do estoque:\n' + pegou.map(it => '• ' + App.comDetalhe(it) + ' – ' + fmt(atual.peguei[it])).join('\n') +
+      (falta.length ? '\n\nNão pegou (fica no estoque):\n' + falta.map(it => '• ' + App.nome(it) + ': ' + motivoDe(it)).join('\n') : '') + '\n\nTem certeza?';
     if (!(await App.confirmar(txt, '✓ Dar baixa', 'Voltar'))) return desenharPegar();
     await Fila.adicionar('deposito', { quem: App.usuario(), quando: new Date().toISOString(), itens: pegou.map(it => ({ item: it, qtd: atual.peguei[it] })),
       faltaram: falta.map(it => ({ item: it, qtd: atual.itens[it], motivo: motivoDe(it) })) });

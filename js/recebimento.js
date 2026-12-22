@@ -271,11 +271,12 @@
       else if (!a.conhecido && /^(CX|CXA|FD|FDO|DZ|PCT|PC|PAC|PCTE|SC|SAC|BD|BDJ)$/.test(a.un)) h += '<small class="alerta">⚠ confira a unidade (nota em ' + esc(a.un) + ')</small>';
       return h;
     };
+    const nomeLista = i => App.nome(i.item) + ' – ' + App.detalhe(i.item, i.un);
     // Lista para escolher: primeiro os do fornecedor, depois os outros.
     const opcoesDe = (excluir) => {
       const doF = itensF.filter(i => !excluir.has(i.item)), outros = todos.filter(i => i.forn !== f && !excluir.has(i.item));
-      return doF.map(i => `<option value="${esc(i.item)}">${esc(i.item)}</option>`).join('') +
-        (outros.length ? '<optgroup label="Outros fornecedores">' + outros.map(i => `<option value="${esc(i.item)}">${esc(i.item)}</option>`).join('') + '</optgroup>' : '');
+      return doF.map(i => `<option value="${esc(i.item)}" data-busca="${esc(i.item)}">${esc(nomeLista(i))}</option>`).join('') +
+        (outros.length ? '<optgroup label="Outros fornecedores">' + outros.map(i => `<option value="${esc(i.item)}" data-busca="${esc(i.item)}">${esc(nomeLista(i))}</option>`).join('') + '</optgroup>' : '');
     };
     $('rNaoRec').hidden = !com || !naoRec.length || !f;
     $('rNaoRecLista').innerHTML = (com && f ? naoRec : []).map(l => `<div class="nao-rec"><span>${esc(l.t)} <b>${String(l.qtd).replace('.', ',')} ${esc(l.un)}</b></span>
@@ -288,7 +289,7 @@
       $('rItensRot').textContent = '4. O que chegou' + (lista.length ? ' (confira com a nota)' : '');
       $('rItens').innerHTML = (lista.length ? '' : '<p class="dica">Nenhum item lido ainda. Use "+ Incluir item" se precisar.</p>') + lista.map(it => {
         const ed = editando.has(it.item), k = esc(it.item);
-        return `<div class="item-rec"><span>${k}<small>${esc(it.un)}</small>${nota(it)}${manual.has(it.item) && auto[it.item] ? '<small class="lido">✏️ corrigido</small>' : ''}</span>
+        return `<div class="item-rec"><span>${esc(App.nome(it.item))}<small>${esc(App.detalhe(it.item, it.un))}</small>${nota(it)}${manual.has(it.item) && auto[it.item] ? '<small class="lido">✏️ corrigido</small>' : ''}</span>
           ${ed ? `<div class="corrigir"><input class="campo num" inputmode="decimal" data-item="${k}" value="${qtd[it.item] ? fmtq(qtd[it.item]) : ''}" placeholder="0">
               <button type="button" class="btn-acao forte" data-ok="${k}">OK</button></div>`
             : `<div class="travado"><b class="qtd-grande">${fmtq(qtd[it.item])}</b>
@@ -304,10 +305,10 @@
     const itens = tipo === GABRIEL ? carnes().map(n => ({ item: n, un: 'pacotes prontos de 1 kg' })).concat(tritura()) : tipo === IRINEU ? (dados && dados.itens[fornIrineu()]) || [] : itensF.concat(extras);
     $('rIncluirBloco').hidden = gab || !f;
     $('rIncluirSel').innerHTML = '<option value="">Escolha o item…</option>' +
-      todos.filter(i => i.forn !== f && !incluidos.has(i.item)).map(i => `<option value="${esc(i.item)}">${esc(i.item)} (${esc(i.forn)})</option>`).join('');
+      todos.filter(i => i.forn !== f && !incluidos.has(i.item)).map(i => `<option value="${esc(i.item)}" data-busca="${esc(i.item)}">${esc(nomeLista(i))} (${esc(i.forn)})</option>`).join('');
     $('rItensBloco').hidden = !gab && (!f || !itens.length);
     $('rItensRot').textContent = tipo === GABRIEL ? '2. Quantos sacos o Gabriel entregou?' : gab ? '2. Quanto o Irineu entregou?' : '4. O que chegou (obrigatório)';
-    $('rItens').innerHTML = itens.map(it => `<div class="item-rec"><span>${esc(it.item)}<small>${caixa(it.item) ? 'caixa fechada (' + esc(caixa(it.item).detalhe) + ')' : esc(it.un)}</small></span>
+    $('rItens').innerHTML = itens.map(it => `<div class="item-rec"><span>${esc(App.nome(it.item))}<small>${caixa(it.item) ? 'caixa fechada (' + esc(caixa(it.item).detalhe) + ')' : tipo === GABRIEL && carnes().includes(it.item) ? esc(it.un) : esc(App.detalhe(it.item, it.un))}</small></span>
       <div class="linha-passo mini">
         <button type="button" class="btn-passo" data-item="${esc(it.item)}" data-d="-1" aria-label="Menos">−</button>
         <input class="campo num" inputmode="decimal" data-item="${esc(it.item)}" value="${qtd[it.item] ? fmtq(qtd[it.item] / porCx(it.item)) : ''}" placeholder="0">
@@ -411,10 +412,10 @@
     // Gabriel trouxe queijo ou presunto e nenhuma nota foi marcada: a nota do fornecedor já pode ter somado.
     const duvida = tipo === GABRIEL ? itens.map(i => i.item).filter(i => tritura().some(t => t.item === i && !t.sempre) && !((dados && dados.foramGabriel) || []).includes(i)) : [];
     if (duvida.length && App.ehGestao()) {
-      decisao = await App.confirmar(duvida.join(' e ') + ': nenhuma nota foi marcada como "Foi para o Gabriel triturar".\n\nSe a nota desse produto já somou no estoque, escolha "Só guardar", para não contar duas vezes.', '✓ Somar no estoque', 'Só guardar') ? 'somar' : 'guardar';
+      decisao = await App.confirmar(duvida.map(App.nome).join(' e ') + ': nenhuma nota foi marcada como "Foi para o Gabriel triturar".\n\nSe a nota desse produto já somou no estoque, escolha "Só guardar", para não contar duas vezes.', '✓ Somar no estoque', 'Só guardar') ? 'somar' : 'guardar';
     }
     if (!perguntou && !(duvida.length && App.ehGestao())) {
-      const l = itens.map(i => '• ' + i.item + ': ' + (caixa(i.item) ? fmtq(i.qtd / porCx(i.item)) + (i.qtd === porCx(i.item) ? ' caixa' : ' caixas') + ' (' + fmtq(i.qtd) + ' cartelas)' : String(i.qtd).replace('.', ',')) + (tipo === 'Com nota' && vaiGabriel(i.item) ? ' (foi para o Gabriel)' : '')).join('\n');
+      const l = itens.map(i => '• ' + (caixa(i.item) ? App.nome(i.item) : App.comDetalhe(i.item)) + ': ' + (caixa(i.item) ? fmtq(i.qtd / porCx(i.item)) + (i.qtd === porCx(i.item) ? ' caixa' : ' caixas') + ' (' + fmtq(i.qtd) + ' cartelas)' : String(i.qtd).replace('.', ',')) + (tipo === 'Com nota' && vaiGabriel(i.item) ? ' (foi para o Gabriel)' : '')).join('\n');
       if (!await App.confirmar('Tem certeza que quer registrar este recebimento?\n\n' + forn + (num($('rValor').value) ? ' – ' + reais(num($('rValor').value)) : '') + (l ? '\n' + l : ''), '✓ Registrar', 'Voltar')) return;
     }
     await Fila.adicionar('recebimento', {
@@ -442,7 +443,7 @@
     const eu = App.ehGestao(), lista = ((dados && dados.recentes) || []).filter(x => eu || x.dia === isoHoje()); // equipe: só os de hoje
     $('rRecentes').innerHTML = !lista.length ? '' : `<button type="button" class="btn-acao" id="rVerRec" aria-expanded="${verRec}">${verRec ? '▴ Esconder' : '▾ Já lançados: ver ou excluir'} (${lista.length})</button>` +
       (!verRec ? '' : lista.map(x => `<div class="cartao" data-rec="${esc(x.id)}"><div class="cartao-topo"><b>${esc(x.forn || 'Sem fornecedor')}${x.valor ? ' – ' + reais(x.valor) : ''}</b><small>${dm(x.dia)} ${esc(x.hora)} • ${esc(x.quem)} • ${esc(x.tipo)}</small></div>
-        ${x.espera ? '<p class="nota forte">⏳ Esperando o Rodrigo conferir</p>' : ''}<ul class="ent-itens">${x.itens.map(i => `<li>${esc(i.item)}: <b>${String(i.qtd).replace('.', ',')}</b></li>`).join('')}</ul>
+        ${x.espera ? '<p class="nota forte">⏳ Esperando o Rodrigo conferir</p>' : ''}<ul class="ent-itens">${x.itens.map(i => `<li>${esc(App.nome(i.item))} <small>${esc(App.detalhe(i.item))}</small>: <b>${String(i.qtd).replace('.', ',')}</b></li>`).join('')}</ul>
         ${excluindo === x.id ? `<label for="rExMotivo">Por que vai excluir?</label><textarea id="rExMotivo" class="campo" rows="2" placeholder="Ex.: nota lançada errada"></textarea>
           <div class="dois"><button type="button" class="btn-acao" data-ex="nao">Voltar</button><button type="button" class="btn-acao forte" data-ex="sim">🗑 Excluir</button></div>`
         : '<button type="button" class="btn-acao" data-ex="abrir">🗑 Excluir</button>'}</div>`).join(''));

@@ -42,7 +42,7 @@
   function ehDono() { const s = sessao(); return !!s && s.papel === 'Gestão'; }
   // Hortifruti direto ao fornecedor: Gestão sempre; Supervisora só se estiver ligado em Ajustes.
   function hortiDireto() { return ehDono() || (ehGestao() && !!(CONFIG.AJUSTES || {}).supHorti); }
-  function entrar(s) { s.visto = Date.now(); localStorage.setItem('sessao', JSON.stringify(s)); localStorage.setItem('usuario', s.nome); mostrarUsuario(); if (s.token) Fila.enviar(); } // o que esperava uma entrada pode ir agora
+  function entrar(s) { s.visto = Date.now(); localStorage.setItem('sessao', JSON.stringify(s)); localStorage.setItem('usuario', s.nome); mostrarUsuario(); if (s.token) { Fila.enviar(); carregarItens(); } } // o que esperava uma entrada pode ir agora
   function sair() { localStorage.removeItem('sessao'); localStorage.removeItem('usuario'); mostrarUsuario(); rota(); }
   function mostrarUsuario() {
     const el = $('nomeUsuario'), n = document.createElement('span'), p = document.createElement('small'); el.textContent = '';
@@ -111,6 +111,37 @@
     return itens;
   }
 
+  // ---------- Nome do produto e como ele vem ----------
+  // O nome do Cadastro (coluna A, igual ao Trovers) é a chave de tudo: envios, histórico e fórmulas usam ele. Na tela aparece o "Nome no app"
+  // (coluna X), com o detalhe embaixo ("pacote com 12", coluna Y) e as marcas (coluna Z) só para quem compra.
+  let nomesTxt = null, nomes = {}, nomesRe = null;
+  function tabelaNomes() {
+    const t = localStorage.getItem('itensDet') || '[]';
+    if (t !== nomesTxt) {
+      nomesTxt = t; nomes = {}; JSON.parse(t).forEach(x => { nomes[x.n] = x; });
+      const l = Object.keys(nomes).filter(n => nome(n) !== n || detalhe(n)).sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      nomesRe = l.length ? new RegExp('(^|[^\\p{L}\\d])(' + l.join('|') + ')(?![\\p{L}\\d])', 'gu') : null;
+    }
+    return nomes;
+  }
+  // Produto novo, ainda sem "Nome no app": tira só o "Pack c/12" do nome.
+  const semPack = n => n.replace(/\s*(-\s*)?\b(pack|pacote|pct|cx)?\s*c\/\s*\d+/i, '').replace(/\s+/g, ' ').trim() || n;
+  function nome(item) { const x = tabelaNomes()[item]; return x ? x.nome || semPack(x.n) : String(item == null ? '' : item); }
+  function detalhe(item, un) {
+    const x = tabelaNomes()[item], u = String((x && x.un) || un || '').trim(), c = String(item).match(/c\/\s*(\d+)/i);
+    return (x && x.det) || (/^(un)?$/i.test(u) ? (c ? 'pacote com ' + c[1] : u && 'unidade') : u.replace(/^(\S+) (\d+)\s*(un)?$/i, '$1 com $2'));
+  }
+  const marcas = item => (tabelaNomes()[item] || {}).marcas || '';
+  const comDetalhe = item => { const d = detalhe(item); return nome(item) + (d ? ' (' + d + ')' : ''); };
+  // Textos prontos da planilha (avisos, Histórico): troca os nomes que estiverem no meio. comDet: põe o detalhe nas linhas "Item: 3" e "Item – 3".
+  function trocarNomes(txt, comDet) {
+    txt = String(txt == null ? '' : txt); tabelaNomes();
+    return !nomesRe ? txt : txt.replace(nomesRe, (tudo, antes, n, pos) => {
+      const linha = comDet && /(^|\n|[;•] ?)$/.test(txt.slice(0, pos) + antes) && /^(: | – )/.test(txt.slice(pos + tudo.length));
+      return antes + (linha ? comDetalhe(n) : nome(n));
+    });
+  }
+
   // ---------- Dados do hortifruti/massas/fornecedores (guardados no celular) ----------
   async function carregarDados() {
     let d = JSON.parse(localStorage.getItem('dados') || 'null');
@@ -150,7 +181,7 @@
   }
   // Aviso das contagens: o que falta contar (lista curta, para dar para ler).
   function textoFalta(itens) {
-    const n = itens.length, mostra = itens.slice(0, 4).join(', ') + (n > 4 ? ' e mais ' + (n - 4) : '');
+    const n = itens.length, mostra = itens.slice(0, 4).map(nome).join(', ') + (n > 4 ? ' e mais ' + (n - 4) : '');
     return `Falta contar ${n} ite${n > 1 ? 'ns' : 'm'}: ${mostra}. Se não tiver nenhum, coloque 0.`;
   }
 
@@ -168,6 +199,6 @@
   const token = () => (sessao() || {}).token || '';
   const ler = (que, mais) => comPin('ler', Object.assign({ que }, mais));
 
-  window.App = { comPin, ler, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto, motivo };
-  mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar();
+  window.App = { nome, detalhe, marcas, comDetalhe, trocarNomes, comPin, ler, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto, motivo };
+  mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar(); if (usuario()) carregarItens();
 })();

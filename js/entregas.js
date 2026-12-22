@@ -25,9 +25,9 @@
   function cartao(g) {
     const gestao = App.ehGestao(), aguard = g.itens.some(i => i.status === 'Aguardando entrega');
     const itens = g.itens.map(i => i.status === 'Faltou'
-      ? `<div class="ent-falta"><span>⚠ <b>${esc(i.item)}</b>: pediu ${qtdTxt(i.item, i.qtd)}, chegou ${i.chegou ? qtdTxt(i.item, i.chegou) : 0}</span>
+      ? `<div class="ent-falta"><span>⚠ <b>${esc(App.nome(i.item))}</b> (${esc(App.detalhe(i.item))}): pediu ${qtdTxt(i.item, i.qtd)}, chegou ${i.chegou ? qtdTxt(i.item, i.chegou) : 0}</span>
          ${gestao ? `<div class="dois"><button type="button" class="btn-acao" data-a="depois" data-p="${esc(g.id)}" data-i="${esc(i.item)}">📅 Vai chegar depois</button><button type="button" class="btn-acao" data-a="encerrar" data-p="${esc(g.id)}" data-i="${esc(i.item)}">✕ Encerrar</button></div>` : ''}</div>`
-      : `<li>${esc(i.item)}: <b>${qtdTxt(i.item, i.qtd)}</b>${i.cru ? ' (' + i.cru + ' kg cru)' : ''}${i.status === 'Recebido' ? ' ✓' : ''}</li>`);
+      : `<li>${esc(App.nome(i.item))} <small>${esc(App.detalhe(i.item))}</small>: <b>${qtdTxt(i.item, i.qtd)}</b>${i.cru ? ' (' + i.cru + ' kg cru)' : ''}${i.status === 'Recebido' ? ' ✓' : ''}</li>`);
     return `<div class="cartao${aguard && situacao(g).startsWith('⚠') ? ' destaque' : ''}">
       <div class="cartao-topo"><b>${esc(g.forn)} – pedido de ${ddmm(g.feito)}</b><small>${gestao ? 'previsto ' + ddmm(g.prev) : 'Previsão: <b>' + diaSem(g.prev) + '</b>'} · <b>${situacao(g)}</b></small></div>
       <ul class="ent-itens">${itens.filter(x => x.startsWith('<li')).join('')}</ul>${itens.filter(x => !x.startsWith('<li')).join('')}
@@ -38,10 +38,10 @@
   // Recebimentos que não entraram no estoque: nota sem pedido, sem nota, repetida ou com item fora do pedido.
   function conferir() {
     const l = dados.conferir || []; if (!l.length || !App.ehGestao()) return '';
-    return '<h2 class="secao">Conferir antes de entrar no estoque</h2>' + l.map(x => `<div class="cartao destaque"><div class="cartao-topo"><b>⚠ ${esc(x.porque)}</b>
+    return '<h2 class="secao">Conferir antes de entrar no estoque</h2>' + l.map(x => `<div class="cartao destaque"><div class="cartao-topo"><b>⚠ ${esc(App.trocarNomes(x.porque))}</b>
         <small>${esc(x.forn || 'Sem fornecedor')}${x.valor ? ' · ' + reais(x.valor) : ''}${x.dataNota ? ' · nota de ' + ddmm(x.dataNota) : ''}<br>Lançado por ${esc(x.quem)} em ${ddmm(x.dia)} ${esc(x.hora)}</small></div>
       ${x.jaContada ? `<p class="nota forte">A nota é de antes da contagem de ${ddmm(x.contagem)}: a mercadoria já deve estar contada. Nesse caso, toque em "Só guardar a nota".</p>` : ''}
-      ${x.itens.length ? `<ul class="ent-itens">${x.itens.map(i => `<li>${esc(i.item)}: <b>${fmt(i.qtd)}</b></li>`).join('')}</ul>` : '<p class="nota">Nenhum item para somar no estoque.</p>'}
+      ${x.itens.length ? `<ul class="ent-itens">${x.itens.map(i => `<li>${esc(App.nome(i.item))} <small>${esc(App.detalhe(i.item))}</small>: <b>${fmt(i.qtd)}</b></li>`).join('')}</ul>` : '<p class="nota">Nenhum item para somar no estoque.</p>'}
       ${x.arquivos.length ? `<div class="hi-links">${x.arquivos.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">📷 Foto${x.arquivos.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}</div>` : ''}
       <div class="acoes">${x.itens.length ? `<button type="button" class="btn-acao forte" data-cf="somar" data-r="${esc(x.id)}">✓ Somar no estoque</button>` : ''}<button type="button" class="btn-acao" data-cf="guardar" data-r="${esc(x.id)}">${x.tipo === 'Sem nota' ? '📄 Só guardar o registro' : '📄 Só guardar a nota'}</button><button type="button" class="btn-acao" data-cf="excluir" data-r="${esc(x.id)}">🗑 Excluir</button></div></div>`).join('') + '<h2 class="secao">Pedidos</h2>';
   }
@@ -86,14 +86,14 @@
     const b = e.target.closest('[data-a]'); if (!b) return;
     const d = { pedido: b.dataset.p, acao: b.dataset.a, item: b.dataset.i || '' }, g = dados.pedidos.find(x => x.id === d.pedido);
     if (d.acao === 'atrasou' || d.acao === 'depois') {
-      alvo = d; $('enDataTit').textContent = (d.acao === 'depois' ? d.item + ' – quando chega o que faltou?' : g.forn + ' – nova previsão de entrega');
+      alvo = d; $('enDataTit').textContent = (d.acao === 'depois' ? App.nome(d.item) + ' – quando chega o que faltou?' : g.forn + ' – nova previsão de entrega');
       const t = new Date(Date.now() + 864e5); $('enData').value = new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
       $('enDlg').hidden = false; return;
     }
     const txt = { desfazer: 'Tem certeza que quer desfazer a chegada de ' + g.forn + ' (pedido de ' + ddmm(g.feito) + ')? O pedido volta para "aguardando".' +
         (g.comNota ? '\n\nOs itens dessa nota saem do estoque, e a nota terá que ser lançada de novo no Recebimento.' : '\n\nNada sai do estoque, porque a nota ainda não foi lançada.') +
         (g.contaLancada ? '\n\n⚠ O vencimento dessa nota já está em Contas a pagar e NÃO é apagado: tire lá se precisar.' : ''),
-      chegou: 'Tem certeza que a mercadoria de ' + g.forn + ' chegou, mas a nota ainda não foi lançada? A loja recebe aviso para mandar a nota.', cancelado: 'Tem certeza que quer cancelar o pedido de ' + g.forn + ' de ' + ddmm(g.feito) + '?', encerrar: 'Tem certeza que quer encerrar ' + d.item + '? O que faltou não vai mais chegar.' }[d.acao];
+      chegou: 'Tem certeza que a mercadoria de ' + g.forn + ' chegou, mas a nota ainda não foi lançada? A loja recebe aviso para mandar a nota.', cancelado: 'Tem certeza que quer cancelar o pedido de ' + g.forn + ' de ' + ddmm(g.feito) + '?', encerrar: 'Tem certeza que quer encerrar ' + App.nome(d.item) + '? O que faltou não vai mais chegar.' }[d.acao];
     if (await App.confirmar(txt, { desfazer: '↩ Desfazer', chegou: '✓ Chegou', cancelado: '✕ Cancelar pedido', encerrar: '✕ Encerrar' }[d.acao], 'Voltar')) enviar(d);
   });
   $('enCancelar').onclick = () => { $('enDlg').hidden = true; alvo = null; };

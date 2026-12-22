@@ -28,10 +28,10 @@
   }
 
   function item(x) {
-    return `<div class="hi-item${x.alerta ? ' alerta' : ''}${x.desfeito ? ' desfeito' : ''}">${x.desfeito ? '<strong class="hi-desf">✕ PEDIDO DESFEITO: não vale mais</strong>' : ''}<div class="cab"><b class="h">${esc(x.hora)}</b><b>${esc(x.txt)}</b><small>${esc(x.quem)}</small></div>
+    return `<div class="hi-item${x.alerta ? ' alerta' : ''}${x.desfeito ? ' desfeito' : ''}">${x.desfeito ? '<strong class="hi-desf">✕ PEDIDO DESFEITO: não vale mais</strong>' : ''}<div class="cab"><b class="h">${esc(x.hora)}</b><b>${esc(App.trocarNomes(x.txt))}</b><small>${esc(x.quem)}</small></div>
       ${x.st && !x.desfeito ? `<strong class="hi-st">${esc(x.st)}</strong>` : ''}
       ${x.espera ? '<strong class="hi-espera">⏳ Esperando a sua conferência em Entregas: ainda não entrou no estoque</strong>' : ''}
-      ${x.sub ? `<pre>${esc(x.sub)}</pre>` : ''}
+      ${x.sub ? `<pre>${esc(App.trocarNomes(x.sub, true))}</pre>` : ''}
       ${(x.links || []).length ? `<div class="hi-links">${x.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">📷 ${esc(l.t)}</a>`).join('')}</div>` : ''}${botao(x)}</div>`;
   }
   // Os desfeitos ficam recolhidos numa linha só; tocar abre.
@@ -43,7 +43,7 @@
   function excluidos() {
     const l = dados.excluidos || [], ab = abertos.excluidos; if (!l.length) return '';
     return `<button type="button" class="hi-verdesf" data-excluidos aria-expanded="${!!ab}"><span aria-hidden="true">${ab ? '▾' : '▸'} 🗑</span> ${l.length} excluído${l.length > 1 ? 's' : ''}</button>` +
-      (ab ? `<ul class="hi-excl">${l.map(x => `<li><b>${esc(x.txt)}</b><small>excluído por ${esc(x.quem)}, ${esc(x.quando)}</small></li>`).join('')}</ul>` : '');
+      (ab ? `<ul class="hi-excl">${l.map(x => `<li><b>${esc(App.trocarNomes(x.txt))}</b><small>excluído por ${esc(x.quem)}, ${esc(x.quando)}</small></li>`).join('')}</ul>` : '');
   }
 
   /* ---------- Excluir (só Gestão) ---------- */
@@ -64,7 +64,7 @@
     if (excluindo) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para excluir.');
     const [tipo, chave] = del, dia = dados.data, igual = x => x.del && x.del[0] === tipo && x.del[1] === chave;
     const x = tipo === 'caixa' ? { txt: 'de ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) + ', vendas ' + brl(dados.fechamento.totalDia) } : dados.grupos.flatMap(g => g.itens).find(igual); if (!x) return;
-    const nome = tipo === 'caixa' ? 'Fechamento de caixa ' + x.txt : (x.hora ? x.hora + ' ' : '') + x.txt + (x.quem ? ' (' + x.quem + ')' : '');
+    const nome = tipo === 'caixa' ? 'Fechamento de caixa ' + x.txt : (x.hora ? x.hora + ' ' : '') + App.trocarNomes(x.txt) + (x.quem ? ' (' + x.quem + ')' : '');
     if (!await App.confirmar('Tem certeza que quer excluir?\n\n' + nome + '\n\n' + (x.desfeito ? 'Já estava desfeito: só sai da lista.' : EFEITO[tipo] + (x.conta ? ' A conta a pagar desta nota também sai, se não foi paga.' : '')) + '\n\nNão dá para desfazer.', '🗑 Excluir', 'Voltar')) return;
     excluindo = true; $('hiInfo').textContent = '⏳ Excluindo…';
     let j; try { j = await App.comPin('excluir', { tipo, chave, dia, txt: x.txt }, Date.now() + '-exc' + Math.random().toString(36).slice(2, 8)); } catch (e) { j = { erro: App.motivo(e) + '. Abra o dia de novo para ver se saiu' }; }

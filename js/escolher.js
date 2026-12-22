@@ -35,12 +35,12 @@
     ops.forEach(o => {
       const g = o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '';
       if (g && g !== grupo) l.append(cria('div', 'es-grupo', g)); grupo = g;
-      const b = botao('es-op', o.textContent.trim(), () => escolher(o.value)); b.setAttribute('aria-pressed', String(o.selected)); l.append(b);
+      const b = botao('es-op', o.textContent.trim(), () => escolher(o.value)); b.dataset.busca = o.dataset.busca || ''; b.setAttribute('aria-pressed', String(o.selected)); l.append(b);
     });
     if (ops.length > MUITAS) {
       const q = cria('input', 'campo'), nada = cria('p', 'es-nada', 'Nada encontrado.'); nada.hidden = true;
       q.type = 'search'; q.placeholder = 'Buscar'; q.autocomplete = 'off'; q.setAttribute('aria-label', 'Buscar');
-      q.oninput = () => { const t = semAcento(q.value.trim()); let n = 0; l.querySelectorAll('.es-op').forEach(b => { b.hidden = !semAcento(b.textContent).includes(t); if (!b.hidden) n++; }); l.querySelectorAll('.es-grupo').forEach(g => { g.hidden = !!t; }); nada.hidden = n > 0; };
+      q.oninput = () => { const t = semAcento(q.value.trim()); let n = 0; l.querySelectorAll('.es-op').forEach(b => { b.hidden = !semAcento(b.textContent + ' ' + b.dataset.busca).includes(t); if (!b.hidden) n++; }); l.querySelectorAll('.es-grupo').forEach(g => { g.hidden = !!t; }); nada.hidden = n > 0; };
       l.append(nada); cx.append(q); fundo.classList.add('busca');
     }
     cx.append(l, botao('btn-acao', 'Voltar', fechar));

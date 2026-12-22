@@ -23,8 +23,15 @@ function apiGet_(e) {
 // Itens do Cadastro. det: unidade de contagem (Cadastro B), para o Descarte saber se é peso ou unidade/fração.
 function dadosItens_() {
   const cad = planilha_().getSheetByName('Cadastro');
-  const det = cad.getRange(2, 1, cad.getLastRow() - 1, 3).getValues().filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), un: String(r[1] || '').trim(), f: String(r[2] || '').trim() }));
+  const det = cad.getRange(2, 1, cad.getLastRow() - 1, 26).getValues().filter(r => String(r[0]).trim()).map(r => ({ n: String(r[0]).trim(), un: String(r[1] || '').trim(), f: String(r[2] || '').trim(),
+    nome: String(r[23] || '').trim(), det: String(r[24] || '').trim(), marcas: String(r[25] || '').trim() })); // X a Z: como aparece no app; a coluna A continua sendo a chave
   return { ok: true, itens: det.map(x => x.n), det: det };
+}
+
+// Nome do produto para e-mail: "Água com Gás (pacote com 12)".
+function nomesApp_() {
+  const m = {}; try { dadosItens_().det.forEach(x => { m[x.n] = (x.nome || x.n) + (x.nome && x.det ? ' (' + x.det + ')' : ''); }); } catch (e) { console.error(e); } // sem a lista, fica o nome do Cadastro
+  return i => m[i] || i;
 }
 
 // Todo envio precisa da entrada pelo PIN. O token vem no pacote (fila do app) ou nos dados (telas da Gestão, que conferem de novo quem é).

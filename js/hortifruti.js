@@ -85,7 +85,7 @@
       if (!ajustado[h.item]) pedir[h.item] = sugerido(h);
       const ult = h.ultima == null ? 'sem contagem anterior' : `última: ${fmt(h.ultima)} ${esc(h.un)} (${dataCurta(h.ultimaData)})`;
       return `<div class="cartao" data-card="${esc(h.item)}">
-        <div class="cartao-topo"><b>${esc(h.item)}</b><small>${ult} • mín ${fmt(h.min)} / alvo ${fmt(h.alvo)}</small></div>
+        <div class="cartao-topo"><b>${esc(App.nome(h.item))}</b><small>${esc(App.detalhe(h.item, h.un))} • ${ult} • mín ${fmt(h.min)} / alvo ${fmt(h.alvo)}</small></div>
         <div class="dois">
           ${stepper(h.item, 'tem', tem[h.item], passoTem(h.item), 'Tem agora')}
           <div>${stepper(h.item, 'pedir', tem[h.item] == null ? null : caixa(h.item) ? pedir[h.item] / caixa(h.item).cada : pedir[h.item], caixa(h.item) ? 1 : passoPedir(h), caixa(h.item) ? 'Pedir (caixas)' : 'Pedir')}${caixa(h.item) ? `<small class="nota">1 caixa = ${esc(caixa(h.item).detalhe)}</small>` : ''}${linhaPedir(h)}</div>
@@ -128,7 +128,7 @@
     if (!await App.confirmar('Tem certeza que quer enviar a contagem do hortifruti?\n\n' + (lista ? 'Vai pedir:\n' + lista : 'Não vai pedir nada.'), '✓ Enviar', 'Voltar')) return;
     const gestao = App.hortiDireto(), quando = new Date().toISOString();
     // Quem não envia direto manda a lista por e-mail ao Rodrigo, em imagem.
-    const pede = gestao ? [] : dados.horti.filter(h => ped[h.item]).sort((a, b) => a.forn.localeCompare(b.forn)).map(h => { const cx = caixa(h.item); return { grupo: h.forn, item: h.item, un: cx ? 'caixa' : h.un, qtd: cx ? ped[h.item] / cx.cada : ped[h.item] }; });
+    const pede = gestao ? [] : dados.horti.filter(h => ped[h.item]).sort((a, b) => a.forn.localeCompare(b.forn)).map(h => { const cx = caixa(h.item); return { grupo: h.forn, item: h.item, un: cx ? 'caixa' : h.un, det: cx ? cx.detalhe : undefined, qtd: cx ? ped[h.item] / cx.cada : ped[h.item] }; });
     const imagem = pede.length ? Envio.imagem('', pede, { titulo: 'PEDIDO DE HORTIFRUTI', fim: ' · contagem de ' + App.usuario() }) : undefined;
     const id = await Fila.adicionar('horti', { quem: App.usuario(), quando, gestao, contagem, pedir: ped, imagem });
     if (gestao && Object.keys(ped).length) {
@@ -161,12 +161,11 @@
     return out;
   }
   // Itens para a imagem do pedido (caixa fechada em caixas; o resto na unidade do Cadastro).
-  const paraImagem = p => p.itens.filter(i => i.pedir > 0).map(i => { const cx = caixa(i.item), x = dados && dados.horti.find(z => z.item === i.item); return cx ? { item: i.item, un: 'caixa', qtd: i.pedir / cx.cada } : { item: i.item, un: x ? x.un : '', qtd: i.pedir }; });
+  const paraImagem = p => p.itens.filter(i => i.pedir > 0).map(i => { const cx = caixa(i.item), x = dados && dados.horti.find(z => z.item === i.item); return cx ? { item: i.item, un: 'caixa', det: cx.detalhe, qtd: i.pedir / cx.cada } : { item: i.item, un: x ? x.un : '', qtd: i.pedir }; });
   function mensagem(p) {
     const h = new Date().getHours(), oi = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-    const un = it => { const x = dados && dados.horti.find(z => z.item === it); const u = x ? String(x.un).split(' ')[0] : ''; return u && !/^un$/i.test(u) ? ' ' + u : ''; };
     return `${oi}! Pedido meu Crepe (Shopping da Ilha) – ${new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}:\n` +
-      p.itens.map(i => `• ${i.item}: ${caixa(i.item) ? qtdTxt(i.item, i.pedir) : fmt(i.pedir) + un(i.item)}`).join('\n');
+      p.itens.map(i => `• ${caixa(i.item) ? App.nome(i.item) + ': ' + qtdTxt(i.item, i.pedir) : App.comDetalhe(i.item) + ': ' + fmt(i.pedir)}`).join('\n');
   }
   function desenharPendentes() {
     if (!App.hortiDireto()) { $('hPendentes').innerHTML = ''; return; }
@@ -174,7 +173,7 @@
     $('hPendentes').innerHTML = !ps.length ? '' : '<h2 class="secao">Aguardando envio</h2>' + ps.map((p, n) => `
       <div class="cartao destaque" data-pend="${n}">
         <div class="cartao-topo"><b>${esc(nomeForn(p.forn))}</b><small>contagem de ${esc(p.quem)} • ${dataCurta(p.data)}</small></div>
-        ${p.itens.map((i, k) => `<div class="pend-linha"><span>${esc(i.item)} <small>(tem ${fmt(i.tem)})</small></span>
+        ${p.itens.map((i, k) => `<div class="pend-linha"><span>${esc(App.nome(i.item))} <small>${esc(App.detalhe(i.item))} (tem ${fmt(i.tem)})</small></span>
           <span class="linha-passo mini"><button type="button" class="btn-passo" data-p="${n}" data-k="${k}" data-d="-1" aria-label="Menos">−</button>
           <b class="qtd">${caixa(i.item) ? fmt(i.pedir / caixa(i.item).cada) + ' cx' : fmt(i.pedir)}</b>
           <button type="button" class="btn-passo" data-p="${n}" data-k="${k}" data-d="1" aria-label="Mais">+</button></span></div>`).join('')}
@@ -212,7 +211,7 @@
       catch (err) { App.toast('⚠ Não deu para copiar neste celular.'); }
     } else if (b.dataset.cancelar !== undefined) {
       const p = ps[b.dataset.cancelar];
-      if (!await App.confirmar('Tem certeza que quer cancelar o pedido de ' + nomeForn(p.forn) + '?\n\n' + p.itens.map(i => '• ' + i.item + ': ' + qtdTxt(i.item, i.pedir)).join('\n') + '\n\nEle sai desta lista e não vai para o fornecedor. A contagem continua valendo.', '✕ Cancelar pedido', 'Voltar')) return;
+      if (!await App.confirmar('Tem certeza que quer cancelar o pedido de ' + nomeForn(p.forn) + '?\n\n' + p.itens.map(i => '• ' + App.nome(i.item) + ': ' + qtdTxt(i.item, i.pedir)).join('\n') + '\n\nEle sai desta lista e não vai para o fornecedor. A contagem continua valendo.', '✕ Cancelar pedido', 'Voltar')) return;
       marcarEnviado(p, true); App.toast('✓ Pedido de ' + nomeForn(p.forn) + ' cancelado.');
     } else if (b.dataset.feito !== undefined) {
       const p = ps[b.dataset.feito];
@@ -291,7 +290,7 @@
     $('mLista').innerHTML = dados.massas.map(m => {
       const v = massa[m.item] || {};
       return `<div class="cartao" data-card="${esc(m.item)}">
-        <div class="cartao-topo"><b>${esc(m.item)}</b></div>
+        <div class="cartao-topo"><b>${esc(App.nome(m.item))}</b></div>
         <div class="stepper"><span class="rot">Discos na geladeira agora</span><input class="campo num" inputmode="numeric" data-massa="${esc(m.item)}" value="${fmt(v.tem)}" placeholder="?"></div>
         <div class="alerta-massa" data-alerta="${esc(m.item)}">${alertaMassa(m)}</div></div>`;
     }).join('');
@@ -318,7 +317,7 @@
     }
     if (guias.M.faltam().length) { guias.M.on = false; return irFalta(guias.M); }
     erroM('');
-    if (!await App.confirmar('Tem certeza que quer enviar a contagem das massas?\n\nNa geladeira agora:\n' + dados.massas.map(m => '• ' + m.item + ': ' + fmt(massa[m.item].tem)).join('\n'), '✓ Enviar', 'Voltar')) return;
+    if (!await App.confirmar('Tem certeza que quer enviar a contagem das massas?\n\nNa geladeira agora:\n' + dados.massas.map(m => '• ' + App.nome(m.item) + ': ' + fmt(massa[m.item].tem)).join('\n'), '✓ Enviar', 'Voltar')) return;
     const nomeDe = t => (dados.massas.find(m => tipoM(m) === t) || {}).item || '';
     const linhas = dados.massas.map(m => ({ item: m.item, rodei: rodeiDe(m), tem: massa[m.item].tem }));
     const rod = !rodou ? [] : rodadas.filter(rodOk).map(r => ({ quem: r.quem, massa: nomeDe('trad') || 'Massa Tradicional', baldes: r.baldes, discos: r.trad || 0, mini: r.mini || 0 }));

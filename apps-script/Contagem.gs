@@ -14,7 +14,7 @@ function dadosContagem_() {
   const naoHortiMassa = r => HORTI_FORN.indexOf(String(r[2])) < 0 && LOC[r[0]] !== 'Hortifruti' && !(String(r[2]) === 'Interno' && /^Massa/i.test(r[0]));
   const entraContagem = r => r[9] !== 'Rodrigo' && r[6] !== 'Não' && !fora[r[2]] && naoHortiMassa(r);
   const mapa = (r, i) => ({ item: String(r[0]), un: String(r[1] || ''), local: LOC[r[0]] || 'Outros', i: i,
-      dica: DIC[r[0]] || (/c\/ ?\d+/i.test(r[0]) ? 'Conte PACOTES (' + r[0].match(/c\/ ?\d+/i)[0] + '), não unidades soltas' : '') });
+      dica: DIC[r[0]] || (/c\/ ?\d+/i.test(r[0]) ? 'não conte unidades soltas' : '') });
   // Buscar no depósito: TODOS os itens (inclui embalagens e o que o Rodrigo conta), menos hortifruti e massas.
   // Se existir a aba "Lista do quiosque" (Local | Item | Mínimo no quiosque), o depósito mostra só esses itens,
   // na ordem da aba e agrupados pelo Local (como a lista de papel). Os outros itens do Cadastro só aparecem na busca.
@@ -33,7 +33,7 @@ function dadosContagem_() {
   }
   const itens = linhas.filter(entraContagem)
     .map((r, i) => ({ item: String(r[0]), un: String(r[1] || ''), local: LOC[r[0]] || 'Outros', i: i,
-      dica: DIC[r[0]] || (/c\/ ?\d+/i.test(r[0]) ? 'Conte PACOTES (' + r[0].match(/c\/ ?\d+/i)[0] + '), não unidades soltas' : '') }))
+      dica: DIC[r[0]] || (/c\/ ?\d+/i.test(r[0]) ? 'não conte unidades soltas' : '') }))
     .sort((a, b) => (ORD.indexOf(a.local) - ORD.indexOf(b.local)) || (a.i - b.i));
 
   // Esperado

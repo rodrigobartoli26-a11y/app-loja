@@ -13,13 +13,13 @@
   function linha(i) {
     const v = cont[i.item], feito = v != null;
     return `<div class="item-cont${feito ? ' feito' : ''}" data-linha="${kAttr(i.item)}">
-      <div class="nome"><b>${esc(i.item)}</b><small>${esc(i.un)}${i.dica ? ' • ' + esc(i.dica) : ''}</small></div>
+      <div class="nome"><b>${esc(App.nome(i.item))}</b><small>${esc(App.detalhe(i.item, i.un))}${i.dica ? ' • ' + esc(i.dica) : ''}</small></div>
       <div class="cont-acoes">
         ${i.esperado != null ? `<span class="esperado">Esperado <b>${fmt(i.esperado)}</b></span>` : ''}
-        ${i.esperado != null ? `<button type="button" class="btn-acao igual" data-igual="${kAttr(i.item)}" aria-label="Igual ao esperado, ${esc(i.item)}">✓ igual</button>` : ''}
+        ${i.esperado != null ? `<button type="button" class="btn-acao igual" data-igual="${kAttr(i.item)}" aria-label="Igual ao esperado, ${esc(App.nome(i.item))}">✓ igual</button>` : ''}
         <div class="linha-passo mini">
           <button type="button" class="btn-passo" data-item="${kAttr(i.item)}" data-d="-1" aria-label="Menos">−</button>
-          <input class="campo num" inputmode="decimal" data-item="${kAttr(i.item)}" value="${fmt(v)}" placeholder="?" aria-label="Quantidade de ${esc(i.item)}">
+          <input class="campo num" inputmode="decimal" data-item="${kAttr(i.item)}" value="${fmt(v)}" placeholder="?" aria-label="Quantidade de ${esc(App.nome(i.item))}">
           <button type="button" class="btn-passo" data-item="${kAttr(i.item)}" data-d="1" aria-label="Mais">+</button>
         </div></div></div>`;
   }
@@ -96,7 +96,7 @@
     App.toast(navigator.onLine ? '✓ Contagem enviada. O pedido já vai ser atualizado.' : '✓ Guardada no celular. Vai sozinha quando voltar a internet.');
     location.hash = '#inicio';
   };
-  const resumoContagem = v => { const n = Object.keys(v).length, z = Object.keys(v).filter(i => !Number(v[i])); return '• ' + n + (n === 1 ? ' item contado' : ' itens contados') + (z.length ? '\n• Zerados (' + z.length + '): ' + z.slice(0, 4).join(', ') + (z.length > 4 ? ' e mais ' + (z.length - 4) : '') : '\n• Nenhum zerado'); };
+  const resumoContagem = v => { const n = Object.keys(v).length, z = Object.keys(v).filter(i => !Number(v[i])); return '• ' + n + (n === 1 ? ' item contado' : ' itens contados') + (z.length ? '\n• Zerados (' + z.length + '): ' + z.slice(0, 4).map(App.nome).join(', ') + (z.length > 4 ? ' e mais ' + (z.length - 4) : '') : '\n• Nenhum zerado'); };
   // A planilha recebeu a contagem e devolveu o que comprar: vira imagem e vai por e-mail para a Gestão.
   document.addEventListener('respondido', e => {
     const x = e.detail; if (x.acao !== 'contagem' || !x.j.lista || !x.j.lista.length) return;
