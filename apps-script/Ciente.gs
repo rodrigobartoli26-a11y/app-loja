@@ -1,5 +1,5 @@
 /**
- * "Estou ciente": tira da tela inicial os avisos que só informam (caixa sobrou ou faltou, preço subiu, rendimento da massa, não tinha no depósito).
+ * "Estou ciente": tira da tela inicial os avisos que só informam (caixa sobrou ou faltou, preço subiu, rendimento da massa, contagem feita, não tinha no depósito).
  * Aviso que depende de alguém agir (estoque, contas, entregas, pendências, checklists) não tem o botão: some quando for resolvido.
  * Cada aviso traz ciente: [chaves]. Vale por pessoa e fica na aba "Avisos vistos" da Planilha de Compras. Se o fato mudar, a chave muda e o aviso volta.
  */
@@ -17,7 +17,7 @@ function vistos_(ss, p) {
 function ciente_(d) {
   const p = pessoaDoToken_(d.token); if (!p || p.papel === 'Equipe') return semPin_();
   const ss = planilha_(), ja = vistos_(ss, p), titulo = String(d.titulo || '').replace(/^[=+\-@\s]+/, '').slice(0, 200);
-  const novas = (Array.isArray(d.chaves) ? d.chaves : []).map(String).filter((c, i, a) => /^(caixa|preco|massa|deposito)\|/.test(c) && c.length <= CI_MAX && !ja[c] && a.indexOf(c) === i).slice(0, 60);
+  const novas = (Array.isArray(d.chaves) ? d.chaves : []).map(String).filter((c, i, a) => /^(caixa|preco|massa|deposito|contagem)\|/.test(c) && c.length <= CI_MAX && !ja[c] && a.indexOf(c) === i).slice(0, 60);
   if (novas.length) { const sh = aba_(ss, CI_ABA, CI_CAB); novas.forEach(c => sh.appendRow([new Date(), p.nome, titulo, c, p.id])); }
   return { ok: true };
 }

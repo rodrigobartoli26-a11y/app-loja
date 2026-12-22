@@ -66,5 +66,15 @@ function gravarContagem_(id, d) {
   Object.keys(d.valores || {}).forEach(k => { nv[k] = [String(d.valores[k])]; });
   processarContagem_(planilha_(), nv);
   props.setProperty('CONT_' + id, '1');
+  const q = new Date(d.quando || Date.now()); // guardada sem internet: vale a hora em que contou
+  props.setProperty('CONT_ULTIMA', JSON.stringify({ id: String(id), quando: (isNaN(q) ? new Date() : q).getTime(), quem: String(d.quem || ''), n: Object.keys(d.valores || {}).length }));
   return { ok: true };
+}
+// Aviso da Gestão: a contagem semanal foi feita. Fica por 3 dias ou até tocar em "Estou ciente"; contagem nova traz outro aviso.
+const CONT_AVISO_DIAS = 3;
+function avisosContagem_(ss) {
+  const c = JSON.parse(PropertiesService.getScriptProperties().getProperty('CONT_ULTIMA') || 'null');
+  if (!c || Date.now() - c.quando > CONT_AVISO_DIAS * 864e5) return [];
+  return [{ icone: 'C', titulo: 'Contagem semanal feita' + (c.quem ? ' por ' + c.quem : ''), sub: Utilities.formatDate(new Date(c.quando), ss.getSpreadsheetTimeZone(), "dd/MM 'às' HH:mm") + ', ' + c.n + (c.n === 1 ? ' item' : ' itens') + '. Já dá para fazer o pedido.',
+    ir: 'pedido', gestao: true, ciente: [ciChave_('contagem', [c.id])] }];
 }
