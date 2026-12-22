@@ -95,13 +95,13 @@
       desenhar();
     } catch (e) { if (meu === pedido) $('vdInfo').textContent = '⚠ Não consegui carregar. Volte e abra de novo.'; }
   }
-  function aba(v) {
-    $('fiAbaC').setAttribute('aria-selected', !v); $('fiAbaV').setAttribute('aria-selected', v);
-    $('fiContas').hidden = v; $('fiVendas').hidden = !v;
-    if (v && !dados) carregar();
+  function aba(k) { // C = contas, V = vendas, R = resultado (resultado.js)
+    [['C', 'fiContas'], ['V', 'fiVendas'], ['R', 'fiResultado']].forEach(([x, bloco]) => { $('fiAba' + x).setAttribute('aria-selected', x === k); $(bloco).hidden = x !== k; });
+    if (k === 'V' && !dados) carregar();
+    if (k === 'R') document.dispatchEvent(new Event('abaResultado'));
   }
-  $('fiAbaC').onclick = () => aba(false); $('fiAbaV').onclick = () => aba(true);
+  ['C', 'V', 'R'].forEach(k => { $('fiAba' + k).onclick = () => aba(k); });
   // Saiu ou entrou na tela: apaga as vendas da memória e volta para Contas a pagar.
-  document.addEventListener('tela', () => { pedido++; dados = null; modo = 'D'; $('vdInfo').textContent = ''; desenhar(); aba(false); });
+  document.addEventListener('tela', () => { pedido++; dados = null; modo = 'D'; $('vdInfo').textContent = ''; desenhar(); aba('C'); });
   desenhar();
 })();

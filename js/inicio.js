@@ -20,7 +20,7 @@
       { l: 'E', t: 'Embalagens', s: 'contagem Caixa Mix', h: 'embalagens', pronto: true },
       { l: '→', t: 'Entregas', s: 'pedidos que vão chegar', h: 'entregas', pronto: true },
       { l: '◷', t: 'Histórico do dia', s: 'tudo que foi lançado', h: 'historico', pronto: true },
-      { l: '$', t: 'Financeiro', s: 'contas e vendas', h: 'financeiro', pronto: true, dono: true },
+      { l: '$', t: 'Financeiro', s: 'contas, vendas, CMV', h: 'financeiro', pronto: true, dono: true },
       { l: '≡', t: 'Equipe e ajustes', s: 'nomes, PIN e horários', h: 'equipe', pronto: true, dono: true }
     ]
   };
