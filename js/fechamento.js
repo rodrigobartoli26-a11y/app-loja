@@ -18,10 +18,22 @@
   ];
   const FORMAS = [['credito', 'Cartão de crédito'], ['debito', 'Cartão de débito'], ['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['vale', 'Vale refeição/alimentação']];
   const RASCUNHO = 'fechamentoRascunho';
-  const novo = () => ({ data: hojeISO(), fotos: {}, semIfood: false, hoje: {}, amanha: {}, mov: '', saidas: '', acrescimos: '', just: '',
+  // Dias com caixa fechado e dias em que a loja não abriu, como estão na planilha (cópia no celular para abrir sem internet).
+  const lista = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
+  let fechados = lista('fechDias'), semCaixa = lista('fechSemCaixa');
+  // Dias anteriores a hoje que ficaram sem fechar, do mais antigo para o mais novo. Conta a partir do primeiro caixa fechado no app.
+  function abertos() {
+    const h = hojeISO(), dias = fechados.map(x => x.d).sort(), r = []; if (!dias.length) return r;
+    for (const d = new Date(dias[0] + 'T12:00:00Z'); d.toISOString().slice(0, 10) < h; d.setUTCDate(d.getUTCDate() + 1)) {
+      const i = d.toISOString().slice(0, 10); if (!dias.includes(i) && !semCaixa.includes(i)) r.push(i);
+    }
+    return r;
+  }
+  const alvo = () => abertos()[0] || hojeISO(); // o caixa que tem que ser fechado agora
+  const novo = () => ({ data: alvo(), dia: hojeISO(), veio: '', fotos: {}, semIfood: false, hoje: {}, amanha: {}, mov: '', saidas: '', acrescimos: '', just: '',
     sis: {}, real: {}, abertura: '', abDegust: '', abJust: '', trocas: {}, delivery: '', ver: false, obs: '', separei: false, manual: {}, recusa: {}, recusas: {} });
   let st = novo(), ultimo = null, enviado = null, fotosEnviadas = null; // { id, fotos } do último fechamento, para o pacote da correção
-  try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) { st = Object.assign(novo(), r); if (!r.manual) st.separei = false; if (r.abDegust === undefined) st.abDegust = r.abertura || ''; } } catch (e) {}
+  try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) { st = Object.assign(novo(), r); if (!r.dia) st.dia = st.data; if (!r.manual) st.separei = false; if (r.abDegust === undefined) st.abDegust = r.abertura || ''; } } catch (e) {}
   function guardar() {
     const leve = Object.assign({}, st, { fotos: {} });
     Object.keys(st.fotos).forEach(k => leve.fotos[k] = { dataUrl: st.fotos[k].dataUrl, estado: st.fotos[k].estado === 'lendo' ? 'erro' : st.fotos[k].estado, res: st.fotos[k].res });
@@ -82,6 +94,7 @@
   const grande = c => Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20);          // pede confirmação com aviso grande
   const precisaExplicar = c => Math.abs(c.diferenca) >= (CONFIG.FECH_JUSTIFICA || 50);  // explicação obrigatória
   const retro = () => !st.corrige && st.data < hojeISO();
+  const doAberto = () => !st.corrige && st.data === abertos()[0]; // fechando o caixa que ficou aberto: a data antiga é a certa
   const difTxt = v => Math.abs(v) < 0.005 ? '✓ igual' : (v > 0 ? '▲ sobrou ' : '▼ faltou ') + reais(Math.abs(v));
 
   // ---------- Fotos ----------
@@ -187,12 +200,20 @@
     return '<div class="cartao fc-ult"><b>Último enviado: ' + dm(ultimo.data) + '</b><p class="nota">Total ' + reais(ultimo.dados.totalDia || 0) + (ultimo.quem ? ' · ' + esc(ultimo.quem) : '') + '</p><button type="button" class="btn-acao" id="fcCorrigir">✏️ Errou? Corrigir este fechamento</button></div>';
   }
   // ---------- Um caixa por dia ----------
-  let fechados = [], mandado = null; // dias com caixa fechado, da planilha; mandado = o último enviado por este celular
+  let mandado = null; // o último enviado por este celular
   const jaFechado = () => st.corrige ? null : fechados.find(x => x.d === st.data) || (ultimo && ultimo.data === st.data ? { d: ultimo.data, q: ultimo.quem } : null);
+  // Tem caixa mais antigo aberto: fecha ele antes. Só trava com a lista conferida na planilha hoje: sem internet, outro celular pode já ter fechado.
+  const antesDeste = () => { const a = abertos()[0]; return !st.corrige && a && a < st.data && st.data <= hojeISO() && localStorage.getItem('fechVisto') === hojeISO() ? a : ''; };
   function travaDia() {
+    const ab = enviado || jaFechado() ? '' : antesDeste();
+    if (ab) {
+      $('fcCorpo').classList.add('so-data'); $('fcJa').hidden = false;
+      $('fcJa').innerHTML = '<b>O caixa de ' + dm(ab) + ' está aberto.</b><p>Feche primeiro o de ' + dm(ab) + '. Depois feche o de ' + dm(st.data) + '.</p><button type="button" class="btn-acao forte" id="fcAberto" data-dia="' + ab + '">▶ Fechar o caixa de ' + dm(ab) + '</button>';
+      return;
+    }
     const ja = enviado ? null : jaFechado(), pode = ja && (App.ehGestao() || (ultimo && ultimo.data === ja.d));
     $('fcCorpo').classList.toggle('so-data', !!ja); const e = $('fcJa'); if (!e) return; e.hidden = !ja;
-    e.innerHTML = !ja ? '' : '<b>⛔ O caixa de ' + dm(ja.d) + ' já foi fechado' + (ja.q ? ' por ' + esc(ja.q) : '') + '.</b><p>Só pode um fechamento por dia. ' +
+    e.innerHTML = !ja ? '' : '<b>O caixa de ' + dm(ja.d) + ' já foi fechado' + (ja.q ? ' por ' + esc(ja.q) : '') + '.</b><p>Só pode um fechamento por dia. ' +
       (pode ? 'Se algo estava errado, corrija o que já foi enviado.' : 'Se algo estava errado, fale com a Gestão.') + ' Se o caixa é de outro dia, mude a data em cima.</p>' +
       (pode ? '<button type="button" class="btn-acao forte" id="fcCorrigirDia">✏️ Corrigir o caixa de ' + dm(ja.d) + '</button>' : '');
   }
@@ -223,7 +244,9 @@
     $('fcCorpo').classList.remove('so-data');
     const lendo = Object.values(st.fotos).some(f => f.estado === 'lendo');
     $('fcCorpo').innerHTML = '<div id="fcTopo">' + topo() + '</div>' +
-      '<label for="fcData" id="fcDataRot">Data do caixa</label><input id="fcData" class="campo" type="date" max="' + hojeISO() + '" value="' + st.data + '"><div id="fcJa" class="aviso" role="alert" hidden></div><p id="fcRetro" class="aviso" role="alert" hidden></p><div id="fcDatas" class="aviso" role="alert" hidden></div>' +
+      '<label for="fcData" id="fcDataRot">Data do caixa</label><input id="fcData" class="campo" type="date" max="' + hojeISO() + '" value="' + st.data + '"><div id="fcJa" class="aviso" role="alert" hidden></div><p id="fcRetro" class="aviso" role="alert" hidden></p>' +
+      (st.veio && !st.corrige ? '<div class="aviso">Este caixa foi começado em ' + dm(st.veio) + ' e não foi enviado.<button type="button" class="btn-acao forte" id="fcVeio" data-dia="' + st.veio + '">É o caixa de ' + dm(st.veio) + '</button><small class="nota">Se for outro caixa, toque em "Limpar fechamento" no fim da tela.</small></div>' : '') +
+      '<div id="fcDatas" class="aviso" role="alert" hidden></div>' +
       '<label>1. Fotos dos relatórios</label><p class="dica">Uma foto de cada, bem de perto e reta. Com internet o app lê sozinho.</p>' +
       FOTOS.map(f => '<div class="cartao fc-foto' + (st.fotos[f.k] || (f.k === 'ifood' && st.semIfood) ? ' feito' : '') + '"><div class="cartao-topo"><b>' + f.t + '</b><small>' + f.s + '</small></div>' +
         (st.recusa[f.k] ? '<p class="aviso fc-err fc-recusa">⛔ ' + esc(st.recusa[f.k]) + '</p>' : '') +
@@ -254,7 +277,10 @@
       (st.corrige ? '<label for="fcMotivo">O que estava errado?</label><textarea id="fcMotivo" class="campo" rows="2" placeholder="Ex.: contei as notas de 20 errado">' + esc(st.motivo || '') + '</textarea>' : '') +
       '<p id="fcErro" class="aviso" role="alert" hidden></p>' +
       '<button id="fcFechar" class="btn-principal" type="button">' + (st.corrige ? 'Enviar correção e gerar imagem' : 'Fechar caixa e gerar imagem') + '</button>' +
-      (st.corrige ? '' : '<button id="fcLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar fechamento</button>');
+      (st.corrige ? '' : '<button id="fcLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar fechamento</button>') +
+      // Exceção rara (a loja abre todo dia): fica no fim da tela, só para a Gestão, e o Rodrigo é avisado.
+      (App.ehGestao() && doAberto() ? '<button id="fcSemCaixa" class="btn-link btn-limpar" type="button" aria-expanded="' + naoAbriu + '">A loja não abriu em ' + dm(st.data) + '?</button>' +
+        (naoAbriu ? '<div class="cartao"><label for="fcPorque">Por que a loja não abriu em ' + dm(st.data) + '?</label><textarea id="fcPorque" class="campo" rows="2" maxlength="200" placeholder="Ex.: shopping fechado, falta de energia"></textarea><button type="button" class="btn-acao forte" id="fcMarcar">✓ Marcar que não abriu</button></div>' : '') : '');
     calcular();
   }
   function calcular() {
@@ -269,7 +295,7 @@
       else { const e = $('fcCorpo').querySelector(m ? '[data-moedas="amanha"]' : '[data-cedq="amanha"][data-n="' + n + '"]'); if (e && e !== document.activeElement) e.value = fica ? f(fica) : ''; }
       t('fcEnv' + n, vai < -0.004 ? '⚠' : tem ? f(vai) : '–');
     });
-    $('fcRetro').hidden = !retro(); t('fcRetro', '⚠ Data diferente do dia: hoje é ' + dm(hojeISO()) + ', e este caixa está como ' + dm(st.data) + '.');
+    $('fcRetro').hidden = !retro(); t('fcRetro', doAberto() ? 'Caixa de ' + dm(st.data) + ' aberto. Feche este primeiro. Depois ' + (abertos().length > 1 ? 'os de ' + abertos().slice(1).concat(hojeISO()).map(dm).join(', ').replace(/, ([^,]*)$/, ' e $1') : 'o de hoje, ' + dm(hojeISO())) + '.' : 'Data diferente do dia: hoje é ' + dm(hojeISO()) + ', e este caixa está como ' + dm(st.data) + '.');
     const od = outraData(), dia = diaFotos();
     $('fcDatas').hidden = !od.length;
     $('fcDatas').innerHTML = !od.length ? '' : '⛔ Foto de outra data: ' + od.map(k => esc(NOMES[k]) + ' é do dia ' + dm(dataFoto(k))).join(', ') + '. Este caixa é do dia ' + dm(st.data) + '. ' +
@@ -306,7 +332,7 @@
     else if (el.id === 'fcAbJust') st.abJust = el.value;
     else if (el.id === 'fcMotivo') st.motivo = el.value;
     else if (el.id === 'fcObs') st.obs = el.value;
-    else if (el.id === 'fcData') st.data = el.value || hojeISO();
+    else if (el.id === 'fcData') { st.data = el.value || hojeISO(); st.veio = ''; }
     if (el.classList.contains('fc-errado')) {
       el.classList.remove('fc-errado');
       const l = el.closest('.fc-l4, .fc-f, .fc-r, .fc-ced') || el, p = l.previousElementSibling; if (p && p.classList.contains('fc-err')) p.remove();
@@ -318,13 +344,15 @@
   $('fcCorpo').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || !b.parentNode) return; // sem pai: a tela já foi trocada pelo próprio botão
     if (b.id === 'fcMov') { st.mov = st.mov === 'Sim' ? '' : 'Sim'; tela(); }
-    else if (b.id === 'fcUsarData') { st.data = b.dataset.dia; tela(); window.scrollTo(0, 0); }
+    else if (['fcUsarData', 'fcVeio', 'fcAberto'].includes(b.id)) { st.data = b.dataset.dia; st.veio = ''; tela(); window.scrollTo(0, 0); }
     else if (b.id === 'fcSemIfood') { st.semIfood = !st.semIfood; tela(); }
     else if (b.id === 'fcSepara') { st.separei = !st.separei; st.manual = {}; tela(); $('fcSepara').scrollIntoView({ block: 'center' }); }
     else if (b.id === 'fcVer') { st.ver = !st.ver; tela(); }
     else if (b.id === 'fcCorrigir') corrigir(ultimo);
     else if (b.id === 'fcCorrigirDia') corrigirDia();
     else if (b.id === 'fcCancelar') { st = novo(); tela(); window.scrollTo(0, 0); }
+    else if (b.id === 'fcSemCaixa') { naoAbriu = !naoAbriu; tela(); (naoAbriu ? $('fcPorque') : $('fcSemCaixa')).scrollIntoView({ block: 'center' }); }
+    else if (b.id === 'fcMarcar') marcarSemCaixa();
     else if (b.id === 'fcFechar') fechar();
     else if (b.id === 'fcLimpar') { if (await App.confirmar('Tem certeza que quer apagar este fechamento do celular?', '🗑 Apagar')) { st = novo(); localStorage.removeItem(RASCUNHO); tela(); } }
   });
@@ -333,6 +361,7 @@
   // Cada erro: { t: texto, s: seletores do que destacar, n: true quando o número é digitado em "Corrigir números" }.
   function falta() {
     const ja = jaFechado(); if (ja) return [{ t: 'mudar a data: o caixa de ' + dm(ja.d) + ' já foi fechado', s: ['#fcData'] }];
+    const ab = antesDeste(); if (ab) return [{ t: 'fechar primeiro o caixa de ' + dm(ab), s: ['#fcJa'] }];
     const c = contas(), f = [], erro = (t, s, n) => f.push({ t, s: [].concat(s), n: !!n });
     const cartaoFoto = k => '[data-foto="' + k + '"]';
     if (st.data > hojeISO()) erro('corrigir a data, que está no futuro', '#fcData');
@@ -391,7 +420,7 @@
     const dia = st.data.split('-').reverse().join('/'), resumo = 'Total do dia ' + reais(c.totalDia) + ', envelope ' + reais(c.envelope) + '.', sim = st.corrige ? 'Enviar correção' : 'Fechar caixa';
     const od = outraData();
     if (od.length && !await App.confirmar('A foto ' + NOMES[od[0]] + ' parece ser do dia ' + dm(dataFoto(od[0])) + ', e este caixa é do dia ' + dm(st.data) + '.\n\nTem certeza que é a foto certa? O Rodrigo vai ser avisado.', '✓ É a certa', 'Voltar', '⚠ FOTO DE OUTRA DATA')) return;
-    if (retro() && !await App.confirmar('Hoje é ' + hojeISO().split('-').reverse().join('/') + ', e este caixa é de ' + dia + '.\n\nDeseja realmente fazer o fechamento com data retroativa?', '✓ É de ' + dm(st.data), 'Voltar', '⚠ DATA DIFERENTE DO DIA')) return;
+    if (retro() && !doAberto() && !await App.confirmar('Hoje é ' + hojeISO().split('-').reverse().join('/') + ', e este caixa é de ' + dia + '.\n\nDeseja realmente fazer o fechamento com data retroativa?', '✓ É de ' + dm(st.data), 'Voltar', '⚠ DATA DIFERENTE DO DIA')) return;
     if (grande(c)) {
       if (!await App.confirmar((c.diferenca < 0 ? '▼ FALTOU ' : '▲ SOBROU ') + reais(Math.abs(c.diferenca)) + '\n\nTem certeza que quer ' + (st.corrige ? 'enviar assim' : 'fechar o caixa assim') + '? Conte o dinheiro de novo antes.\n\n' + resumo, sim, 'Voltar', '⚠ DIFERENÇA NO CAIXA')) return;
     } else if (!await App.confirmar('Tem certeza que quer ' + (st.corrige ? 'enviar a correção do caixa de ' : 'fechar o caixa de ') + dia + '? ' + resumo, sim)) return;
@@ -419,7 +448,7 @@
     Object.keys(st.fotos).forEach(k => pacote[k] = st.fotos[k].dataUrl);
     if (st.semIfood) delete pacote.ifood;
     const antes = ficou(), quemFechou = st.corrige ? st.fechouQuem : dados.quem, corr = st.corrige, id = await Fila.adicionar('fechamento', dados);
-    enviado = { imagem, nome: st.data + ' Fechamento de caixa - ' + totalTexto + (corr ? ' (corrigido)' : '') + '.jpg', total: totalTexto, corr: !!corr, data: st.data, fotos: pacote };
+    enviado = { dia: hojeISO(), imagem, nome: st.data + ' Fechamento de caixa - ' + totalTexto + (corr ? ' (corrigido)' : '') + '.jpg', total: totalTexto, corr: !!corr, data: st.data, fotos: pacote };
     fotosEnviadas = { id: corr || id, fotos: pacote };
     const leve = Object.assign({}, dados); delete leve.fotos; delete leve.imagem; leve.abDegust = num(st.abDegust); leve.abJust = st.abJust.trim(); // fica no celular para poder corrigir, mesmo sem internet
     mandado = { id: corr || id, data: st.data, seguinte: c.seguinte, quem: quemFechou, antes, dados: leve };
@@ -437,6 +466,7 @@
     lista.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1e4); }, i * 400));
   }
   function telaEnviado() {
+    const falta1 = enviado.data < alvo() && !fechados.some(x => x.d === alvo()); // fechou um atrasado: já mostra o próximo
     const pac = arquivos(), nf = pac.length - 1, oque = nf ? 'o relatório e ' + (nf === 1 ? 'a foto' : 'as ' + nf + ' fotos') : 'a imagem';
     $('fcCorpo').innerHTML = '<div class="cartao destaque"><p class="fc-grande">' + (enviado.corr ? '✓ Correção enviada' : '✓ Caixa fechado') + '</p><p class="nota">Registrado na planilha (vai sozinho quando tiver internet). Agora mande ' + oque + ' no grupo Financeiro: vai tudo junto.' + (enviado.corr && nf < 3 ? ' As fotos do primeiro envio não estão mais neste celular; elas já foram para o grupo.' : '') + '</p></div>' +
       '<img class="previa fc-img" src="' + enviado.imagem + '" alt="Imagem do fechamento de caixa">' +
@@ -444,7 +474,8 @@
       '<button id="fcEnviar" class="btn-principal" type="button">📲 Enviar ' + (nf ? 'relatório + ' + nf + (nf === 1 ? ' foto' : ' fotos') : 'imagem') + '…</button>' +
       '<button id="fcBaixar" class="btn-acao fc-baixar" type="button" style="width:100%">⬇ Salvar no celular</button>' +
       '<button id="fcCorrigir2" class="btn-acao fc-baixar" type="button" style="width:100%">✏️ Errou? Corrigir este fechamento</button>' +
-      '<button id="fcNovo" class="btn-link btn-limpar" type="button">Novo fechamento</button>';
+      (enviado.corr || !falta1 ? '<button id="fcNovo" class="btn-link btn-limpar" type="button">Novo fechamento</button>' :
+        '<button id="fcNovo" class="btn-acao forte fc-baixar" type="button" style="width:100%">▶ Agora feche o caixa de ' + dm(alvo()) + '</button>');
     $('fcEnviar').onclick = async () => {
       try {
         if (navigator.canShare && navigator.canShare({ files: pac })) await navigator.share({ files: pac, text: 'Fechamento de caixa – ' + enviado.total });
@@ -522,21 +553,59 @@
     return fim.toDataURL('image/jpeg', 0.9);
   }
 
+  // ---------- A loja não abriu ----------
+  let naoAbriu = false;
+  async function marcarSemCaixa() {
+    const dia = st.data, motivo = $('fcPorque').value.trim();
+    if (motivo.length < 3) { App.toast('⚠ Escreva o motivo.'); return $('fcPorque').focus(); }
+    if (!navigator.onLine) return App.toast('⚠ Precisa de internet para marcar.');
+    if (!await App.confirmar('Tem certeza que a loja não abriu em ' + dm(dia) + '? Esse dia fica sem caixa e o Rodrigo vai ser avisado.' + (preenchido() ? '\n\nO que já foi preenchido neste caixa vai ser apagado.' : ''), '✓ Não abriu')) return;
+    let j; try { j = await App.comPin('lojaNaoAbriu', { data: dia, motivo }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); }
+    if (!j.ok) { if (!j.sessao) App.toast('⚠ ' + (j.erro || 'Não gravou. Tente de novo.')); return; }
+    semCaixa.push(dia); localStorage.setItem('fechSemCaixa', JSON.stringify(semCaixa));
+    naoAbriu = false; st = novo(); localStorage.removeItem(RASCUNHO); tela(); window.scrollTo(0, 0);
+    App.toast('✓ Marcado. O Rodrigo foi avisado.');
+  }
+
   // ---------- Ao abrir a tela ----------
+  // Abre sempre com a data de hoje, ou do caixa mais antigo que ficou aberto; a pessoa muda se precisar. dia = quando a data foi posta: mudou à mão hoje e já preencheu, fica como está.
+  // Caixa começado em outro dia e não enviado: o que foi preenchido continua, e um aviso oferece a data antiga (veio).
+  const preenchido = () => Object.keys(st.fotos).length > 0 || st.semIfood || !!st.mov || ['abDegust', 'delivery', 'obs'].some(k => !vazio(st[k])) ||
+    [st.hoje, st.sis, st.real].some(o => Object.keys(o).some(k => num(o[k]) > 0));
+  function dataDeHoje() {
+    const h = hojeISO(), a = alvo();
+    if (enviado && enviado.dia !== h) enviado = null;
+    if (st.corrige) { if (st.dia !== h) st = novo(); return; }
+    if (!preenchido()) { st = novo(); return; }
+    if (st.dia === h) return;
+    if (st.data !== a) st.veio = st.data;
+    st.data = a; st.dia = h; guardar();
+  }
   async function abrir() {
-    try { ultimo = JSON.parse(localStorage.getItem('fechUltimo') || 'null'); fechados = JSON.parse(localStorage.getItem('fechDias') || '[]'); } catch (err) {}
-    tela();
+    try { ultimo = JSON.parse(localStorage.getItem('fechUltimo') || 'null'); } catch (err) {}
+    fechados = lista('fechDias'); semCaixa = lista('fechSemCaixa'); naoAbriu = false;
+    dataDeHoje(); tela();
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
     try {
       // Com fechamento ainda na fila, o do celular é mais novo que o da planilha.
       if (await Fila.pendente(['fechamento'])) return;
-      const j = await App.ler('fechamento');
+      const era = alvo(), j = await App.ler('fechamento');
       if (!j.ok || await Fila.pendente(['fechamento'])) return;
       ultimo = j.ultimo; localStorage.setItem('fechUltimo', JSON.stringify(ultimo));
       if (Array.isArray(j.fechados)) { fechados = j.fechados; localStorage.setItem('fechDias', JSON.stringify(fechados)); }
+      if (Array.isArray(j.semCaixa)) { semCaixa = j.semCaixa; localStorage.setItem('fechSemCaixa', JSON.stringify(semCaixa)); }
+      localStorage.setItem('fechVisto', hojeISO());
+      // A planilha mudou o caixa da vez e a pessoa ainda não mexeu em nada: troca a data.
+      if (!enviado && !st.corrige && st.data === era && alvo() !== era && !preenchido()) { st = novo(); return tela(); }
       if (!enviado) { if (!st.corrige) $('fcTopo').innerHTML = topo(); calcular(); }
     } catch (err) {}
   }
   document.addEventListener('tela', e => { if (e.detail === 'fechamento') abrir(); });
+  // App que ficou aberto nesta tela de um dia para o outro. A câmera também esconde a página: por isso só depois de uma hora fora.
+  let saiu = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { saiu = Date.now(); return; }
+    if (saiu && Date.now() - saiu > 36e5 && !$('tela-fechamento').hidden && (enviado || st).dia !== hojeISO()) abrir();
+  });
   if (!$('tela-fechamento').hidden) abrir(); // página atualizada já nesta tela
 })();

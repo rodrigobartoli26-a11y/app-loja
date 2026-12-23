@@ -37,7 +37,7 @@ function nomesApp_() {
 }
 
 // Todo envio precisa da entrada pelo PIN. O token vem no pacote (fila do app) ou nos dados (telas da Gestão, que conferem de novo quem é).
-const SO_GESTAO_ENVIA = ['excluir', 'hortiEnviado', 'hortiCancelar', 'pendenciaResolvida', 'recebimentoConferir', 'pedidoSalvar', 'pedidoFeito', 'entrega', 'embalagens', 'ciente'];
+const SO_GESTAO_ENVIA = ['excluir', 'hortiEnviado', 'hortiCancelar', 'pendenciaResolvida', 'recebimentoConferir', 'pedidoSalvar', 'pedidoFeito', 'entrega', 'embalagens', 'ciente', 'lojaNaoAbriu'];
 function podeEnviar_(r) {
   const p = pessoaDoToken_(r.token || (r.dados || {}).token);
   return !!p && (SO_GESTAO_ENVIA.indexOf(r.acao) < 0 || p.papel !== 'Equipe');
@@ -97,6 +97,7 @@ function doPost(e) {
     if (req.acao === 'excluir') return json_(excluirLancamento_(req.id, req.dados || {}));
     if (req.acao === 'embalagens') return json_(gravarEmbalagens_(req.id, req.dados || {}));
     if (req.acao === 'fechamento') return json_(gravarFechamento_(req.id, req.dados || {}));
+    if (req.acao === 'lojaNaoAbriu') return json_(lojaNaoAbriu_(req.dados || {}));
     return json_({ ok: false, erro: 'acao desconhecida' });
   } catch (err) {
     return json_({ ok: false, erro: String(err) });
@@ -316,6 +317,11 @@ function avisos_(p) {
   }
   return av.filter(a => !a.ciente || !a.ciente.every(c => vi[c]));
 }
+// Ordem do estoque crítico (Rodrigo, 23/12): sem estes a loja não vende; depois frios, o resto e, no fim, as polpas. O widget usa a mesma ordem.
+function importancia_(item) {
+  const n = String(item).toLowerCase();
+  return /mussarela|requeij|frango|carne/.test(n) ? 1 : /presunto|calabresa|bacon|peito de peru/.test(n) ? 2 : /^polpa/.test(n) ? 4 : 3;
+}
 function avisosGerais_() {
   const ss = planilha_(), av = [];
   let falhou = false; // um pedaço não respondeu: mostra o resto, mas não guarda
@@ -323,7 +329,7 @@ function avisosGerais_() {
   try {
     const crit = ss.getSheetByName('Estoque agora').getRange('A5:G40').getValues()
       .filter(r => r[0] && r[6] === 'ABAIXO DO MÍNIMO')
-      .map(r => ({ n: String(r[0]), tem: Math.round((Number(r[4]) || 0) * 100) / 100, min: Number(r[5]) || 0 })).sort((a, b) => a.tem / a.min - b.tem / b.min); // o que está pior vem antes
+      .map(r => ({ n: String(r[0]), tem: Math.round((Number(r[4]) || 0) * 100) / 100, min: Number(r[5]) || 0 })).sort((a, b) => importancia_(a.n) - importancia_(b.n) || a.tem / a.min - b.tem / b.min); // o mais importante antes; no mesmo grupo, o que está pior
     if (crit.length) av.push({ itens: crit, tipo: 'critico', icone: '!', titulo: 'Estoque crítico: ' + crit.length + (crit.length === 1 ? ' item' : ' itens'), sub: crit.map(c => c.n).join(', ') });
   } catch (e) { /* aba pode não existir */ }
 
@@ -350,9 +356,11 @@ function avisosGerais_() {
     }
   } catch (e) { falhou = true; console.error(e); }
   [avisosPedidos_, avisosLembretes_, avisosContas_, avisosFechamento_, avisosEmbalagens_].forEach(fn => junta(fn));
+  junta(avisosSemCaixa_, true);
   junta(ss => [feitoHoje_(ss)]);
   junta(avisosContagem_, true);
   junta(avisosConferir_, true);
+  junta(avisosCaixaAberto_, true);
   const ac = avisoChecklist_();
   if (ac) av.unshift(ac);
   const ap = avisoPendencias_();

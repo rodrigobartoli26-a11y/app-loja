@@ -175,17 +175,17 @@ function analisarFechamento_(tipo, texto) {
 // ---------- Último fechamento (para conferir a abertura de hoje) ----------
 // ultimo: o do dia mais novo, ou o do dia pedido (dia). fechados: dias que já têm caixa fechado (só pode um por dia).
 function dadosFechamento_(dia) {
-  const ss = planilha_(), sh = abaFech_(ss);
-  if (!sh || sh.getLastRow() < 2) return { ok: true, ultimo: null, fechados: [] };
+  const ss = planilha_(), sh = abaFech_(ss), semCaixa = semCaixa_(ss).map(x => x.d);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, ultimo: null, fechados: [], semCaixa: semCaixa };
   const vals = linhas_(sh, FECH_CAB.length), n = v => Number(v) || 0, de = x => diaFech_(ss, x);
   const quem = {}; vals.forEach(x => { quem[de(x)] = String(x[1]); });
   const fechados = Object.keys(quem).sort().slice(-90).map(d => ({ d: d, q: quem[d] }));
   const maisNovo = antesDe => vals.reduce((a, x) => (!antesDe || de(x) < antesDe) && (!a || de(x) >= de(a)) ? x : a, null);
   const r = dia ? vals.filter(x => de(x) === dia).pop() : maisNovo();
-  if (!r) return { ok: true, ultimo: null, fechados: fechados };
+  if (!r) return { ok: true, ultimo: null, fechados: fechados, semCaixa: semCaixa };
   const data = de(r), ant = maisNovo(data);
   // dados: tudo o que a tela precisa para corrigir o último fechamento (menos as fotos).
-  return { ok: true, fechados: fechados, ultimo: { data: data, seguinte: n(r[24]), quem: r[1], id: String(r[FECH_ID]), antes: ant ? n(ant[24]) : 0,
+  return { ok: true, fechados: fechados, semCaixa: semCaixa, ultimo: { data: data, seguinte: n(r[24]), quem: r[1], id: String(r[FECH_ID]), antes: ant ? n(ant[24]) : 0,
     dados: { abertura: n(r[2]), contado: n(r[3]), acrescimos: n(r[4]), saidas: n(r[5]), justificativa: String(r[6]),
       sistema: { credito: n(r[8]), debito: n(r[9]), dinheiro: n(r[10]), pix: n(r[11]), vale: n(r[12]) },
       real: { credito: n(r[13]), debito: n(r[14]), dinheiro: n(r[15]), pix: n(r[16]), vale: n(r[17]) },
@@ -198,6 +198,51 @@ function lerCedulas_(t) {
   String(t || '').replace(/(\d+)×\s*R\$(\d+)/g, (m, q, v) => { o[v] = Number(q); return m; });
   const mo = String(t || '').match(/moedas R\$ ([\d.,]+)/); if (mo) o.moedas = mo[1];
   return o;
+}
+
+// ---------- Caixa de dia anterior aberto ----------
+// Dia sem caixa: exceção marcada pela Gestão ou Supervisora no fim da tela do fechamento, com motivo. O Rodrigo recebe e-mail e aviso no app.
+const SC_ABA = 'Dias sem caixa', SC_CAB = ['Data', 'Quem marcou', 'Motivo', 'Quando'];
+function semCaixa_(ss) {
+  const sh = ss.getSheetByName(SC_ABA); if (!sh) return [];
+  return linhas_(sh, SC_CAB.length).filter(r => r[0]).map(r => ({ d: diaFech_(ss, r), q: String(r[1]), m: String(r[2]), em: r[3] }));
+}
+// d = { token, data, motivo }
+function lojaNaoAbriu_(d) {
+  const p = pessoaDoToken_(d.token); if (!p || p.papel === 'Equipe') return semPin_();
+  const ss = planilha_(), dia = String(d.data || ''), motivo = String(d.motivo || '').replace(/^[=+\-@\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!ISO_.test(dia) || dia >= hoje_(ss)) return { ok: false, erro: 'Só dá para marcar um dia que já passou.' };
+  if (motivo.length < 3) return { ok: false, erro: 'Escreva o motivo.' };
+  if (semCaixa_(ss).some(x => x.d === dia)) return { ok: true, repetido: true };
+  const sh = abaFech_(ss);
+  if (sh && linhas_(sh, FECH_CAB.length).some(r => diaFech_(ss, r) === dia)) return { ok: false, erro: 'O caixa desse dia já foi fechado.' };
+  aba_(ss, SC_ABA, SC_CAB).appendRow([dia, p.nome, motivo, new Date()]);
+  const br = dia.split('-').reverse().join('/');
+  try {
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Loja não abriu em ' + br + ' (marcado por ' + p.nome + ')',
+      p.nome + ' marcou no app que a loja não abriu em ' + br + '. Esse dia fica sem fechamento de caixa.\n\nMotivo: ' + motivo + '\n\nFoi engano? Abra o app em Fechamento de caixa, escolha a data ' + br + ' e feche o caixa normalmente.');
+  } catch (e) { console.error(e); } // sem e-mail, o aviso no app continua
+  return { ok: true };
+}
+// Dias que passaram sem caixa, a partir do primeiro fechado no app (dos últimos 90). Mesma conta de abertos() em js/fechamento.js.
+function caixasAbertos_(ss) {
+  const sh = abaFech_(ss); if (!sh || sh.getLastRow() < 2) return [];
+  const fech = {}, r = [], hoje = hoje_(ss); linhas_(sh, FECH_CAB.length).forEach(x => { fech[diaFech_(ss, x)] = true; });
+  const ini = Object.keys(fech).sort().slice(-90)[0]; semCaixa_(ss).forEach(x => { fech[x.d] = true; });
+  for (const d = new Date(ini + 'T12:00:00Z'); d.toISOString().slice(0, 10) < hoje; d.setUTCDate(d.getUTCDate() + 1)) {
+    const i = d.toISOString().slice(0, 10); if (!fech[i]) r.push(i);
+  }
+  return r;
+}
+// Para todos: caixa que ficou aberto. O widget usa a mesma regra.
+function avisosCaixaAberto_(ss) {
+  const a = caixasAbertos_(ss).map(d => d.slice(8, 10) + '/' + d.slice(5, 7)); if (!a.length) return [];
+  return [{ tipo: 'critico', icone: '$', titulo: a.length === 1 ? 'Caixa de ' + a[0] + ' aberto' : a.length + ' caixas abertos: ' + a.slice(0, 4).join(', ') + (a.length > 4 ? '…' : ''), sub: 'feche antes do caixa de hoje', ir: 'fechamento' }];
+}
+// Só Gestão: dia marcado como "não abriu", por 7 dias ou até "Estou ciente".
+function avisosSemCaixa_(ss) {
+  const lim = Date.now() - 7 * 864e5;
+  return semCaixa_(ss).filter(x => x.em instanceof Date && x.em.getTime() >= lim).map(x => ({ icone: '$', titulo: 'A loja não abriu em ' + x.d.slice(8, 10) + '/' + x.d.slice(5, 7), sub: 'marcado por ' + x.q + ': ' + x.m, gestao: true, ciente: [ciChave_('caixa', ['não abriu', x.d])] }));
 }
 
 // ---------- Gravar ----------
