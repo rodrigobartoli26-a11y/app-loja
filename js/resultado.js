@@ -144,7 +144,7 @@
   $('rsRel').onclick = () => {
     const caixa = document.createElement('div'), antes = abertos, doMes = aba === 'D' && modo === 'M';
     if (doMes) { abertos = { v: true, c: true, a: true, f: true }; caixa.innerHTML = dre(periodo()[0]); abertos = antes; }
-    Relatorio.enviar(aba === 'R' ? 'RELATÓRIO DE CMV' : doMes ? 'DRE' : 'RESULTADO DA SEMANA', $('rsNome').textContent, doMes ? caixa : $('rsCorpo'));
+    Relatorio.enviar('RELATÓRIO – ' + (aba === 'R' ? 'CMV' : doMes ? 'DRE' : 'SEMANA'), $('rsNome').textContent + (aba === 'R' || doMes ? '' : ' de ' + periodo()[1].slice(0, 4)), doMes ? caixa : $('rsCorpo'));
   };
   $('rsCorpo').addEventListener('click', e => { if (e.target.closest('[data-meta]')) { App.irAjuste = 'metas'; location.hash = '#equipe'; return; } const b = e.target.closest('[data-dre]'); if (!b) return; abertos[b.dataset.dre] = !abertos[b.dataset.dre]; desenhar(); });
   // Trocou entre mês e semana dentro do período atual: vai para o de hoje.
