@@ -66,6 +66,13 @@
     if (minha !== vezAv) return; // já há uma busca mais nova
     if (!certo && !av.length) av = guardados;
     situacao = certo ? 'ok' : 'falhou'; lista = filtrar(av); desenharAvisos();
+    if (certo) atualizarLimite();
+  }
+  // Mantém em dia a aba "Limite do mês", que o widget lê. Em segundo plano, no máximo a cada 30 minutos; a resposta não traz valor nenhum.
+  function atualizarLimite() {
+    if (Date.now() - Number(localStorage.getItem('limiteEm') || 0) < 18e5) return;
+    localStorage.setItem('limiteEm', Date.now());
+    App.ler('limite').catch(() => localStorage.removeItem('limiteEm'));
   }
   // Voltou para o app depois de um tempo: busca de novo, para "Atualizado" ser verdade.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('tela-inicio').hidden && Date.now() - buscouEm > 12e4) carregarAvisos(); });
