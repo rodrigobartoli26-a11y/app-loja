@@ -17,7 +17,7 @@ function lerComPin_(d) {
     return { ok: true, semPin: !p, avisos: !p ? [] : avisosPara_(p) };
   }
   const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], ajustes: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
-    fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS }[d.que];
+    fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS, limite: EQ_PAPEIS }[d.que];
   if (!quem) return { ok: false, erro: 'acao desconhecida' };
   if (quem.indexOf(papel) < 0) return semPin_();
   if (d.que === 'financeiro') return dadosFinanceiro_();
@@ -25,7 +25,9 @@ function lerComPin_(d) {
   if (d.que === 'pendencias') return listaPendencias_(papel === 'Gestão');
   if (d.que === 'vendas') return guardado_('vendas' + mesPedido_(d.mes, hoje_(planilha_())), () => dadosVendas_(d.mes), r => r.franquia);
   if (d.que === 'ajustes') return lerAjustes_();
-  if (d.que === 'resultado') return guardado_('resultado' + mesPedido_(d.mes, hoje_(planilha_())), () => dadosResultado_(d.mes), r => r.franquia);
+  const resultado = mes => guardado_('resultado' + mesPedido_(mes, hoje_(planilha_())), () => { const r = dadosResultado_(mes); gravarLimite_(r); return r; }, r => r.franquia);
+  if (d.que === 'resultado') return resultado(d.mes);
+  if (d.que === 'limite') { resultado(''); return { ok: true }; } // só atualiza a aba "Limite do mês"; nenhum valor vai para o celular
   if (d.que === 'vencimentos') return dadosVencimentos_();
   if (d.que === 'historico') { // excluir é só da Gestão: a Supervisora não recebe nem os botões nem a lista do que foi excluído
     const h = historico_(d.data); if (papel === 'Gestão') return h;

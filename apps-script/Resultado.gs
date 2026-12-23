@@ -1,6 +1,6 @@
 /**
  * Financeiro › CMV e DRE (só a Gestão, pelo POST 'ler' com PIN): limite de compras por categoria e resultado da semana e do mês.
- * Só lê. Nada é gravado, e nenhum valor do negócio fica no código (o repositório é público).
+ * Só lê (grava apenas o resumo da aba "Limite do mês", para o widget), e nenhum valor do negócio fica no código (o repositório é público).
  *  - Vendas: fechamento de caixa do app; no dia em que não houver, as Movimentações da cópia de consulta da franquia.
  *  - Compras: pela DATA DA NOTA (aba Preços e, enquanto a nota não foi lançada lá, o Recebimento do app). A franquia conta pela data do pagamento.
  *  - Metas de cada categoria: aba "CMV" da cópia de consulta (coluna C). Mudou lá, muda aqui.
@@ -33,6 +33,29 @@ function dadosResultado_(mesPedido) {
   return { ok: true, hoje: hoje, mes: mes, inicio: v.inicio, franquia: !!fr, metas: fr ? fr.metas : [], contasDia: fr ? frContasDia_(fr, hoje) : 0, dre: dre, dreTot: fr ? fr.dreTot : {}, taxas: taxasVendas_(ss),
     vendas: v.dias.filter(x => vdTotal_(x) > 0).map(x => Object.assign({}, x, { b: rsCent_(vdTotal_(x)) })),
     compras: rsSoma_(compras.filter(c => dentro(c.d))), comecoNotas: comeco, ultimaNota: notas.length ? notas[notas.length - 1] : '', contagens: rsContagens_(ss, cad, '', hoje).filter(c => dentro(c.d)) };
+}
+
+/* ---------- Aba "Limite do mês" (Planilha de Compras): o widget do celular do Rodrigo lê daqui ---------- */
+// MESMA conta de limites() em js/resultado.js, para o mês atual: mudou lá, mudar aqui. Regravada a cada cálculo, sem histórico.
+const LM_ABA = 'Limite do mês', LM_CAB = ['Categoria', 'Limite do mês', 'Comprado no mês', 'Mês', 'Atualizado em'], LM_FOLGA = 0.9;
+function limiteMes_(r) {
+  if (!r.franquia || !r.metas.length || r.mes !== r.hoje.slice(0, 7)) return [];
+  const total = l => l.reduce((s, x) => s + x, 0), vendas = r.vendas.filter(v => v.d.slice(0, 7) === r.mes).map(v => v.b);
+  const dias = new Date(Date.UTC(+r.mes.slice(0, 4), +r.mes.slice(5, 7), 0)).getUTCDate(), antes = new Date(Date.UTC(+r.mes.slice(0, 4), +r.mes.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
+  const base = LM_FOLGA * (vendas.length ? total(vendas) / vendas.length * dias : total(r.vendas.filter(v => v.d.slice(0, 7) === antes).map(v => v.b)));
+  if (!base) return [];
+  const gasto = {}; r.compras.filter(c => c.d.slice(0, 7) === r.mes && c.c !== 'EMBALAGENS').forEach(c => { gasto[c.c] = (gasto[c.c] || 0) + c.v; });
+  const cats = r.metas.filter(m => m.c !== 'EMBALAGENS').sort((a, b) => b.p - a.p).map(m => [m.c, rsCent_(base * m.p), rsCent_(gasto[m.c] || 0)]);
+  return [['TOTAL', rsCent_(total(cats.map(c => c[1]))), rsCent_(total(Object.keys(gasto).map(k => gasto[k])))]].concat(cats); // o total inclui compra sem categoria, como na tela
+}
+function gravarLimite_(r) {
+  try {
+    const l = limiteMes_(r); if (!l.length) return;
+    const sh = aba_(planilha_(), LM_ABA, LM_CAB), agora = new Date(), velhas = Math.max(0, sh.getLastRow() - 1 - l.length);
+    const linhas = l.map(x => x.concat(r.mes, agora)); for (let i = 0; i < velhas; i++) linhas.push(['', '', '', '', '']);
+    sh.getRange(2, 4, linhas.length, 1).setNumberFormat('@'); // "2026-12" como texto; sem isso vira data
+    sh.getRange(2, 1, linhas.length, LM_CAB.length).setValues(linhas);
+  } catch (e) { console.error(e); } // o widget fica com o valor anterior; a tela não depende disto
 }
 
 // Junta por dia, categoria e origem, para mandar pouca coisa ao celular.
