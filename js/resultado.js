@@ -58,8 +58,8 @@
       '<p class="rs-frase ' + (resta < 0 ? 'ruim' : 'bom') + '">' + (resta < 0 ? '✕ Passou ' : aberto ? '✓ Ainda pode comprar ' : '✓ Sobrou ') + reais(Math.abs(resta)) + '</p>' +
       lin('Comprou no mês', reais(comprou), ini >= dados.comecoNotas ? 'pela data da nota' : '') + (pagou ? lin('Pagou no mês', reais(pagou), 'pela data do pagamento, igual à planilha da franquia') : '') + lin('Limite do mês', reais(total)) +
       (aberto && resta > 0 && dias > 7 ? lin('Por semana, até o fim do mês', reais(resta / (dias / 7))) : '') + (aberto && real && !G ? lin('Sobre as vendas até agora', pct1(comprou / real)) : '') + '<small class="nota">' + de + '</small></div>' +
-      '<h2 class="secao">Por categoria</h2><div class="hi-fech">' + semEmb.map(linha).join('') + '</div><p class="nota">O risco branco na barra é a meta.</p>' +
-      '<h2 class="secao">Embalagens</h2><div class="hi-fech">' + cats.filter(emb).map(linha).join('') + lin('CMV com embalagens', pct1(tudo / base) + ' · ' + reais(tudo), 'meta ' + pct1(metaTudo)) + '</div><button type="button" class="btn-link" data-meta>✏️ Mudar a meta do CMV</button>' +
+      '<h2 class="secao">' + (G ? 'Compras por categoria' : 'Por categoria') + '</h2><div class="hi-fech">' + semEmb.map(linha).join('') + '</div><p class="nota">O risco branco na barra é a meta.' + (G ? ' Aqui a % é do que foi comprado sobre a previsão de vendas. Não é o CMV real.' : '') + '</p>' +
+      '<h2 class="secao">Embalagens</h2><div class="hi-fech">' + cats.filter(emb).map(linha).join('') + (G ? lin('Compras com embalagens', reais(tudo), 'limite ' + reais(base * metaTudo)) : lin('CMV com embalagens', pct1(tudo / base) + ' · ' + reais(tudo), 'meta ' + pct1(metaTudo))) + '</div><button type="button" class="btn-link" data-meta>✏️ Mudar a meta do CMV</button>' +
       (outras.length ? '<p class="nota">Sem categoria no Cadastro: ' + reais(soma(outras, c => c.v)) + '.</p>' : '');
   }
 
@@ -150,7 +150,7 @@
     const compras = soma(entre(dados.compras, ini, fim).filter(c => c.c !== EMB), c => c.v), emDia = notasEmDia(ini, fim, vendas), real = emDia ? custoReal(ini, fim) : null;
     const cmv = real ? real.v : compras, contas = dados.contasDia * vendas.length, sobra = tot - taxas - cmv - contas, pouco = emDia && cmv < tot * POUCO, completo = emDia && !pouco && dados.contasDia > 0 && !faltaTaxa;
     const passados = dif(ini, fim < dados.hoje ? fim : mais(dados.hoje, -1)) + 1, faltam = passados - vendas.filter(v => v.d < dados.hoje).length;
-    const parcial = [];
+    const parcial = [], espera = !real && fim >= dados.hoje; // semana aberta: compra não é CMV, então não mostra a porcentagem
     if (fim >= dados.hoje) parcial.push('a semana não acabou');
     if (faltam > 0) parcial.push('faltam as vendas de ' + faltam + (faltam === 1 ? ' dia' : ' dias'));
     if (!emDia) parcial.push('faltam as notas depois de ' + (dados.ultimaNota ? dm(dados.ultimaNota) : 'tudo'));
@@ -158,7 +158,7 @@
     if (emDia && !real && fim >= dados.comecoNotas && fim < dados.hoje) parcial.push('sem contagem de estoque no começo ou no fim');
     if (faltaTaxa) parcial.push('falta uma taxa na aba "Taxas"');
     return titulo + '<div class="hi-fech">' + lin('Vendas', reais(tot), vendas.length + (vendas.length === 1 ? ' dia' : ' dias')) + lin('− Taxas', reais(taxas), 'cartão e iFood, estimadas') +
-      lin(real ? '− CMV sem embalagens (o que foi usado)' : '− Mercadoria, sem embalagens', reais(cmv), pct(cmv) + (!real && fim < dados.comecoNotas ? ', pelo que foi pago' : '') + (real ? ', pela contagem de ' + dm(real.a) + ' a ' + dm(real.b) : '')) +
+      lin(real ? '− CMV real da semana' : '− Compras da semana, sem embalagens', reais(cmv), (real ? pct1(cmv / tot) + ' das vendas' : !espera ? pct(cmv) : 'o CMV real sai depois da contagem de domingo') + (!real && fim < dados.comecoNotas ? ', pelo que foi pago' : '') + (real ? ', pela contagem de ' + dm(real.a) + ' a ' + dm(real.b) : '')) +
       lin('− Contas e embalagens', dados.contasDia ? reais(contas) : '?', 'média dos últimos 3 meses') +
       (completo ? lin(sobra < 0 ? '✕ Faltou' : '✓ Sobrou', reais(Math.abs(sobra)), pct(Math.abs(sobra)), 'grande ' + (sobra < 0 ? 'ruim' : 'bom')) : '') + '</div>' +
       (parcial.length ? '<p class="aviso">' + (completo ? 'Parcial: ' : 'Ainda não dá para dizer quanto sobrou: ') + parcial.join('; ') + '.</p>' : '');
@@ -213,4 +213,6 @@
     if (e.detail !== 'financeiro') { $('rsCorpo').innerHTML = ''; return; }
     desenhar(); if (App.ehDono()) carregar(dados ? dados.mes : ''); // já vai lendo, antes de tocar em CMV ou DRE
   });
+  // Página atualizada já nesta tela: app.js abriu antes de financeiro.js, vendas.js e este carregarem. Este é o último, então avisa os três.
+  if (!$('tela-financeiro').hidden) document.dispatchEvent(new CustomEvent('tela', { detail: 'financeiro' }));
 })();
