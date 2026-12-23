@@ -16,6 +16,7 @@
 * { box-sizing: border-box; }
 /* Padrão da tela inicial (A7): blocos com canto arredondado; só o topo e as faixas ficam retos. */
 :root { --raio: 14px; }
+html.sem-puxar, html.sem-puxar body { overscroll-behavior-y: contain; }
 html, body { margin: 0; background: var(--fundo); color: var(--texto);
   font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 700; font-size: 18px; }
 .topo { position: sticky; top: 0; z-index: 5; padding: 8px 14px 6px; background: var(--amarelo); color: #000; }
