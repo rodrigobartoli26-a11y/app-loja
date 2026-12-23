@@ -73,17 +73,18 @@
   /* ---------- DRE por competência, da planilha Gestão do mês ---------- */
   const GRUPO = ['Pessoal', 'Ocupação', 'Administrativo', 'Outros']; // grupos da aba Custos
   function dreGestao(G) {
+    const aberto = G.ate.slice(0, 7) === dados.hoje.slice(0, 7); // mês fechado não é mais parcial
     const venda = G.dre[0].v, prev = G.dre[0].p, res = G.dre[G.dre.length - 1], limpo = n => n.replace(/^\([−=]\)\s*/, ''), sinal = v => (v < 0 ? '✕ Faltou ' : '✓ Sobrou ') + reais(Math.abs(v)), cor = v => v < 0 ? 'ruim' : 'bom';
     const abre = (id, t) => '<button type="button" class="rs-dre forte" data-dre="' + id + '" aria-expanded="' + !!abertos[id] + '"><span>' + (abertos[id] ? '▼ ' : '▶ ') + t + '</span>';
     const tabela = (k, total) => G.dre.map((x, i) => {
       const nome = limpo(x.n), v = x[k], fim = i === G.dre.length - 1, custo = x.n.startsWith('(−)'), celulas = '<b>' + reais(custo ? -v : v) + '</b><em>' + pct1(v / total) + '</em>';
-      if (fim) return '<div class="rs-dre fim ' + cor(v) + '"><span>' + (v < 0 ? '✕ Faltou' : '✓ Sobrou') + '</span><b>' + reais(Math.abs(v)) + '</b><em>' + pct1(Math.abs(v) / total) + '</em></div>';
+      if (fim) return '<div class="rs-dre fim ' + cor(v) + '"><span>' + (v < 0 ? '✕ Faltou' : '✓ Sobrou') + (k === 'p' ? ' (previsão)' : aberto ? ' (parcial)' : '') + '</span><b>' + reais(Math.abs(v)) + '</b><em>' + pct1(Math.abs(v) / total) + '</em></div>';
       const g = GRUPO.find(n => custo && nome.startsWith(n)), itens = g && G.custos.filter(c => c.g === g && c[k]), t = nome.charAt(0) + nome.slice(1).replace(/^[A-ZÀ-Ú ]+$/, u => u.toLowerCase());
       if (!itens || !itens.length) return '<div class="rs-dre' + (custo ? '' : ' forte') + '"><span>' + esc(t) + '</span>' + celulas + '</div>';
       return abre('g' + k + g, esc(t)) + celulas + '</button>' + (abertos['g' + k + g] ? itens.sort((a, b) => b[k] - a[k]).map(c => '<div class="rs-dre dentro"><span>' + esc(c.n) + '</span><b>' + reais(-c[k]) + '</b><em>' + pct1(c[k] / total) + '</em></div>').join('') : '');
     }).join('');
     const cab = '<div class="rs-dre cab"><span></span><b>Valor</b><em>% vendas</em></div>', pago = G.comp[G.comp.length - 1].a;
-    return '<div class="hi-fech"><div class="rs-topo"><div><small>Resultado até ' + dm(G.ate) + '</small><strong class="' + cor(res.v) + '">' + sinal(res.v) + '</strong></div></div>' +
+    return '<div class="hi-fech"><div class="rs-topo"><div><small>Resultado até ' + dm(G.ate) + '</small><strong class="' + cor(res.v) + '">' + sinal(res.v) + '</strong></div></div><p class="rs-frase rs-alerta">⚠ ' + (aberto ? 'Parcial, antes' : 'Antes') + ' do pró-labore. Não é dinheiro livre na conta.</p>' +
       lin('Previsão do mês inteiro', sinal(res.p), 'com vendas de ' + reais(prev)) + lin('Venda mínima para não ter prejuízo', reais(G.minimo)) + '</div>' +
       '<h2 class="secao">DRE</h2><div class="hi-fech">' + cab + tabela('v', venda) + '</div>' +
       '<div class="hi-fech">' + abre('prev', 'Previsão do mês inteiro') + '<b>' + reais(res.p) + '</b><em></em></button>' + (abertos.prev ? cab + tabela('p', prev) : '') +
