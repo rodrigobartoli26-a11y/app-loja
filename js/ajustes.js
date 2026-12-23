@@ -10,7 +10,7 @@
   const PAINEIS = [
     ['senhas', '*', 'Senhas', 'zerar o PIN de alguém', 'Escolha a pessoa.'],
     ['equipe', '☺', 'Equipe', 'nomes e o que cada um vê', 'Toque no nome para ver os botões.'],
-    ['produtos', '□', 'Produtos', 'mínimo, alvo e fornecedor', 'Muda o Cadastro da Planilha de Compras.'],
+    ['produtos', '□', 'Produtos', 'nome, marcas, mínimo e fornecedor', 'Toque no produto para mudar.'],
     ['fornecedores', '→', 'Fornecedores', 'WhatsApp e prazo de entrega', ''],
     ['metas', '%', 'Metas do CMV', 'limite de cada categoria', 'Porcentagem das vendas do mês.'],
     ['taxas', '$', 'Taxas', 'cartão, Pix e iFood', 'Usadas em Vendas e no DRE.'],
@@ -27,7 +27,7 @@
 
   function desenhar() {
     const p = PAINEIS.find(x => x[0] === painel);
-    $('ajTit').textContent = item ? item.item || item.nome : p ? p[2] : 'Ajustes';
+    $('ajTit').textContent = item ? item.item ? App.nome(item.item) : item.nome : p ? p[2] : 'Ajustes';
     $('ajDica').textContent = p && !item ? p[4] : ''; $('ajDica').hidden = !$('ajDica').textContent;
     $('ajSair').hidden = !!p; $('ajVoltar').hidden = !p; $('ajVoltar').textContent = item ? '◀ ' + p[2] : '◀ Ajustes';
     $('ajMenu').hidden = !!p; $('eqSenhas').hidden = painel !== 'senhas'; $('eqLista').hidden = painel !== 'equipe'; $('ajCorpo').hidden = !p || painel === 'senhas' || painel === 'equipe';
@@ -38,14 +38,18 @@
 
   /* ---------- Produtos ---------- */
   const linhaProduto = p => '<button type="button" class="aj-item sem-ico" data-item="' + esc(p.item) + '"><span><b>' + esc(App.nome(p.item)) + '</b><small>' + esc(App.detalhe(p.item)) + ' · ' + esc(p.forn) + (p.pede || p.fixo ? '' : ' · ✕ fora do pedido') + '</small></span><span class="num2">' + txt(p.min) + ' / ' + txt(p.alvo) + '<small>mín / alvo</small></span></button>';
-  function achados() { const b = semAcento(busca).split(/\s+/).filter(Boolean); return dados.produtos.filter(p => { const t = semAcento(p.item + ' ' + App.nome(p.item) + ' ' + p.forn); return b.every(x => t.includes(x)); }); }
+  function achados() { const b = semAcento(busca).split(/\s+/).filter(Boolean); return dados.produtos.filter(p => { const t = semAcento(p.item + ' ' + App.nome(p.item) + ' ' + p.marcas + ' ' + p.forn); return b.every(x => t.includes(x)); }); }
   const listaProdutos = () => { const l = achados(); return l.length ? '<div class="fi-grupo">' + l.map(linhaProduto).join('') + '</div>' : '<p class="info">Nenhum produto com esse nome.</p>'; };
   function produtos() {
     if (!item) return '<input id="ajBusca" class="campo" type="search" placeholder="Buscar produto ou fornecedor" autocomplete="off" aria-label="Buscar" value="' + esc(busca) + '" style="margin-bottom:12px"><div id="ajAchados">' + listaProdutos() + '</div>';
     const fixos = dados.produtos.filter(p => p.fixo).map(p => p.forn), forns = dados.fornecedores.map(f => f.nome).filter(n => fixos.includes(n) === item.fixo || n === item.forn);
-    return form(campo('ajMin', 'Mínimo', txt(item.min), 'abaixo disso, avisa') + campo('ajAlvo', 'Alvo', txt(item.alvo), 'até quanto comprar') + campo('ajMult', 'Compra de quanto em quanto', txt(item.mult), esc(item.un)) +
+    const texto = (id, rot, v, dica) => '<label for="' + id + '">' + rot + '</label><input id="' + id + '" class="campo" maxlength="80" autocomplete="off" placeholder="' + dica + '" value="' + esc(v) + '">';
+    return form(texto('ajNome', 'Nome no app', item.nome || App.nome(item.item), '') + texto('ajDet', 'Como vem', item.det || App.detalhe(item.item), 'pacote com 12') + texto('ajMarcas', 'Marcas', item.marcas, 'Tirolez, Vigor ou Quatá') +
+      campo('ajMin', 'Mínimo', txt(item.min), 'abaixo disso, avisa') + campo('ajAlvo', 'Alvo', txt(item.alvo), 'até quanto comprar') + campo('ajMult', 'Compra de quanto em quanto', txt(item.mult), esc(item.un)) + (item.quiosque === undefined ? '' : campo('ajQui', 'Mínimo no quiosque', txt(item.quiosque), 'aparece no Buscar no depósito')) +
       '<label for="ajForn">Fornecedor</label><select id="ajForn" class="campo">' + forns.map(n => '<option' + (n === item.forn ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' +
-      (item.fixo ? '' : '<label for="ajPede">Entra no pedido?</label><select id="ajPede" class="campo"><option value="sim"' + (item.pede ? ' selected' : '') + '>Sim</option><option value="nao"' + (item.pede ? '' : ' selected') + '>Não</option></select>'));
+      (item.fixo ? '' : '<label for="ajPede">Entra no pedido?</label><select id="ajPede" class="campo"><option value="sim"' + (item.pede ? ' selected' : '') + '>Sim</option><option value="nao"' + (item.pede ? '' : ' selected') + '>Não</option></select>' +
+        '<label for="ajConta">Quem conta?</label><select id="ajConta" class="campo">' + ['Equipe', 'Gestão'].map(n => '<option' + (n === item.conta ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>') +
+      (nota => nota ? '<p class="nota">No Trovers: ' + esc(nota) + '</p>' : '')(App.nome(item.item) === item.item ? '' : item.item));
   }
   /* ---------- Fornecedores ---------- */
   const prazo = n => { const p = (aj().prazos || {})[n]; return p == null ? 1 : p; };
@@ -112,12 +116,14 @@
     const l = m.filter(x => String(x[1]) !== String(x[2])); if (!l.length) { App.toast('Nada mudou.'); return false; }
     return App.confirmar('Tem certeza?\n\n' + titulo + '\n' + l.map(x => '• ' + x[0] + ': ' + (x[1] === '' ? '(vazio)' : x[1]) + ' → ' + (x[2] === '' ? '(vazio)' : x[2])).join('\n'), '✓ Salvar', 'Voltar');
   }
+  // Nome, detalhe e marcas valem na hora em todas as telas deste celular; os outros pegam ao abrir o app.
+  function chegou(j) { dados = j; localStorage.setItem('itensDet', JSON.stringify(j.produtos.map(p => ({ n: p.item, un: p.un, f: p.forn, nome: p.nome, det: p.det, marcas: p.marcas })))); }
   async function naPlanilha(d) {
     if (ocupado) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para mudar os ajustes.');
     ocupado = true; App.toast('⏳ Salvando…'); let j;
     try { j = await App.comPin('ajuste', d); } catch (e) { ocupado = false; return App.toast('⚠ Sem conexão. Confira se mudou e tente de novo.'); }
     ocupado = false; if (j.sessao) return; if (!j.ok) return App.toast('⚠ ' + (j.erro || 'Não consegui salvar.'));
-    dados = j; if (j.ajustes) App.equipe.ajustes(j.ajustes); item = null; desenhar(); App.toast('✓ Salvo.');
+    chegou(j); if (j.ajustes) App.equipe.ajustes(j.ajustes); item = null; desenhar(); App.toast('✓ Salvo.');
   }
   async function noApp(d) {
     if (ocupado) return; ocupado = true;
@@ -126,9 +132,10 @@
   async function salvar() {
     const v = id => num($(id).value), ruim = t => App.toast('⚠ ' + t);
     if (painel === 'produtos') {
-      const d = { op: 'produto', item: item.item, min: v('ajMin'), alvo: v('ajAlvo'), mult: v('ajMult'), forn: $('ajForn').value, pede: item.fixo ? item.pede : $('ajPede').value === 'sim' };
+      const lido = id => $(id).value.replace(/\s+/g, ' ').trim(), d = { op: 'produto', item: item.item, nome: lido('ajNome'), det: lido('ajDet'), marcas: lido('ajMarcas'), conta: item.fixo ? undefined : $('ajConta').value, quiosque: $('ajQui') && (item.quiosque !== '' || $('ajQui').value.trim()) ? v('ajQui') : undefined, min: v('ajMin'), alvo: v('ajAlvo'), mult: v('ajMult'), forn: $('ajForn').value, pede: item.fixo ? item.pede : $('ajPede').value === 'sim' };
+      if (!d.nome) return ruim('O nome não pode ficar vazio.'); if (d.quiosque !== undefined && !(d.quiosque >= 0)) return ruim('Confira o mínimo no quiosque.');
       if (!(d.min >= 0) || !(d.alvo >= 0) || !(d.mult > 0)) return ruim('Confira os números.'); if (d.alvo < d.min) return ruim('O alvo não pode ser menor que o mínimo.');
-      if (await confirmar(App.comDetalhe(item.item), [['Mínimo', txt(item.min), txt(d.min)], ['Alvo', txt(item.alvo), txt(d.alvo)], ['De quanto em quanto', txt(item.mult), txt(d.mult)], ['Fornecedor', item.forn, d.forn], ['Entra no pedido', item.pede ? 'Sim' : 'Não', d.pede ? 'Sim' : 'Não']])) naPlanilha(d);
+      if (await confirmar(App.comDetalhe(item.item), [['Nome', item.nome || App.nome(item.item), d.nome], ['Como vem', item.det || App.detalhe(item.item), d.det], ['Marcas', item.marcas, d.marcas], ['Mínimo', txt(item.min), txt(d.min)], ['Alvo', txt(item.alvo), txt(d.alvo)], ['De quanto em quanto', txt(item.mult), txt(d.mult)], ['Fornecedor', item.forn, d.forn], ['Entra no pedido', item.pede ? 'Sim' : 'Não', d.pede ? 'Sim' : 'Não'], ['Mínimo no quiosque', txt(item.quiosque), d.quiosque === undefined ? txt(item.quiosque) : txt(d.quiosque)], ['Quem conta', item.conta, d.conta || item.conta]])) naPlanilha(d);
     }
     if (painel === 'fornecedores') {
       const d = { op: 'fornecedor', nome: item.nome, zap: $('ajZap').value.trim(), prazo: v('ajPrazo') }, z = d.zap.replace(/\D/g, '');
@@ -157,7 +164,7 @@
   async function carregar() {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('ajInfo').textContent = '⚠ Sem internet. Os ajustes precisam de internet.'; return; }
     const meu = ++pedido; $('ajInfo').textContent = '⏳ Carregando…';
-    try { const j = await App.ler('ajustes'); if (meu !== pedido) return; if (!j.ok) throw new Error(j.erro); dados = j; $('ajInfo').textContent = ''; desenhar(); }
+    try { const j = await App.ler('ajustes'); if (meu !== pedido) return; if (!j.ok) throw new Error(j.erro); chegou(j); $('ajInfo').textContent = ''; desenhar(); }
     catch (e) { if (meu === pedido) $('ajInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
   $('ajMenu').addEventListener('click', e => {
