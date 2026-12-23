@@ -5,7 +5,7 @@
  *  - Compras: pela DATA DA NOTA (aba Preços e, enquanto a nota não foi lançada lá, o Recebimento do app). A franquia conta pela data do pagamento.
  *  - Metas de cada categoria: aba "CMV" da cópia de consulta (coluna C). Mudou lá, muda aqui.
  *  - Contas: média por dia dos 3 últimos meses fechados (fixas, variáveis e embalagens), para o aluguel não pesar numa semana só.
- *  - DRE: valor bruto das Movimentações da cópia, por mês, nas mesmas divisões da franquia.
+ *  - DRE: valor bruto das Movimentações da cópia, por mês, nas mesmas divisões da franquia. Taxas: bruto menos o líquido que caiu na conta; na venda ainda sem o líquido, a taxa estimada da aba "Taxas".
  *  - Estoque: cada contagem x custo do Cadastro, para o custo real (o que tinha + o que comprou - o que sobrou).
  */
 const FRANQ_ID = '16NotfAru48fu4DjTH_t-PZFjyRtpkxYgalnv5EN7Ljg';
@@ -105,7 +105,7 @@ function rsContagens_(ss, cad, lim, hoje) {
 // A aba Movimentações é grande (tudo desde 2025). É lida inteira uma vez só, separada por mês, e fica pronta no Google por 6 horas ou até a cópia mudar.
 // frLer_(hoje, ['2026-11', '2026-12']) → { inicio, ultimo, metas, contas, dreTot, meses, mes: { '2026-12': { vendas, pagos, dre } } }
 function frLer_(hoje, meses) {
-  const cache = CacheService.getScriptCache(), pre = ['FR', frVersao_(cache), hoje].join('_') + '_';
+  const cache = CacheService.getScriptCache(), pre = ['FR2', frVersao_(cache), hoje].join('_') + '_';
   const g = cache.get(pre + 'geral');
   if (g) {
     const geral = JSON.parse(g), quer = meses.filter((m, i) => geral.meses.indexOf(m) >= 0 && meses.indexOf(m) === i), l = quer.map(m => cache.get(pre + m));
@@ -126,15 +126,19 @@ function rsFranquia_(hoje) {
   const f = SpreadsheetApp.openById(FRANQ_ID), tz = f.getSpreadsheetTimeZone(), mv = f.getSheetByName('Movimentações');
   const forma = { 'ENTRADA CRÉDITO': 'cred', 'ENTRADA DÉBITO': 'deb', 'ENTRADA DINHEIRO': 'din', 'ENTRADA PIX': 'pix', 'ENTRADA IFOOD': 'ifood' };
   const mes = {}, contas = {}, dreTot = { vendas: {}, cmv: {}, variavel: {}, fixo: {} }, iso = {}; let inicio = '', ultimo = '';
-  const doMes = m => mes[m] = mes[m] || { vendas: {}, pagos: {}, dre: { vendas: {}, cmv: {}, variavel: {}, fixo: {}, ate: '' } };
-  mv.getRange(9, 7, Math.max(1, mv.getLastRow() - 8), 12).getValues().forEach(r => { // G Data ... N Subcategoria, P Centro de custo, R Valor bruto
+  const doMes = m => mes[m] = mes[m] || { vendas: {}, pagos: {}, dre: { vendas: {}, cmv: {}, variavel: {}, fixo: {}, ate: '', taxaReal: 0, semLiq: {} } };
+  mv.getRange(9, 7, Math.max(1, mv.getLastRow() - 8), 12).getValues().forEach(r => { // G Data, I Entrada bruta, J Entrada líquida ... N Subcategoria, P Centro de custo, R Valor bruto
     if (!(r[0] instanceof Date)) return;
-    const v = Number(r[11]) || 0; if (!v) return;
+    const v = Number(r[11]) || 0, liq = typeof r[3] === 'number'; if (!v && !(liq && r[3])) return;
     const t = r[0].getTime(), d = iso[t] = iso[t] || Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), sub = rsMaiu_(r[7]), centro = rsMaiu_(r[9]), m = d.slice(0, 7); if (d > hoje) return;
     // DRE: valor bruto por mês, com as mesmas divisões da aba "DRE" da franquia (as embalagens ficam dentro do CMV).
     const bloco = { 'FATURAMENTO': 'vendas', 'CMV': 'cmv', 'VARIÁVEL': 'variavel', 'FIXO': 'fixo' }[centro]; if (!bloco) return;
     const x = doMes(m), k = bloco === 'vendas' ? forma[sub] || 'outras' : sub || 'SEM CATEGORIA';
-    x.dre[bloco][k] = (x.dre[bloco][k] || 0) + v; dreTot[bloco][k] = (dreTot[bloco][k] || 0) + v;
+    if (v) { x.dre[bloco][k] = (x.dre[bloco][k] || 0) + v; dreTot[bloco][k] = (dreTot[bloco][k] || 0) + v; }
+    if (bloco === 'vendas' && k !== 'din' && k !== 'outras') { // às vezes negativo: acerto de outro dia
+      if (liq) x.dre.taxaReal += (Number(r[2]) || 0) - r[3]; else x.dre.semLiq[k] = (x.dre.semLiq[k] || 0) + v;
+    }
+    if (!v) return;
     if (bloco === 'vendas') {
       const y = x.vendas[d] = x.vendas[d] || {}; y[k] = (y[k] || 0) + v;
       if (d > x.dre.ate) x.dre.ate = d; if (d > ultimo) ultimo = d; if (!inicio || d < inicio) inicio = d;
@@ -143,7 +147,8 @@ function rsFranquia_(hoje) {
     if (bloco === 'fixo' || bloco === 'variavel' || sub === 'EMBALAGENS') contas[m] = (contas[m] || 0) + v;
   });
   const cent = o => { Object.keys(o).forEach(k => { o[k] = rsCent_(o[k]); }); return o; }, blocos = ['vendas', 'cmv', 'variavel', 'fixo'];
-  Object.keys(mes).forEach(m => { const x = mes[m]; blocos.forEach(b => cent(x.dre[b])); Object.keys(x.vendas).forEach(d => cent(x.vendas[d]));
+  Object.keys(mes).forEach(m => { const x = mes[m]; blocos.concat('semLiq').forEach(b => cent(x.dre[b])); if (x.dre.taxaReal < 0) { x.dre.taxaReal = 0; x.dre.semLiq = Object.assign({}, x.dre.vendas); } x.dre.taxaReal = rsCent_(x.dre.taxaReal); // líquido maior que o bruto no mês (lançamento antigo misturado): só a estimada
+    Object.keys(x.vendas).forEach(d => cent(x.vendas[d]));
     x.pagos = Object.keys(x.pagos).sort().map(p => ({ d: p.slice(0, 10), c: p.slice(11), v: rsCent_(x.pagos[p]) })); });
   const metas = f.getSheetByName('CMV').getRange('B11:C20').getValues().filter(r => r[0] && Number(r[1]) > 0).map(r => ({ c: rsMaiu_(r[0]), p: Number(r[1]) }));
   blocos.forEach(b => cent(dreTot[b]));

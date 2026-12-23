@@ -41,6 +41,7 @@
     const emb = c => c.c === EMB, tudo = soma(compras, c => c.v), metaTudo = soma(cats, c => c.p), semEmb = cats.filter(c => !emb(c));
     const total = soma(semEmb, c => c.lim), comprou = tudo - (gasto[EMB] || 0), resta = total - comprou, dias = dif(dados.hoje, fim) + 1;
     const real = soma(vendas, v => v.b), meta = total / base;
+    const dm0 = dados.dre[ini.slice(0, 7)], pagou = dm0 && ini >= dados.comecoNotas ? soma(Object.keys(dm0.cmv).filter(k => k !== EMB), k => dm0.cmv[k]) : 0;
     const barra = (p, m) => { const max = Math.max(p, m) * 1.08; return '<div class="rs-barra" aria-hidden="true"><i style="width:' + (p / max * 100).toFixed(1) + '%"></i><u style="left:' + (m / max * 100).toFixed(1) + '%"></u></div>'; };
     const linha = c => {
       const r = c.lim - c.g, passou = r < 0, perto = aberto && !passou && c.g / c.lim >= PERTO;
@@ -51,7 +52,7 @@
     const outras = compras.filter(c => !dados.metas.some(m => m.c === c.c));
     return avisoNotas(ini, fim, vendas) + '<div class="hi-fech"><div class="rs-topo"><div><small>CMV sem embalagens</small><strong>' + pct1(comprou / base) + '</strong></div><div><small>Meta</small><strong>' + pct1(meta) + '</strong></div></div>' + barra(comprou / base, meta) +
       '<p class="rs-frase ' + (resta < 0 ? 'ruim' : 'bom') + '">' + (resta < 0 ? '✕ Passou ' : aberto ? '✓ Ainda pode comprar ' : '✓ Sobrou ') + reais(Math.abs(resta)) + '</p>' +
-      lin('Comprou no mês', reais(comprou)) + lin('Limite do mês', reais(total)) +
+      lin('Comprou no mês', reais(comprou), ini >= dados.comecoNotas ? 'pela data da nota' : '') + (pagou ? lin('Pagou no mês', reais(pagou), 'pela data do pagamento, igual ao DRE') : '') + lin('Limite do mês', reais(total)) +
       (aberto && resta > 0 && dias > 7 ? lin('Por semana, até o fim do mês', reais(resta / (dias / 7))) : '') + (aberto && real ? lin('Sobre as vendas até agora', pct1(comprou / real)) : '') + '<small class="nota">' + de + '</small></div>' +
       '<h2 class="secao">Por categoria</h2><div class="hi-fech">' + semEmb.map(linha).join('') + '</div><p class="nota">O risco branco na barra é a meta.</p>' +
       '<h2 class="secao">Embalagens</h2><div class="hi-fech">' + cats.filter(emb).map(linha).join('') + lin('CMV com embalagens', pct1(tudo / base) + ' · ' + reais(tudo), 'meta ' + pct1(metaTudo)) + '</div><button type="button" class="btn-link" data-meta>✏️ Mudar a meta do CMV</button>' +
@@ -68,7 +69,8 @@
   function dre(ini) {
     const d = dados.dre[ini.slice(0, 7)], todo = o => soma(Object.keys(o), k => o[k]);
     if (!d || !todo(d.vendas)) return '<p class="info">Nenhuma venda lançada neste mês na cópia da franquia.</p>';
-    const vendas = todo(d.vendas), taxas = soma(TAXA, k => (d.vendas[k] || 0) * (dados.taxas[k] || 0)), semTaxa = TAXA.some(k => d.vendas[k] && dados.taxas[k] === undefined);
+    const vendas = todo(d.vendas), semLiq = d.semLiq || d.vendas, estima = TAXA.some(k => semLiq[k] && dados.taxas[k]); // o que já caiu na conta usa a taxa real; o resto, a estimada
+    const taxas = (d.taxaReal || 0) + soma(TAXA, k => (semLiq[k] || 0) * (dados.taxas[k] || 0)), semTaxa = TAXA.some(k => semLiq[k] && dados.taxas[k] === undefined);
     const cmv = todo(d.cmv), fixo = todo(d.fixo), varia = todo(d.variavel), franquia = vendas - cmv - fixo - varia, res = franquia - taxas;
     const l = (t, v, cls) => '<div class="rs-dre' + (cls ? ' ' + cls : '') + '"><span>' + t + '</span><b>' + reais(v) + '</b><em>' + pct1((cls && cls !== 'forte' ? v : Math.abs(v)) / vendas) + '</em></div>';
     const grupo = (id, t, bloco, v, o = d[bloco]) => '<button type="button" class="rs-dre forte" data-dre="' + id + '" aria-expanded="' + !!abertos[id] + '"><span>' + (abertos[id] ? '▼ ' : '▶ ') + t + '</span><b>' + reais(-v) + '</b><em>' + pct1(v / vendas) + '</em></button>' +
@@ -80,7 +82,7 @@
       (abertos.v ? Object.keys(formas).map(k => '<div class="rs-dre dentro"><span>' + (k === 'IFOOD' ? 'iFood' : nomeCat(k)) + '</span><b>' + reais(-formas[k]) + '</b><em>' + pct1(-formas[k] / vendas) + '</em></div>').join('') : '');
     return (parte ? '<p class="aviso">Parcial: vendas lançadas na planilha até ' + dm(d.ate) + (aberto ? '. O mês não acabou e ainda faltam contas.' : '. Parece faltar mercadoria ou contas deste mês.') + '</p>' : '') +
       '<div class="hi-fech"><div class="rs-topo"><div><small>' + (parte ? 'Resultado até agora' : 'Resultado do mês') + '</small><strong class="' + (res < 0 ? 'ruim' : 'bom') + '">' + (res < 0 ? '✕ Faltou ' : '✓ Sobrou ') + reais(Math.abs(res)) + '</strong></div></div><p class="nota">' + pct1(Math.abs(res) / vendas) + ' das vendas</p></div>' +
-      '<h2 class="secao">DRE</h2><div class="hi-fech"><div class="rs-dre cab"><span></span><b>Valor</b><em>% vendas</em></div>' + vGrupo + l('Taxas (estimadas)', -taxas) +
+      '<h2 class="secao">DRE</h2><div class="hi-fech"><div class="rs-dre cab"><span></span><b>Valor</b><em>% vendas</em></div>' + vGrupo + l('Taxas' + (!estima ? '' : d.taxaReal ? ' (parte estimada)' : ' (estimadas)'), -taxas) +
       grupo('c', 'CMV sem embalagens', 'cmv', cmv - embal, semEmb) + l('Embalagens', -embal, 'forte') + dentro('CMV com embalagens', cmv) + grupo('a', 'Despesas variáveis', 'variavel', varia) + grupo('f', 'Despesas fixas', 'fixo', fixo) +
       l(res < 0 ? '✕ Faltou (líquido)' : '✓ Sobrou (líquido)', Math.abs(res), 'fim ' + (res < 0 ? 'ruim' : 'bom')) + l('Como na franquia, sem as taxas', franquia, 'dentro') + '</div>' +
       '<p class="nota">Toque numa linha com ▶ para ver o que tem dentro. Líquido = vendas menos taxas, CMV, embalagens e despesas. O CMV é pelo que foi pago no mês, igual à franquia.</p>' + (semTaxa ? '<p class="aviso">Falta uma taxa na aba "Taxas" da Planilha de Compras.</p>' : '');
