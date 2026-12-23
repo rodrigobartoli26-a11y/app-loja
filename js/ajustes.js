@@ -27,7 +27,7 @@
 
   function desenhar() {
     const p = PAINEIS.find(x => x[0] === painel);
-    $('ajTit').textContent = item ? item.item ? App.nome(item.item) : item.nome : p ? p[2] : 'Ajustes';
+    $('ajTit').textContent = item ? item.novo ? 'Novo produto' : item.item ? App.nome(item.item) : item.nome : p ? p[2] : 'Ajustes';
     $('ajDica').textContent = p && !item ? p[4] : ''; $('ajDica').hidden = !$('ajDica').textContent;
     $('ajSair').hidden = !!p; $('ajVoltar').hidden = !p; $('ajVoltar').textContent = item ? '◀ ' + p[2] : '◀ Ajustes';
     $('ajMenu').hidden = !!p; $('eqSenhas').hidden = painel !== 'senhas'; $('eqLista').hidden = painel !== 'equipe'; $('ajCorpo').hidden = !p || painel === 'senhas' || painel === 'equipe';
@@ -41,16 +41,22 @@
   function achados() { const b = semAcento(busca).split(/\s+/).filter(Boolean); return dados.produtos.filter(p => { const t = semAcento(p.item + ' ' + App.nome(p.item) + ' ' + p.marcas + ' ' + p.forn); return b.every(x => t.includes(x)); }); }
   const listaProdutos = () => { const l = achados(); return l.length ? '<div class="fi-grupo">' + l.map(linhaProduto).join('') + '</div>' : '<p class="info">Nenhum produto com esse nome.</p>'; };
   function produtos() {
-    if (!item) return '<input id="ajBusca" class="campo" type="search" placeholder="Buscar produto ou fornecedor" autocomplete="off" aria-label="Buscar" value="' + esc(busca) + '" style="margin-bottom:12px"><div id="ajAchados">' + listaProdutos() + '</div>';
-    const fixos = dados.produtos.filter(p => p.fixo).map(p => p.forn), forns = dados.fornecedores.map(f => f.nome).filter(n => fixos.includes(n) === item.fixo || n === item.forn);
+    if (!item) return '<input id="ajBusca" class="campo" type="search" placeholder="Buscar produto ou fornecedor" autocomplete="off" aria-label="Buscar" value="' + esc(busca) + '" style="margin-bottom:12px"><button type="button" class="btn-acao forte" data-novo style="width:100%;margin-bottom:12px">+ Novo produto</button><div id="ajAchados">' + listaProdutos() + '</div>';
+    const n = item.novo, fixos = dados.produtos.filter(p => p.fixo).map(p => p.forn).concat('Ricco'), forns = dados.fornecedores.map(f => f.nome).filter(x => n ? x !== 'Interno' : fixos.includes(x) === item.fixo || x === item.forn);
     const texto = (id, rot, v, dica) => '<label for="' + id + '">' + rot + '</label><input id="' + id + '" class="campo" maxlength="80" autocomplete="off" placeholder="' + dica + '" value="' + esc(v) + '">';
-    return form(texto('ajNome', 'Nome no app', item.nome || App.nome(item.item), '') + texto('ajDet', 'Como vem', item.det || App.detalhe(item.item), 'pacote com 12') + texto('ajMarcas', 'Marcas', item.marcas, 'Tirolez, Vigor ou Quatá') +
-      campo('ajMin', 'Mínimo', txt(item.min), 'abaixo disso, avisa') + campo('ajAlvo', 'Alvo', txt(item.alvo), 'até quanto comprar') + campo('ajMult', 'Compra de quanto em quanto', txt(item.mult), esc(item.un)) + (item.quiosque === undefined ? '' : campo('ajQui', 'Mínimo no quiosque', txt(item.quiosque), 'aparece no Buscar no depósito')) +
-      '<label for="ajForn">Fornecedor</label><select id="ajForn" class="campo">' + forns.map(n => '<option' + (n === item.forn ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' +
-      (item.fixo ? '' : '<label for="ajPede">Entra no pedido?</label><select id="ajPede" class="campo"><option value="sim"' + (item.pede ? ' selected' : '') + '>Sim</option><option value="nao"' + (item.pede ? '' : ' selected') + '>Não</option></select>' +
-        '<label for="ajConta">Quem conta?</label><select id="ajConta" class="campo">' + ['Equipe', 'Gestão'].map(n => '<option' + (n === item.conta ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>') +
-      (nota => nota ? '<p class="nota">No Trovers: ' + esc(nota) + '</p>' : '')(App.nome(item.item) === item.item ? '' : item.item));
+    const escolha = (id, rot, l, v, vazio) => '<label for="' + id + '">' + rot + '</label><select id="' + id + '" class="campo">' + (vazio ? '<option value="">' + vazio + '</option>' : '') + l.map(x => '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
+    const semLista = item.quiosque === undefined;
+    return form(texto('ajNome', n ? 'Nome' : 'Nome no app', nomeDe(item), n ? 'Creme de Avelã' : '') + texto('ajDet', 'Como vem', detDe(item), 'pacote com 12') + texto('ajMarcas', 'Marcas', item.marcas, 'Tirolez, Vigor ou Quatá') +
+      escolha('ajForn', 'Fornecedor', forns, item.forn, n && 'Escolher') + (n ? escolha('ajCat', 'Categoria', dados.categorias, '', 'Escolher') : '') +
+      campo('ajMin', 'Mínimo', txt(item.min), 'abaixo disso, avisa') + campo('ajAlvo', 'Alvo', txt(item.alvo), 'até quanto comprar') + campo('ajMult', 'Compra de quanto em quanto', txt(item.mult), esc(n ? '' : item.un)) +
+      (n ? campo('ajCusto', 'Preço de compra', '', 'de 1, em R$, se souber') : '') +
+      '<div id="ajComum"' + (item.fixo ? ' hidden' : '') + '>' + escolha('ajPede', 'Entra no pedido?', ['Sim', 'Não'], item.pede ? 'Sim' : 'Não') + escolha('ajConta', 'Quem conta?', ['Equipe', 'Gestão'], item.conta) + escolha('ajLocal', 'Onde fica na contagem?', dados.locais.includes(item.local) ? dados.locais : dados.locais.concat(item.local), item.local) + '</div>' +
+      (semLista && dados.listas.length ? escolha('ajLista', 'Lista do depósito', [NAO_LISTA].concat(dados.listas), NAO_LISTA) : '') +
+      '<div id="ajQuiCx"' + (semLista ? ' hidden' : '') + '>' + campo('ajQui', 'Mínimo no quiosque', semLista ? '' : txt(item.quiosque), 'aparece no Buscar no depósito') + '</div>' +
+      (n || nomeDe(item) === item.item ? '' : '<p class="nota">No Trovers: ' + esc(item.item) + '</p>'), n ? '✓ Cadastrar' : '');
   }
+  const NAO_LISTA = 'Não aparece', nomeDe = p => p.novo ? '' : p.nome || App.nome(p.item), detDe = p => p.novo ? '' : p.det || App.detalhe(p.item);
+  const FIXOS = ['Eco Frutas', 'Irineu Citrus', 'Ricco']; // hortifruti: tem tela própria, sem "quem conta" nem local
   /* ---------- Fornecedores ---------- */
   const prazo = n => { const p = (aj().prazos || {})[n]; return p == null ? 1 : p; };
   const dd = n => n + (n === 1 ? ' dia' : ' dias');
@@ -123,7 +129,7 @@
     ocupado = true; App.toast('⏳ Salvando…'); let j;
     try { j = await App.comPin('ajuste', d); } catch (e) { ocupado = false; return App.toast('⚠ Sem conexão. Confira se mudou e tente de novo.'); }
     ocupado = false; if (j.sessao) return; if (!j.ok) return App.toast('⚠ ' + (j.erro || 'Não consegui salvar.'));
-    chegou(j); if (j.ajustes) App.equipe.ajustes(j.ajustes); item = null; desenhar(); App.toast('✓ Salvo.');
+    chegou(j); if (j.ajustes) App.equipe.ajustes(j.ajustes); if (item && item.novo) busca = d.nome; item = null; desenhar(); window.scrollTo(0, 0); App.toast('✓ Salvo.');
   }
   async function noApp(d) {
     if (ocupado) return; ocupado = true;
@@ -132,10 +138,20 @@
   async function salvar() {
     const v = id => num($(id).value), ruim = t => App.toast('⚠ ' + t);
     if (painel === 'produtos') {
-      const lido = id => $(id).value.replace(/\s+/g, ' ').trim(), d = { op: 'produto', item: item.item, nome: lido('ajNome'), det: lido('ajDet'), marcas: lido('ajMarcas'), conta: item.fixo ? undefined : $('ajConta').value, quiosque: $('ajQui') && (item.quiosque !== '' || $('ajQui').value.trim()) ? v('ajQui') : undefined, min: v('ajMin'), alvo: v('ajAlvo'), mult: v('ajMult'), forn: $('ajForn').value, pede: item.fixo ? item.pede : $('ajPede').value === 'sim' };
-      if (!d.nome) return ruim('O nome não pode ficar vazio.'); if (d.quiosque !== undefined && !(d.quiosque >= 0)) return ruim('Confira o mínimo no quiosque.');
+      const lido = id => $(id).value.replace(/\s+/g, ' ').trim(), n = item.novo, comum = !$('ajComum').hidden, lista = $('ajLista') && $('ajLista').value !== NAO_LISTA ? $('ajLista').value : '';
+      const d = { op: n ? 'novo' : 'produto', item: item.item, nome: lido('ajNome'), det: lido('ajDet'), marcas: lido('ajMarcas'), min: v('ajMin'), alvo: v('ajAlvo'), mult: v('ajMult'), forn: $('ajForn').value, pede: comum ? $('ajPede').value === 'Sim' : item.pede,
+        conta: comum ? $('ajConta').value : undefined, local: comum ? $('ajLocal').value : undefined, lista: lista || undefined, quiosque: (item.quiosque !== undefined || lista) && lido('ajQui') ? v('ajQui') : undefined };
+      if (!d.nome) return ruim(n ? 'Escreva o nome.' : 'O nome não pode ficar vazio.');
+      if (n) { d.categoria = $('ajCat').value; d.custo = lido('ajCusto') ? v('ajCusto') : 0; if (!d.det) return ruim('Escreva como vem: pacote com 12, kg, unidade…'); if (!d.forn) return ruim('Escolha o fornecedor.'); if (!d.categoria) return ruim('Escolha a categoria.'); if (!(d.custo >= 0)) return ruim('Confira o preço.'); }
+      if ((d.quiosque !== undefined && !(d.quiosque >= 0)) || (item.quiosque > 0 && d.quiosque === undefined)) return ruim('Confira o mínimo no quiosque.');
       if (!(d.min >= 0) || !(d.alvo >= 0) || !(d.mult > 0)) return ruim('Confira os números.'); if (d.alvo < d.min) return ruim('O alvo não pode ser menor que o mínimo.');
-      if (await confirmar(App.comDetalhe(item.item), [['Nome', item.nome || App.nome(item.item), d.nome], ['Como vem', item.det || App.detalhe(item.item), d.det], ['Marcas', item.marcas, d.marcas], ['Mínimo', txt(item.min), txt(d.min)], ['Alvo', txt(item.alvo), txt(d.alvo)], ['De quanto em quanto', txt(item.mult), txt(d.mult)], ['Fornecedor', item.forn, d.forn], ['Entra no pedido', item.pede ? 'Sim' : 'Não', d.pede ? 'Sim' : 'Não'], ['Mínimo no quiosque', txt(item.quiosque), d.quiosque === undefined ? txt(item.quiosque) : txt(d.quiosque)], ['Quem conta', item.conta, d.conta || item.conta]])) naPlanilha(d);
+      const sn = x => x ? 'Sim' : 'Não';
+      if (n) {
+        if (await App.confirmar('Tem certeza que quer cadastrar este produto?\n\n' + [d.nome + ' (' + d.det + ')', d.marcas && 'Marcas: ' + d.marcas, 'Fornecedor: ' + d.forn, 'Categoria: ' + d.categoria, 'Mínimo ' + txt(d.min) + ', alvo ' + txt(d.alvo) + ', de ' + txt(d.mult) + ' em ' + txt(d.mult), d.custo && 'Preço: R$ ' + d.custo.toFixed(2).replace('.', ','), comum && 'Entra no pedido: ' + sn(d.pede), comum && 'Conta: ' + d.conta + ', em ' + d.local, d.lista && 'Lista do depósito: ' + d.lista].filter(Boolean).join('\n• '), '✓ Cadastrar', 'Voltar')) naPlanilha(d);
+        return;
+      }
+      if (await confirmar(App.comDetalhe(item.item), [['Nome', nomeDe(item), d.nome], ['Como vem', detDe(item), d.det], ['Marcas', item.marcas, d.marcas], ['Mínimo', txt(item.min), txt(d.min)], ['Alvo', txt(item.alvo), txt(d.alvo)], ['De quanto em quanto', txt(item.mult), txt(d.mult)], ['Fornecedor', item.forn, d.forn], ['Entra no pedido', sn(item.pede), sn(d.pede)],
+        ['Lista do depósito', NAO_LISTA, d.lista || NAO_LISTA], ['Mínimo no quiosque', txt(item.quiosque), d.quiosque === undefined ? txt(item.quiosque) : txt(d.quiosque)], ['Quem conta', item.conta, d.conta || item.conta], ['Onde fica', item.local, d.local || item.local]])) naPlanilha(d);
     }
     if (painel === 'fornecedores') {
       const d = { op: 'fornecedor', nome: item.nome, zap: $('ajZap').value.trim(), prazo: v('ajPrazo') }, z = d.zap.replace(/\D/g, '');
@@ -178,8 +194,13 @@
   $('ajCorpo').addEventListener('click', e => {
     if (e.target.closest('[data-aj-salvar]')) return salvar();
     if (painel === 'checklists') return cliqueLista(e);
+    if (e.target.closest('[data-novo]')) { item = { novo: true, marcas: '', min: '', alvo: '', mult: 1, forn: '', pede: true, conta: 'Equipe', local: 'Outros' }; desenhar(); return window.scrollTo(0, 0); }
     const b = e.target.closest('[data-item]'); if (!b) return;
     item = painel === 'produtos' ? dados.produtos.find(p => p.item === b.dataset.item) : dados.fornecedores.find(f => f.nome === b.dataset.item); desenhar(); window.scrollTo(0, 0);
+  });
+  $('ajCorpo').addEventListener('change', e => {
+    if (e.target.id === 'ajForn' && item && item.novo) $('ajComum').hidden = FIXOS.includes(e.target.value);
+    if (e.target.id === 'ajLista') $('ajQuiCx').hidden = e.target.value === NAO_LISTA;
   });
   $('ajCorpo').addEventListener('input', e => {
     if (e.target.id === 'ajBusca') { busca = e.target.value; $('ajAchados').innerHTML = listaProdutos(); }

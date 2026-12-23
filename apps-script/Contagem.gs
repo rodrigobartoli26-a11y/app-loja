@@ -6,11 +6,12 @@
 function dadosContagem_() {
   const ss = planilha_();
   const cad = ss.getSheetByName('Cadastro');
-  const linhas = cad.getRange('A2:J301').getValues().filter(r => r[0]);
+  const linhas = cad.getRange('A2:AA301').getValues().filter(r => r[0]);
   const fora = {};
   cad.getRange('K2:L61').getValues().forEach(r => { if (r[0] && r[1] === 'Não') fora[r[0]] = 1; });
-  const LOC = typeof LOCAL !== 'undefined' ? LOCAL : {}, DIC = typeof DICA !== 'undefined' ? DICA : {};
+  const LOC = Object.assign({}, typeof LOCAL !== 'undefined' ? LOCAL : {}), DIC = typeof DICA !== 'undefined' ? DICA : {};
   const ORD = (typeof LOCAIS_ORDEM !== 'undefined' ? LOCAIS_ORDEM : []).concat(['Outros']);
+  linhas.forEach(r => { const l = String(r[26] || '').trim(); if (l) LOC[r[0]] = l; }); // coluna AA do Cadastro: escolhido em Ajustes › Produtos
   const naoHortiMassa = r => HORTI_FORN.indexOf(String(r[2])) < 0 && LOC[r[0]] !== 'Hortifruti' && !(String(r[2]) === 'Interno' && /^Massa/i.test(r[0]));
   const entraContagem = r => r[9] !== 'Rodrigo' && r[6] !== 'Não' && !fora[r[2]] && naoHortiMassa(r);
   const mapa = (r, i) => ({ item: String(r[0]), un: String(r[1] || ''), local: LOC[r[0]] || 'Outros', i: i,
