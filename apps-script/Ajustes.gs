@@ -62,7 +62,8 @@ function ajusteAdm_(d) {
       if (!a || !(p >= 0 && p < 1)) return erro('Confira a porcentagem de ' + x.nome + '.');
       if (Math.abs(a.p - p) > 1e-9) m.push([a.cel(), p]);
     }
-    return gravar(m);
+    const r = gravar(m); if (d.op === 'metas') frMudou_(); // as metas ficam na cópia da franquia
+    return r;
   }
   return erro('acao desconhecida');
 }

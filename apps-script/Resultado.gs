@@ -10,28 +10,29 @@
  */
 const FRANQ_ID = '16NotfAru48fu4DjTH_t-PZFjyRtpkxYgalnv5EN7Ljg';
 const RS_SEM_NOTA = ['HORTIFRUTI', 'FRETE']; // quase nunca têm nota lançada: vale o pagamento até aparecer o primeiro recebimento no app
-const RS_DIAS = 130;
 
 const rsMaiu_ = t => String(t || '').trim().toUpperCase();
 const rsForn_ = t => normal_(t).replace(/ /g, '');
 const rsCent_ = v => Math.round(v * 100) / 100;
 
-function dadosResultado_() {
-  const ss = planilha_(), hoje = hoje_(ss), lim = hoje_(ss, new Date(Date.now() - RS_DIAS * 864e5)), cad = rsCadastro_(ss);
-  let fr = null; try { fr = rsFranquia_(lim, hoje); } catch (e) { console.error(e); }
-  const vendas = fr ? fr.vendas : {};
-  dadosVendas_().dias.forEach(v => { const t = { b: 0 }; Object.keys(VD_FORMAS).forEach(k => { t[k] = v[k]; t.b += v[k]; }); if (t.b > 0) vendas[v.d] = t; });
-  const compras = rsCompras_(ss, cad, lim), notas = compras.filter(c => c.nota).map(c => c.d).sort();
-  if (fr) RS_SEM_NOTA.forEach(cat => {
+// Um mês por vez, junto com o mês anterior (previsão, contagens) e 6 dias depois (semanas que cortam o mês).
+function dadosResultado_(mesPedido) {
+  const ss = planilha_(), hoje = hoje_(ss), mes = mesPedido_(mesPedido, hoje), j = janela_(mes), cad = rsCadastro_(ss), dentro = d => d >= j.antes && d <= j.ate && d <= hoje;
+  let fr = null; try { fr = frLer_(hoje, j.meses); } catch (e) { console.error(e); }
+  const v = vendasDias_(ss, hoje, j.antes, j.ate, fr);
+  const pagos = []; if (fr) j.meses.forEach(m => { if (fr.mes[m]) fr.mes[m].pagos.forEach(p => pagos.push(p)); });
+  const compras = rsCompras_(ss, cad, ''), notas = compras.filter(c => c.nota).map(c => c.d).sort();
+  RS_SEM_NOTA.forEach(cat => {
     const ini = compras.filter(c => c.c === cat).map(c => c.d).sort()[0] || '9999';
-    fr.pagos.filter(p => p.c === cat && (cat === 'FRETE' || p.d < ini)).forEach(p => compras.push({ d: p.d, c: cat, v: p.v, pago: true }));
+    pagos.filter(p => p.c === cat && (cat === 'FRETE' || p.d < ini)).forEach(p => compras.push({ d: p.d, c: cat, v: p.v, pago: true }));
   });
   // Meses de antes das notas item a item: vale o que foi pago, como na franquia.
-  const comeco = (compras.filter(c => c.nota).map(c => c.d).sort()[0] || '9999-99').slice(0, 7) + '-01';
-  if (fr) fr.pagos.filter(p => p.d < comeco && RS_SEM_NOTA.indexOf(p.c) < 0).forEach(p => compras.push({ d: p.d, c: p.c, v: p.v, pago: true }));
-  return { ok: true, hoje: hoje, franquia: !!fr, metas: fr ? fr.metas : [], contasDia: fr ? fr.contasDia : 0, dre: fr ? fr.dre : {}, taxas: taxasVendas_(ss),
-    vendas: Object.keys(vendas).filter(d => d >= lim && d <= hoje).sort().map(d => Object.assign({ d: d }, vendas[d], { b: rsCent_(vendas[d].b) })),
-    compras: rsSoma_(compras.filter(c => c.d >= lim && c.d <= hoje)), comecoNotas: comeco, ultimaNota: notas.length ? notas[notas.length - 1] : '', contagens: rsContagens_(ss, cad, lim, hoje) };
+  const comeco = (notas[0] || '9999-99').slice(0, 7) + '-01', dre = {};
+  pagos.filter(p => p.d < comeco && RS_SEM_NOTA.indexOf(p.c) < 0).forEach(p => compras.push({ d: p.d, c: p.c, v: p.v, pago: true }));
+  if (fr && fr.mes[mes] && fr.mes[mes].dre) dre[mes] = fr.mes[mes].dre;
+  return { ok: true, hoje: hoje, mes: mes, inicio: v.inicio, franquia: !!fr, metas: fr ? fr.metas : [], contasDia: fr ? frContasDia_(fr, hoje) : 0, dre: dre, dreTot: fr ? fr.dreTot : {}, taxas: taxasVendas_(ss),
+    vendas: v.dias.filter(x => vdTotal_(x) > 0).map(x => Object.assign({}, x, { b: rsCent_(vdTotal_(x)) })),
+    compras: rsSoma_(compras.filter(c => dentro(c.d))), comecoNotas: comeco, ultimaNota: notas.length ? notas[notas.length - 1] : '', contagens: rsContagens_(ss, cad, '', hoje).filter(c => dentro(c.d)) };
 }
 
 // Junta por dia, categoria e origem, para mandar pouca coisa ao celular.
@@ -101,30 +102,58 @@ function rsContagens_(ss, cad, lim, hoje) {
 }
 
 /* ---------- Cópia de consulta da franquia ---------- */
-function rsFranquia_(lim, hoje) {
+// A aba Movimentações é grande (tudo desde 2025). É lida inteira uma vez só, separada por mês, e fica pronta no Google por 6 horas ou até a cópia mudar.
+// frLer_(hoje, ['2026-11', '2026-12']) → { inicio, ultimo, metas, contas, dreTot, meses, mes: { '2026-12': { vendas, pagos, dre } } }
+function frLer_(hoje, meses) {
+  const cache = CacheService.getScriptCache(), pre = ['FR', frVersao_(cache), hoje].join('_') + '_';
+  const g = cache.get(pre + 'geral');
+  if (g) {
+    const geral = JSON.parse(g), quer = meses.filter((m, i) => geral.meses.indexOf(m) >= 0 && meses.indexOf(m) === i), l = quer.map(m => cache.get(pre + m));
+    if (l.every(Boolean)) { geral.mes = {}; quer.forEach((m, i) => { geral.mes[m] = JSON.parse(l[i]); }); return geral; }
+  }
+  const tudo = rsFranquia_(hoje), geral = Object.assign({}, tudo); delete geral.mes;
+  try { tudo.meses.forEach(m => cache.put(pre + m, JSON.stringify(tudo.mes[m]), 21600)); cache.put(pre + 'geral', JSON.stringify(geral), 21600); } catch (e) { console.error(e); } // não coube: lê de novo
+  return tudo;
+}
+// Muda quando a cópia muda. FR_MUDOU: o próprio app gravou nela (metas), e a data do Drive pode demorar a virar.
+function frVersao_(cache) {
+  let v; try { v = DriveApp.getFileById(FRANQ_ID).getLastUpdated().getTime(); } catch (e) { v = 'm' + Math.floor(Date.now() / 6e5); }
+  return v + '_' + (cache.get('FR_MUDOU') || '0');
+}
+function frMudou_() { try { CacheService.getScriptCache().put('FR_MUDOU', String(Date.now()), 21600); } catch (e) { /* a data do Drive resolve */ } }
+
+function rsFranquia_(hoje) {
   const f = SpreadsheetApp.openById(FRANQ_ID), tz = f.getSpreadsheetTimeZone(), mv = f.getSheetByName('Movimentações');
   const forma = { 'ENTRADA CRÉDITO': 'cred', 'ENTRADA DÉBITO': 'deb', 'ENTRADA DINHEIRO': 'din', 'ENTRADA PIX': 'pix', 'ENTRADA IFOOD': 'ifood' };
-  const vendas = {}, pagos = [], contas = {}, comVenda = {}, mes = hoje.slice(0, 7), dre = {}, dreDe = (+hoje.slice(0, 4) - 1) + hoje.slice(4, 7) + '-01';
+  const mes = {}, contas = {}, dreTot = { vendas: {}, cmv: {}, variavel: {}, fixo: {} }, iso = {}; let inicio = '', ultimo = '';
+  const doMes = m => mes[m] = mes[m] || { vendas: {}, pagos: {}, dre: { vendas: {}, cmv: {}, variavel: {}, fixo: {}, ate: '' } };
   mv.getRange(9, 7, Math.max(1, mv.getLastRow() - 8), 12).getValues().forEach(r => { // G Data ... N Subcategoria, P Centro de custo, R Valor bruto
     if (!(r[0] instanceof Date)) return;
-    const v = Number(r[11]) || 0, d = Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), sub = rsMaiu_(r[7]), centro = rsMaiu_(r[9]); if (!v || d > hoje) return;
+    const v = Number(r[11]) || 0; if (!v) return;
+    const t = r[0].getTime(), d = iso[t] = iso[t] || Utilities.formatDate(r[0], tz, 'yyyy-MM-dd'), sub = rsMaiu_(r[7]), centro = rsMaiu_(r[9]), m = d.slice(0, 7); if (d > hoje) return;
     // DRE: valor bruto por mês, com as mesmas divisões da aba "DRE" da franquia (as embalagens ficam dentro do CMV).
-    const bloco = { 'FATURAMENTO': 'vendas', 'CMV': 'cmv', 'VARIÁVEL': 'variavel', 'FIXO': 'fixo' }[centro];
-    if (bloco && d >= dreDe) {
-      const x = dre[d.slice(0, 7)] = dre[d.slice(0, 7)] || { vendas: {}, cmv: {}, variavel: {}, fixo: {}, ate: '' }, k = bloco === 'vendas' ? forma[sub] || 'outras' : sub || 'SEM CATEGORIA';
-      x[bloco][k] = (x[bloco][k] || 0) + v; if (bloco === 'vendas' && d > x.ate) x.ate = d;
+    const bloco = { 'FATURAMENTO': 'vendas', 'CMV': 'cmv', 'VARIÁVEL': 'variavel', 'FIXO': 'fixo' }[centro]; if (!bloco) return;
+    const x = doMes(m), k = bloco === 'vendas' ? forma[sub] || 'outras' : sub || 'SEM CATEGORIA';
+    x.dre[bloco][k] = (x.dre[bloco][k] || 0) + v; dreTot[bloco][k] = (dreTot[bloco][k] || 0) + v;
+    if (bloco === 'vendas') {
+      const y = x.vendas[d] = x.vendas[d] || {}; y[k] = (y[k] || 0) + v;
+      if (d > x.dre.ate) x.dre.ate = d; if (d > ultimo) ultimo = d; if (!inicio || d < inicio) inicio = d;
     }
-    if (d < lim) return;
-    if (centro === 'FATURAMENTO') { const x = vendas[d] = vendas[d] || { b: 0 }; x.b += v; if (forma[sub]) x[forma[sub]] = (x[forma[sub]] || 0) + v; comVenda[d.slice(0, 7)] = 1; return; }
-    if (centro === 'CMV') pagos.push({ d: d, c: sub, v: v });
-    if (centro === 'FIXO' || centro === 'VARIÁVEL' || sub === 'EMBALAGENS') contas[d.slice(0, 7)] = (contas[d.slice(0, 7)] || 0) + v;
+    if (bloco === 'cmv') { const p = d + '|' + sub; x.pagos[p] = (x.pagos[p] || 0) + v; }
+    if (bloco === 'fixo' || bloco === 'variavel' || sub === 'EMBALAGENS') contas[m] = (contas[m] || 0) + v;
   });
-  // Só meses inteiros dentro do período lido.
-  const fechados = Object.keys(contas).filter(m => m < mes && m + '-01' >= lim && comVenda[m]).sort().slice(-3);
-  const dias = fechados.reduce((s, m) => s + new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate(), 0);
+  const cent = o => { Object.keys(o).forEach(k => { o[k] = rsCent_(o[k]); }); return o; }, blocos = ['vendas', 'cmv', 'variavel', 'fixo'];
+  Object.keys(mes).forEach(m => { const x = mes[m]; blocos.forEach(b => cent(x.dre[b])); Object.keys(x.vendas).forEach(d => cent(x.vendas[d]));
+    x.pagos = Object.keys(x.pagos).sort().map(p => ({ d: p.slice(0, 10), c: p.slice(11), v: rsCent_(x.pagos[p]) })); });
   const metas = f.getSheetByName('CMV').getRange('B11:C20').getValues().filter(r => r[0] && Number(r[1]) > 0).map(r => ({ c: rsMaiu_(r[0]), p: Number(r[1]) }));
-  Object.keys(dre).forEach(m => ['vendas', 'cmv', 'variavel', 'fixo'].forEach(b => Object.keys(dre[m][b]).forEach(k => { dre[m][b][k] = rsCent_(dre[m][b][k]); })));
-  return { vendas: vendas, dre: dre, pagos: pagos, metas: metas, contasDia: dias ? rsCent_(fechados.reduce((s, m) => s + contas[m], 0) / dias) : 0 };
+  blocos.forEach(b => cent(dreTot[b]));
+  return { inicio: inicio, ultimo: ultimo, metas: metas, contas: cent(contas), comVenda: Object.keys(mes).filter(m => Object.keys(mes[m].vendas).length), dreTot: dreTot, meses: Object.keys(mes).sort(), mes: mes };
+}
+// Média por dia das contas nos 3 últimos meses fechados.
+function frContasDia_(fr, hoje) {
+  const fechados = Object.keys(fr.contas).filter(m => m < hoje.slice(0, 7) && fr.comVenda.indexOf(m) >= 0).sort().slice(-3);
+  const dias = fechados.reduce((s, m) => s + new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate(), 0);
+  return dias ? rsCent_(fechados.reduce((s, m) => s + fr.contas[m], 0) / dias) : 0;
 }
 
 // Contas fixas da franquia com valor: [{ oque, valor }]. Servem para não incluir de novo um boleto que já é conta fixa.

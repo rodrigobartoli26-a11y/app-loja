@@ -16,7 +16,9 @@
 // Sem PIN só saem os nomes da equipe, para a tela de entrada. Todo o resto é por POST 'ler' com a entrada do PIN (Financeiro.gs).
 function apiGet_(e) {
   // Tela do PIN aberta: já deixa os avisos prontos no Google enquanto a pessoa digita. Não devolve dado nenhum.
-  if (e.parameter.acao === 'preparar') { try { avisos_({ papel: 'Equipe' }); } catch (err) { console.error(err); } return json_({ ok: true }); }
+  if (e.parameter.acao === 'preparar') { try { avisos_({ papel: 'Equipe' }); } catch (err) { console.error(err); }
+    try { const h = hoje_(planilha_()); frLer_(h, [h.slice(0, 7)]); } catch (err) { console.error(err); } // adianta o Financeiro
+    return json_({ ok: true }); }
   return json_(e.parameter.acao === 'equipe' ? dadosEquipe_() : semPin_());
 }
 
