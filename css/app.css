@@ -435,6 +435,7 @@ textarea.campo { resize: vertical; font-size: 18px; }
 button.rs-dre { min-height: 48px; cursor: pointer; } button.rs-dre:focus-visible { outline: 4px solid #fff; }
 .rs-dre.forte { font-weight: 800; } .rs-dre.dentro { border: 0; padding: 4px 0 4px 18px; font-size: 16px; color: var(--creme); } .rs-dre.dentro em { color: var(--creme); }
 .rs-dre.cab { border: 0; padding: 0 0 4px; font-size: 15px; color: var(--creme); } .rs-dre.cab em { color: var(--creme); white-space: nowrap; justify-self: end; }
+.rs-comp { display: grid; grid-template-columns: 1fr 92px 92px; gap: 8px; align-items: baseline; padding: 7px 0; font-size: 15px; border-top: 1px solid rgba(255,255,255,.18); } .rs-comp b { text-align: right; white-space: nowrap; } .rs-comp.cab { border: 0; color: var(--creme); } .rs-comp.fim { border-top: 2px solid var(--amarelo); font-size: 16px; font-weight: 800; }
 .rs-dre.fim { border-top: 2px solid var(--amarelo); font-size: 20px; font-weight: 800; }
 /* Entrada: botões e teclado na parte de baixo, perto do dedo */
 body:has(#tela-quem:not([hidden])) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }

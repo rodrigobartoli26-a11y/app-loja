@@ -1,6 +1,6 @@
 /**
  * Financeiro › CMV e DRE (só a Gestão, pelo POST 'ler' com PIN): limite de compras por categoria e resultado da semana e do mês.
- * Só lê (grava apenas o resumo da aba "Limite do mês", para o widget), e nenhum valor do negócio fica no código (o repositório é público).
+ * Grava só o resumo da aba "Limite do mês" (widget) e atualiza a planilha "Gestão do mês" (Gestao.gs), que é a base do mês atual; e nenhum valor do negócio fica no código (o repositório é público).
  *  - Vendas: fechamento de caixa do app; no dia em que não houver, as Movimentações da cópia de consulta da franquia.
  *  - Compras: pela DATA DA NOTA (aba Preços e, enquanto a nota não foi lançada lá, o Recebimento do app). A franquia conta pela data do pagamento.
  *  - Metas de cada categoria: aba "CMV" da cópia de consulta (coluna C). Mudou lá, muda aqui.
@@ -30,19 +30,29 @@ function dadosResultado_(mesPedido) {
   const comeco = (notas[0] || '9999-99').slice(0, 7) + '-01', dre = {};
   pagos.filter(p => p.d < comeco && RS_SEM_NOTA.indexOf(p.c) < 0).forEach(p => compras.push({ d: p.d, c: p.c, v: p.v, pago: true }));
   if (fr && fr.mes[mes] && fr.mes[mes].dre) dre[mes] = fr.mes[mes].dre;
-  return { ok: true, hoje: hoje, mes: mes, inicio: v.inicio, franquia: !!fr, metas: fr ? fr.metas : [], contasDia: fr ? frContasDia_(fr, hoje) : 0, dre: dre, dreTot: fr ? fr.dreTot : {}, taxas: taxasVendas_(ss),
+  // Base da gestão: do mês da planilha em diante, as compras e contagens valem como estão nela (Gestao.gs).
+  const taxas = taxasVendas_(ss), atual = mes === hoje.slice(0, 7), g = gestao_({ ss: ss, hoje: hoje, cad: cad, fr: fr, vendas: v.dias, compras: compras, taxas: taxas, atualizar: atual });
+  let lista = compras, cont = rsContagens_(ss, cad, '', hoje);
+  if (g) {
+    lista = compras.filter(c => c.d < g.mes + '-01').concat(g.compras.filter(c => c.d >= g.mes + '-01'));
+    const da = {}; g.contagens.forEach(c => { da[c.d] = c; });
+    cont = cont.filter(c => !da[c.d]).concat(g.contagens.map(c => { // havia uma contagem no meio que não está na planilha: a diferença é a da conta antiga
+      const velha = cont.find(k => k.d === c.d), meio = cont.filter(k => k.d < c.d).pop(); return velha && meio && !da[meio.d] ? Object.assign({}, c, { dif: velha.dif }) : c;
+    })).sort((a, b) => a.d.localeCompare(b.d)); delete g.compras; delete g.contagens;
+  }
+  return { ok: true, hoje: hoje, mes: mes, gestao: g && g.mes === mes ? g : null, inicio: v.inicio, franquia: !!fr, metas: fr ? fr.metas : [], contasDia: fr ? frContasDia_(fr, hoje) : 0, dre: dre, dreTot: fr ? fr.dreTot : {}, taxas: taxas,
     vendas: v.dias.filter(x => vdTotal_(x) > 0).map(x => Object.assign({}, x, { b: rsCent_(vdTotal_(x)) })),
-    compras: rsSoma_(compras.filter(c => dentro(c.d))), comecoNotas: comeco, ultimaNota: notas.length ? notas[notas.length - 1] : '', contagens: rsContagens_(ss, cad, '', hoje).filter(c => dentro(c.d)) };
+    compras: rsSoma_(lista.filter(c => dentro(c.d))), comecoNotas: comeco, ultimaNota: notas.length ? notas[notas.length - 1] : '', contagens: cont.filter(c => dentro(c.d)) };
 }
 
 /* ---------- Aba "Limite do mês" (Planilha de Compras): o widget do celular do Rodrigo lê daqui ---------- */
-// MESMA conta de limites() em js/resultado.js, para o mês atual: mudou lá, mudar aqui. Regravada a cada cálculo, sem histórico.
+// MESMA conta de limites() em js/resultado.js, para o mês atual: mudou lá, mudar aqui. A previsão de vendas vem da planilha "Gestão do mês"; sem ela, a conta antiga. Regravada a cada cálculo, sem histórico.
 const LM_ABA = 'Limite do mês', LM_CAB = ['Categoria', 'Limite do mês', 'Comprado no mês', 'Mês', 'Atualizado em'], LM_FOLGA = 0.9;
 function limiteMes_(r) {
   if (!r.franquia || !r.metas.length || r.mes !== r.hoje.slice(0, 7)) return [];
   const total = l => l.reduce((s, x) => s + x, 0), vendas = r.vendas.filter(v => v.d.slice(0, 7) === r.mes).map(v => v.b);
   const dias = new Date(Date.UTC(+r.mes.slice(0, 4), +r.mes.slice(5, 7), 0)).getUTCDate(), antes = new Date(Date.UTC(+r.mes.slice(0, 4), +r.mes.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
-  const base = LM_FOLGA * (vendas.length ? total(vendas) / vendas.length * dias : total(r.vendas.filter(v => v.d.slice(0, 7) === antes).map(v => v.b)));
+  const base = r.gestao ? r.gestao.base : LM_FOLGA * (vendas.length ? total(vendas) / vendas.length * dias : total(r.vendas.filter(v => v.d.slice(0, 7) === antes).map(v => v.b)));
   if (!base) return [];
   const gasto = {}; r.compras.filter(c => c.d.slice(0, 7) === r.mes && c.c !== 'EMBALAGENS').forEach(c => { gasto[c.c] = (gasto[c.c] || 0) + c.v; });
   const cats = r.metas.filter(m => m.c !== 'EMBALAGENS').sort((a, b) => b.p - a.p).map(m => [m.c, rsCent_(base * m.p), rsCent_(gasto[m.c] || 0)]);
@@ -85,7 +95,7 @@ function rsCompras_(ss, cad, lim) {
   if (pr && pr.getLastRow() >= 5) pr.getRange(5, 14, pr.getLastRow() - 4, 8).getValues().forEach(r => { // N Data, O Fornecedor, P Nota, Q Item, U Total
     if (!(r[0] instanceof Date) || !(Number(r[7]) > 0)) return;
     const d = hoje_(ss, r[0]); if (soNum_(r[2])) nums[rsForn_(r[1]) + '|' + rsNota_(r[2])] = 1;
-    if (d >= lim) out.push({ d: d, c: cad.cat(String(r[3]), r[1]), v: Number(r[7]), nota: true });
+    if (d >= lim) out.push({ d: d, c: cad.cat(String(r[3]), r[1]), v: Number(r[7]), nota: true, forn: String(r[1]), nf: String(r[2]), item: String(r[3] || r[4] || 'Item') });
   });
   const sh = ss.getSheetByName(REC_ABA);
   if (sh) linhas_(sh, REC_CAB.length).forEach(r => {
@@ -94,10 +104,10 @@ function rsCompras_(ss, cad, lim) {
     if (soNum_(r[17]) && nums[rsForn_(r[4]) + '|' + rsNota_(r[17])]) return;
     const d = r[13] instanceof Date ? hoje_(ss, r[13]) : hoje_(ss, r[1]); if (d < lim) return;
     // O valor da nota é dividido entre as categorias pelo custo dos itens; sem valor digitado, vale o custo do Cadastro.
-    const custos = itensDoTexto_(r[6]).map(it => ({ c: cad.cat(it.item, r[4]), v: (cad.item[it.item] ? cad.item[it.item].custo : 0) * (Number(it.qtd) || 0) }));
-    const soma = custos.reduce((s, c) => s + c.v, 0), total = Number(r[5]) || soma; if (!(total > 0)) return;
-    if (soma > 0) custos.filter(c => c.v > 0).forEach(c => out.push({ d: d, c: c.c, v: total * c.v / soma, nota: r[3] === 'Com nota' }));
-    else out.push({ d: d, c: cad.cat('', r[4]), v: total, nota: r[3] === 'Com nota' });
+    const custos = itensDoTexto_(r[6]).map(it => ({ i: it.item, c: cad.cat(it.item, r[4]), v: (cad.item[it.item] ? cad.item[it.item].custo : 0) * (Number(it.qtd) || 0) }));
+    const de = { d: d, nota: r[3] === 'Com nota', forn: String(r[4] || r[3]), nf: String(r[17] || 'sem nota') }, soma = custos.reduce((s, c) => s + c.v, 0), total = Number(r[5]) || soma; if (!(total > 0)) return;
+    if (soma > 0) custos.filter(c => c.v > 0).forEach(c => out.push(Object.assign({ c: c.c, v: total * c.v / soma, item: String(c.i) }, de)));
+    else out.push(Object.assign({ c: cad.cat('', r[4]), v: total, item: 'Recebimento sem itens' }, de));
   });
   return out;
 }
@@ -106,16 +116,21 @@ function rsNota_(t) { return soNum_(String(t).split('(')[0]).replace(/^0+/, '');
 
 /* ---------- Contagens: valor do estoque, sem embalagens ---------- */
 // dif = quanto o estoque mudou desde a contagem anterior, só com os itens contados nas duas.
-function rsContagens_(ss, cad, lim, hoje) {
-  const por = {}, soma = (d, item, q) => {
-    const c = cad.item[item]; if (!c || !c.custo || c.cat === 'EMBALAGENS' || typeof q !== 'number') return;
-    (por[d] = por[d] || {})[item] = q * c.custo;
-  };
+// rsContadas_: { '2026-12-20': { item: quantidade } }
+function rsContadas_(ss) {
+  const por = {}, soma = (d, item, q) => { if (typeof q === 'number') (por[d] = por[d] || {})[item] = q; };
   const h = ss.getSheetByName('Histórico');
-  if (h) linhas_(h, 3).forEach(r => { if (r[0] instanceof Date) { const d = hoje_(ss, r[0]); if (d >= lim) soma(d, String(r[1]), r[2]); } });
+  if (h) linhas_(h, 3).forEach(r => { if (r[0] instanceof Date) { const d = hoje_(ss, r[0]); soma(d, String(r[1]), r[2]); } });
   // A contagem atual só vai para o Histórico quando chega a próxima.
   const con = ss.getSheetByName('Consumo'), b4 = con ? con.getRange('B4').getValue() : '';
   if (b4 instanceof Date) { const d = hoje_(ss, b4); delete por[d]; ss.getSheetByName('Pedido').getRange('C4:I303').getValues().forEach(r => { if (r[6]) soma(d, String(r[6]), r[0]); }); }
+  return por;
+}
+function rsContagens_(ss, cad, lim, hoje) {
+  const por = {}, qt = rsContadas_(ss);
+  Object.keys(qt).filter(d => d >= lim).forEach(d => Object.keys(qt[d]).forEach(item => {
+    const c = cad.item[item]; if (c && c.custo && c.cat !== 'EMBALAGENS') (por[d] = por[d] || {})[item] = qt[d][item] * c.custo;
+  }));
   let ant = null;
   return Object.keys(por).filter(d => d <= hoje).sort().map(d => {
     const a = por[d], v = Object.keys(a).reduce((s, i) => s + a[i], 0);
@@ -126,9 +141,9 @@ function rsContagens_(ss, cad, lim, hoje) {
 
 /* ---------- Cópia de consulta da franquia ---------- */
 // A aba Movimentações é grande (tudo desde 2025). É lida inteira uma vez só, separada por mês, e fica pronta no Google por 6 horas ou até a cópia mudar.
-// frLer_(hoje, ['2026-11', '2026-12']) → { inicio, ultimo, metas, contas, dreTot, meses, mes: { '2026-12': { vendas, pagos, dre } } }
+// frLer_(hoje, ['2026-11', '2026-12']) → { inicio, ultimo, metas, contas, dreTot, meses, mes: { '2026-12': { vendas, pagos, tx, dre } }. tx = por dia, taxa já descontada (t) e o que falta cair de cada forma (líquido zero = ainda não caiu)
 function frLer_(hoje, meses) {
-  const cache = CacheService.getScriptCache(), pre = ['FR2', frVersao_(cache), hoje].join('_') + '_';
+  const cache = CacheService.getScriptCache(), pre = ['FR3', frVersao_(cache), hoje].join('_') + '_';
   const g = cache.get(pre + 'geral');
   if (g) {
     const geral = JSON.parse(g), quer = meses.filter((m, i) => geral.meses.indexOf(m) >= 0 && meses.indexOf(m) === i), l = quer.map(m => cache.get(pre + m));
@@ -149,7 +164,7 @@ function rsFranquia_(hoje) {
   const f = SpreadsheetApp.openById(FRANQ_ID), tz = f.getSpreadsheetTimeZone(), mv = f.getSheetByName('Movimentações');
   const forma = { 'ENTRADA CRÉDITO': 'cred', 'ENTRADA DÉBITO': 'deb', 'ENTRADA DINHEIRO': 'din', 'ENTRADA PIX': 'pix', 'ENTRADA IFOOD': 'ifood' };
   const mes = {}, contas = {}, dreTot = { vendas: {}, cmv: {}, variavel: {}, fixo: {} }, iso = {}; let inicio = '', ultimo = '';
-  const doMes = m => mes[m] = mes[m] || { vendas: {}, pagos: {}, dre: { vendas: {}, cmv: {}, variavel: {}, fixo: {}, ate: '', taxaReal: 0, semLiq: {} } };
+  const doMes = m => mes[m] = mes[m] || { vendas: {}, pagos: {}, tx: {}, dre: { vendas: {}, cmv: {}, variavel: {}, fixo: {}, ate: '', taxaReal: 0, semLiq: {} } };
   mv.getRange(9, 7, Math.max(1, mv.getLastRow() - 8), 12).getValues().forEach(r => { // G Data, I Entrada bruta, J Entrada líquida ... N Subcategoria, P Centro de custo, R Valor bruto
     if (!(r[0] instanceof Date)) return;
     const v = Number(r[11]) || 0, liq = typeof r[3] === 'number'; if (!v && !(liq && r[3])) return;
@@ -161,6 +176,9 @@ function rsFranquia_(hoje) {
     if (bloco === 'vendas' && k !== 'din' && k !== 'outras') { // às vezes negativo: acerto de outro dia
       if (liq) x.dre.taxaReal += (Number(r[2]) || 0) - r[3]; else x.dre.semLiq[k] = (x.dre.semLiq[k] || 0) + v;
     }
+    if (bloco === 'vendas') {
+      const w = x.tx[d] = x.tx[d] || { t: 0 }; if (k !== 'din' && k !== 'outras') { if (liq && r[3]) w.t += (Number(r[2]) || 0) - r[3]; else w[k] = (w[k] || 0) + v; }
+    }
     if (!v) return;
     if (bloco === 'vendas') {
       const y = x.vendas[d] = x.vendas[d] || {}; y[k] = (y[k] || 0) + v;
@@ -171,7 +189,7 @@ function rsFranquia_(hoje) {
   });
   const cent = o => { Object.keys(o).forEach(k => { o[k] = rsCent_(o[k]); }); return o; }, blocos = ['vendas', 'cmv', 'variavel', 'fixo'];
   Object.keys(mes).forEach(m => { const x = mes[m]; blocos.concat('semLiq').forEach(b => cent(x.dre[b])); if (x.dre.taxaReal < 0) { x.dre.taxaReal = 0; x.dre.semLiq = Object.assign({}, x.dre.vendas); } x.dre.taxaReal = rsCent_(x.dre.taxaReal); // líquido maior que o bruto no mês (lançamento antigo misturado): só a estimada
-    Object.keys(x.vendas).forEach(d => cent(x.vendas[d]));
+    Object.keys(x.vendas).forEach(d => cent(x.vendas[d])); Object.keys(x.tx).forEach(d => cent(x.tx[d]));
     x.pagos = Object.keys(x.pagos).sort().map(p => ({ d: p.slice(0, 10), c: p.slice(11), v: rsCent_(x.pagos[p]) })); });
   const metas = f.getSheetByName('CMV').getRange('B11:C20').getValues().filter(r => r[0] && Number(r[1]) > 0).map(r => ({ c: rsMaiu_(r[0]), p: Number(r[1]) }));
   blocos.forEach(b => cent(dreTot[b]));

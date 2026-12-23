@@ -1,4 +1,5 @@
-// Financeiro › CMV e DRE (só Gestão). CMV: gasto do mês por categoria contra a meta; o número principal é SEM embalagens (como em Ajustes › Metas), e elas vêm à parte. DRE: mês pela cópia da franquia, semana pela conta do app.
+// Financeiro › CMV e DRE (só Gestão). No mês aberto, a base é a planilha "Gestão do mês" (dados.gestao, Gestao.gs): DRE por competência e CMV real pelas contagens. Nos outros meses e sem ela, a conta de antes.
+// CMV: gasto do mês por categoria contra a meta; o número principal é SEM embalagens (como em Ajustes › Metas), e elas vêm à parte. DRE: mês pela cópia da franquia, semana pela conta do app.
 // Lê um mês por vez: o atual ao abrir o Financeiro; outro mês só quando a pessoa muda. Só leitura; nada fica gravado no celular. Enquanto a Gestão está usando o app, o último resultado fica na memória, para abrir na hora.
 (function () {
   const $ = id => document.getElementById(id);
@@ -28,6 +29,7 @@
   function limites(ini, fim) {
     const vendas = entre(dados.vendas, ini, fim), compras = entre(dados.compras, ini, fim), aberto = fim >= dados.hoje;
     if (!dados.franquia) return '';
+    const G = dados.gestao;
     if (!dados.metas.length) return '<p class="aviso">Não consegui ler as metas na cópia da franquia (aba "CMV"). Tente de novo mais tarde.</p>';
     let base = soma(vendas, v => v.b), de = 'Vendas do mês: ' + reais(base);
     if (aberto) {
@@ -35,6 +37,7 @@
       if (vendas.length) { base = base / vendas.length * dias * FOLGA; de = 'Previsão de vendas do mês: ' + reais(base) + ' (média de ' + vendas.length + (vendas.length === 1 ? ' dia' : ' dias') + ', com 10% de folga)'; }
       else { const a = mais(ini, -1); base = soma(entre(dados.vendas, a.slice(0, 7) + '-01', a), v => v.b) * FOLGA; de = 'Ainda sem vendas no mês. Uso as do mês passado, com 10% de folga'; }
     }
+    if (G) { base = G.base; de = 'Previsão de vendas do mês, com folga: ' + reais(base) + '. Conta da planilha Gestão do mês'; }
     if (!base) return '<p class="info">Sem vendas para calcular o limite deste mês.</p>';
     const gasto = {}, pago = {}; compras.forEach(c => { gasto[c.c] = (gasto[c.c] || 0) + c.v; if (c.pago) pago[c.c] = true; });
     const cats = dados.metas.map(m => ({ c: m.c, p: m.p, lim: base * m.p, g: gasto[m.c] || 0 })).sort((a, b) => b.p - a.p); // ordem fixa: a que mais pesa no CMV primeiro
@@ -50,13 +53,44 @@
         (passou ? '✕ passou ' + reais(-r) : (perto ? '⚠ ' : '✓ ') + (aberto ? 'ainda pode ' : 'sobrou ') + reais(r)) + '</span></div></div>';
     };
     const outras = compras.filter(c => !dados.metas.some(m => m.c === c.c));
-    return avisoNotas(ini, fim, vendas) + '<div class="hi-fech"><div class="rs-topo"><div><small>CMV sem embalagens</small><strong>' + pct1(comprou / base) + '</strong></div><div><small>Meta</small><strong>' + pct1(meta) + '</strong></div></div>' + barra(comprou / base, meta) +
+    const topo = !G ? '<div class="hi-fech"><div class="rs-topo"><div><small>CMV sem embalagens</small><strong>' + pct1(comprou / base) + '</strong></div><div><small>Meta</small><strong>' + pct1(meta) + '</strong></div></div>' + barra(comprou / base, meta) : cmvReal(G, barra) + '<h2 class="secao">Compras do mês</h2><div class="hi-fech">';
+    return avisoNotas(ini, fim, vendas) + topo +
       '<p class="rs-frase ' + (resta < 0 ? 'ruim' : 'bom') + '">' + (resta < 0 ? '✕ Passou ' : aberto ? '✓ Ainda pode comprar ' : '✓ Sobrou ') + reais(Math.abs(resta)) + '</p>' +
-      lin('Comprou no mês', reais(comprou), ini >= dados.comecoNotas ? 'pela data da nota' : '') + (pagou ? lin('Pagou no mês', reais(pagou), 'pela data do pagamento, igual ao DRE') : '') + lin('Limite do mês', reais(total)) +
-      (aberto && resta > 0 && dias > 7 ? lin('Por semana, até o fim do mês', reais(resta / (dias / 7))) : '') + (aberto && real ? lin('Sobre as vendas até agora', pct1(comprou / real)) : '') + '<small class="nota">' + de + '</small></div>' +
+      lin('Comprou no mês', reais(comprou), ini >= dados.comecoNotas ? 'pela data da nota' : '') + (pagou ? lin('Pagou no mês', reais(pagou), 'pela data do pagamento, igual à planilha da franquia') : '') + lin('Limite do mês', reais(total)) +
+      (aberto && resta > 0 && dias > 7 ? lin('Por semana, até o fim do mês', reais(resta / (dias / 7))) : '') + (aberto && real && !G ? lin('Sobre as vendas até agora', pct1(comprou / real)) : '') + '<small class="nota">' + de + '</small></div>' +
       '<h2 class="secao">Por categoria</h2><div class="hi-fech">' + semEmb.map(linha).join('') + '</div><p class="nota">O risco branco na barra é a meta.</p>' +
       '<h2 class="secao">Embalagens</h2><div class="hi-fech">' + cats.filter(emb).map(linha).join('') + lin('CMV com embalagens', pct1(tudo / base) + ' · ' + reais(tudo), 'meta ' + pct1(metaTudo)) + '</div><button type="button" class="btn-link" data-meta>✏️ Mudar a meta do CMV</button>' +
       (outras.length ? '<p class="nota">Sem categoria no Cadastro: ' + reais(soma(outras, c => c.v)) + '.</p>' : '');
+  }
+
+  // O que a mercadoria custou de verdade: estoque do começo + compras - estoque do fim, sobre a venda entre as contagens.
+  function cmvReal(G, barra) {
+    const [m, w] = G.cmv, frase = c => '<p class="rs-frase ' + (c.p > c.meta ? 'ruim">✕ Acima da meta' : 'bom">✓ Dentro da meta') + '</p>';
+    return '<div class="hi-fech"><div class="rs-topo"><div><small>CMV real do mês</small><strong>' + pct1(m.p) + '</strong></div><div><small>Meta</small><strong>' + pct1(m.meta) + '</strong></div></div>' + barra(m.p, m.meta) + frase(m) +
+      lin('Última semana', (w.p > w.meta ? '✕ ' : '✓ ') + pct1(w.p), 'contagens de ' + dm(w.de) + ' e ' + dm(w.ate)) + '<small class="nota">Sem embalagens. O que foi usado entre as contagens de ' + dm(m.de) + ' e ' + dm(m.ate) + ', sobre as vendas desses dias.</small></div>';
+  }
+
+  /* ---------- DRE por competência, da planilha Gestão do mês ---------- */
+  const GRUPO = ['Pessoal', 'Ocupação', 'Administrativo', 'Outros']; // grupos da aba Custos
+  function dreGestao(G) {
+    const venda = G.dre[0].v, prev = G.dre[0].p, res = G.dre[G.dre.length - 1], limpo = n => n.replace(/^\([−=]\)\s*/, ''), sinal = v => (v < 0 ? '✕ Faltou ' : '✓ Sobrou ') + reais(Math.abs(v)), cor = v => v < 0 ? 'ruim' : 'bom';
+    const abre = (id, t) => '<button type="button" class="rs-dre forte" data-dre="' + id + '" aria-expanded="' + !!abertos[id] + '"><span>' + (abertos[id] ? '▼ ' : '▶ ') + t + '</span>';
+    const tabela = (k, total) => G.dre.map((x, i) => {
+      const nome = limpo(x.n), v = x[k], fim = i === G.dre.length - 1, custo = x.n.startsWith('(−)'), celulas = '<b>' + reais(custo ? -v : v) + '</b><em>' + pct1(v / total) + '</em>';
+      if (fim) return '<div class="rs-dre fim ' + cor(v) + '"><span>' + (v < 0 ? '✕ Faltou' : '✓ Sobrou') + '</span><b>' + reais(Math.abs(v)) + '</b><em>' + pct1(Math.abs(v) / total) + '</em></div>';
+      const g = GRUPO.find(n => custo && nome.startsWith(n)), itens = g && G.custos.filter(c => c.g === g && c[k]), t = nome.charAt(0) + nome.slice(1).replace(/^[A-ZÀ-Ú ]+$/, u => u.toLowerCase());
+      if (!itens || !itens.length) return '<div class="rs-dre' + (custo ? '' : ' forte') + '"><span>' + esc(t) + '</span>' + celulas + '</div>';
+      return abre('g' + k + g, esc(t)) + celulas + '</button>' + (abertos['g' + k + g] ? itens.sort((a, b) => b[k] - a[k]).map(c => '<div class="rs-dre dentro"><span>' + esc(c.n) + '</span><b>' + reais(-c[k]) + '</b><em>' + pct1(c[k] / total) + '</em></div>').join('') : '');
+    }).join('');
+    const cab = '<div class="rs-dre cab"><span></span><b>Valor</b><em>% vendas</em></div>', pago = G.comp[G.comp.length - 1].a;
+    return '<div class="hi-fech"><div class="rs-topo"><div><small>Resultado até ' + dm(G.ate) + '</small><strong class="' + cor(res.v) + '">' + sinal(res.v) + '</strong></div></div>' +
+      lin('Previsão do mês inteiro', sinal(res.p), 'com vendas de ' + reais(prev)) + lin('Venda mínima para não ter prejuízo', reais(G.minimo)) + '</div>' +
+      '<h2 class="secao">DRE</h2><div class="hi-fech">' + cab + tabela('v', venda) + '</div>' +
+      '<div class="hi-fech">' + abre('prev', 'Previsão do mês inteiro') + '<b>' + reais(res.p) + '</b><em></em></button>' + (abertos.prev ? cab + tabela('p', prev) : '') +
+      abre('comp', 'Comparar com o que foi pago') + '<b></b><em></em></button>' + (abertos.comp ? '<div class="rs-comp cab"><span></span><b>Pago</b><b>Do mês</b></div>' + G.comp.map((c, i) => '<div class="rs-comp' + (i === G.comp.length - 1 ? ' fim' : '') + '"><span>' + esc(c.n === 'RESULTADO' ? 'Resultado' : c.n) + '</span><b>' + reais(c.a) + '</b><b>' + reais(c.b) + '</b></div>').join('') +
+        '<p class="nota">"Pago" conta tudo que saiu da conta neste mês, como na planilha da franquia. "Do mês" conta só o que é deste mês, mesmo que seja pago depois. A diferença é de ' + reais(Math.abs(res.v - pago)) + '.</p>' + lin('Se o 13º e o aluguel dobrado pesassem só em dezembro', reais(G.semDividir)) : '') + '</div>' +
+      '<h2 class="secao">Antes de retirar</h2><div class="hi-fech">' + lin('Pró-labore que cabe', reais(G.caixa.prolabore), '', 'grande') + lin('Menor saldo previsto', reais(G.caixa.menor), esc(G.caixa.dia.charAt(0).toLowerCase() + G.caixa.dia.slice(1))) + lin('Capital de giro que deve ficar', reais(G.caixa.minimo)) + '<small class="nota">Sem contar a reserva aplicada.</small></div>' +
+      '<p class="nota">Cada venda e cada custo entra no mês em que aconteceu. Tudo vem da planilha Gestão do mês.</p><p class="nota">Toque numa linha com ▶ para abrir.</p>';
   }
 
   /* ---------- DRE do mês: mesmas divisões da franquia, mais as taxas ---------- */
@@ -130,6 +164,9 @@
       (parcial.length ? '<p class="aviso">' + (completo ? 'Parcial: ' : 'Ainda não dá para dizer quanto sobrou: ') + parcial.join('; ') + '.</p>' : '');
   }
 
+  // No mês aberto sem a planilha: diz que o número é o do jeito antigo, para não confundir.
+  const avisoAntigo = ini => ini.slice(0, 7) === dados.hoje.slice(0, 7) ? '<p class="aviso">A planilha Gestão do mês não abriu ou ainda está no mês passado. Este DRE conta o que foi pago, como na franquia.</p>' : '';
+
   function desenhar() {
     $('rsNav').hidden = $('rsRelArea').hidden = !dados; if (!dados) { $('rsCorpo').innerHTML = ''; return; }
     const doMes = aba === 'R' || modo === 'M', [ini, fim] = periodo(), doRef = meses[ref.slice(0, 7)];
@@ -140,12 +177,12 @@
     $('rsAntes').disabled = ini <= dados.inicio; $('rsRelArea').hidden = !doRef;
     if (!doRef) { $('rsCorpo').innerHTML = ''; return carregar(ref.slice(0, 7)); } // outro mês: busca e desenha quando chegar
     dados = doRef; if ($('rsInfo').textContent.startsWith('⏳')) { pedido++; $('rsInfo').textContent = ''; } // voltou para um mês que já tem
-    $('rsCorpo').innerHTML = (dados.franquia ? '' : '<p class="aviso">Não consegui abrir a cópia da franquia: faltam as metas, as contas e as vendas antigas.</p>') + (aba === 'R' ? limites(ini, fim) : doMes ? (dados.franquia ? dre(ini) : '') : resultado(ini, fim));
+    $('rsCorpo').innerHTML = (dados.franquia ? '' : '<p class="aviso">Não consegui abrir a cópia da franquia: faltam as metas, as contas e as vendas antigas.</p>') + (aba === 'R' ? limites(ini, fim) : doMes ? (dados.gestao ? dreGestao(dados.gestao) : dados.franquia ? avisoAntigo(ini) + dre(ini) : '') : resultado(ini, fim));
   }
   // Relatório em imagem. No DRE do mês vão todas as linhas abertas, mesmo as fechadas na tela.
   $('rsRel').onclick = () => {
     const caixa = document.createElement('div'), antes = abertos, doMes = aba === 'D' && modo === 'M';
-    if (doMes) { abertos = { v: true, c: true, a: true, f: true }; caixa.innerHTML = dre(periodo()[0]); abertos = antes; }
+    if (doMes) { abertos = { v: true, c: true, a: true, f: true }; GRUPO.forEach(g => { abertos['gv' + g] = true; }); caixa.innerHTML = dados.gestao ? dreGestao(dados.gestao) : dre(periodo()[0]); caixa.querySelectorAll('[data-dre="comp"], [data-dre="prev"]').forEach(b => b.remove()); abertos = antes; }
     Relatorio.enviar('RELATÓRIO – ' + (aba === 'R' ? 'CMV' : doMes ? 'DRE' : 'SEMANA'), $('rsNome').textContent + (aba === 'R' || doMes ? '' : ' de ' + periodo()[1].slice(0, 4)), doMes ? caixa : $('rsCorpo'));
   };
   $('rsCorpo').addEventListener('click', e => { if (e.target.closest('[data-meta]')) { App.irAjuste = 'metas'; location.hash = '#equipe'; return; } const b = e.target.closest('[data-dre]'); if (!b) return; abertos[b.dataset.dre] = !abertos[b.dataset.dre]; desenhar(); });
