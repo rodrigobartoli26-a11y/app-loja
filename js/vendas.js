@@ -1,9 +1,10 @@
 // Financeiro › Vendas (só Gestão). Soma os fechamentos de caixa por dia, semana (segunda a domingo) e mês. Só leitura; nada fica gravado no celular.
-// Lê ao abrir o Financeiro, antes de tocar na aba. Enquanto a Gestão usa o app, fica na memória para abrir na hora (igual a Contas e Resultado).
+// Lê um mês por vez: o atual ao abrir o Financeiro, antes de tocar na aba; outro mês só quando a pessoa muda.
+// Enquanto a Gestão usa o app, fica na memória para abrir na hora (igual a Contas e Resultado).
 (function () {
   const $ = id => document.getElementById(id);
   const reais = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
-  const FORMAS = [['cred', 'Crédito'], ['deb', 'Débito'], ['pix', 'Pix'], ['din', 'Dinheiro'], ['vale', 'Vale'], ['ifood', 'iFood']];
+  const FORMAS = [['cred', 'Crédito'], ['deb', 'Débito'], ['pix', 'Pix'], ['din', 'Dinheiro'], ['vale', 'Vale'], ['ifood', 'iFood'], ['outras', 'Outras']];
   const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const dt = iso => new Date(iso + 'T12:00:00Z'), iso = d => d.toISOString().slice(0, 10);
@@ -11,9 +12,8 @@
   const dm = s => s.slice(8, 10) + '/' + s.slice(5, 7), diaSem = s => SEM[dt(s).getUTCDay()];
   const segunda = s => mais(s, -((dt(s).getUTCDay() + 6) % 7));
   const fimMes = s => { const d = dt(s.slice(0, 7) + '-01'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return iso(d); };
-  const total = v => FORMAS.reduce((s, [k]) => s + v[k], 0);
-  let dados = null, modo = 'D', ref = '', pedido = 0, dono = '';
-  const ultimo = () => dados.dias.length ? dados.dias[dados.dias.length - 1].d : dados.hoje; // abre no último dia fechado
+  const total = v => FORMAS.reduce((s, [k]) => s + (v[k] || 0), 0);
+  let dados = null, meses = {}, modo = 'D', ref = '', pedido = 0, dono = '', buscando = '';
 
   function periodo() {
     if (modo === 'D') return [ref, ref];
@@ -29,17 +29,16 @@
 
   // Média por dia do mês contra o mês anterior: não engana quando o mês ainda está no meio.
   function comparar(ini, media) {
-    const ant = mais(ini, -1), m = ant.slice(0, 7), nd = +ant.slice(8, 10), l = dados.dias.filter(v => v.d.slice(0, 7) === m);
-    const fat = l.length === nd ? l.reduce((s, v) => s + total(v), 0) : dados.meses[m]; if (!fat) return '';
-    const p = Math.round((media / (fat / nd) - 1) * 100);
-    return lin('Média por dia em ' + MES[+m.slice(5) - 1], reais(fat / nd)) + '<p class="nota forte">' + (p > 0 ? '▲ ' + p + '% acima' : p < 0 ? '▼ ' + -p + '% abaixo' : '= igual') + ' do mês passado</p>';
+    const a = dados.ant, m = mais(ini, -1).slice(0, 7); if (!a || a.n < 20) return ''; // mês pela metade não serve de comparação
+    const p = Math.round((media / (a.v / a.n) - 1) * 100);
+    return lin('Média por dia em ' + MES[+m.slice(5) - 1], reais(a.v / a.n)) + '<p class="nota forte">' + (p > 0 ? '▲ ' + p + '% acima' : p < 0 ? '▼ ' + -p + '% abaixo' : '= igual') + ' do mês passado</p>';
   }
 
   // Quanto deve cair: vendas menos a taxa da aba "Taxas".
   function aCair(soma, ini) {
     const t = dados.taxas, liq = k => soma[k] * (1 - t[k]), falta = k => soma[k] > 0 && t[k] === undefined;
     const get = ['cred', 'deb', 'vale'].filter(k => soma[k] > 0), bruto = get.reduce((s, k) => s + soma[k], 0);
-    const faltam = FORMAS.filter(([k]) => k !== 'din' && falta(k)).map(x => x[1]);
+    const faltam = FORMAS.filter(([k]) => k !== 'din' && k !== 'outras' && falta(k)).map(x => x[1]);
     if (faltam.length) return '<p class="aviso">Falta a taxa de ' + faltam.join(', ') + ' na aba "Taxas" da Planilha de Compras.</p>';
     let h = '';
     if (bruto) { const l = get.reduce((s, k) => s + liq(k), 0); h += lin('Getnet', reais(l), 'taxa de ' + reais(bruto - l) + (soma.cred ? '; crédito sem contar antecipação' : '')); }
@@ -63,20 +62,29 @@
   function desenhar() {
     $('vdNav').hidden = !dados; $('vdRel').hidden = true;
     if (!dados) { $('vdCorpo').innerHTML = ''; return; }
+    const doMes = meses[ref.slice(0, 7)]; if (doMes) dados = doMes;
     const p = periodo(), [ini, fim] = p, l = dados.dias.filter(v => v.d >= ini && v.d <= fim);
     ['D', 'S', 'M'].forEach(m => $('vd' + m).setAttribute('aria-selected', m === modo));
     $('vdNome').textContent = nome(p); $('vdDepois').disabled = fim >= dados.hoje;
-    $('vdAntes').disabled = !dados.dias.length || ini <= dados.dias[0].d;
-    if (!l.length) { $('vdCorpo').innerHTML = '<p class="info">Nenhum fechamento de caixa ' + (modo === 'D' ? 'neste dia' : 'neste período') + '.</p>'; return; }
+    $('vdAntes').disabled = ini <= dados.inicio;
+    if (!doMes) { $('vdCorpo').innerHTML = ''; return carregar(ref.slice(0, 7)); } // outro mês: busca e desenha quando chegar
+    if ($('vdInfo').textContent.startsWith('⏳')) { pedido++; $('vdInfo').textContent = ''; } // voltou para um mês que já tem
+    if (!l.length) {
+      const u = dados.ultimo; // ainda sem vendas hoje: atalho para o último dia que tem
+      $('vdCorpo').innerHTML = '<p class="info">' + (modo === 'D' && ini === dados.hoje ? 'O caixa de hoje ainda não foi fechado.' : 'Nenhuma venda ' + (modo === 'D' ? 'neste dia' : 'neste período') + '.') + '</p>' +
+        (u && u < ini ? '<button type="button" class="vd-item" data-m="D" data-d="' + u + '"><span>Último dia com vendas</span><b>' + diaSem(u) + ', ' + dm(u) + ' ▶</b></button>' : '');
+      return;
+    }
     $('vdRel').hidden = false;
-    const soma = {}; FORMAS.forEach(([k]) => { soma[k] = l.reduce((s, v) => s + v[k], 0); });
+    const soma = {}; FORMAS.forEach(([k]) => { soma[k] = l.reduce((s, v) => s + (v[k] || 0), 0); });
     const tot = total(soma), media = tot / l.length;
     // Dias que já passaram e não têm fechamento (hoje ainda pode não ter). Só conta depois do primeiro fechamento feito no app.
-    let faltam = 0; const de = ini > dados.dias[0].d ? ini : dados.dias[0].d; for (let d = de; d <= fim && d < dados.hoje; d = mais(d, 1)) if (!l.some(v => v.d === d)) faltam++;
+    let faltam = 0; const de = ini > dados.inicio ? ini : dados.inicio; for (let d = de; d <= fim && d < dados.hoje; d = mais(d, 1)) if (!l.some(v => v.d === d)) faltam++;
     const formas = FORMAS.filter(([k]) => soma[k]).map(([k, n]) => lin(n, reais(soma[k]), tot ? Math.round(soma[k] / tot * 100) + '% das vendas' : '')).join('');
     $('vdCorpo').innerHTML = '<div class="hi-fech"><div class="linha grande"><span>Total</span><b>' + reais(tot) + '</b></div>' +
       (modo === 'D' ? '' : lin('Média por dia', reais(media), l.length + (l.length === 1 ? ' dia fechado' : ' dias fechados'))) + (modo === 'M' ? comparar(ini, media) : '') + '</div>' +
-      (faltam ? '<p class="aviso">' + faltam + (faltam === 1 ? ' dia' : ' dias') + ' sem fechamento de caixa. O total está incompleto.</p>' : '') +
+      (dados.franquia ? '' : '<p class="aviso">Não consegui abrir a cópia da franquia: faltam as vendas antigas.</p>') +
+      (faltam ? '<p class="aviso">' + faltam + (faltam === 1 ? ' dia' : ' dias') + ' sem vendas lançadas. O total está incompleto.</p>' : '') +
       '<h2 class="secao">Por forma de pagamento</h2><div class="hi-fech">' + formas + '</div>' + aCair(soma, ini) + lista(l);
   }
 
@@ -88,16 +96,20 @@
   $('vdAntes').onclick = () => andar(-1); $('vdDepois').onclick = () => andar(1);
   $('vdCorpo').addEventListener('click', e => { const b = e.target.closest('.vd-item'); if (!b) return; modo = b.dataset.m; ref = b.dataset.d; desenhar(); window.scrollTo(0, 0); });
 
-  async function carregar() {
+  // mes = '2026-11'. O que chega de um mês que a pessoa já deixou fica guardado, mas não muda a tela.
+  async function carregar(mes) {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('vdInfo').textContent = '⚠ Sem internet. As vendas não ficam guardadas no celular.'; return; }
-    const meu = ++pedido, quem = (App.sessao() || {}).id; if (!dados) $('vdInfo').textContent = '⏳ Carregando da planilha…';
+    if (mes && buscando === mes + pedido) return; // já está vindo
+    const meu = ++pedido, quem = (App.sessao() || {}).id; buscando = mes + meu; if (!mes || !meses[mes]) $('vdInfo').textContent = '⏳ Carregando ' + (mes ? MES[+mes.slice(5) - 1] : 'da planilha') + '…';
     try {
-      const j = await App.ler('vendas'); if (meu !== pedido) return;
+      const j = await App.ler('vendas', mes ? { mes } : {}); if (meu !== pedido) return; buscando = '';
       if (!j.ok) throw new Error(j.erro);
-      const igual = dados && JSON.stringify(dados) === JSON.stringify(j), noFim = !dados || (modo === 'D' && ref === ultimo());
-      dados = j; dono = quem; $('vdInfo').textContent = ''; if (noFim) ref = ultimo();
+      const igual = JSON.stringify(meses[j.mes]) === JSON.stringify(j);
+      if (!dados) ref = j.hoje; // abre no dia de hoje
+      meses[j.mes] = j; dono = quem; $('vdInfo').textContent = '';
+      if (!dados) dados = j;
       if (!igual) desenhar();
-    } catch (e) { if (meu === pedido) $('vdInfo').textContent = '⚠ Não consegui ' + (dados ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
+    } catch (e) { if (meu !== pedido) return; buscando = ''; $('vdInfo').textContent = '⚠ Não consegui ' + (mes && meses[mes] ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
   function aba(k) { // '' = nenhuma aberta, C = contas, V = vendas, R = CMV e D = DRE (resultado.js)
     ['C', 'V', 'R', 'D'].forEach(x => $('fiAba' + x).setAttribute('aria-selected', x === k));
@@ -107,11 +119,11 @@
   ['C', 'V', 'R', 'D'].forEach(k => { $('fiAba' + k).onclick = () => aba(k); });
   document.addEventListener('tela', e => {
     pedido++; modo = 'D'; $('vdInfo').textContent = '';
-    if (!App.ehDono() || (App.sessao() || {}).id !== dono) dados = null; // saiu ou trocou de pessoa: apaga da memória
-    else if (dados) ref = ultimo();
+    if (!App.ehDono() || (App.sessao() || {}).id !== dono) { dados = null; meses = {}; } // saiu ou trocou de pessoa: apaga da memória
+    else if (dados) { const h = new Date().toLocaleDateString('sv-SE'), m = meses[h.slice(0, 7)]; meses = m && m.hoje === h ? { [m.mes]: m } : {}; dados = m && m.hoje === h ? m : null; ref = h; } // volta para hoje; os outros meses são lidos de novo
     aba(''); // tudo já vai carregando, mas os valores só aparecem depois de escolher (pedido do Rodrigo, 22/12)
     if (e.detail !== 'financeiro') { $('vdCorpo').innerHTML = ''; return; }
-    desenhar(); if (App.ehDono()) carregar();
+    desenhar(); if (App.ehDono()) carregar(dados ? dados.mes : '');
   });
   desenhar();
 })();

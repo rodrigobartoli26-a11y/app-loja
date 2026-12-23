@@ -1,5 +1,5 @@
 // Financeiro › CMV e DRE (só Gestão). CMV: gasto do mês por categoria contra a meta. DRE: mês pela cópia da franquia, semana pela conta do app.
-// Só leitura; nada fica gravado no celular. Enquanto a Gestão está usando o app, o último resultado fica na memória, para abrir na hora.
+// Lê um mês por vez: o atual ao abrir o Financeiro; outro mês só quando a pessoa muda. Só leitura; nada fica gravado no celular. Enquanto a Gestão está usando o app, o último resultado fica na memória, para abrir na hora.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,7 +17,7 @@
   const soma = (l, f) => l.reduce((s, x) => s + f(x), 0);
   const nomeCat = c => c.charAt(0) + c.slice(1).toLowerCase();
   const pct1 = v => (Math.round(v * 1000) / 10).toFixed(1).replace('.', ',') + '%';
-  let dados = null, aba = 'R', modo = 'M', ref = '', pedido = 0, abertos = {}, dono = '', lendo = null;
+  let dados = null, meses = {}, aba = 'R', modo = 'M', ref = '', pedido = 0, abertos = {}, dono = '', buscando = '';
 
   const periodo = () => aba === 'D' && modo === 'S' ? [segunda(ref), mais(segunda(ref), 6)] : [ref.slice(0, 7) + '-01', fimMes(ref)];
   const entre = (l, a, b) => l.filter(x => x.d >= a && x.d <= b);
@@ -58,7 +58,7 @@
   /* ---------- DRE do mês: mesmas divisões da franquia, mais as taxas ---------- */
   // Ordem das linhas igual em todos os meses: CMV pela meta, o resto pelo total de todos os meses.
   function ordem(bloco) {
-    const t = {}; Object.keys(dados.dre).forEach(m => { const o = dados.dre[m][bloco]; Object.keys(o).forEach(k => { t[k] = (t[k] || 0) + o[k]; }); });
+    const t = dados.dreTot[bloco] || {};
     const peso = k => { const m = bloco === 'cmv' && dados.metas.find(x => x.c === k); return m ? 1e12 + m.p : t[k] || 0; };
     return (a, b) => peso(b) - peso(a);
   }
@@ -127,13 +127,14 @@
 
   function desenhar() {
     $('rsNav').hidden = $('rsRelArea').hidden = !dados; if (!dados) { $('rsCorpo').innerHTML = ''; return; }
-    const doMes = aba === 'R' || modo === 'M', [ini, fim] = periodo(), cedo = dados.vendas.length ? dados.vendas[0].d : dados.hoje;
+    const doMes = aba === 'R' || modo === 'M', [ini, fim] = periodo(), doRef = meses[ref.slice(0, 7)];
     $('rsTipo').hidden = aba === 'R';
     ['M', 'S'].forEach(m => $('rs' + m).setAttribute('aria-selected', m === modo));
     $('rsNome').textContent = doMes ? MES[+ini.slice(5, 7) - 1] + ' de ' + ini.slice(0, 4) : dm(ini) + ' a ' + dm(fim);
     $('rsDepois').disabled = fim >= dados.hoje;
-    if (aba === 'D' && doMes) $('rsAntes').disabled = !Object.keys(dados.dre).some(m => m < ini.slice(0, 7));
-    else $('rsAntes').disabled = doMes ? mais(ini, -1).slice(0, 7) <= cedo.slice(0, 7) : ini <= cedo; // o 1º mês lido vem cortado
+    $('rsAntes').disabled = ini <= dados.inicio; $('rsRelArea').hidden = !doRef;
+    if (!doRef) { $('rsCorpo').innerHTML = ''; return carregar(ref.slice(0, 7)); } // outro mês: busca e desenha quando chegar
+    dados = doRef; if ($('rsInfo').textContent.startsWith('⏳')) { pedido++; $('rsInfo').textContent = ''; } // voltou para um mês que já tem
     $('rsCorpo').innerHTML = (dados.franquia ? '' : '<p class="aviso">Não consegui abrir a cópia da franquia: faltam as metas, as contas e as vendas antigas.</p>') + (aba === 'R' ? limites(ini, fim) : doMes ? (dados.franquia ? dre(ini) : '') : resultado(ini, fim));
   }
   // Relatório em imagem. No DRE do mês vão todas as linhas abertas, mesmo as fechadas na tela.
@@ -149,33 +150,25 @@
   const andar = n => { const [a, b] = periodo(); ref = n < 0 ? mais(a, -1) : mais(b, 1); if (ref > dados.hoje) ref = dados.hoje; desenhar(); };
   $('rsAntes').onclick = () => andar(-1); $('rsDepois').onclick = () => andar(1);
 
-  // Lê a planilha uma vez por entrada no Financeiro. Já tem na memória: mostra e troca por trás, se mudou.
-  function carregar() {
-    if (lendo || !navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
-    const meu = ++pedido, quem = (App.sessao() || {}).id;
-    lendo = App.ler('resultado').then(j => {
-      if (meu !== pedido) return;
-      if (!j.ok) throw new Error(j.erro);
-      const igual = dados && JSON.stringify(dados) === JSON.stringify(j);
-      if (!dados) ref = j.hoje;
-      dados = j; dono = quem; $('rsInfo').textContent = ''; if (!igual) desenhar();
-    }).catch(e => { if (meu === pedido) $('rsInfo').textContent = '⚠ Não consegui ' + (dados ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; })
-      .finally(() => { if (meu === pedido) lendo = null; });
-  }
-  document.addEventListener('abaResultado', e => {
-    aba = e.detail;
-    if (dados) { // o CMV não vai tão longe quanto o DRE: volta para o mês mais antigo que ele tem
-      const cedo = mais(fimMes((dados.vendas[0] || { d: dados.hoje }).d), 1); if (aba === 'R' && ref < cedo) ref = cedo > dados.hoje ? dados.hoje : cedo;
-      return desenhar();
-    }
+  // Já tem o mês na memória: mostra e troca por trás, se mudou.
+  function carregar(mes) {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('rsInfo').textContent = '⚠ Sem internet. O resultado não fica guardado no celular.'; return; }
-    carregar(); $('rsInfo').textContent = '⏳ Carregando da planilha…';
-  });
+    if (mes && buscando === mes + pedido) return; // já está vindo
+    const meu = ++pedido, quem = (App.sessao() || {}).id; buscando = mes + meu; if (!mes || !meses[mes]) $('rsInfo').textContent = '⏳ Carregando ' + (mes ? MES[+mes.slice(5) - 1] : 'da planilha') + '…';
+    App.ler('resultado', mes ? { mes } : {}).then(j => {
+      if (meu !== pedido) return; buscando = '';
+      if (!j.ok) throw new Error(j.erro);
+      const igual = JSON.stringify(meses[j.mes]) === JSON.stringify(j);
+      if (!dados) { dados = j; ref = j.hoje; }
+      meses[j.mes] = j; dono = quem; $('rsInfo').textContent = ''; if (!igual) desenhar();
+    }).catch(e => { if (meu !== pedido) return; buscando = ''; $('rsInfo').textContent = '⚠ Não consegui ' + (mes && meses[mes] ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; });
+  }
+  document.addEventListener('abaResultado', e => { aba = e.detail; if (dados) desenhar(); });
   document.addEventListener('tela', e => {
-    modo = 'M'; abertos = {}; pedido++; lendo = null; $('rsInfo').textContent = '';
-    if (!App.ehDono() || (App.sessao() || {}).id !== dono) dados = null; // saiu ou trocou de pessoa: apaga da memória
-    else if (dados) ref = dados.hoje;
+    modo = 'M'; abertos = {}; pedido++; $('rsInfo').textContent = '';
+    if (!App.ehDono() || (App.sessao() || {}).id !== dono) { dados = null; meses = {}; } // saiu ou trocou de pessoa: apaga da memória
+    else if (dados) { const h = new Date().toLocaleDateString('sv-SE'), m = meses[h.slice(0, 7)]; meses = m && m.hoje === h ? { [m.mes]: m } : {}; dados = m && m.hoje === h ? m : null; ref = h; } // volta para hoje; os outros meses são lidos de novo
     if (e.detail !== 'financeiro') { $('rsCorpo').innerHTML = ''; return; }
-    desenhar(); if (App.ehDono()) carregar(); // já vai lendo, antes de tocar em CMV ou DRE
+    desenhar(); if (App.ehDono()) carregar(dados ? dados.mes : ''); // já vai lendo, antes de tocar em CMV ou DRE
   });
 })();

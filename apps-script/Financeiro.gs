@@ -23,9 +23,9 @@ function lerComPin_(d) {
   if (d.que === 'financeiro') return dadosFinanceiro_();
   if (d.que === 'boletos') return { ok: true, itens: conferirBoletos_(bolLimpos_(d.itens)) };
   if (d.que === 'pendencias') return listaPendencias_(papel === 'Gestão');
-  if (d.que === 'vendas') return guardado_('vendas', dadosVendas_, () => true);
+  if (d.que === 'vendas') return guardado_('vendas' + mesPedido_(d.mes, hoje_(planilha_())), () => dadosVendas_(d.mes), r => r.franquia);
   if (d.que === 'ajustes') return lerAjustes_();
-  if (d.que === 'resultado') return guardado_('resultado', dadosResultado_, r => r.franquia);
+  if (d.que === 'resultado') return guardado_('resultado' + mesPedido_(d.mes, hoje_(planilha_())), () => dadosResultado_(d.mes), r => r.franquia);
   if (d.que === 'vencimentos') return dadosVencimentos_();
   if (d.que === 'historico') { // excluir é só da Gestão: a Supervisora não recebe nem os botões nem a lista do que foi excluído
     const h = historico_(d.data); if (papel === 'Gestão') return h;
