@@ -70,21 +70,33 @@
   // Voltou para o app depois de um tempo: busca de novo, para "Atualizado" ser verdade.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('tela-inicio').hidden && Date.now() - buscouEm > 12e4) carregarAvisos(); });
   window.addEventListener('online', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
-  // Um bloco só, com 3 avisos à vista (urgentes primeiro) para a tela inteira caber sem rolar. O resto fica em "ver mais", que diz se tem urgente lá.
-  const MOSTRA = 3;
+  // Um bloco só, com até 3 avisos à vista (urgentes primeiro). A tela inteira cabe sem rolar: ver caber(). O resto fica em "ver mais", que diz se tem urgente lá.
+  let mostra = 3;
   // Aviso que só informa traz "ciente": toca, lê inteiro e tira da tela. Os outros somem quando forem resolvidos.
   let lista = [], todos = false, aberto = '';
   const chaveDe = a => a.ciente ? a.ciente.join('\n') : a.itens ? 'itens' : '';
   const qt = v => Number(v).toLocaleString('pt-BR');
   const lerGuardados = () => JSON.parse(localStorage.getItem('avisos') || '[]');
+  // Todos os botões sempre à vista, em qualquer tamanho de tela: se não couber, primeiro aperta as linhas, depois mostra menos avisos.
+  // Com algo aberto (ver mais, um aviso, Feito hoje) a pessoa pediu para ver: aí pode rolar, e nada muda de tamanho.
   function desenharAvisos() {
-    const urg = lista.filter(a => a.tipo === 'critico').length, ver = todos ? lista.length : Math.min(MOSTRA, lista.length), resto = lista.length - ver, urgResto = urg - lista.slice(0, ver).filter(a => a.tipo === 'critico').length;
+    if (todos || aberto || verFeito || $('tela-inicio').hidden) return pintar();
+    for (const [n, aperta] of [[3, false], [3, true], [2, true], [1, true]]) {
+      mostra = n; $('tela-inicio').classList.toggle('aperto', aperta); pintar();
+      if (document.documentElement.scrollHeight <= window.innerHeight) return;
+    }
+  }
+  let larg = 0, alt = 0;
+  window.addEventListener('resize', () => { if (larg === innerWidth && alt === innerHeight) return; larg = innerWidth; alt = innerHeight; if (!$('tela-inicio').hidden) desenharAvisos(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!$('tela-inicio').hidden) desenharAvisos(); }); // a letra do app chega depois e muda a altura
+  function pintar() {
+    const urg = lista.filter(a => a.tipo === 'critico').length, ver = todos ? lista.length : Math.min(mostra, lista.length), resto = lista.length - ver, urgResto = urg - lista.slice(0, ver).filter(a => a.tipo === 'critico').length;
     const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (urg ? '<small class="urg">⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') + '</small>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + lista.slice(0, ver).map((a, i) =>
       a.itens || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
         <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small>${esc(App.trocarNomes(a.sub))}</small></span><span class="av-ir" aria-hidden="true">${a.ir || a.pin ? '▶' : '▼'}</span></a>`).join('') +
-      (resto > 0 || todos && lista.length > MOSTRA ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
+      (resto > 0 || todos && lista.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       linhaFeito() +
       (situacao === 'falhou' && navigator.onLine ? '<button type="button" class="av-mais" data-denovo>↻ Tentar de novo</button>' : '');
   }
@@ -131,7 +143,7 @@
     document.querySelectorAll('[data-dono]').forEach(b => { b.hidden = !App.ehDono(); });
     $('tela-inicio').classList.toggle('muitos', App.ehGestao()); // a Gestão tem mais botões: só o nome
     // Número ímpar de botões: o último ocupa a linha toda.
-    document.querySelectorAll('#tela-inicio .grade').forEach(g => { const v = [...g.children].filter(b => !b.hidden); [...g.children].forEach(b => b.classList.toggle('largo', v.length % 2 === 1 && b === v[v.length - 1])); g.style.setProperty('--linhas', Math.ceil(v.length / 2)); });
+    document.querySelectorAll('#tela-inicio .grade').forEach(g => { const v = [...g.children].filter(b => !b.hidden); [...g.children].forEach(b => b.classList.toggle('largo', v.length % 2 === 1 && b === v[v.length - 1])); g.style.setProperty('--linhas', Math.ceil(v.length / 2)); g.style.setProperty('--linhas3', Math.ceil(v.length / 3)); });
     hoje(); carregarAvisos();
   }
   document.addEventListener('tela', e => { if (e.detail === 'inicio') atualizar(); });
