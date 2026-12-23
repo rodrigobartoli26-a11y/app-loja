@@ -458,15 +458,14 @@
 
   // ---------- Imagem no layout do CAIXA DIÁRIO (alto contraste: preto no branco, amarelo só de fundo) ----------
   function desenhar(c) {
-    const W = 1080, H = 1910 + (abErrada() ? 44 : 0), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const W = 1080, H = 2200, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const g = cv.getContext('2d'), F = s => '700 ' + s + 'px "Baloo 2", system-ui, sans-serif', N = s => '500 ' + s + 'px "Baloo 2", system-ui, sans-serif';
     g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H);
     const caixa = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x, y, w, h); };
     const txt = (s, x, y, fonte, cor, al) => { g.font = fonte; g.fillStyle = cor || '#000'; g.textAlign = al || 'left'; g.fillText(s, x, y); };
     const linha = (x1, y1, x2, y2) => { g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
-    const dataLonga = new Date(st.data + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     // Cabeçalho
-    Envio.cabecalho(g, W, st.corrige ? 'CAIXA – CORRIGIDO' : 'FECHAMENTO DO CAIXA', dataLonga + ' · São Luís');
+    Envio.cabecalho(g, W, st.corrige ? 'CAIXA – CORRIGIDO' : 'FECHAMENTO DO CAIXA', Envio.diaLongo(new Date(st.data + 'T12:00:00')));
     // Resumo do dinheiro
     let y = 190;
     const titulo = (s, yy) => { caixa(40, yy, W - 80, 48, '#17181B'); txt(s, W / 2, yy + 35, F(28), '#FFFFFF', 'center'); return yy + 48; };
@@ -516,9 +515,11 @@
     };
     ced(40, 'DINHEIRO EM CAIXA DO DIA', st.hoje, c.contado);
     ced(560, 'DINHEIRO PARA O DIA SEGUINTE', st.amanha, c.seguinte);
-    y += 44 + 9 * 40 + 20;
-    txt((st.corrige ? 'Fechado por: ' + st.fechouQuem + ' · Corrigido por: ' : 'Fechado por: ') + App.usuario() + (st.obs.trim() ? ' · Obs.: ' + st.obs.trim().slice(0, 60) : ''), 40, Math.min(y + 10, H - 20), N(24));
-    return cv.toDataURL('image/jpeg', 0.9);
+    y += 44 + 9 * 40 + 10;
+    Envio.rodape(g, W, y, (st.corrige ? 'Fechado por: ' + st.fechouQuem + ' · Corrigido por: ' : 'Fechado por: ') + App.usuario() + (st.obs.trim() ? ' · Obs.: ' + st.obs.trim().slice(0, 60) : ''));
+    // A altura muda com as linhas do dia: corta no fim do rodapé.
+    const fim = document.createElement('canvas'); fim.width = W; fim.height = y + Envio.RODAPE; fim.getContext('2d').drawImage(cv, 0, 0);
+    return fim.toDataURL('image/jpeg', 0.9);
   }
 
   // ---------- Ao abrir a tela ----------

@@ -75,7 +75,7 @@
   }
 
   // Relatório em imagem: as contas em aberto, como estão na tela.
-  $('fiRel').onclick = () => Relatorio.enviar('CONTAS A PAGAR', 'em aberto em ' + dma(dados.hoje) + (periodo() ? ' · ' + periodo()[2] : ''), $('fiLista'), [{ t: 'lin', grande: true, forte: true, a: periodo() ? 'Total do período' : 'Total em aberto', v: reais(mostradas().reduce((s, c) => s + c.valor, 0)), cor: '#000' }]);
+  $('fiRel').onclick = () => Relatorio.enviar('RELATÓRIO – CONTAS A PAGAR', 'em aberto em ' + dma(dados.hoje) + (periodo() ? ' · ' + periodo()[2] : ''), $('fiLista'), [{ t: 'lin', grande: true, forte: true, a: periodo() ? 'Total do período' : 'Total em aberto', v: reais(mostradas().reduce((s, c) => s + c.valor, 0)), cor: '#000' }]);
 
   // ---------- Pago: pede o dia ----------
   let pagando = null, comValor = false; // comValor: a caixa está pedindo o valor, não o dia

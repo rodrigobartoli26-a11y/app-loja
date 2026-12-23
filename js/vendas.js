@@ -91,7 +91,7 @@
   $('vdNav').addEventListener('click', e => {
     const a = e.target.closest('.aba'); if (a) { modo = a.id.slice(2); return desenhar(); }
   });
-  $('vdRel').onclick = () => Relatorio.enviar('RELATÓRIO DE VENDAS', $('vdNome').textContent, $('vdCorpo'));
+  $('vdRel').onclick = () => Relatorio.enviar('RELATÓRIO – VENDAS', $('vdNome').textContent, $('vdCorpo'));
   const andar = n => { const [a, b] = periodo(); ref = n < 0 ? mais(a, -1) : mais(b, 1); if (ref > dados.hoje) ref = dados.hoje; desenhar(); };
   $('vdAntes').onclick = () => andar(-1); $('vdDepois').onclick = () => andar(1);
   $('vdCorpo').addEventListener('click', e => { const b = e.target.closest('.vd-item'); if (!b) return; modo = b.dataset.m; ref = b.dataset.d; desenhar(); window.scrollTo(0, 0); });
