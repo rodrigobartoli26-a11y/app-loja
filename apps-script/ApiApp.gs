@@ -87,7 +87,6 @@ function doPost(e) {
     if (req.acao === 'contagemImagem') return json_(gravarImagemContagem_(req.dados || {}));
     if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
     if (req.acao === 'alertaFeito') return json_(alertaFeito_(req.dados || {}));
-    if (req.acao === 'envelopeDepositado') return json_(envelopeDepositado_(String(req.id || ''), req.dados || {}));
     if (req.acao === 'ciente') return json_(ciente_(req.dados || {}));
     if (req.acao === 'pedidoSalvar') return json_(salvarPedido_(req.dados || {}));
     if (req.acao === 'pedidoFeito') return json_(pedidoFeito_(req.id, req.dados || {}));

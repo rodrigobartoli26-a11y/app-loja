@@ -204,17 +204,6 @@
   const token = () => (sessao() || {}).token || '';
   const ler = (que, mais) => comPin('ler', Object.assign({ que }, mais));
 
-  // Marca o depósito do dinheiro dos envelopes (tela inicial e Conferência). Devolve a resposta, ou null se não gravou.
-  let depositando = false;
-  async function depositeiEnvelope(texto, tem) {
-    const t = String(texto).replace(/[R$\s]/g, ''), v = Math.round(Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t) * 100) / 100, rs = x => 'R$ ' + x.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
-    if (depositando) return null; if (!(v > 0)) { toast('⚠ Confira o valor.'); return null; } if (v > tem + 0.005) { toast('⚠ O app só tem ' + rs(tem) + ' guardados.'); return null; }
-    if (!navigator.onLine) { toast('⚠ Precisa de internet para marcar.'); return null; }
-    if (!await confirmar('Tem certeza que já depositou?\n\n' + rs(v) + '\n\n' + (tem - v > 0.004 ? 'Continuam guardados ' + rs(tem - v) + '.' : 'A conta recomeça do zero.'), '✓ Já depositei', 'Voltar')) return null;
-    depositando = true; let j; try { j = await comPin('envelopeDepositado', { valor: v }, Date.now() + '-env' + Math.random().toString(36).slice(2, 8)); } catch (e) { toast('⚠ Sem conexão. Abra de novo e confira se marcou.'); return null; } finally { depositando = false; }
-    if (!j.ok) { if (!j.sessao) toast('⚠ ' + (j.erro || 'Não consegui marcar.')); return null; }
-    toast('✓ Depósito marcado.'); return j;
-  }
-  window.App = { depositeiEnvelope, nome, detalhe, marcas, comDetalhe, trocarNomes, comPin, ler, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto, lerFoto, motivo };
+  window.App = { nome, detalhe, marcas, comDetalhe, trocarNomes, comPin, ler, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto, lerFoto, motivo };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar(); if (usuario()) carregarItens();
 })();

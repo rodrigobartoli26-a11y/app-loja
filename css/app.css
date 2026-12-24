@@ -638,5 +638,5 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .cx-dia { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 0; font: inherit; font-size: 16px; color: var(--texto); background: none; border: 0; border-top: 1px solid rgba(255,255,255,.18); text-align: left; }
 .cx-dia:first-child { border-top: 0; } .cx-dia b { white-space: nowrap; } .cx-dia small { color: var(--amarelo); font-weight: 700; margin-left: 8px; } .cx-dia:focus-visible { outline: 4px solid #fff; } .cx-det { padding: 0 0 8px 18px; }
 #fiConf .cx-dia small { font-size: 14px; }
-/* v0.64.0: depósito do dinheiro dos envelopes */
-.av-env { padding: 4px 0 8px; } .av-env label { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 700; } .av-env .btn-acao { width: 100%; justify-content: center; margin-top: 8px; } .av-env small { display: block; margin-top: 6px; font-size: 14px; color: var(--creme); }
+/* v0.64.0: aviso do dinheiro guardado para depositar */
+.av-env { margin: 0; padding: 4px 0 8px; font-size: 15px; color: var(--creme); }
