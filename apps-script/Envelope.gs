@@ -1,5 +1,5 @@
 /**
- * Dinheiro dos envelopes: quanto está guardado e quando é hora de depositar (só a Gestão, pedido do Rodrigo em 24/12).
+ * Dinheiro guardado dos fechamentos (o "envelope" da franquia; aqui o depósito é por boletos): quanto está guardado e quando é hora de depositar (só a Gestão, pedido do Rodrigo em 24/12).
  * Guardado = envelopes desde ENV_INICIO, menos os depósitos. Tudo na aba Extratos da planilha "Gestão do mês", a mesma que a Conferência usa:
  *  - Tipo "Envelope": lançado à mão ou pelo app. O fechamento feito no app vale na hora, mesmo antes de a Conferência levar a linha para lá.
  *  - Tipo "Depósito": lançado à mão pelo extrato, ou "app" quando a Gestão marca "Já depositei". Um depósito pode ser marcado em partes (vários boletos).
@@ -25,7 +25,7 @@ const envTela_ = e => Object.assign({}, e, { depositos: e.depositos.slice(0, 5).
 // Avisa ao completar R$ 1.000 e de novo a cada R$ 1.000. "Estou ciente" vale só para esse degrau; um depósito recomeça a conta.
 function avisosEnvelope_(ss) {
   const e = envelopes_(ss), degrau = Math.floor(e.guardado / ENV_CADA + 1e-9); if (degrau < 1) return [];
-  return [{ tipo: 'critico', icone: '$', titulo: 'É hora de depositar o envelope', sub: envRs_(e.guardado) + ' guardados', gestao: true, dono: true, envelope: e.guardado,
+  return [{ tipo: 'critico', icone: '$', titulo: 'É hora de depositar o dinheiro guardado', sub: envRs_(e.guardado) + ' guardados', gestao: true, dono: true, envelope: e.guardado,
     ciente: [ciChave_('envelope', [degrau, e.depositado.toFixed(2)])] }];
 }
 const envRs_ = v => 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
@@ -41,10 +41,10 @@ function envelopeDepositado_(id, d) {
     else if (!x) {
       const v = rsCent_(Number(d.valor)), le = gsLivre_(ex, 4);
       if (!(v > 0)) return { ok: false, erro: 'Confira o valor.' };
-      if (v > e.guardado + 0.005) return { ok: false, erro: 'O app só tem ' + envRs_(e.guardado) + ' em envelopes.' };
+      if (v > e.guardado + 0.005) return { ok: false, erro: 'O app só tem ' + envRs_(e.guardado) + ' guardados.' };
       if (le <= 4) return { ok: false, erro: 'A linha 4 da aba Extratos foi apagada.' };
       if (le > ex.getMaxRows()) ex.insertRowsAfter(ex.getMaxRows(), 50);
-      ex.getRange(le, 1, 1, 5).setValues([[dataLanc_(g, hoje_(ss)), 'Depósito', 'Dinheiro dos envelopes', '', v]]); ex.getRange(le, 8, 1, 2).setValues([[ENV_MARCA + p.nome + ' · ' + id, GS_APP]]);
+      ex.getRange(le, 1, 1, 5).setValues([[dataLanc_(g, hoje_(ss)), 'Depósito', 'Dinheiro guardado', '', v]]); ex.getRange(le, 8, 1, 2).setValues([[ENV_MARCA + p.nome + ' · ' + id, GS_APP]]);
       ex.getRange(4, 6, 1, 2).copyTo(ex.getRange(le, 6, 1, 2), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false);
     }
     SpreadsheetApp.flush();
