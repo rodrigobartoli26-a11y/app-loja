@@ -83,6 +83,9 @@
     if (digitos.length === tamanho(alvo)) completar();
   }
   $('qTeclas').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'].map(t => t ? `<button type="button" class="btn-passo" data-t="${t}"${t === '<' ? ' aria-label="Apagar"' : ''}>${t === '<' ? '⌫' : t}</button>` : '<span></span>').join('');
+  // Conta no encostar do dedo, não no soltar: digitando rápido, um dedo encosta antes de o outro sair e o navegador não gera o "click".
+  // preventDefault: o mesmo toque não vira click depois (contaria duas vezes ou tocaria na tela seguinte). O click fica para mouse, teclado e leitor de tela.
+  $('qTeclas').addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) { const b = t.target.closest('[data-t]'); if (b) tecla(b.dataset.t); } }, { passive: false });
   $('qTeclas').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) tecla(b.dataset.t); });
   document.addEventListener('keydown', e => { if ($('tela-quem').hidden || !alvo) return; if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('<'); });
   async function completar() {

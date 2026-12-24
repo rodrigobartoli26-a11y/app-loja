@@ -314,7 +314,7 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .q-pontos span.cheio { background: var(--amarelo); border-color: var(--amarelo); }
 /* Teclado do PIN pequeno e junto (24/12, pedido do Rodrigo): o polegar alcança tudo sem viajar. manipulation: toque duplo rápido (ex.: 11) não vira zoom. */
 .q-teclas { display: grid; grid-template-columns: repeat(3, 76px); gap: 8px; justify-content: center; margin: 0 auto 8px; }
-.q-teclas .btn-passo { width: 76px; height: 54px; padding: 0; font-size: 26px; font-weight: 800; touch-action: manipulation; } .q-teclas .btn-passo:active { background: var(--amarelo); color: #000; }
+.q-teclas .btn-passo { width: 76px; height: 54px; padding: 0; font-size: 26px; font-weight: 800; touch-action: manipulation; } .q-teclas .btn-passo { position: relative; -webkit-tap-highlight-color: transparent; } .q-teclas .btn-passo::after { content: ""; position: absolute; inset: -4px; } /* o vão entre as teclas também conta */
 #qPin { text-align: center; } #qPin[hidden], .q-nomes[hidden], .botao[hidden] { display: none; }
 .eq-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .eq-acoes .btn-acao { flex: 1 1 auto; }
 /* Fechamento simples: dinheiro numa tabela só e resultado em uma linha por forma */
