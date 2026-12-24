@@ -1,41 +1,49 @@
-// Tela inicial: avisos no topo + botões em 3 seções (Dia a dia, Rotinas, Gestão).
-// Botões "pronto: false" aparecem no lugar certo, marcados "EM BREVE", até a tela ficar pronta.
+// Tela inicial: avisos no topo + botões. Funções parecidas ficam num botão só (Estoque, Compras e entregas).
 (function () {
   const $ = id => document.getElementById(id);
-  const BOTOES = {
-    gradeDia: [
-      { l: 'C', t: 'Contagem semanal', s: 'todo domingo', h: 'contagem', pronto: true },
-      { l: 'H', t: 'Hortifruti e Massas', s: 'contagem diária', h: 'hortifruti', pronto: true },
-      { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito', pronto: true },
-      { l: 'R', t: 'Recebimento', s: 'chegou mercadoria', h: 'recebimento', pronto: true },
-      { l: 'X', t: 'Descarte', s: 'perda e motivo', h: 'descarte', pronto: true },
-      { l: '→', t: 'Entregas', s: 'o que vai chegar', h: 'entregas', pronto: true, equipe: true },
-      { l: '!', t: 'Pendências', s: 'conserto ou falta', h: 'pendencias', pronto: true }
-    ],
-    gradeRotinas: [
-      { l: '✓', t: 'Checklists', s: 'abrir, fechar, limpar', h: 'checklists', pronto: true },
-      { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento', pronto: true }
-    ],
-    gradeGestao: [
-      { l: 'P', t: 'Pedido a fornecedores', s: 'o que pedir e enviar', h: 'pedido', pronto: true },
-      { l: 'E', t: 'Embalagens', s: 'contagem Caixa Mix', h: 'embalagens', pronto: true },
-      { l: '→', t: 'Entregas', s: 'pedidos que vão chegar', h: 'entregas', pronto: true },
-      { l: '◷', t: 'Histórico do dia', s: 'tudo que foi lançado', h: 'historico', pronto: true },
-      { l: '$', t: 'Financeiro', s: 'contas, vendas, CMV', h: 'financeiro', pronto: true, dono: true },
-      { l: '≡', t: 'Ajustes', s: 'senhas, produtos, metas', h: 'equipe', pronto: true, dono: true }
-    ]
+  // so: quem vê ('gestao' = Gestão e Supervisora, 'dono' = só Gestão). Sem "so", todos veem.
+  const GRUPOS = {
+    estoque: { t: 'Estoque', itens: [
+      { l: 'H', t: 'Hortifruti e Massas', s: 'contagem diária', h: 'hortifruti' },
+      { l: 'C', t: 'Contagem semanal', s: 'todo domingo', h: 'contagem' },
+      { l: 'E', t: 'Embalagens', s: 'contagem e pedido Caixa Mix', h: 'embalagens', so: 'gestao' },
+      { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito' },
+      { l: 'X', t: 'Descarte', s: 'perda e motivo', h: 'descarte' }] },
+    compras: { t: 'Compras e entregas', itens: [
+      { l: 'P', t: 'Pedido a fornecedores', s: 'o que pedir e enviar', h: 'pedido', so: 'gestao' },
+      { l: 'R', t: 'Recebimento', s: 'chegou mercadoria ou nota', h: 'recebimento' },
+      { l: '→', t: 'Entregas', s: 'o que vai chegar', h: 'entregas' }] }
   };
+  const BOTOES = [
+    { l: 'E', t: 'Estoque', s: 'contar, buscar, descartar', h: 'estoque' },
+    { l: 'R', t: 'Compras e entregas', s: 'pedir e receber', se: 'receber mercadoria', h: 'compras' },
+    { l: '✓', t: 'Checklists', s: 'abrir, fechar, limpar', h: 'checklists' },
+    { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento' },
+    { l: '!', t: 'Pendências', s: 'conserto ou falta', h: 'pendencias' },
+    { l: '◷', t: 'Histórico do dia', s: 'o que foi lançado', h: 'historico', so: 'gestao' },
+    { l: '%', t: 'Financeiro', s: 'contas, vendas, CMV', h: 'financeiro', so: 'dono' },
+    { l: '≡', t: 'Ajustes', s: 'senhas, produtos', h: 'equipe', so: 'dono' }
+  ];
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  const ve = b => !b.so || (b.so === 'dono' ? App.ehDono() : App.ehGestao());
   function montar() {
-    Object.keys(BOTOES).forEach(id => {
-      $(id).innerHTML = BOTOES[id].map(b => b.pronto
-        ? `<a class="botao"${b.dono ? ' data-dono' : ''}${b.equipe ? ' data-equipe' : ''} href="#${b.h}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span></a>`
-        : `<button type="button" class="botao em-breve"${b.dono ? ' data-dono' : ''} data-nome="${esc(b.t)}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(b.s)}</small><em>EM BREVE</em></span></button>`
-      ).join('');
-    });
-    document.querySelectorAll('.botao.em-breve').forEach(b =>
-      b.onclick = () => App.toast('🛠 ' + b.dataset.nome + ': tela em construção.'));
+    const v = BOTOES.filter(ve), g = $('gradeInicio');
+    // Número ímpar de botões: o último ocupa a linha toda.
+    g.innerHTML = v.map((b, i) => `<a class="botao${v.length % 2 && i === v.length - 1 ? ' largo' : ''}" href="#${b.h}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(!App.ehGestao() && b.se || b.s)}</small></span></a>`).join('');
+    g.style.setProperty('--linhas', Math.ceil(v.length / 2)); g.style.setProperty('--linhas3', Math.ceil(v.length / 3));
+  }
+  // Estoque e Compras: a escolha fica lá dentro. O "Voltar" da tela escolhida volta para essa lista.
+  let veio = '';
+  function abrirGrupo(k) {
+    $('tela-' + k).innerHTML = `<div class="cab-tela"><a href="#inicio" class="voltar">◀ Voltar</a><h1>${GRUPOS[k].t}</h1></div><div class="fi-grupo">` + GRUPOS[k].itens.filter(ve).map(b =>
+      `<a class="aj-item" href="#${b.h}"><span class="ico" aria-hidden="true">${esc(b.l)}</span><span><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span><span class="av-ir" aria-hidden="true">▶</span></a>`).join('') + '</div>';
+  }
+  function navegar(tela) {
+    if (GRUPOS[tela]) { veio = tela; return abrirGrupo(tela); }
+    if (tela === 'inicio') veio = '';
+    const v = document.querySelector('#tela-' + tela + ' > .cab-tela > a.voltar');
+    if (v) v.setAttribute('href', '#' + (veio && GRUPOS[veio].itens.some(b => b.h === tela) ? veio : 'inicio'));
   }
 
   // Avisos: vêm da planilha (acao=avisos) e ficam guardados para abrir sem internet.
@@ -175,18 +183,14 @@
   }
 
   function atualizar() {
-    $('blocoGestao').hidden = !App.ehGestao();
-    document.querySelectorAll('[data-equipe]').forEach(b => { b.hidden = App.ehGestao(); }); // a Gestão tem o Entregas dela, com os botões
-    document.querySelectorAll('[data-dono]').forEach(b => { b.hidden = !App.ehDono(); });
-    $('tela-inicio').classList.toggle('muitos', App.ehGestao()); // a Gestão tem mais botões: só o nome
-    // Número ímpar de botões: o último ocupa a linha toda.
-    document.querySelectorAll('#tela-inicio .grade').forEach(g => { const v = [...g.children].filter(b => !b.hidden); [...g.children].forEach(b => b.classList.toggle('largo', v.length % 2 === 1 && b === v[v.length - 1])); g.style.setProperty('--linhas', Math.ceil(v.length / 2)); g.style.setProperty('--linhas3', Math.ceil(v.length / 3)); });
+    montar();
     hoje(); carregarAvisos();
   }
-  document.addEventListener('tela', e => { if (e.detail === 'inicio') atualizar(); });
+  document.addEventListener('tela', e => { navegar(e.detail); if (e.detail === 'inicio') atualizar(); });
   // O que estava na fila chegou à planilha: os avisos podem ter mudado (ex.: caixa corrigido).
   document.addEventListener('filaEnviada', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
-  montar(); hoje();
+  hoje();
   // app.js já abriu a tela antes deste arquivo carregar: atualiza agora se a inicial estiver aberta.
+  { const t = document.querySelector('.tela:not([hidden])'); if (t) navegar(t.id.slice(5)); }
   if (!$('tela-inicio').hidden) atualizar();
 })();
