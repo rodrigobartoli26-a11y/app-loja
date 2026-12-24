@@ -106,6 +106,7 @@ function equipeAdm_(d) {
     if (Object.keys(hr).length) { novo.rotinas = rotinasNovas_(hr, atuais); if (!novo.rotinas) return { ok: false, erro: 'Confira a hora e os dias.' }; }
     if (a.supHorti !== undefined) novo.supHorti = a.supHorti === true;
     salvarAjustes_(novo);
+    if (novo.rotinas) gravarHorarios_(); // Rotinas.gs
     return dadosEquipe_(true);
   }
   if (d.op === 'checklists') {
