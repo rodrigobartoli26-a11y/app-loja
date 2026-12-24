@@ -20,7 +20,8 @@ const REC_CAB = ['ID', 'Data', 'Quem', 'Tipo', 'Fornecedor', 'Valor', 'Itens', '
   'Conferência', 'Itens a conferir', 'Por que conferir', 'Nº da nota'];
 // Aba criada antes destas colunas: completa o cabeçalho.
 function cabRec_(sh) {
-  for (let c = 10; c <= REC_CAB.length; c++) { const x = sh.getRange(1, c); if (x.getValue() === '') x.setValue(REC_CAB[c - 1]).setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF'); }
+  const tem = sh.getRange(1, 10, 1, REC_CAB.length - 9).getValues()[0];
+  for (let c = 10; c <= REC_CAB.length; c++) { if (tem[c - 10] === '') sh.getRange(1, c).setValue(REC_CAB[c - 1]).setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF'); }
 }
 
 // Fornecedores (Cadastro K, nome curto P) e itens de cada um (Cadastro A, un B, fornecedor C).
@@ -118,7 +119,8 @@ function aprenderItens_(forn, lista) {
 function gravarRecebimento_(id, d) {
   const ss = planilha_();
   const sh = aba_(ss, REC_ABA, REC_CAB);
-  if (linhas_(sh, 1).some(r => r[0] === id)) return { ok: true, repetido: true };
+  const recs = linhas_(sh, REC_CAB.length); // lida uma vez: a linha nova só entra no fim
+  if (recs.some(r => r[0] === id)) return { ok: true, repetido: true };
   cabRec_(sh);
   const quando = d.quando ? new Date(d.quando) : new Date();
   const base = Utilities.formatDate(quando, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd') + ' ' + d.forn + ' ' +
@@ -136,7 +138,7 @@ function gravarRecebimento_(id, d) {
   let entram = itens.filter(it => d.tipo !== 'Com nota' || (carnes.indexOf(it.item) < 0 && foi.indexOf(it.item) < 0)); // carne crua e o que vai triturar: Gabriel
   // Precisa da conferência da Gestão? Gabriel, Irineu e o que a própria Gestão lança (decisao) não precisam.
   let conf = '', porque = '', esperam = [];
-  const direto = d.tipo === GABRIEL || d.tipo === 'Irineu', rep = direto ? null : notaRepetida_(ss, linhas_(sh, REC_CAB.length), d);
+  const direto = d.tipo === GABRIEL || d.tipo === 'Irineu', rep = direto ? null : notaRepetida_(ss, recs, d);
   const plano = direto ? null : baixarPedidos_(d.forn, itens, id, dia, true);
   if (direto) { /* Gabriel: conferido abaixo */ }
   else if (d.decisao === 'guardar') { conf = 'Só guardado'; porque = 'Não é de pedido em aberto'; }
@@ -157,7 +159,7 @@ function gravarRecebimento_(id, d) {
     }
   }
   if (d.tipo === GABRIEL && d.decisao !== 'somar') {
-    const marc = foramGabriel_(ss, linhas_(sh, REC_CAB.length)), duvida = triturados_(ss).filter(t => !t.sempre && marc.indexOf(t.item) < 0).map(t => t.item);
+    const marc = foramGabriel_(ss, recs), duvida = triturados_(ss).filter(t => !t.sempre && marc.indexOf(t.item) < 0).map(t => t.item);
     esperam = itens.filter(it => duvida.indexOf(it.item) >= 0); entram = itens.filter(it => duvida.indexOf(it.item) < 0);
     conf = !esperam.length ? '' : d.decisao === 'guardar' ? 'Só guardado' : 'Esperando';
     porque = esperam.length ? 'Nenhuma nota marcou que foi para o Gabriel: pode já ter somado pela nota' : '';
@@ -174,7 +176,7 @@ function gravarRecebimento_(id, d) {
     d.dataNota ? new Date(d.dataNota + 'T12:00:00') : '', conf, textoItens_(esperam), porque, d.numero ? "'" + d.numero : '']);
   if (d.tipo === 'Com nota' && d.cnpj) aprenderCnpj_(d.cnpj, d.forn);
   if (d.tipo === 'Com nota') aprenderItens_(d.forn, d.aprender);
-  if (d.forn && d.tipo !== GABRIEL && !tudo) try { baixarPedidos_(d.forn, itens, id, dia); } catch (e) {}
+  if (d.forn && d.tipo !== GABRIEL && !tudo && (!plano || plano.achou)) try { baixarPedidos_(d.forn, itens, id, dia, false, plano && plano.lido); } catch (e) {}
   return { ok: true, esperando: conf === 'Esperando' };
 }
 
