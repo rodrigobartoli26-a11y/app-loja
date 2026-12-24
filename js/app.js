@@ -208,7 +208,7 @@
   let depositando = false;
   async function depositeiEnvelope(texto, tem) {
     const t = String(texto).replace(/[R$\s]/g, ''), v = Math.round(Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t) * 100) / 100, rs = x => 'R$ ' + x.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
-    if (depositando) return null; if (!(v > 0)) { toast('⚠ Confira o valor.'); return null; } if (v > tem + 0.005) { toast('⚠ O app só tem ' + rs(tem) + ' em envelopes.'); return null; }
+    if (depositando) return null; if (!(v > 0)) { toast('⚠ Confira o valor.'); return null; } if (v > tem + 0.005) { toast('⚠ O app só tem ' + rs(tem) + ' guardados.'); return null; }
     if (!navigator.onLine) { toast('⚠ Precisa de internet para marcar.'); return null; }
     if (!await confirmar('Tem certeza que já depositou?\n\n' + rs(v) + '\n\n' + (tem - v > 0.004 ? 'Continuam guardados ' + rs(tem - v) + '.' : 'A conta recomeça do zero.'), '✓ Já depositei', 'Voltar')) return null;
     depositando = true; let j; try { j = await comPin('envelopeDepositado', { valor: v }, Date.now() + '-env' + Math.random().toString(36).slice(2, 8)); } catch (e) { toast('⚠ Sem conexão. Abra de novo e confira se marcou.'); return null; } finally { depositando = false; }
