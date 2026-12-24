@@ -1,28 +1,48 @@
-name: Getnet (testar conexão)
+name: Getnet
 
-# Rodado à mão. Só testa a entrada na pasta de arquivos da Getnet; não grava nada.
-# Secrets necessários: GETNET_HOST, GETNET_PORTA, GETNET_USUARIO, GETNET_SENHA.
+# Só roda à mão, até haver acesso real. O registro é público: os robôs só imprimem contagens.
+# Secrets: GETNET_HOST, GETNET_PORTA, GETNET_USUARIO, GETNET_SENHA e, para simular ou gravar, ROBO_CHAVE.
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "O que fazer"
+        type: choice
+        default: testar conexão
+        options: ["testar conexão", "simular", "gravar"]
+  # Ligar depois da primeira gravação conferida (UTC; 12:00 = 9h em São Luís):
+  # schedule:
+  #   - cron: "0 12 * * *"
 
 permissions:
   contents: read
 
+concurrency:
+  group: robos
+  cancel-in-progress: false
+
 jobs:
-  testar:
+  getnet:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install --quiet paramiko==5.1.0
-      - name: Testar a conexão
+      - run: pip install --quiet paramiko==5.1.0 requests==2.34.2
+      - name: Rodar
         env:
+          MODO: ${{ inputs.modo || 'gravar' }}
           GETNET_HOST: ${{ secrets.GETNET_HOST }}
           GETNET_PORTA: ${{ secrets.GETNET_PORTA }}
           GETNET_USUARIO: ${{ secrets.GETNET_USUARIO }}
           GETNET_SENHA: ${{ secrets.GETNET_SENHA }}
-        run: python getnet/testar_conexao.py
+          ROBO_CHAVE: ${{ secrets.ROBO_CHAVE }}
+        run: |
+          case "$MODO" in
+            simular) python integrations/getnet/robo.py ;;
+            gravar) python integrations/getnet/robo.py --gravar ;;
+            *) python integrations/getnet/testar_conexao.py ;;
+          esac

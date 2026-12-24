@@ -6,7 +6,7 @@ Manual completo: Google Doc "Manual de criação do App da Loja – meu Crepe".
 ## Pastas
 - `index.html`, `css/`, `js/`, `sw.js`, `manifest.webmanifest`: o app (sem nenhuma credencial).
 - `apps-script/`: código que vai no Apps Script da Planilha de Compras (recebe os envios do app).
-- `integrations/`: robôs do GitHub Actions (iFood, Santander). Credenciais só em GitHub Secrets.
+- `integrations/`: robôs do GitHub Actions (Getnet, iFood, Santander). Credenciais só em GitHub Secrets.
 
 ## Telas prontas
 - Descarte (item, peso, motivo, foto → fila offline → aba "Descartes" + foto no Drive 02 - Entrada/Descartes).

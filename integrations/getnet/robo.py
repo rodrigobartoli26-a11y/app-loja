@@ -1,0 +1,94 @@
+"""Robô da Getnet: busca os arquivos na caixa postal (SFTP), soma as vendas por dia e manda para a Conferência.
+
+Não apaga nem muda nada na Getnet. O registro é público: só contagens. Sem --gravar, só simula.
+Uso: python integrations/getnet/robo.py [--gravar] [--pasta PASTA]   (--pasta lê arquivos do computador, sem SFTP)
+"""
+import argparse
+import base64
+import hashlib
+import logging
+import socket
+import stat
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import envio  # noqa: E402
+from getnet import extrato  # noqa: E402
+
+# Digital do servidor, mostrada pelo teste de conexão ("Digital: ... SHA256:xxxx"). É pública. Vazia = o robô não entra.
+DIGITAL = ""
+DIAS_ATRAS = 45
+MAX_ARQUIVOS, MAX_BYTES, MAX_PASTAS = 200, 20_000_000, 50
+
+
+def baixar():
+    import paramiko
+    logging.getLogger("paramiko").addHandler(logging.NullHandler())
+    logging.getLogger("paramiko").propagate = False
+    d = envio.exigir(["GETNET_HOST", "GETNET_PORTA", "GETNET_USUARIO", "GETNET_SENHA"])
+    if not DIGITAL:
+        envio.parar("falta registrar a digital do servidor (rode antes o teste de conexão).")
+    transporte = None
+    try:
+        conexao = socket.create_connection((d["GETNET_HOST"].split("://")[-1].strip("/"), int(d["GETNET_PORTA"])), timeout=20)
+        transporte = paramiko.Transport(conexao)
+        transporte.start_client(timeout=20)
+        digital = base64.b64encode(hashlib.sha256(transporte.get_remote_server_key().asbytes()).digest()).decode().rstrip("=")
+        if digital != DIGITAL:
+            envio.parar("o servidor não é o mesmo do teste. Não mandei a senha.")
+        transporte.auth_password(d["GETNET_USUARIO"], d["GETNET_SENHA"])
+        sftp = paramiko.SFTPClient.from_transport(transporte)
+        sftp.get_channel().settimeout(60)
+        desde, fila, vistas, achados = time.time() - DIAS_ATRAS * 86400, [(".", 0)], 0, []
+        while fila and vistas < MAX_PASTAS:
+            pasta, nivel = fila.pop(0)
+            vistas += 1
+            for i in sftp.listdir_attr(pasta):
+                caminho = pasta + "/" + i.filename
+                if stat.S_ISDIR(i.st_mode or 0):
+                    if nivel < 2:
+                        fila.append((caminho, nivel + 1))
+                elif (i.st_mtime or 0) >= desde and 0 < (i.st_size or 0) <= MAX_BYTES:
+                    achados.append((i.st_mtime, caminho))
+        for _, caminho in sorted(achados, reverse=True)[:MAX_ARQUIVOS]:
+            with sftp.open(caminho, "rb") as f:
+                yield f.read()
+    except (paramiko.SSHException, OSError, EOFError, ValueError) as erro:
+        envio.parar("não consegui buscar na Getnet (%s)." % type(erro).__name__)
+    finally:
+        if transporte:
+            transporte.close()
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--gravar", action="store_true")
+    p.add_argument("--pasta")
+    a = p.parse_args()
+    conteudos = (f.read_bytes() for f in sorted(Path(a.pasta).iterdir()) if f.is_file()) if a.pasta else baixar()
+    arquivos, outros, ruins = [], 0, Counter()
+    for c in conteudos:
+        if not extrato.eh_extrato(c):
+            outros += 1
+            continue
+        try:
+            arquivos.append(extrato.ler(c))
+        except extrato.ArquivoInvalido as erro:
+            ruins[str(erro)] += 1
+    dias, pendentes = extrato.por_dia(arquivos)
+    print("Arquivos lidos: %d | de outro tipo: %d | com erro: %d" % (len(arquivos), outros, sum(ruins.values())))
+    for motivo, n in ruins.items():
+        print("Arquivo com erro: %s (%d)" % (motivo, n))
+    print("Dias completos: %d | pendentes: %d" % (len(dias), len(pendentes)))
+    for motivo, n in Counter(pendentes.values()).items():
+        print("Pendente por %s: %d" % (motivo, n))
+    if dias:
+        envio.enviar("getnet", dias, gravar=a.gravar)
+    return 1 if ruins else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

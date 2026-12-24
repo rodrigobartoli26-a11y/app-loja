@@ -57,6 +57,7 @@ function doPost(e) {
   // Leitura da nota (OCR): só lê, não grava nada; fica fora da trava para não segurar os outros envios.
   try {
     const r0 = JSON.parse(e.postData.contents);
+    if (r0.acao === 'robo') return json_(robo_(r0)); // Robo.gs: confere a chave própria dele, não o PIN
     if (['ler', 'entrar', 'vencimento'].indexOf(r0.acao) < 0 && !podeEnviar_(r0)) return json_(semPin_()); // esses três conferem sozinhos
     if (r0.acao === 'entrar') return json_(entrarJa_(r0.dados || {}));
     if (r0.acao === 'lerNota') return json_(lerNota_(r0.dados || {}));

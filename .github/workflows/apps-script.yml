@@ -41,6 +41,8 @@ jobs:
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
           npm install -g @google/clasp@3.4.1
       - name: Baixar o que está no ar, trocar os arquivos do repositório e publicar
+        env:
+          ROBO_CHAVE: ${{ secrets.ROBO_CHAVE }}
         run: |
           mkdir -p /tmp/live && cd /tmp/live
           printf '{"scriptId":"%s","scriptExtensions":[".gs",".js"],"htmlExtensions":[".html"]}' "$SCRIPT_ID" > .clasp.json
@@ -57,6 +59,11 @@ jobs:
           # Código.gs: as contagens feitas pelo app não mandam mais o e-mail com o link (vai a lista em imagem, ver Contagem.gs e Embalagens.gs).
           # Só acrescenta a condição na frente desse e-mail; se já estiver lá ou se o código mudou, não mexe.
           node "$GITHUB_WORKSPACE/testes/sem-link.js" /tmp/live
+          # Robôs (integrations/): vai para o Apps Script só o resumo (SHA-256) da ROBO_CHAVE. Sem o secret, os robôs ficam bloqueados.
+          rm -f RoboChave.gs RoboChave.js
+          if [ "${#ROBO_CHAVE}" -ge 30 ]; then
+            printf "const ROBO_CHAVE_SHA256 = '%s';\n" "$(printf '%s' "$ROBO_CHAVE" | sha256sum | cut -d' ' -f1)" > RoboChave.gs
+          elif [ -n "$ROBO_CHAVE" ]; then echo "::warning::ROBO_CHAVE tem menos de 30 caracteres: robôs bloqueados."; fi
           # Não publica se algum arquivo não carregar: um erro aqui derruba o app inteiro.
           node "$GITHUB_WORKSPACE/testes/carga.js" /tmp/live
           clasp push --force

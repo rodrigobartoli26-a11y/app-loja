@@ -1,0 +1,123 @@
+"""Leitor do Extrato Eletrônico da Getnet (layout V10, "CEADM100"): TXT de 400 posições por linha.
+
+Posições conferidas em EXTRATO-ELETRONICO-LAYOUT-V10_v4_08_06.pdf (site.getnet.com.br) e códigos em 20200928_Manul_V10_EE_v1.pdf.
+Registros usados: 0 (cabeçalho), 1 (resumo de vendas: diz o produto), 2 (cada venda), 9 (total de linhas). Os outros não mudam a venda do dia.
+
+Regra: a venda entra no dia em que foi feita, pelo valor bruto. Dúvida nunca vira valor: o dia fica de fora e aparece em "pendentes".
+"""
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+TAM = 400
+# Tabela I do manual. Crédito, débito e vale; o que não estiver aqui deixa o dia pendente.
+PRODUTOS = {**dict.fromkeys(("SM", "SV", "EC", "AC", "HC"), "credito"), **dict.fromkeys(("SR", "SE", "ED"), "debito"),
+            **dict.fromkeys(("CE", "CP"), "vale")}
+
+
+class ArquivoInvalido(Exception):
+    """A mensagem não traz conteúdo do arquivo: pode ir para o registro público."""
+
+
+def _campo(linha, ini, fim):
+    return linha[ini - 1:fim]
+
+
+def _num(linha, ini, fim):
+    t = _campo(linha, ini, fim).strip()
+    if t and not (t.isascii() and t.isdigit()):
+        raise ArquivoInvalido("campo %d a %d não é número" % (ini, fim))
+    return int(t or 0)
+
+
+def _data(linha, ini, fim):
+    t = _campo(linha, ini, fim)
+    try:
+        return date(int(t[4:8]), int(t[2:4]), int(t[:2]))
+    except ValueError:
+        raise ArquivoInvalido("data inválida nas posições %d a %d" % (ini, fim)) from None
+
+
+@dataclass
+class Venda:
+    chave: tuple      # a mesma venda pode voltar em outro arquivo
+    dia: date
+    produto: str      # código da Tabela I ("" = resumo não encontrado)
+    valor: int        # centavos; no parcelado, só esta parcela
+    parcelas: int
+    aprovada: bool
+
+
+@dataclass
+class Arquivo:
+    referencia: date
+    sequencia: int
+    vendas: list = field(default_factory=list)
+
+
+def eh_extrato(conteudo):
+    return conteudo[:1] == b"0" and conteudo[23:28] == b"CEADM"
+
+
+def ler(conteudo):
+    """bytes de um arquivo -> Arquivo. Levanta ArquivoInvalido se estiver cortado ou em outro formato."""
+    linhas = [l for l in conteudo.decode("latin-1").replace("\r", "").split("\n") if l.strip(" \x1a\0")]
+    if not eh_extrato(conteudo):
+        raise ArquivoInvalido("não é o Extrato Eletrônico da Getnet")
+    if _campo(linhas[0], 24, 31) != "CEADM100":
+        raise ArquivoInvalido("versão do layout diferente da V10")
+    linhas = [l.ljust(TAM) for l in linhas]
+    if any(len(l) != TAM for l in linhas):
+        raise ArquivoInvalido("linha com mais de %d posições" % TAM)
+    if linhas[-1][0] != "9" or _num(linhas[-1], 2, 10) != len(linhas):
+        raise ArquivoInvalido("arquivo incompleto (o total de linhas não bate)")
+
+    arq = Arquivo(_data(linhas[0], 16, 23), _num(linhas[0], 81, 89))
+    produtos = {(_campo(l, 2, 16), _campo(l, 22, 30)): _campo(l, 17, 18).strip() for l in linhas if l[0] == "1"}
+    for l in linhas:
+        if l[0] != "2":
+            continue
+        loja, rv, dia = _campo(l, 2, 16), _campo(l, 17, 25), _data(l, 38, 45)
+        chave = (loja, dia, _campo(l, 26, 37), _campo(l, 131, 140), _campo(l, 160, 167), _num(l, 109, 110))
+        if _campo(l, 168, 170) not in ("986", "000", "   "):
+            raise ArquivoInvalido("venda em outra moeda")
+        arq.vendas.append(Venda(chave, dia, produtos.get((loja, rv), ""), _num(l, 71, 82), max(1, _num(l, 107, 108)),
+                                _campo(l, 144, 144) == "C" and _campo(l, 172, 172) != "-"))
+    return arq
+
+
+def por_dia(arquivos):
+    """Junta os arquivos. Devolve (dias, pendentes): dias = [{d, credito, debito, vale}] em centavos; pendentes = {dia: motivo}.
+
+    Um dia só sai quando chegaram o arquivo dele e o do dia seguinte (a venda da noite pode ser processada depois).
+    """
+    arquivos = sorted(arquivos, key=lambda a: (a.referencia, a.sequencia))
+    vendas = {}
+    for a in arquivos:
+        for v in a.vendas:
+            antes = vendas.get(v.chave)
+            if antes and not v.produto:  # voltou sem o resumo: vale a situação nova com o produto já conhecido
+                v = Venda(v.chave, v.dia, antes.produto, v.valor, v.parcelas, v.aprovada)
+            vendas[v.chave] = v
+
+    refs = {a.referencia for a in arquivos}
+    total, pendentes, parcelas = defaultdict(lambda: {"credito": 0, "debito": 0, "vale": 0}), {}, defaultdict(set)
+    for v in vendas.values():
+        if not v.aprovada:
+            total[v.dia]  # noqa: B018 (dia com venda, mesmo que só cancelada)
+            continue
+        tipo = PRODUTOS.get(v.produto)
+        if not tipo:
+            pendentes[v.dia] = "produto desconhecido"
+            continue
+        total[v.dia][tipo] += v.valor
+        if v.parcelas > 1:
+            parcelas[(v.dia, v.chave[:-1], v.parcelas)].add(v.chave[-1])
+    for (dia, _, quantas), vistas in parcelas.items():
+        if len(vistas) != quantas:
+            pendentes[dia] = "faltam parcelas"
+    for dia in total:
+        if dia not in refs or dia + timedelta(days=1) not in refs:
+            pendentes.setdefault(dia, "falta arquivo")
+    dias = [{"d": d.isoformat(), **total[d]} for d in sorted(total) if d not in pendentes]
+    return dias, {d.isoformat(): m for d, m in sorted(pendentes.items())}
