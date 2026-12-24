@@ -1,25 +1,32 @@
 # Integrações (robôs do GitHub Actions)
 
-Rodam no GitHub Actions, **nunca no app**. O app (GitHub Pages) não tem nenhuma credencial.
-Os robôs leem as APIs e gravam os dados prontos nas planilhas do Google
-("Planilha de Compras" e "Lançamentos pendentes – meu Crepe").
+Rodam no GitHub Actions, **nunca no app**. Leem a Getnet e o iFood e mandam o resultado para o Apps Script (`apps-script/Robo.gs`),
+que preenche a planilha "Gestão do mês". A tela Financeiro › Conferência mostra.
 
-## Regra de segurança
-- Credenciais **só** em GitHub > Settings > Secrets and variables > Actions > Repository secrets.
-- Nunca em arquivo, código, commit, print, chat ou e-mail.
-- Repositório **privado**. (GitHub Pages em repositório privado exige plano pago; se o repositório
-  for público, ele continua sem nenhum segredo, porque os segredos ficam só nos Secrets.)
+## Regras
+- Credenciais **só** em GitHub > Settings > Secrets and variables > Actions. Nunca em arquivo, código, print, chat ou e-mail.
+- Este repositório e os registros do Actions são **públicos**: os robôs só imprimem contagens. Nunca valor, loja, nome de arquivo ou erro bruto.
+- Os testes usam dados inventados. Nunca colocar arquivo real aqui.
+- O que foi escrito à mão na planilha não muda: o robô só preenche célula vazia ou atualiza o que ele mesmo escreveu (nota "Robô ..." na célula).
+- Dúvida não vira valor (arquivo faltando, produto desconhecido, vale que não veio): a célula fica vazia, "falta dado".
 
-## Secrets esperados (nomes; os valores o Rodrigo cadastra direto no GitHub)
+## Secrets
 | Secret | Usado por |
 |---|---|
-| `IFOOD_CLIENT_ID`, `IFOOD_CLIENT_SECRET` | ifood/ (Financial API v3, app centralizado) |
-| `IFOOD_MERCHANT_ID` | ifood/ |
-| `SANTANDER_CLIENT_ID`, `SANTANDER_CLIENT_SECRET` | santander/ |
-| `SANTANDER_CERT_PEM`, `SANTANDER_KEY_PEM` | santander/ (certificado do mTLS, se exigido) |
-| `GOOGLE_SA_JSON` | ambos: conta de serviço com acesso de editor só às 2 planilhas |
+| `ROBO_CHAVE` | todos: texto inventado, 30 caracteres ou mais. Depois de cadastrar ou trocar, rodar "Apps Script (publicar)" |
+| `GETNET_HOST`, `GETNET_PORTA`, `GETNET_USUARIO`, `GETNET_SENHA` | getnet/ (caixa postal por SFTP) |
+| `IFOOD_CLIENT_ID`, `IFOOD_CLIENT_SECRET`, `IFOOD_MERCHANT_ID` | ifood/ (aplicativo de produção, depois da homologação) |
+| `SANTANDER_*`, `GOOGLE_SA_JSON` | santander/ (ainda esqueleto) |
 
-## Estado
-- `ifood/` e `santander/`: esqueleto. Implementação depois de testar com o app de teste do iFood
-  e de o Santander liberar o acesso à API na conta PJ.
-- Workflow `.github/workflows/integracoes.yml`: só roda manualmente até os robôs estarem prontos.
+## Getnet
+1. Workflow "Getnet", modo *testar conexão*: mostra a digital do servidor. Copiar para `DIGITAL` em `getnet/robo.py`.
+2. Modo *simular*, conferir as contagens, depois *gravar*. Conferindo, ligar o `schedule` em `getnet.yml`.
+
+Layout V10 (400 posições). Só o crédito, o débito e o vale: o Pix da loja é do C6. Um dia só entra com o arquivo dele e o do dia seguinte.
+
+## iFood
+O módulo Financial exige homologação do iFood e aprovação da loja no Portal do Parceiro. Até lá, o mesmo leitor aceita o Excel de
+conciliação do Portal: `python integrations/ifood/financeiro.py --arquivo novembro.xlsx dezembro.xlsx` (precisa de `openpyxl`).
+
+## Testes
+`python -m unittest discover -s integrations/testes` e `node testes/robo.js`

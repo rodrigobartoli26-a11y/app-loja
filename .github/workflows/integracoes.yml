@@ -1,8 +1,8 @@
-name: Integrações (iFood e Santander)
+name: Integrações (Santander)
 
 on:
   workflow_dispatch: {}
-  # Ligar quando os robôs estiverem prontos (horário UTC; 09:00 UTC = 06:00 em São Luís):
+  # Ligar quando o robô estiver pronto (horário UTC; 09:00 UTC = 06:00 em São Luís):
   # schedule:
   #   - cron: "0 9 * * *"
 
@@ -17,13 +17,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: iFood
-        env:
-          IFOOD_CLIENT_ID: ${{ secrets.IFOOD_CLIENT_ID }}
-          IFOOD_CLIENT_SECRET: ${{ secrets.IFOOD_CLIENT_SECRET }}
-          IFOOD_MERCHANT_ID: ${{ secrets.IFOOD_MERCHANT_ID }}
-          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
-        run: python integrations/ifood/financeiro.py
       - name: Santander
         env:
           SANTANDER_CLIENT_ID: ${{ secrets.SANTANDER_CLIENT_ID }}

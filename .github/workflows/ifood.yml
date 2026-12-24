@@ -1,0 +1,47 @@
+name: iFood
+
+# Só roda à mão, até haver acesso real. O registro é público: o robô só imprime contagens.
+# Secrets: IFOOD_CLIENT_ID, IFOOD_CLIENT_SECRET, IFOOD_MERCHANT_ID e ROBO_CHAVE.
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "O que fazer"
+        type: choice
+        default: simular
+        options: ["simular", "simular com dados de teste do iFood", "gravar"]
+  # Ligar depois da primeira gravação conferida (UTC; 12:30 = 9h30 em São Luís):
+  # schedule:
+  #   - cron: "30 12 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: robos
+  cancel-in-progress: false
+
+jobs:
+  ifood:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet requests==2.34.2
+      - name: Rodar
+        env:
+          MODO: ${{ inputs.modo || 'gravar' }}
+          IFOOD_CLIENT_ID: ${{ secrets.IFOOD_CLIENT_ID }}
+          IFOOD_CLIENT_SECRET: ${{ secrets.IFOOD_CLIENT_SECRET }}
+          IFOOD_MERCHANT_ID: ${{ secrets.IFOOD_MERCHANT_ID }}
+          ROBO_CHAVE: ${{ secrets.ROBO_CHAVE }}
+        run: |
+          case "$MODO" in
+            gravar) python integrations/ifood/financeiro.py --gravar ;;
+            *teste*) IFOOD_TESTE=1 python integrations/ifood/financeiro.py ;;
+            *) python integrations/ifood/financeiro.py ;;
+          esac

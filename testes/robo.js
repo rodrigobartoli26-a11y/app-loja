@@ -1,0 +1,55 @@
+// Robo.gs com uma planilha de mentira. Uso: node testes/robo.js
+const fs = require('fs'), vm = require('vm'), path = require('path'), crypto = require('crypto'), assert = require('assert');
+const CHAVE = 'x'.repeat(40), iso = d => new Date(d + 'T00:00:00Z');
+function aba(linhas) { // linhas a partir da 4; guarda valores e notas
+  const c = {}, k = (l, x) => l + ',' + x, sh = { notas: {}, copias: 0 };
+  linhas.forEach((r, i) => r.forEach((v, j) => { c[k(i + 4, j + 1)] = v; }));
+  sh.v = (l, x) => { const v = c[k(l, x)]; return v === undefined ? '' : v; };
+  sh.getLastRow = () => Math.max(3, ...Object.keys(c).filter(q => c[q] !== '').map(q => +q.split(',')[0]));
+  sh.getMaxRows = () => 100;
+  sh.getRange = (l, x, n = 1, m = 1) => { const cel = {
+    getValues: () => [...Array(n)].map((_, i) => [...Array(m)].map((_, j) => sh.v(l + i, x + j))), getNotes: () => [...Array(n)].map((_, i) => [sh.notas[k(l + i, x)] || '']),
+    setValue: v => { c[k(l, x)] = v; return cel; }, setValues: v => { v.forEach((r, i) => r.forEach((q, j) => { c[k(l + i, x + j)] = q; })); return cel; },
+    setNote: t => { sh.notas[k(l, x)] = t; return cel; }, copyTo: () => { sh.copias++; } }; return cel; };
+  return sh;
+}
+function mundo(conc, ext, fech = {}) {
+  const abas = { 'Conciliação': aba(conc), Extratos: aba(ext || [[iso('2030-01-02'), 'Envelope', '', '', 10]]) }, trava = { tryLock: () => true, releaseLock() {} };
+  const g = vm.createContext({ console, Date, abas,
+    SpreadsheetApp: { openById: () => ({ getSheetByName: n => abas[n], getSpreadsheetTimeZone: () => 'UTC' }), flush() {}, CopyPasteType: {} }, LockService: { getUserLock: () => trava },
+    Utilities: { formatDate: d => d.toISOString().slice(0, 10), parseDate: iso, computeDigest: (a, t) => [...crypto.createHash('sha256').update(t).digest()].map(b => b > 127 ? b - 256 : b), DigestAlgorithm: {}, Charset: {} } });
+  const pasta = path.join(__dirname, '..', 'apps-script');
+  fs.readdirSync(pasta).filter(f => f.endsWith('.gs')).forEach(f => vm.runInContext(fs.readFileSync(path.join(pasta, f), 'utf8'), g, { filename: f }));
+  vm.runInContext("const ROBO_CHAVE_SHA256='" + crypto.createHash('sha256').update(CHAVE).digest('hex') + "'; planilha_=()=>({}); hoje_=()=>'2030-01-20'; gsRegras_=()=>()=>({v:new Date('2030-01-01T00:00:00Z')}); ccGravar_=()=>{};", g);
+  g.fechados = fech; vm.runInContext('ccFechamentos_=()=>fechados', g);
+  g.vai = (fonte, dias, mais) => { g.r = { chave: CHAVE, dados: { fonte, dias, gravar: true, ...mais } }; return JSON.parse(vm.runInContext('JSON.stringify(robo_(r))', g)); };
+  return g;
+}
+const L = (d, f, e, o = 'app') => [iso(d), f, '', '', e, '', '', '', '', '', '', '', '', o], D = '2030-01-10';
+const dia = (credito, debito, vale = 0) => [{ d: D, credito, debito, vale }];
+
+let g = mundo([L(D, 'Crédito', ''), L(D, 'Débito', 50, ''), L(D, 'iFood', '')]), s = g.abas['Conciliação'];
+let r = g.vai('getnet', dia(12345, 6000), { gravar: false });
+assert.deepStrictEqual([r.gravados, r.manuais, s.v(4, 5)], [1, 1, ''], 'simular não grava');
+r = g.vai('getnet', dia(12345, 6000));
+assert.deepStrictEqual([r.gravados, r.manuais, s.v(4, 5), s.v(5, 5)], [1, 1, 123.45, 50], 'preenche vazio e respeita o que foi escrito à mão');
+r = g.vai('getnet', dia(12345, 5000)); assert.deepStrictEqual([r.gravados, r.iguais], [0, 2], 'rodar de novo não muda nada');
+r = g.vai('getnet', dia(20000, 5000)); assert.strictEqual(s.v(4, 5), 200, 'atualiza o que é do robô');
+s.getRange(4, 5).setValue(199); r = g.vai('getnet', dia(20000, 5000)); assert.deepStrictEqual([r.manuais, s.v(4, 5)], [1, 199], 'corrigido à mão depois do robô fica');
+assert.strictEqual(g.vai('getnet', [{ d: '2030-01-11', credito: 1, debito: 1, vale: 0 }]).semLinha, 2);
+
+const f = Array(33).fill(''); f[17] = 36; g = mundo([L(D, 'Crédito', ''), L(D, 'Débito', '')], null, { [D]: f });
+r = g.vai('getnet', dia(100, 200)); assert.deepStrictEqual([r.faltaVale, g.abas['Conciliação'].v(5, 5)], [1, ''], 'vale no caixa e não no arquivo: espera');
+g.vai('getnet', dia(100, 200, 3600)); assert.strictEqual(g.abas['Conciliação'].v(5, 5), 38, 'débito junta o vale');
+
+g = mundo([L(D, 'iFood', '')], [[iso('2030-01-02'), 'Envelope', '', '', 10], [iso('2030-02-06'), 'Repasse iFood', 'à mão', 99, '']]);
+const rep = (d, esperado) => ({ d, ini: '2030-01-28', fim: '2030-02-03', esperado }), rs = { repasses: [rep('2030-02-06', 100), rep('2030-03-06', 5050)] };
+r = g.vai('ifood', [{ d: D, ifood: 4000 }], rs); s = g.abas.Extratos;
+assert.deepStrictEqual([r.gravados, r.repasses, r.repassesManuais, s.v(5, 4)], [1, 1, 1, 99]);
+assert.deepStrictEqual([s.v(6, 2), s.v(6, 3), s.v(6, 4), s.v(6, 5), s.v(6, 9), s.copias], ['Repasse iFood', 'Vendas de 28/01 a 03/02', 50.5, '', 'app', 1]);
+r = g.vai('ifood', [{ d: D, ifood: 4000 }], rs); assert.deepStrictEqual([r.iguais, r.repasses, s.getLastRow()], [1, 0, 6], 'não duplica o repasse');
+
+for (const d of [[{ d: '10/01/2030', ifood: 1 }], [{ d: D, ifood: 1.5 }], [{ d: D, ifood: -1 }], [{ d: D, ifood: '=1' }], [null]]) assert.strictEqual(g.vai('ifood', d).motivo, 'dados');
+g.r = { chave: 'y'.repeat(40), dados: {} }; assert.strictEqual(vm.runInContext('robo_(r).motivo', g), 'chave');
+g.r = { dados: {} }; assert.strictEqual(vm.runInContext('robo_(r).motivo', g), 'chave');
+console.log('Robo.gs OK');
