@@ -7,7 +7,7 @@
  *    A categoria não é trocada depois: corrigiu na planilha, fica corrigido.
  *  - Estoque: cada contagem nova vira uma coluna no dia seguinte, e as datas da aba Regras andam junto.
  *  - Regras: metas e taxas iguais às de Ajustes. Comparação: o que foi pago no mês.
- *  - Contas e saldo do banco: Caixa.gs.
+ *  - Contas e saldo do banco: Caixa.gs. Conciliação e Extratos: Conciliacao.gs.
  * Custos, Contas fixas e o mês (Regras) são acertados no fechamento.
  */
 const GS_ID = '1Ui7kbS8aNVQDwkAy8V61WlotzT_YbaBAKirG1Pg976o', GS_APP = 'app', GS_V_ORIGEM = 13;
