@@ -87,6 +87,7 @@ function doPost(e) {
     if (req.acao === 'contagemImagem') return json_(gravarImagemContagem_(req.dados || {}));
     if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
     if (req.acao === 'alertaFeito') return json_(alertaFeito_(req.dados || {}));
+    if (req.acao === 'envelopeDepositado') return json_(envelopeDepositado_(String(req.id || ''), req.dados || {}));
     if (req.acao === 'ciente') return json_(ciente_(req.dados || {}));
     if (req.acao === 'pedidoSalvar') return json_(salvarPedido_(req.dados || {}));
     if (req.acao === 'pedidoFeito') return json_(pedidoFeito_(req.id, req.dados || {}));
@@ -373,7 +374,7 @@ function avisosGerais_() {
         av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: Math.round(r.d / r.b) + ' discos por balde (normal ' + Math.round(ref) + ')', gestao: true, ciente: [ciChave_('massa', [r.data.getTime(), r.quem])] }));
     }
   } catch (e) { falhou = true; console.error(e); }
-  [avisosPedidos_, avisosLembretes_, avisosContas_, avisosFechamento_, avisosEmbalagens_].forEach(fn => junta(fn));
+  [avisosPedidos_, avisosLembretes_, avisosContas_, avisosFechamento_, avisosEmbalagens_, avisosEnvelope_].forEach(fn => junta(fn));
   junta(avisosSemCaixa_, true);
   junta(feitoHoje_);
   junta(avisosContagem_, true);

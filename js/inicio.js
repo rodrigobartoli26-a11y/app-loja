@@ -103,7 +103,7 @@
     const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (urg ? '<small class="urg">⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') + '</small>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + lista.slice(0, ver).map((a, i) =>
-      a.itens || a.contas || a.precos || a.marca || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
+      a.itens || a.contas || a.precos || a.marca || a.envelope || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
         <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small>${esc(App.trocarNomes(a.sub))}</small></span><span class="av-ir" aria-hidden="true">${a.ir || a.pin ? '▶' : '▼'}</span></a>`).join('') +
       (resto > 0 || todos && lista.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       linhaFeito() +
@@ -136,7 +136,8 @@
       (ab && a.contas ? listaContas(a) : '') +
       (ab && a.precos ? listaPrecos(a) : '') +
       (ab && a.marca ? '<div class="av-acoes"><button type="button" class="btn-acao forte" data-marca="' + esc(a.marca) + '" data-nome="' + esc(a.titulo) + '">✓ Marcar como feito</button></div>' : '') +
-      (ab && a.ciente ? '<div class="av-acoes">' + (a.ir ? '<a class="btn-acao" href="#' + esc(a.ir) + '">▶ Ver</a>' : '') + '<button type="button" class="btn-acao forte" data-ciente="' + i + '">✓ Estou ciente</button></div>' : '');
+      (ab && a.envelope ? '<div class="av-env"><label for="avEnv">Quanto você depositou?</label><input id="avEnv" class="campo" inputmode="decimal" autocomplete="off" value="' + a.envelope.toFixed(2).replace('.', ',') + '"><button type="button" class="btn-acao forte" data-deposito="' + a.envelope + '">✓ Já depositei</button><small>Foram vários boletos? Digite a soma. Em "Estou ciente", o aviso volta quando completar mais R$ 1.000.</small></div>' : '') +
+      (ab && a.ciente ? '<div class="av-acoes">' + (a.ir ? '<a class="btn-acao" href="#' + esc(a.ir) + '">▶ Ver</a>' : '') + '<button type="button" class="btn-acao' + (a.envelope ? '' : ' forte') + '" data-ciente="' + i + '">✓ Estou ciente</button></div>' : '');
   }
   // Alerta incluído pela Gestão: qualquer pessoa marca, e some para todos até o próximo dia.
   let marcando = false;
@@ -161,6 +162,7 @@
     const inf = e.target.closest('[data-inf]'), ci = e.target.closest('[data-ciente]');
     if (inf) { const c = chaveDe(lista[inf.dataset.inf]); aberto = aberto === c ? '' : c; return desenharAvisos(); }
     if (ci) return marcarCiente(lista[ci.dataset.ciente]);
+    const dp = e.target.closest('[data-deposito]'); if (dp) return App.depositeiEnvelope($('avEnv').value, +dp.dataset.deposito).then(j => { if (j) { aberto = ''; carregarAvisos(); } });
     const mf = e.target.closest('[data-marca]'); if (mf) return marcarFeito(mf.dataset.marca, mf.dataset.nome);
     if (e.target.closest('[data-anteriores]')) { App.irHistorico = true; location.hash = '#historico'; return; }
     if (e.target.closest('[data-feito-hoje]')) { verFeito = !verFeito; return desenharAvisos(); }
