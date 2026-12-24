@@ -12,7 +12,7 @@ const ROTINAS = [
   { k: 'caixa', curto: 'Caixa', n: 'Fechamento de caixa', ir: 'fechamento', ate: 22.5, antes: 1, falta: 'Caixa de hoje não fechado', pend: 'Falta fechar o caixa de hoje' }
 ];
 const ROT_NOITE_H = 5, ROT_DIAS = 14;
-// Dias em que a loja nunca abre (mês-dia): as rotinas não são cobradas. Os alertas da Gestão continuam.
+// Dias em que a loja nunca abre (mês-dia): nem as rotinas nem o caixa são cobrados. Mesma lista em js/fechamento.js (NAO_ABRE). Os alertas da Gestão continuam.
 const LOJA_FECHA = ['12-25', '01-01'];
 function naoAbre_(dia) { return LOJA_FECHA.indexOf(dia.slice(5)) >= 0; }
 // Dia em que a loja começa a usar o app: ajustes.inicioUso, 'yyyy-MM-dd' ou '' = ainda sem data (Ajustes › Horários dos avisos).

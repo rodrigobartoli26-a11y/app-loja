@@ -230,7 +230,7 @@ function caixasAbertos_(ss) {
   const fech = {}, r = [], hoje = hoje_(ss); linhas_(sh, FECH_CAB.length).forEach(x => { fech[diaFech_(ss, x)] = true; });
   const ini = Object.keys(fech).sort().slice(-90)[0]; semCaixa_(ss).forEach(x => { fech[x.d] = true; });
   for (const d = new Date(ini + 'T12:00:00Z'); d.toISOString().slice(0, 10) < hoje; d.setUTCDate(d.getUTCDate() + 1)) {
-    const i = d.toISOString().slice(0, 10); if (!fech[i]) r.push(i);
+    const i = d.toISOString().slice(0, 10); if (!fech[i] && !naoAbre_(i)) r.push(i); // naoAbre_: Rotinas.gs
   }
   return r;
 }
