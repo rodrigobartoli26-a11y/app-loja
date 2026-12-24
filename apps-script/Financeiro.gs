@@ -16,11 +16,12 @@ function lerComPin_(d) {
   if (d.que === 'avisos') {
     return { ok: true, semPin: !p, avisos: !p ? [] : avisosPara_(p) };
   }
-  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], ajustes: ['Gestão'], equipe: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
+  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], caixa: ['Gestão'], ajustes: ['Gestão'], equipe: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
     fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS, limite: EQ_PAPEIS }[d.que];
   if (!quem) return { ok: false, erro: 'acao desconhecida' };
   if (quem.indexOf(papel) < 0) return semPin_();
   if (d.que === 'financeiro') return dadosFinanceiro_();
+  if (d.que === 'caixa') return dadosCaixa_(); // sempre na hora: muda com cada conta paga
   if (d.que === 'boletos') return { ok: true, itens: conferirBoletos_(bolLimpos_(d.itens)) };
   if (d.que === 'pendencias') return listaPendencias_(papel === 'Gestão');
   if (d.que === 'vendas') return guardado_('vendas' + mesPedido_(d.mes, hoje_(planilha_())), () => dadosVendas_(d.mes), r => r.franquia);
@@ -55,7 +56,7 @@ function guardado_(nome, conta, serve, seg) {
 }
 // O que cada envio desatualiza. Quem não está nas listas apaga tudo: na dúvida (ou envio novo), deixar fora delas.
 // MUDA_NADA: não aparece nos avisos guardados nem em Vendas, CMV e DRE. MUDA_AVISOS: só nos avisos da tela inicial.
-const MUDA_NADA = ['descarte', 'ciente', 'contagemImagem'];
+const MUDA_NADA = ['descarte', 'ciente', 'contagemImagem', 'caixaSaldo'];
 const MUDA_AVISOS = ['alertaFeito', 'checklist', 'massas', 'pendencia', 'pendenciaResolvida', 'lembreteAdm', 'lembreteFeito', 'deposito', 'hortiEnviado', 'hortiCancelar', 'pedidoSalvar', 'pedidoFeito', 'conta'];
 function mudouAlgo_(acao) {
   if (MUDA_NADA.indexOf(acao) >= 0) return;

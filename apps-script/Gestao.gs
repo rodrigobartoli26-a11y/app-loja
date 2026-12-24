@@ -7,7 +7,8 @@
  *    A categoria não é trocada depois: corrigiu na planilha, fica corrigido.
  *  - Estoque: cada contagem nova vira uma coluna no dia seguinte, e as datas da aba Regras andam junto.
  *  - Regras: metas e taxas iguais às de Ajustes. Comparação: o que foi pago no mês.
- * Custos, Contas e o mês (Regras) são acertados no fechamento: o app não mexe.
+ *  - Contas e saldo do banco: Caixa.gs.
+ * Custos, Contas fixas e o mês (Regras) são acertados no fechamento.
  */
 const GS_ID = '1Ui7kbS8aNVQDwkAy8V61WlotzT_YbaBAKirG1Pg976o', GS_APP = 'app', GS_V_ORIGEM = 13;
 const GS_CONTAGEM_DESDE = '2026-12-21'; // as contagens de antes foram conferidas à mão
@@ -156,7 +157,8 @@ function gsLer_(g, mes) {
     const f = r[4] === 'Por dia' ? [corr / dias, 1] : r[4] === 'Pelo ritmo' ? [1, dias / corr] : [1, 1]; return { g: String(r[1]), n: String(r[2]), v: rsCent_(r[3] * f[0]), p: rsCent_(r[3] * f[1]) };
   });
   const cs = g.getSheetByName('Compras'), nc = gsLivre_(cs, 4) - 4, es = v('Estoque', 'D3:Z5'); let ant = null;
-  return { mes: mes, ate: ate, dre: dre.map(r => ({ n: String(r[0]), v: c2(r[1]), p: c2(r[3]) })), minimo: c2(v('DRE', 'D19')[0][0]),
+  return { mes: mes, ate: ate, dre: dre.map(r => ({ n: String(r[0]), v: c2(r[1]), p: c2(r[3]) })), minimo: c2(v('DRE', 'D19')[0][0]), equilibrio: v('DRE', 'D20:D21').map(r => c2(r[0])), // por dia aberto: o mínimo e a média até agora
+   
     cmv: [0, 1].map(k => ({ de: gsIso_(g, cmv[0][k]), ate: gsIso_(g, cmv[1][k]), p: num(cmv[7][k]), meta: num(cmv[8][k]) })), base: num(dre[0][3]) * (1 - num(R('Folga no limite').v)),
     limite: lim.map(r => [String(r[0]), c2(r[1]), c2(r[2])]), comp: cp.slice(0, 11).map(r => ({ n: String(r[0]), a: c2(r[1]), b: c2(r[2]), por: String(r[4]) })), semDividir: c2(cp[11][2]), custos: custos,
     caixa: { menor: c2(painel('Menor saldo')[1]), dia: String(painel('Menor saldo')[2]), minimo: c2(R('Dinheiro mínimo').v), prolabore: c2(painel('Pró-labore')[1]) },

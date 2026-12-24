@@ -26,14 +26,15 @@ function fxPagos_(lanc) {
     pago: r[4] instanceof Date ? Utilities.formatDate(r[4], tz, 'yyyy-MM-dd') : '', como: String(r[5] || '') })).filter(p => p.nome && p.mes);
 }
 // { abertas, pagas, semValor }, no mesmo formato das outras contas, com fixa: true. Do 1º mês do controle até os próximos dias.
-function fixas_(lanc, hoje) {
-  const contas = fxLinhas_(SpreadsheetApp.openById(FRANQ_ID)), pagos = fxPagos_(lanc), mes = hoje.slice(0, 7), out = { abertas: [], pagas: [], semValor: [] };
-  const ate = new Date(Date.parse(hoje + 'T12:00:00Z') + FX_ADIANTE * 864e5).toISOString().slice(0, 10);
+function fixas_(lanc, hoje, adiante) { // adiante: dias à frente (Fluxo de caixa); todas = também as sem valor, com o mês
+  const contas = fxLinhas_(SpreadsheetApp.openById(FRANQ_ID)), pagos = fxPagos_(lanc), mes = hoje.slice(0, 7), out = { abertas: [], pagas: [], semValor: [], todas: [] };
+  const ate = new Date(Date.parse(hoje + 'T12:00:00Z') + (adiante || FX_ADIANTE) * 864e5).toISOString().slice(0, 10);
   contas.forEach(c => {
-    for (let m = FX_INICIO; m <= fxMes_(mes, 1); m = fxMes_(m, 1)) {
+    for (let m = FX_INICIO; m <= ate.slice(0, 7) || m <= mes; m = fxMes_(m, 1)) {
       const venc = fxVenc_(m, c.dia); if (m > mes && venc > ate) continue;
       const reg = pagos.find(p => p.mes === m && p.nome === c.nome), naCopia = c.pgto.slice(0, 7) === m;
       const x = { chave: 'fixa|' + m + '|' + c.nome, fixa: true, venc: venc, oque: c.nome, valor: reg && reg.valor ? reg.valor : c.valor, pago: reg ? reg.pago : naCopia ? c.pgto : '', como: reg ? reg.como : '', manual: false };
+      out.todas.push({ mes: m, oque: c.nome, venc: venc, valor: x.valor, pago: x.pago });
       if (x.pago) { if (x.valor > 0) out.pagas.push(x); } else if (c.valor > 0) out.abertas.push(x); else if (m === mes) out.semValor.push(x);
     }
   });
@@ -50,7 +51,8 @@ function fixaAcao_(d, eu, lanc, hoje, agora) {
   if (d.op === 'valor') {
     const v = Math.round(Number(d.valor) * 100) / 100;
     if (!(v >= 0 && v < 1e6)) return { ok: false, erro: 'Confira o valor.' };
-    return grava(8, v) ? null : { ok: false, erro: 'Essa célula tem fórmula na planilha. Não mudei nada.' };
+    if (grava(8, v)) { try { cxValorFixa_(nome, v); } catch (e) { console.error(e); } return null; }
+    return { ok: false, erro: 'Essa célula tem fórmula na planilha. Não mudei nada.' };
   }
   const reg = fxPagos_(lanc).find(x => x.mes === mes && x.nome === nome);
   if (d.op === 'desfazer') {

@@ -96,6 +96,7 @@ function doPost(e) {
       return json_(ehDonoToken_(req.dados.token) ? confirmarVencimento_(req.id, req.dados) : semPin_());
     }
     if (req.acao === 'conta') return json_(contaPagar_(req.id, req.dados || {}));
+    if (req.acao === 'caixaSaldo') return json_(caixaSaldo_(req.dados || {}));
     if (req.acao === 'entrega') return json_(acaoEntrega_(req.id, req.dados || {}));
     if (req.acao === 'excluir') return json_(excluirLancamento_(req.id, req.dados || {}));
     if (req.acao === 'embalagens') return json_(gravarEmbalagens_(req.id, req.dados || {}));
