@@ -146,7 +146,7 @@
     // Os botões só aparecem depois de tocar no nome, para ninguém zerar um PIN sem querer.
     const linha = p => editando === p.id ? linhaEdita(p) : `<div class="cartao" data-id="${esc(p.id)}">
       <button type="button" class="eq-nome" data-op="abrir" aria-expanded="${tocado === p.id}"><span><b>${esc(p.nome)}</b><small>${p.diarista ? '<span class="eq-diaria">DIARISTA</span> ' : ''}${esc(p.papel)} • ${!p.ativo ? '✕ desativado' : p.temPin ? '✓ PIN criado' : '⏳ ainda não criou o PIN'}</small></span><span aria-hidden="true">${tocado === p.id ? '▲' : '▼'}</span></button>
-      <div class="eq-acoes"${tocado === p.id ? '' : ' hidden'}>${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏️ Editar</button>${p.papel === 'Equipe' ? `<button type="button" class="btn-acao" data-op="vinculo">${p.diarista ? '↩ É da equipe fixa' : '◷ É diarista'}</button>` : ''}${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
+      <div class="eq-acoes"${tocado === p.id ? '' : ' hidden'}>${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏️ Editar</button>${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
         : '<button type="button" class="btn-acao" data-op="ativar">↩ Ativar de novo</button>'}</div></div>`;
     const at = eq.pessoas.filter(p => p.ativo), ina = eq.pessoas.filter(p => !p.ativo);
     const parte = (t, l) => l.length ? '<h2 class="secao">' + t + ' (' + l.length + ')</h2>' + l.map(linha).join('') : '';
@@ -173,7 +173,6 @@
     if (op === 'editar') { editando = p.id; desenhar(); }
     if (op === 'fechar') { editando = null; desenhar(); }
     if (op === 'salvar') { const id = b.closest('[data-ed]').dataset.ed; if (!$('eqNome').value.trim()) return App.toast('⚠ Escreva o nome.'); adm({ op, id, nome: $('eqNome').value, papel: $('eqPapel').value, diarista: $('eqVinc').value === 'diarista' }, 'Salvo.'); }
-    if (op === 'vinculo') adm({ op, id: p.id, diarista: !p.diarista }, p.nome + (p.diarista ? ': equipe fixa.' : ': diarista.'));
     if (op === 'desativar' && await App.confirmar('Tem certeza que quer desativar ' + p.nome + '? Não entra mais no app. O que já registrou continua na planilha.', '✕ Desativar')) adm({ op: 'ativo', id: p.id, ativo: false }, p.nome + ' desativado.');
     if (op === 'ativar') adm({ op: 'ativo', id: p.id, ativo: true }, p.nome + ' ativo. Cria o PIN na próxima entrada.');
   });
