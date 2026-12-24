@@ -6,7 +6,7 @@
     hortifruti: ['H', 'Hortifruti e Massas', 'contagem diária'], contagem: ['C', 'Contagem semanal', 'todo domingo'],
     embalagens: ['E', 'Embalagens', 'contagem e pedido Caixa Mix'], deposito: ['D', 'Buscar no depósito', 'o que pegar'],
     descarte: ['X', 'Descarte', 'perda e motivo'], pedido: ['P', 'Pedido a fornecedores', 'o que pedir e enviar'],
-    recebimento: ['R', 'Recebimento', 'chegou mercadoria'], entregas: ['→', 'Entregas', 'o que vai chegar'],
+    recebimento: ['R', 'Recebimento', 'o que chegou'], entregas: ['→', 'Entregas', 'o que vai chegar'],
     checklists: ['✓', 'Checklists', 'abrir e fechar'], fechamento: ['$', 'Fechamento de caixa', 'fim do dia'],
     pendencias: ['!', 'Pendências', 'conserto ou falta'], historico: ['◷', 'Histórico do dia', 'o que foi lançado'],
     financeiro: ['%', 'Financeiro', 'contas e vendas'], equipe: ['≡', 'Ajustes', 'senhas, produtos'],
@@ -96,16 +96,23 @@
   const lerGuardados = () => JSON.parse(localStorage.getItem('avisos') || '[]');
   // Todos os botões sempre à vista, em qualquer tamanho de tela: se não couber, primeiro aperta as linhas, depois mostra menos avisos.
   // Com algo aberto (ver mais, um aviso, as rotinas) a pessoa pediu para ver: aí pode rolar, e nada muda de tamanho.
+  // Não comparar scrollHeight com innerHeight: em tela de medida quebrada (1080 px / 2,625) o arredondamento dá 1 px de diferença
+  // e o app achava que nunca cabia. A altura da página é o maior entre 100dvh (min-height) e o conteúdo: passou do mínimo, não coube.
+  function coube() {
+    const b = document.body, min = parseFloat(getComputedStyle(b).minHeight) || window.innerHeight;
+    return b.getBoundingClientRect().height <= min + 1.5 && $('gradeInicio').getBoundingClientRect().bottom + window.scrollY <= window.innerHeight + 2;
+  }
   function desenharAvisos() {
     if (todos || aberto || verFeito || $('tela-inicio').hidden) return pintar();
     // O quadro cresce com a quantidade: até 6 avisos, com letra maior quando sobra espaço.
-    for (const [n, jeito] of [[6, 'folga'], [6, ''], [5, 'folga'], [5, ''], [4, 'folga'], [4, ''], [3, 'folga'], [3, ''], [3, 'aperto'], [2, 'aperto'], [1, 'aperto']]) {
-      mostra = n; ['folga', 'aperto'].forEach(c => $('tela-inicio').classList.toggle(c, c === jeito)); pintar();
-      if (document.documentElement.scrollHeight <= window.innerHeight) return;
+    for (const [n, jeito] of [[6, 'folga'], [6, ''], [5, 'folga'], [5, ''], [4, 'folga'], [4, ''], [3, 'folga'], [3, ''], [3, 'aperto desc'], [3, 'aperto'], [2, 'aperto'], [1, 'aperto']]) {
+      mostra = n; ['folga', 'aperto', 'desc'].forEach(c => $('tela-inicio').classList.toggle(c, jeito.split(' ').includes(c))); pintar();
+      if (coube()) return;
     }
   }
   let larg = 0, alt = 0;
   window.addEventListener('resize', () => { if (larg === innerWidth && alt === innerHeight) return; larg = innerWidth; alt = innerHeight; if (!$('tela-inicio').hidden) desenharAvisos(); });
+  new ResizeObserver(() => { if (!$('tela-inicio').hidden) desenharAvisos(); }).observe($('barraFila')); // a faixa da fila entrou ou saiu: muda o espaço
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!$('tela-inicio').hidden) desenharAvisos(); }); // a letra do app chega depois e muda a altura
   function pintar() {
     const urg = lista.filter(a => a.tipo === 'critico').length, ver = todos ? lista.length : Math.min(mostra, lista.length), resto = lista.length - ver, urgResto = urg - lista.slice(0, ver).filter(a => a.tipo === 'critico').length;
