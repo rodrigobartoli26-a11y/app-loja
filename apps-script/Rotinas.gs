@@ -11,8 +11,10 @@ const ROTINAS = [
   { k: 'fechamento', n: 'Checklist de fechamento', ir: 'checklists', ate: null, antes: 0, falta: 'Checklist de fechamento não feito', pend: 'Checklist de fechamento pendente' },
   { k: 'caixa', n: 'Fechamento de caixa', ir: 'fechamento', ate: null, antes: 0, falta: 'Caixa de hoje não fechado', pend: 'Falta fechar o caixa de hoje' }
 ];
-// ROT_INICIO: primeiro dia em que o app acompanhou as rotinas. Antes dele, só conta o dia que tiver algum lançamento.
-const ROT_NOITE_H = 5, ROT_DIAS = 14, ROT_INICIO = '2026-12-23';
+const ROT_NOITE_H = 5, ROT_DIAS = 14;
+// Dia em que a loja começa a usar o app: ajustes.inicioUso, 'yyyy-MM-dd' ou '' = ainda sem data (Ajustes › Horários dos avisos).
+// Antes dele, nenhuma rotina é cobrada nem conta como não feita. O que alguém lançar aparece como feito. Os alertas da Gestão têm a própria data (desde).
+function emUso_(dia) { const i = ajustes_().inicioUso; return !!i && dia >= i; }
 
 /* ---------- Alertas incluídos pela Gestão (Ajustes › Horários dos avisos) ----------
  * Ficam nos ajustes: alertas = [{ k: 'alerta-…', n, ate, antes, dias, desde: 'yyyy-MM-dd' }]. A equipe marca como feito no próprio aviso.
@@ -101,15 +103,16 @@ function rotinasDoDia_(ss, dia, feitas, todas) {
 }
 function rotAgora_(ss) { const t = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H:mm').split(':'); return Number(t[0]) + Number(t[1]) / 60; }
 function rotinasHoje_(ss) {
-  const dia = hoje_(ss), h = rotAgora_(ss), l = rotinasDoDia_(ss, dia, rotinasFeitas_(ss, dia), rotinasTodas_());
+  const dia = hoje_(ss), h = rotAgora_(ss), uso = emUso_(dia), l = rotinasDoDia_(ss, dia, rotinasFeitas_(ss, dia), rotinasTodas_()).filter(x => uso || x.ok || x.alerta);
   l.forEach(x => { x.atrasado = !x.ok && x.devida && x.ate !== undefined && h >= x.ate; x.lembra = !x.ok && x.devida && x.ate !== undefined && h >= x.ate - x.antes; });
   return l;
 }
 
 // Linha "Feito hoje" da tela inicial (só Gestão): o que já foi lançado hoje, por quem e a que horas.
 function feitoHoje_(ss) {
-  const l = rotinasHoje_(ss), falta = l.filter(x => !x.ok); if (!l.length) return [];
-  return [{ feito: l, gestao: true, icone: '✓', titulo: 'Feito hoje: ' + (l.length - falta.length) + ' de ' + l.length, sub: falta.length ? 'Falta: ' + falta.map(x => x.n).join(', ') : 'Tudo feito' }];
+  const l = rotinasHoje_(ss), falta = l.filter(x => !x.ok), i = ajustes_().inicioUso, av = [];
+  if (!emUso_(hoje_(ss))) av.push({ gestao: true, dono: true, icone: '✓', titulo: i ? 'A loja começa a usar o app em ' + i.slice(8, 10) + '/' + i.slice(5, 7) : 'Rotinas: falta o dia em que a loja começa', sub: i ? 'até lá, nenhuma rotina é cobrada' : 'marque em Ajustes › Horários', ir: 'equipe' });
+  return !l.length ? av : av.concat([{ feito: l, gestao: true, icone: '✓', titulo: 'Feito hoje: ' + (l.length - falta.length) + ' de ' + l.length, sub: falta.length ? 'Falta: ' + falta.map(x => x.n).join(', ') : 'Tudo feito' }]);
 }
 // Avisos para a equipe. naLinha: a Gestão já vê em "Feito hoje".
 function avisosRotinas_(ss) {
@@ -119,33 +122,36 @@ function avisosRotinas_(ss) {
 }
 
 // Para o Histórico: { rotinas: as do dia aberto, semFazer: dias anteriores com algo sem fazer, do mais novo para o mais antigo }.
-// Começa em ROT_INICIO, ou antes se houver lançamento, e pula os dias em que a loja não abriu. As duas partes seguem a mesma regra.
+// Só conta do começo do uso na loja em diante (antes: o dia aberto é anterior a ele) e pula os dias em que a loja não abriu.
 function rotinasHistorico_(ss, dia) {
   const hoje = hoje_(ss), atras = n => new Date(Date.parse(hoje + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
   const ini = atras(ROT_DIAS), todas = rotinasTodas_(), feitas = rotinasFeitas_(ss, dia < ini ? dia : ini), fechada = {}, semFazer = [];
   semCaixa_(ss).forEach(x => { fechada[x.d] = true; });
-  const primeiro = Object.keys(feitas).concat(ROT_INICIO).sort()[0], antes = dia < primeiro;
+  const uso = ajustes_().inicioUso, antes = !emUso_(dia);
   for (let n = 1; n <= ROT_DIAS; n++) {
-    const d = atras(n); if (d < primeiro) break; if (fechada[d]) continue;
+    const d = atras(n); if (!emUso_(d)) break; if (fechada[d]) continue;
     const l = rotinasDoDia_(ss, d, feitas, todas), falta = l.filter(x => !x.ok || x.faltaram);
     if (falta.length) semFazer.push({ d: d, total: l.length, falta: falta.map(x => ({ n: x.n, faltaram: x.faltaram })) });
   }
-  return { rotinas: dia > hoje || antes ? [] : rotinasDoDia_(ss, dia, feitas, todas), antes: antes, fechada: !!fechada[dia], hoje: hoje, dias: ROT_DIAS, semFazer: semFazer };
+  return { rotinas: dia > hoje ? [] : rotinasDoDia_(ss, dia, feitas, todas).filter(x => !antes || x.ok), antes: antes, uso: uso, fechada: !!fechada[dia], hoje: hoje, dias: ROT_DIAS, semFazer: semFazer };
 }
 
 /* ---------- Aba "Horários dos avisos" (Planilha de Compras): o widget do celular do Rodrigo lê A2:F6 daqui ---------- */
 // Cópia dos ajustes, só para leitura: mudar na aba não muda o app. Hora vazia = não cobrar. Dias: 0 = domingo.
 // Linhas 2 a 6: as cinco rotinas, sempre nesta ordem. Da 7 em diante: os alertas da Gestão. Não mudar a ordem das colunas.
+// H1:H2 = começo do uso na loja, 'yyyy-MM-dd' ou 'sem data': antes desse dia, as cinco rotinas não são cobradas (os alertas são).
 // F (última vez) só no hortifruti e nos alertas, para o widget não precisar ler as abas inteiras; 0 = nunca.
 const ROT_ABA = 'Horários dos avisos', ROT_CAB = ['Código', 'Rotina', 'Até (hora)', 'Lembrar antes (horas)', 'Dias (0 = domingo)', 'Última vez feita', 'Só leitura: mude no app, em Ajustes › Horários'];
 function gravarHorarios_() {
   try {
     const ss = planilha_(), todas = rotinasTodas_(), ja = ss.getSheetByName(ROT_ABA), velhas = ja ? Math.max(0, ja.getLastRow() - 1 - todas.length) : 0;
     const l = todas.map(r => [r.k, r.n, r.c.ate === null ? '' : r.c.ate, r.c.antes, r.c.dias.join(',')]); for (let i = 0; i < velhas; i++) l.push(['', '', '', '', '']);
-    if (ja && !velhas && JSON.stringify(ja.getRange(2, 1, l.length, 5).getValues()) === JSON.stringify(l)) return;
+    const uso = [['Começo do uso na loja'], [ajustes_().inicioUso || 'sem data']];
+    if (ja && !velhas && JSON.stringify(ja.getRange(1, 8, 2, 1).getValues()) === JSON.stringify(uso) && JSON.stringify(ja.getRange(2, 1, l.length, 5).getValues()) === JSON.stringify(l)) return;
     const sh = aba_(ss, ROT_ABA, ROT_CAB); if (todas.some(r => r.alerta)) aba_(ss, AL_ABA, AL_CAB); // a fórmula precisa da aba
     sh.getRange(2, 5, l.length, 1).setNumberFormat('@'); // "1,2" como texto; sem isso vira número
     sh.getRange(2, 1, l.length, 5).setValues(l);
+    sh.getRange(1, 8, 2, 1).setNumberFormat('@').setValues(uso);
     l.forEach((x, i) => {
       const f = x[0] === 'horti' ? '=MAXIFS(Baixas!A2:A;Baixas!E2:E;"Hortifruti")' : todas[i] && todas[i].alerta ? '=MAXIFS(\'' + AL_ABA + '\'!A2:A;\'' + AL_ABA + '\'!C2:C;"' + x[0] + '")' : '', c = sh.getRange(2 + i, 6);
       if (f) c.setFormula(f).setNumberFormat('dd/MM/yyyy HH:mm'); else c.setValue('');

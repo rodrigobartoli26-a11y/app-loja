@@ -9,7 +9,7 @@ const EQ_ABA = 'Equipe';
 const EQ_CAB = ['Nome', 'Papel', 'Ativo', 'PIN', 'ID', 'Vínculo'];
 const EQ_PAPEIS = ['Equipe', 'Supervisora', 'Gestão'];
 const EQ_TENTATIVAS = 5, EQ_ESPERA_MIN = 10, EQ_SESSAO_H = 12, EQ_SESSAO_EQUIPE_H = 30 * 24; // a equipe não sai sozinha do app
-const AJ_PADRAO = { aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false, trocoMinimo: 350, trocoPiso: 250, justifica: 50, prazos: { 'Mateus': 1, 'Caixamix': 40 } };
+const AJ_PADRAO = { inicioUso: '', aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false, trocoMinimo: 350, trocoPiso: 250, justifica: 50, prazos: { 'Mateus': 1, 'Caixamix': 40 } };
 
 function abaEquipe_() {
   const ss = planilha_();
@@ -104,9 +104,10 @@ function equipeAdm_(d) {
     // Versão antiga do app manda só a hora da abertura e a das massas.
     const hr = a.rotinas || {}, atuais = ajustes_().rotinas; if (!a.rotinas) [['abertura', a.aberturaAte], ['massas', a.massasAte]].forEach(x => { if (x[1] !== undefined) hr[x[0]] = Object.assign({}, atuais[x[0]], { ate: Number(x[1]) }); });
     if (Object.keys(hr).length) { novo.rotinas = rotinasNovas_(hr, atuais); if (!novo.rotinas) return { ok: false, erro: 'Confira a hora e os dias.' }; }
+    if (a.inicioUso !== undefined) { novo.inicioUso = String(a.inicioUso || ''); if (novo.inicioUso && (!ISO_.test(novo.inicioUso) || isNaN(Date.parse(novo.inicioUso)))) return { ok: false, erro: 'Confira o dia.' }; }
     if (a.supHorti !== undefined) novo.supHorti = a.supHorti === true;
     salvarAjustes_(novo);
-    if (novo.rotinas) gravarHorarios_(); // Rotinas.gs
+    if (novo.rotinas || novo.inicioUso !== undefined) gravarHorarios_(); // Rotinas.gs
     return dadosEquipe_(true);
   }
   if (d.op === 'alerta') return salvarAlerta_(d); // Rotinas.gs
