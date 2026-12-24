@@ -3,7 +3,7 @@
  * Quem calcula é a planilha "Gestão do mês": aba Conciliação (uma linha por dia e forma), Extratos (envelopes, depósitos, repasses, vales, saldos) e Conferência (resumo do mês). O app só mostra.
  * O que o app leva para ela, com "app" na coluna Origem:
  *  - Conciliação: Degust e fechamento (Fechamentos de caixa; sem ele, só o valor das Movimentações da cópia da franquia) e o que caiu no banco (líquido VALIDADO das Movimentações).
- *  - Extratos: o envelope de cada fechamento.
+ *  - Extratos: o envelope de cada fechamento e o depósito marcado pela Gestão (Envelope.gs).
  * Linha sem "app" foi conferida à mão: o app só completa o "Caiu no banco" que estiver vazio. O valor dos extratos (coluna E) é sempre preenchido à mão.
  * Célula vazia = falta o dado, nunca diferença. As fórmulas são copiadas da linha 4: não apagar essa linha.
  */
@@ -63,6 +63,7 @@ function dadosConciliacao_() {
   const cf = g.getSheetByName('Conferência'), sh = g.getSheetByName('Conciliação'), ex = g.getSheetByName('Extratos'), ler = (aba, cols) => { const q = gsLivre_(aba, 4) - 4; return q > 0 ? aba.getRange(4, 1, q, cols).getValues() : []; };
   out.resumo = cf.getRange('A4:J9').getValues().map(r => ({ n: t(r[0]), degust: n(r[1]), fech: n(r[2]), ext: n(r[3]), dCaixa: n(r[4]), dExt: n(r[5]), caiu: n(r[6]), dBanco: n(r[7]), semDado: Number(r[9]) || 0 }));
   const d = cf.getRange('B12:B14').getValues().map(r => n(r[0])); out.dinheiro = { envelopes: d[0], depositos: d[1], falta: d[2] };
+  try { out.envelope = envTela_(envelopes_(ss)); } catch (e) { console.error(e); } // Envelope.gs
   out.linhas = ler(sh, 18).map(r => ({ d: gsIso_(g, r[0]), f: t(r[1]), degust: n(r[2]), fech: n(r[3]), ext: n(r[4]), caiu: n(r[5]), dCaixa: n(r[6]), dExt: n(r[7]), dBanco: n(r[9]), s: t(r[10]), onde: t(r[11]), obs: t(r[12]), total: n(r[14]), motivo: t(r[15]), eExt: r[16] === 'dif', eBanco: r[17] === 'dif' }))
     .filter(r => r.d.slice(0, 7) === mes).sort((a, b) => a.d.localeCompare(b.d));
   // Do mês, e o que ficou aberto de antes.

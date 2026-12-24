@@ -31,6 +31,24 @@
       [tem(r.degust) ? 'Degust ' + cent(r.degust) : '', tem(r.fech) ? 'fechamento ' + cent(r.fech) : '', tem(r.ext) ? (EXTRATO[r.f] || 'Getnet') + ' ' + cent(r.ext) : '', tem(r.caiu) ? 'caiu ' + cent(r.caiu) : ''].filter(Boolean).join(' · ') + (fora(r.onde) || r.obs ? '. ' + esc([fora(r.onde), r.obs].filter(Boolean).join(' ')) : ''))).join('');
   }
 
+  // Dinheiro guardado agora: envelopes dos fechamentos menos o que a Gestão marcou como depositado (Envelope.gs).
+  function guardado() {
+    const E = dados.envelope; if (!E) return '';
+    return bloco('Dinheiro dos envelopes', lin('Guardado', cent(E.guardado), 'envelopes desde ' + dm(E.desde) + ', menos os depósitos', 'grande') +
+      (E.guardado > 0 ? '<div class="av-env"><label for="ccEnv">Quanto você depositou?</label><input id="ccEnv" class="campo" inputmode="decimal" autocomplete="off" value="' + E.guardado.toFixed(2).replace('.', ',') + '"><button type="button" class="btn-acao forte" data-deposito>✓ Já depositei</button></div>' : '') +
+      E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem) + (x.id ? ' <button type="button" class="hi-exc" data-excdep="' + esc(x.id) + '">🗑 Excluir</button>' : ''))).join(''), 'O app avisa a cada R$ 1.000. Depositou em vários boletos? Marque a soma, ou uma parte de cada vez.');
+  }
+  async function mudarEnvelope(e) {
+    let j = null;
+    if (e.target.closest('[data-deposito]')) j = await App.depositeiEnvelope($('ccEnv').value, dados.envelope.guardado);
+    else {
+      const id = e.target.closest('[data-excdep]').dataset.excdep, x = dados.envelope.depositos.find(y => y.id === id);
+      if (!await App.confirmar('Tem certeza que quer excluir este depósito?\n\n' + dm(x.d) + ', ' + cent(x.v) + '\n\nO valor volta para os envelopes.', '🗑 Excluir', 'Voltar')) return;
+      try { j = await App.comPin('envelopeDepositado', { excluir: id }); } catch (er) { return App.toast('⚠ Sem conexão. Tente de novo.'); }
+      if (!j.ok) { if (!j.sessao) App.toast('⚠ ' + (j.erro || 'Não consegui excluir.')); return; } App.toast('✓ Excluído.');
+    }
+    if (j && j.envelope && dados) { dados.envelope = j.envelope; desenhar(); }
+  }
   function desenhar() {
     $('ccRel').hidden = !dados || !dados.linhas.length;
     if (!dados) { $('ccCorpo').innerHTML = ''; return; }
@@ -38,7 +56,7 @@
     if (!L.length) { $('ccCorpo').innerHTML = '<p class="info">Ainda não há vendas para conferir neste mês.</p>'; return; }
     const dias = unicos(L.map(r => r.d)), ult = dias[dias.length - 1];
     const ifood = L.filter(r => r.f === 'iFood' && (r.eExt || !tem(r.fech) && r.ext)), cart = L.filter(r => r.f !== 'iFood' && (r.eExt || r.eBanco)), outros = X.filter(x => x.s === 'Diferença' && x.t !== 'Vale');
-    const vales = X.filter(x => x.t === 'Vale'), rep = X.filter(x => x.t === 'Repasse iFood'), D = dados.dinheiro;
+    const vales = X.filter(x => x.t === 'Vale'), rep = X.filter(x => x.t === 'Repasse iFood');
     const semCaixa = unicos(L.filter(r => r.f !== 'iFood' && (!tem(r.fech) || !tem(r.degust))).map(r => r.d)), semExt = L.filter(r => r.f !== 'Dinheiro' && tem(r.fech) && !tem(r.ext)), esperando = unicos(L.filter(r => ['Pix', 'Crédito', 'Débito'].indexOf(r.f) >= 0 && !tem(r.caiu)).map(r => r.d)), semBanco = X.filter(x => x.s === 'Falta dado');
     const falta = (t, l) => l.length ? lin(t, l.length + (l.length === 1 ? ' dia' : ' dias'), l.map(dm).join(', ')) : '';
     const estado = x => tem(x.real) && !(x.s === 'Diferença' && !x.real) ? (x.s === 'Certo' ? '✓ ' : '') + cent(x.real) : (x.s === 'Diferença' ? '✕ não achei' : x.s === 'Aguardando' ? 'a cair' : 'falta o extrato');
@@ -55,14 +73,14 @@
         const l = L.filter(r => r.d === d), ab = aberto === d, t = l[0].total, ok = l[0].motivo.indexOf('Caixa certo') === 0, semDado = !l[0].motivo;
         return '<button type="button" class="cx-dia" data-d="' + d + '" aria-expanded="' + ab + '"><span>' + (ab ? '▼ ' : '▶ ') + dia(d) + (l[0].motivo.indexOf('Provável') === 0 ? '<small>forma trocada</small>' : '') + '</span><b>' + (semDado ? 'falta dado' : (ok ? '✓ ' : '⚠ ') + dif(t || 0)) + '</b></button>' + (ab ? '<div class="cx-det">' + doDia(l) + '</div>' : '');
       }).join('') + '</div><p class="nota">Total do dia sem o iFood. Forma trocada: falta em uma forma de pagamento e sobra em outra. Toque no dia para ver.</p></div>' +
-      bloco('Dinheiro dos envelopes', lin('Guardado no mês', cent(D.envelopes)) + lin('Depositado no banco', cent(D.depositos)) + lin('Ainda sem depósito', cent(D.falta), D.falta > 0 ? 'não achei no extrato do C6' : '')) +
+      '<div class="cc-env">' + guardado() + '</div>' +
       bloco('Repasses do iFood', rep.map(x => lin('Dia ' + dm(x.d), estado(x), esc(x.det) + (tem(x.esp) ? ', esperado ' + cent(x.esp) : ''))).join('')) +
       bloco('Vales', vales.map(x => lin('Previsto para ' + dm(x.d), estado(x), esc([x.det + '.', x.obs].filter(Boolean).join(' ')))).join('')) +
       '<p class="nota">Tudo vem da planilha Gestão do mês (abas Conferência, Conciliação e Extratos).</p>';
   }
-  $('ccCorpo').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; aberto = aberto === b.dataset.d ? '' : b.dataset.d; desenhar(); const n = $('ccCorpo').querySelector('[data-d="' + b.dataset.d + '"]'); if (n) n.focus({ preventScroll: true }); });
+  $('ccCorpo').addEventListener('click', e => { if (e.target.closest('[data-deposito],[data-excdep]')) return mudarEnvelope(e); const b = e.target.closest('[data-d]'); if (!b) return; aberto = aberto === b.dataset.d ? '' : b.dataset.d; desenhar(); const n = $('ccCorpo').querySelector('[data-d="' + b.dataset.d + '"]'); if (n) n.focus({ preventScroll: true }); });
   // Na imagem vai o resumo; o dia a dia fica só na tela.
-  $('ccRel').onclick = () => { const c = $('ccCorpo').cloneNode(true), d = c.querySelector('.cc-dias'); if (d) d.remove(); Relatorio.enviar('RELATÓRIO – CONFERÊNCIA', MES[+dados.mes.slice(5) - 1] + ' de ' + dados.mes.slice(0, 4), c); };
+  $('ccRel').onclick = () => { const c = $('ccCorpo').cloneNode(true), d = c.querySelectorAll('.cc-dias, .cc-env'); d.forEach(x => x.remove()); Relatorio.enviar('RELATÓRIO – CONFERÊNCIA', MES[+dados.mes.slice(5) - 1] + ' de ' + dados.mes.slice(0, 4), c); };
 
   function carregar() {
     if (buscando) return;
