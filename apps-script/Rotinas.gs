@@ -12,7 +12,7 @@ const ROTINAS = [
   { k: 'caixa', curto: 'Caixa', n: 'Fechamento de caixa', ir: 'fechamento', ate: 22.5, antes: 1, falta: 'Caixa de hoje não fechado', pend: 'Falta fechar o caixa de hoje' }
 ];
 const ROT_NOITE_H = 5, ROT_DIAS = 14;
-// Dias em que a loja nunca abre (mês-dia): nem as rotinas nem o caixa são cobrados. Mesma lista em js/fechamento.js (NAO_ABRE). Os alertas da Gestão continuam.
+// Dias em que a loja nunca abre (mês-dia): nem as rotinas nem o caixa são cobrados. Mesma lista em js/fechamento.js (NAO_ABRE). Os alertas sem tarefa continuam.
 const LOJA_FECHA = ['12-25', '01-01'];
 function naoAbre_(dia) { return LOJA_FECHA.indexOf(dia.slice(5)) >= 0; }
 // Dia em que a loja começa a usar o app: ajustes.inicioUso, 'yyyy-MM-dd' ou '' = ainda sem data (Ajustes › Horários dos avisos).
@@ -29,30 +29,43 @@ function ligarRotinas_(a) {
 }
 
 /* ---------- Alertas incluídos pela Gestão (Ajustes › Horários dos avisos) ----------
- * Ficam nos ajustes: alertas = [{ k: 'alerta-…', n, ate, antes, dias, desde: 'yyyy-MM-dd' }]. A equipe marca como feito no próprio aviso.
- * Quem marcou e quando fica na aba "Alertas feitos". Sem lançamento em outra tela, então vale o dia do calendário, até meia-noite. */
+ * Ficam nos ajustes: alertas = [{ k: 'alerta-…', tar, n, ate, antes, dias, desde: 'yyyy-MM-dd' }].
+ * tar = a tarefa do app a que o alerta está ligado (AL_TAREFAS): o toque abre a tarefa e o aviso sai sozinho quando ela é feita no dia. n = texto do aviso, ou vazio.
+ * Os criados antes da v0.67.0 não têm tar: a equipe marca como feito no próprio aviso (aba "Alertas feitos"), até a Gestão escolher a tarefa. */
+// ult: fórmula da última vez feita, para o widget (aba "Horários dos avisos"). Menos 5/24: o que é feito de madrugada conta para o dia anterior.
+const AL_TAREFAS = {
+  abertura: { ult: 'MAXIFS(Checklists!B2:B;Checklists!D2:D;"Abertura")' }, horti: { ult: 'MAXIFS(Baixas!A2:A;Baixas!E2:E;"Hortifruti")' },
+  massas: { ult: 'MAX(Massas!A2:A)-5/24' }, fechamento: { ult: 'MAXIFS(Checklists!B2:B;Checklists!D2:D;"Fechamento")-5/24' }, caixa: { ult: "MAX('Fechamentos de caixa'!A2:A)" },
+  deposito: { n: 'Buscar no depósito', ir: 'deposito', ult: "MAX(MAXIFS(Baixas!A2:A;Baixas!E2:E;\"Baixa\");'Depósito - não pegou'!A2:A)" },
+  recebimento: { n: 'Recebimento', ir: 'recebimento', ult: 'MAXIFS(Recebimentos!B2:B;Recebimentos!I2:I;"<>Desfeito")' },
+  descarte: { n: 'Descarte', ir: 'descarte', ult: 'MAX(Descartes!A2:A)' }, contagem: { n: 'Contagem semanal', ir: 'contagem', ult: 'Consumo!B4' }
+};
+ROTINAS.forEach(r => { Object.assign(AL_TAREFAS[r.k], { n: r.n, ir: r.ir, falta: r.falta, pend: r.pend }); });
 const AL_ABA = 'Alertas feitos', AL_CAB = ['Data', 'Quem', 'Código', 'Alerta'], AL_MAX = 20;
 // Tudo o que o dia cobra: as rotinas do app e os alertas da Gestão, cada um com o seu horário em c.
 function rotinasTodas_() {
   const a = ajustes_();
-  return ROTINAS.map(r => Object.assign({ c: a.rotinas[r.k] }, r)).concat(a.alertas.map(x => ({ c: x, k: x.k, n: x.n, ir: '', falta: x.n, pend: x.n, alerta: true })));
+  return ROTINAS.map(r => Object.assign({ c: a.rotinas[r.k] }, r)).concat(a.alertas.map(x => {
+    const t = AL_TAREFAS[x.tar], o = { c: x, k: x.k, tar: x.tar || '', incluido: true, alerta: !t, ir: t ? t.ir : '', n: x.n || (t ? t.n : 'Alerta') }; // alerta: a equipe marca à mão
+    return Object.assign(o, { tarefa: t && x.n ? t.n : '', falta: x.n || (t && t.falta) || o.n + ': ainda não feito', pend: x.n || (t && t.pend) || o.n + ': fazer hoje' });
+  }));
 }
-// d = { alerta: { k (vazio = novo), n, ate, antes, dias }, excluir }. Só pela equipeAdm_, que confere a Gestão.
+// d = { alerta: { k (vazio = novo), tar, n, ate, antes, dias }, excluir }. Só pela equipeAdm_, que confere a Gestão.
 function salvarAlerta_(d) {
   const x = d.alerta || {}, l = ajustes_().alertas.slice(), i = l.findIndex(y => y.k === String(x.k || ''));
   if (x.k && i < 0) return { ok: false, erro: 'Alerta não encontrado. Abra a tela de novo.' };
   if (d.excluir) { if (i < 0) return { ok: false, erro: 'Alerta não encontrado.' }; l.splice(i, 1); }
   else {
-    const n = String(x.n || '').replace(/^[=+\-@\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 40), ate = Number(x.ate), antes = Number(x.antes);
+    const tar = String(x.tar || ''), n = String(x.n || '').replace(/^[=+\-@\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 40), ate = Number(x.ate), antes = Number(x.antes);
     const dias = (Array.isArray(x.dias) ? x.dias : []).map(Number).filter((v, j, t) => v >= 0 && v <= 6 && v % 1 === 0 && t.indexOf(v) === j).sort();
-    if (!n) return { ok: false, erro: 'Escreva o nome do alerta.' };
+    if (!Object.prototype.hasOwnProperty.call(AL_TAREFAS, tar)) return { ok: false, erro: tar || x.tar === '' ? 'Escolha a tarefa.' : 'O app mudou. Feche, abra de novo e escolha a tarefa do alerta.' };
     if (!(ate >= ROT_NOITE_H && ate < 24) || !(antes >= 0 && antes <= 12) || !dias.length) return { ok: false, erro: 'Confira a hora e os dias.' };
-    const igual = t => String(t).toLowerCase();
-    if (ROTINAS.concat(l).some(y => y.k !== x.k && igual(y.n) === igual(n))) return { ok: false, erro: 'Já existe um alerta com esse nome.' };
+    const g = ajustes_().rotinas[tar], junto = c => c.ate === ate && c.dias.some(v => dias.indexOf(v) >= 0);
+    if (g && junto(g) || l.some(y => y.k !== x.k && y.tar === tar && junto(y))) return { ok: false, erro: AL_TAREFAS[tar].n + ' já tem aviso às ' + rotHora_(ate) + '. Escolha outra hora.' };
     if (i < 0 && l.length >= AL_MAX) return { ok: false, erro: 'Já são ' + AL_MAX + ' alertas. Exclua um antes.' };
     // Criado depois da hora: começa a valer amanhã, para não nascer atrasado.
     const ss = planilha_(), desde = i >= 0 ? l[i].desde : hoje_(ss, new Date(Date.now() + (rotAgora_(ss) >= ate ? 864e5 : 0)));
-    const novo = { k: i >= 0 ? l[i].k : 'alerta-' + Utilities.getUuid().slice(0, 8), n: n, ate: ate, antes: antes, dias: dias, desde: desde };
+    const novo = { k: i >= 0 ? l[i].k : 'alerta-' + Utilities.getUuid().slice(0, 8), tar: tar, n: n, ate: ate, antes: antes, dias: dias, desde: desde };
     if (i >= 0) l[i] = novo; else l.push(novo);
   }
   salvarAjustes_({ alertas: l }); gravarHorarios_();
@@ -62,6 +75,7 @@ function salvarAlerta_(d) {
 function alertaFeito_(d) {
   const p = pessoaDoToken_(d.token); if (!p) return semPin_();
   const x = ajustes_().alertas.find(y => y.k === String(d.k)); if (!x) return { ok: false, erro: 'Esse alerta não existe mais.' };
+  if (x.tar) return { ok: false, erro: 'Esse aviso sai sozinho quando a tarefa for feita no app.' };
   const ss = planilha_(), dia = hoje_(ss); if ((rotinasFeitas_(ss, dia)[dia] || {})[x.k]) return { ok: true, repetido: true };
   aba_(ss, AL_ABA, AL_CAB).appendRow([new Date(), p.nome, x.k, x.n]);
   return { ok: true };
@@ -101,6 +115,16 @@ function rotinasFeitas_(ss, desde) {
   aba('Baixas', 5).forEach(r => { if (r[4] === 'Hortifruti' && serve(r[0])) por(hoje_(ss, r[0]), 'horti', r[1], r[0]); });
   aba(MASSAS_ABA, 2).forEach(r => { if (serve(r[0])) por(noite(r[0]), 'massas', r[1], r[0]); });
   aba(AL_ABA, 3).forEach(r => { if (serve(r[0])) por(hoje_(ss, r[0]), String(r[2]), r[1], r[0]); });
+  // Só quando algum alerta usa, para não ler abas à toa.
+  const usa = t => ajustes_().alertas.some(x => x.tar === t);
+  if (usa('deposito')) { aba('Baixas', 5).forEach(r => { if (r[4] === 'Baixa' && serve(r[0])) por(hoje_(ss, r[0]), 'deposito', r[1], r[0]); }); aba(DEPF_ABA, 6).forEach(r => { if (serve(r[0])) por(hoje_(ss, r[0]), 'deposito', r[1], r[0]); }); }
+  if (usa('recebimento')) aba(REC_ABA, REC_CAB.length).forEach(r => { if (serve(r[1]) && r[8] !== 'Desfeito') por(hoje_(ss, r[1]), 'recebimento', r[2], r[1]); });
+  if (usa('descarte')) aba('Descartes', 7).forEach(r => { if (serve(r[0])) por(hoje_(ss, r[0]), 'descarte', r[1], r[0]); });
+  if (usa('contagem')) {
+    const c = JSON.parse(PropertiesService.getScriptProperties().getProperty('CONT_ULTIMA') || 'null'), co = ss.getSheetByName('Consumo'), b4 = co && co.getRange('B4').getValue();
+    aba('Histórico', 1).concat([[b4]]).forEach(r => { if (serve(r[0])) por(hoje_(ss, r[0]), 'contagem', '', ''); });
+    if (c && c.quando) por(hoje_(ss, new Date(c.quando)), 'contagem', c.quem, new Date(c.quando));
+  }
   aba(FECH_ABA, FECH_CAB.length).forEach(r => { if (r[0]) por(diaFech_(ss, r), 'caixa', r[1], new Date(Number(String(r[FECH_ID]).split('-')[0]))); });
   return out;
 }
@@ -108,16 +132,16 @@ function rotinasFeitas_(ss, desde) {
 function rotinasDoDia_(ss, dia, feitas, todas) {
   const tz = ss.getSpreadsheetTimeZone(), sem = new Date(dia + 'T12:00:00Z').getUTCDay(), f = feitas[dia] || {};
   return todas.map(r => {
-    const x = f[r.k], c = r.c, q = x && x.quando;
-    return { k: r.k, n: r.n, curto: r.curto, ir: r.ir, alerta: r.alerta, ok: !!x, quem: x ? x.quem : '', hora: q instanceof Date && !isNaN(q) ? Utilities.formatDate(q, tz, 'HH:mm') : '', faltaram: x ? x.faltaram : 0,
-      devida: c.dias.indexOf(sem) >= 0 && (r.alerta || !naoAbre_(dia)) && (!c.desde || dia >= c.desde), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
-  }).filter(x => x.devida || x.ok);
+    const x = f[r.tar || r.k], c = r.c, q = x && x.quando;
+    return { k: r.k, n: r.n, curto: r.curto, ir: r.ir, alerta: r.alerta, incluido: r.incluido, tarefa: r.tarefa || undefined, ok: !!x, quem: x ? x.quem : '', hora: q instanceof Date && !isNaN(q) ? Utilities.formatDate(q, tz, 'HH:mm') : '', faltaram: x ? x.faltaram : 0,
+      devida: c.dias.indexOf(sem) >= 0 && ((r.incluido && !r.tar) || !naoAbre_(dia)) && (!c.desde || dia >= c.desde), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
+  }).filter(x => x.devida || (x.ok && !x.incluido) || (x.ok && x.alerta));
 }
 function rotAgora_(ss) { const t = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H:mm').split(':'); return Number(t[0]) + Number(t[1]) / 60; }
 function rotinasHoje_(ss) {
   const dia = hoje_(ss), h = rotAgora_(ss), uso = emUso_(dia), l = rotinasDoDia_(ss, dia, rotinasFeitas_(ss, dia), rotinasTodas_());
   // Antes do começo do uso na loja, a lista do dia aparece, mas sem atraso nem lembrete.
-  l.forEach(x => { const cobra = !x.ok && x.devida && x.ate !== undefined && (uso || x.alerta); x.atrasado = cobra && h >= x.ate; x.lembra = cobra && h >= x.ate - x.antes; });
+  l.forEach(x => { const cobra = !x.ok && x.devida && x.ate !== undefined && (uso || x.incluido); x.atrasado = cobra && h >= x.ate; x.lembra = cobra && h >= x.ate - x.antes; });
   return l;
 }
 
@@ -131,7 +155,7 @@ function feitoHoje_(ss) {
 function avisosRotinas_(ss) {
   const todas = rotinasTodas_();
   return rotinasHoje_(ss).filter(x => x.lembra).map(x => { const r = todas.find(y => y.k === x.k);
-    return { tipo: x.atrasado ? 'critico' : '', icone: '✓', titulo: x.atrasado ? r.falta : r.pend, sub: (x.atrasado ? 'passou das ' : 'até as ') + rotHora_(x.ate), ir: r.ir, naLinha: true, marca: r.alerta ? r.k : undefined }; });
+    return { tipo: x.atrasado ? 'critico' : '', icone: '✓', titulo: x.atrasado ? r.falta : r.pend, sub: (r.tarefa ? r.tarefa + ', ' : '') + (x.atrasado ? 'passou das ' : 'até as ') + rotHora_(x.ate), ir: r.ir, naLinha: true, marca: r.alerta ? r.k : undefined }; });
 }
 
 // Para o Histórico: { rotinas: as do dia aberto, semFazer: dias anteriores com algo sem fazer, do mais novo para o mais antigo }.
@@ -152,6 +176,7 @@ function rotinasHistorico_(ss, dia) {
 /* ---------- Aba "Horários dos avisos" (Planilha de Compras): o widget do celular do Rodrigo lê A2:F6 daqui ---------- */
 // Cópia dos ajustes, só para leitura: mudar na aba não muda o app. Hora vazia = não cobrar. Dias: 0 = domingo.
 // Linhas 2 a 6: as cinco rotinas, sempre nesta ordem. Da 7 em diante: os alertas da Gestão. Não mudar a ordem das colunas.
+// I (só nos alertas) = tarefa a que o alerta está ligado; vazio = a equipe marca à mão.
 // H1:H2 = começo do uso na loja, 'yyyy-MM-dd' ou 'sem data': antes desse dia, as cinco rotinas não são cobradas (os alertas são).
 // F (última vez) só no hortifruti e nos alertas, para o widget não precisar ler as abas inteiras; 0 = nunca.
 const ROT_ABA = 'Horários dos avisos', ROT_CAB = ['Código', 'Rotina', 'Até (hora)', 'Lembrar antes (horas)', 'Dias (0 = domingo)', 'Última vez feita', 'Só leitura: mude no app, em Ajustes › Horários'];
@@ -159,14 +184,15 @@ function gravarHorarios_() {
   try {
     const ss = planilha_(), todas = rotinasTodas_(), ja = ss.getSheetByName(ROT_ABA), velhas = ja ? Math.max(0, ja.getLastRow() - 1 - todas.length) : 0;
     const l = todas.map(r => [r.k, r.n, r.c.ate === null ? '' : r.c.ate, r.c.antes, r.c.dias.join(',')]); for (let i = 0; i < velhas; i++) l.push(['', '', '', '', '']);
-    const uso = [['Começo do uso na loja'], [ajustes_().inicioUso || 'sem data']];
-    if (ja && !velhas && JSON.stringify(ja.getRange(1, 8, 2, 1).getValues()) === JSON.stringify(uso) && JSON.stringify(ja.getRange(2, 1, l.length, 5).getValues()) === JSON.stringify(l)) return;
+    const uso = [['Começo do uso na loja'], [ajustes_().inicioUso || 'sem data']], tar = [['Tarefa do alerta']].concat(l.map((x, i) => [todas[i] && todas[i].tar || '']));
+    if (ja && !velhas && JSON.stringify(ja.getRange(1, 8, 2, 1).getValues()) === JSON.stringify(uso) && JSON.stringify(ja.getRange(2, 1, l.length, 5).getValues()) === JSON.stringify(l) && JSON.stringify(ja.getRange(1, 9, tar.length, 1).getValues()) === JSON.stringify(tar)) return;
     const sh = aba_(ss, ROT_ABA, ROT_CAB); if (todas.some(r => r.alerta)) aba_(ss, AL_ABA, AL_CAB); // a fórmula precisa da aba
     sh.getRange(2, 5, l.length, 1).setNumberFormat('@'); // "1,2" como texto; sem isso vira número
     sh.getRange(2, 1, l.length, 5).setValues(l);
     sh.getRange(1, 8, 2, 1).setNumberFormat('@').setValues(uso);
+    sh.getRange(1, 9, tar.length, 1).setValues(tar);
     l.forEach((x, i) => {
-      const f = x[0] === 'horti' ? '=MAXIFS(Baixas!A2:A;Baixas!E2:E;"Hortifruti")' : todas[i] && todas[i].alerta ? '=MAXIFS(\'' + AL_ABA + '\'!A2:A;\'' + AL_ABA + '\'!C2:C;"' + x[0] + '")' : '', c = sh.getRange(2 + i, 6);
+      const f = x[0] === 'horti' ? '=MAXIFS(Baixas!A2:A;Baixas!E2:E;"Hortifruti")' : todas[i] && todas[i].tar ? '=IFERROR(MAX(0;' + AL_TAREFAS[todas[i].tar].ult + ');0)' : todas[i] && todas[i].alerta ? '=MAXIFS(\'' + AL_ABA + '\'!A2:A;\'' + AL_ABA + '\'!C2:C;"' + x[0] + '")' : '', c = sh.getRange(2 + i, 6);
       if (f) c.setFormula(f).setNumberFormat('dd/MM/yyyy HH:mm'); else c.setValue('');
     });
   } catch (e) { console.error(e); } // o widget fica com os horários anteriores; o app não depende disto
