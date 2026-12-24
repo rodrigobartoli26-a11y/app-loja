@@ -15,13 +15,13 @@
       { l: '→', t: 'Entregas', s: 'o que vai chegar', h: 'entregas' }] }
   };
   const BOTOES = [
-    { l: 'E', t: 'Estoque', s: 'contar, buscar, descartar', h: 'estoque' },
-    { l: 'R', t: 'Compras e entregas', s: 'pedir e receber', se: 'receber mercadoria', h: 'compras' },
-    { l: '✓', t: 'Checklists', s: 'abrir, fechar, limpar', h: 'checklists' },
+    { l: 'E', t: 'Estoque', s: 'contar e baixar', h: 'estoque' },
+    { l: 'R', t: 'Compras e entregas', s: 'pedir e receber', se: 'o que chegou', h: 'compras' },
+    { l: '✓', t: 'Checklists', s: 'abrir e fechar', h: 'checklists' },
     { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento' },
     { l: '!', t: 'Pendências', s: 'conserto ou falta', h: 'pendencias' },
     { l: '◷', t: 'Histórico do dia', s: 'o que foi lançado', h: 'historico', so: 'gestao' },
-    { l: '%', t: 'Financeiro', s: 'contas, vendas, CMV', h: 'financeiro', so: 'dono' },
+    { l: '%', t: 'Financeiro', s: 'contas e vendas', h: 'financeiro', so: 'dono' },
     { l: '≡', t: 'Ajustes', s: 'senhas, produtos', h: 'equipe', so: 'dono' }
   ];
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
