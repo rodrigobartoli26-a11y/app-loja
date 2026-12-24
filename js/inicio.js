@@ -103,7 +103,7 @@
     const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (urg ? '<small class="urg">⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') + '</small>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + lista.slice(0, ver).map((a, i) =>
-      a.itens || a.contas || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
+      a.itens || a.contas || a.precos || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
         <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small>${esc(App.trocarNomes(a.sub))}</small></span><span class="av-ir" aria-hidden="true">${a.ir || a.pin ? '▶' : '▼'}</span></a>`).join('') +
       (resto > 0 || todos && lista.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       linhaFeito() +
@@ -123,12 +123,18 @@
       return '<div><span>' + esc(nome) + (det ? '<small>' + esc(det) + '</small>' : '') + '</span><b>' + reais(c.valor) + '<small>' + (n > 0 ? '⚠ ' + c.venc.slice(8, 10) + '/' + c.venc.slice(5, 7) + ', há ' + n + (n === 1 ? ' dia' : ' dias') : 'vence hoje') + '</small></b></div>'; }).join('') +
       '</div><div class="av-acoes"><a class="btn-acao forte" href="#' + esc(a.ir) + '">▶ Abrir Contas a pagar</a></div>';
   }
+  // Preço que subiu: nome, preço e unidade como estão na nota.
+  function listaPrecos(a) {
+    return '<div class="av-contas">' + a.precos.map(p => '<div><span>' + esc(p.n) + '<small>' + esc(p.forn) + ', ' + p.d.slice(8, 10) + '/' + p.d.slice(5, 7) + '</small><small>Antes: ' + reais(p.de) + (p.antes ? ' (' + esc(p.antes) + ')' : '') + '</small></span><b>' +
+      reais(p.para) + '<small>' + (p.un ? 'por ' + esc(p.un) : '') + '</small><small>▲ ' + p.sobe + '%</small></b></div>').join('') + '</div>';
+  }
   function informa(a, i) {
     const ab = aberto === chaveDe(a);
     return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}"><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
-        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small${ab && a.itens ? ' hidden' : ''}>${esc(App.trocarNomes(a.sub))}</small></span><span class="av-ir" aria-hidden="true">${ab ? '▲' : '▼'}</span></a>` +
+        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small${ab && (a.itens || a.precos) ? ' hidden' : ''}>${esc(App.trocarNomes(a.sub))}</small></span><span class="av-ir" aria-hidden="true">${ab ? '▲' : '▼'}</span></a>` +
       (ab && a.itens ? '<div class="av-itens"><div class="cab"><span>Item</span><span>Tem</span><span>Mínimo</span></div>' + a.itens.map(x => '<div><span>' + esc(App.nome(x.n)) + ' <small>' + esc(App.detalhe(x.n)) + '</small></span><b>' + (x.tem > 0 ? '▼ ' + qt(x.tem) : '✕ acabou') + '</b><span>' + qt(x.min) + '</span></div>').join('') + '</div>' : '') +
       (ab && a.contas ? listaContas(a) : '') +
+      (ab && a.precos ? listaPrecos(a) : '') +
       (ab && a.ciente ? '<div class="av-acoes">' + (a.ir ? '<a class="btn-acao" href="#' + esc(a.ir) + '">▶ Ver</a>' : '') + '<button type="button" class="btn-acao forte" data-ciente="' + i + '">✓ Estou ciente</button></div>' : '');
   }
   async function marcarCiente(a) {

@@ -90,3 +90,19 @@ function rotinasHistorico_(ss, dia) {
   }
   return { rotinas: dia > hoje ? [] : rotinasDoDia_(ss, dia, feitas, cfg), fechada: !!fechada[dia], hoje: hoje, dias: ROT_DIAS, semFazer: semFazer };
 }
+
+/* ---------- Aba "Horários dos avisos" (Planilha de Compras): o widget do celular do Rodrigo lê A2:F6 daqui ---------- */
+// Cópia dos ajustes, só para leitura: mudar na aba não muda o app. Hora vazia = não cobrar. Dias: 0 = domingo.
+// F só tem valor no hortifruti (última contagem), para o widget não precisar ler a aba Baixas inteira. Não mudar a ordem das colunas.
+const ROT_ABA = 'Horários dos avisos', ROT_CAB = ['Código', 'Rotina', 'Até (hora)', 'Lembrar antes (horas)', 'Dias (0 = domingo)', 'Última vez feita', 'Só leitura: mude no app, em Ajustes › Horários'];
+function gravarHorarios_() {
+  try {
+    const ss = planilha_(), cfg = ajustes_().rotinas, n = ROTINAS.length;
+    const l = ROTINAS.map(r => { const c = cfg[r.k]; return [r.k, r.n, c.ate === null ? '' : c.ate, c.antes, c.dias.join(',')]; }), ja = ss.getSheetByName(ROT_ABA);
+    if (ja && JSON.stringify(ja.getRange(2, 1, n, 5).getValues()) === JSON.stringify(l)) return;
+    const sh = aba_(ss, ROT_ABA, ROT_CAB);
+    sh.getRange(2, 5, n, 1).setNumberFormat('@'); // "1,2" como texto; sem isso vira número
+    sh.getRange(2, 1, n, 5).setValues(l);
+    sh.getRange(2 + ROTINAS.findIndex(r => r.k === 'horti'), 6).setFormula('=MAXIFS(Baixas!A2:A;Baixas!E2:E;"Hortifruti")').setNumberFormat('dd/MM/yyyy HH:mm');
+  } catch (e) { console.error(e); } // o widget fica com os horários anteriores; o app não depende disto
+}

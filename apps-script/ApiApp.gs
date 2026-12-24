@@ -385,20 +385,34 @@ function avisosGerais_() {
 
 // Preço que subiu mais de 5% em relação à compra anterior (coluna Y da aba "Preços", já calculada lá). Só Gestão.
 // Olha as notas dos últimos 21 dias, porque elas são lançadas depois da compra; vale a mais nova de cada item.
+// Mostra o preço, a unidade e o nome como estão na nota (pedido do Rodrigo, 24/12). A conversão para a unidade do Cadastro fica só nas contas.
 const PRECO_SOBE = 0.05, PRECO_DIAS = 21;
+const PRECO_UN = { '': 'unidade', un: 'unidade', cx: 'caixa', pct: 'pacote', pt: 'pacote', rl: 'rolo' };
 function avisosPreco_(ss, vi) {
   const sh = ss.getSheetByName('Preços'), n = sh ? sh.getLastRow() - 4 : 0; if (n < 1) return [];
-  const lim = Date.now() - PRECO_DIAS * 864e5, ult = {};
-  sh.getRange(5, 14, n, 12).getValues().forEach(r => { // N Data, O Fornecedor, Q Item, X Preço un. Cadastro, Y Var. vs compra anterior
-    if (r[0] instanceof Date && r[0].getTime() >= lim && r[3] && (!ult[r[3]] || r[0] >= ult[r[3]].d)) ult[r[3]] = { d: r[0], forn: r[1], preco: Number(r[10]), sobe: typeof r[11] === 'number' ? r[11] : 0 };
+  const lim = Date.now() - PRECO_DIAS * 864e5, ult = {}, ant = {};
+  // N Data, O Fornecedor, Q Item, R Descrição na nota, T Preço un. na nota, V Un nota, X Preço un. Cadastro, Y Var. vs compra anterior
+  const linhas = sh.getRange(5, 14, n, 12).getValues().filter(r => r[0] instanceof Date && r[3]);
+  linhas.forEach(r => {
+    if (r[0].getTime() >= lim && (!ult[r[3]] || r[0] >= ult[r[3]].d)) ult[r[3]] = { d: r[0], forn: r[1], desc: precoDesc_(r[4]), nota: Number(r[6]), un: String(r[8]).trim().toLowerCase(), preco: Number(r[10]), sobe: typeof r[11] === 'number' ? r[11] : 0 };
   });
-  const rs = v => 'R$ ' + v.toFixed(2).replace('.', ',');
-  const chave = i => ciChave_('preco', [Utilities.formatDate(ult[i].d, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd'), ult[i].preco.toFixed(2), i]);
+  linhas.forEach(r => { const u = ult[r[3]]; if (u && r[0] < u.d && (!ant[r[3]] || r[0] >= ant[r[3]].d)) ant[r[3]] = { d: r[0], desc: precoDesc_(r[4]), preco: Number(r[10]) }; });
+  const rs = v => 'R$ ' + v.toFixed(2).replace('.', ','), dia = d => Utilities.formatDate(d, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  const chave = i => ciChave_('preco', [dia(ult[i].d), ult[i].preco.toFixed(2), i]);
   const l = Object.keys(ult).filter(i => ult[i].sobe > PRECO_SOBE && ult[i].preco > 0 && !vi[chave(i)]).sort((a, b) => ult[b].sobe - ult[a].sobe);
   if (!l.length) return [];
-  return [{ icone: '$', titulo: 'Preço subiu: ' + l.length + (l.length === 1 ? ' item' : ' itens'), gestao: true, dono: true, ciente: l.map(chave),
-    sub: l.map(i => i + ' (' + ult[i].forn + ') de ' + rs(ult[i].preco / (1 + ult[i].sobe)) + ' para ' + rs(ult[i].preco) + ', +' + Math.round(ult[i].sobe * 100) + '%').join('; ') }];
+  const igual = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const precos = l.map(i => {
+    const u = ult[i], a = ant[i], temNota = u.nota > 0, para = temNota ? u.nota : u.preco, de = u.preco / (1 + u.sobe);
+    // O nome da compra anterior só aparece quando mudou (outra marca) e quando é mesmo a compra usada na conta.
+    const outra = a && a.desc && u.desc && igual(a.desc) !== igual(u.desc) && Math.abs(a.preco / de - 1) < 0.02 ? a.desc : '';
+    return { n: u.desc || i, forn: String(u.forn), d: dia(u.d), un: temNota ? (PRECO_UN[u.un] || u.un) : '', de: para / (1 + u.sobe), para: para, sobe: Math.round(u.sobe * 100), antes: outra };
+  });
+  return [{ icone: '$', titulo: 'Preço subiu: ' + l.length + (l.length === 1 ? ' item' : ' itens'), gestao: true, dono: true, ciente: l.map(chave), precos: precos,
+    sub: precos.map(p => p.n + ' (' + p.forn + ') de ' + rs(p.de) + ' para ' + rs(p.para) + (p.un ? ' por ' + p.un : '') + ', +' + p.sobe + '%').join('; ') }];
 }
+// Tira da descrição as anotações de quem lançou: [conferir...], (coletado 9 de 10), – rend. 60%. "(cru)" fica.
+function precoDesc_(t) { return String(t || '').replace(/\[[^\]]*\]/g, '').replace(/\((?!cru\))[^)]*\)/gi, '').replace(/ – rend.*$/i, '').replace(/\s+/g, ' ').trim(); }
 
 // Rodar UMA vez pelo editor (Executar) se aparecer "Você não tem permissão para chamar DriveApp":
 // força o Google a pedir a permissão do Drive. Marcar todas as caixinhas e Permitir.

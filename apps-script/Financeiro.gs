@@ -28,7 +28,7 @@ function lerComPin_(d) {
   if (d.que === 'equipe') return dadosEquipe_(true);
   const resultado = mes => guardado_('resultado' + mesPedido_(mes, hoje_(planilha_())), () => { const r = dadosResultado_(mes); gravarLimite_(r); return r; }, r => r.franquia);
   if (d.que === 'resultado') return resultado(d.mes);
-  if (d.que === 'limite') { resultado(''); return { ok: true }; } // só atualiza a aba "Limite do mês"; nenhum valor vai para o celular
+  if (d.que === 'limite') { gravarHorarios_(); resultado(''); return { ok: true }; } // só atualiza as abas que o widget lê; nenhum valor vai para o celular
   if (d.que === 'vencimentos') return dadosVencimentos_();
   if (d.que === 'historico') { // excluir é só da Gestão: a Supervisora não recebe nem os botões nem a lista do que foi excluído
     const h = historico_(d.data); if (papel === 'Gestão') return h;
