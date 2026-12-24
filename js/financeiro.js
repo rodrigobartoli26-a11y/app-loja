@@ -145,6 +145,6 @@
     const guarda = dados; pedido++; dados = null; aberta = ''; grupos = {}; $('fiPer').value = 'todas'; $('fiDe').value = $('fiAte').value = ''; document.querySelectorAll('.fiDatas').forEach(x => { x.hidden = true; }); fecharDlg(); $('fiInfo').textContent = ''; if (!$('fiForm').hidden) fecharForm(); else desenhar();
     dados = guarda;
   });
-  App.contas = { gravar }; // usado por boletos.js
+  App.contas = { gravar, nome: nomeDe }; // usado por boletos.js e pela tela inicial
   if (!$('tela-financeiro').hidden) carregar();
 })();

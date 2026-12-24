@@ -9,25 +9,30 @@
   const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const PAINEIS = [
     ['senhas', '*', 'Senhas', 'zerar o PIN de alguém', 'Escolha a pessoa.'],
-    ['equipe', '☺', 'Equipe', 'nomes e o que cada um vê', 'Toque no nome para ver os botões.'],
+    ['equipe', '☺', 'Equipe', 'nomes, diaristas e o que cada um vê', 'Toque no nome para ver os botões.'],
     ['produtos', '□', 'Produtos', 'nome, marcas, mínimo e fornecedor', 'Toque no produto para mudar.'],
-    ['fornecedores', '→', 'Fornecedores', 'WhatsApp e prazo de entrega', ''],
+    ['fornecedores', '→', 'Fornecedores', 'contato, prazo, mínimo e dias', 'Toque no fornecedor para mudar.'],
     ['metas', '%', 'Metas do CMV', 'limite de cada categoria', 'Porcentagem das vendas do mês.'],
     ['taxas', '$', 'Taxas', 'cartão, Pix e iFood', 'Usadas em Vendas e no DRE.'],
     ['caixa', '=', 'Caixa', 'troco e diferença', ''],
     ['checklists', '✓', 'Checklists', 'abertura, fechamento e limpeza', 'Toque num item para mudar.'],
-    ['horarios', '◷', 'Horários dos avisos', 'abertura e massas', '']
+    ['horarios', '◷', 'Horários dos avisos', 'hora e dias de cada rotina', 'Toque na rotina para mudar a hora e os dias.']
   ];
   const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   let painel = '', dados = null, pedido = 0, ocupado = false, busca = '', item = null, chk = null, lista = 'abertura', dia = 1, mudou = false;
 
   const campo = (id, rot, valor, sub, tipo) => '<div class="aj-campo"><label for="' + id + '">' + rot + (sub ? '<small>' + sub + '</small>' : '') + '</label><input id="' + id + '" class="campo" inputmode="' + (tipo || 'decimal') + '" autocomplete="off" value="' + esc(valor) + '"></div>';
   const form = (corpo, bot) => '<div class="fi-grupo aj-form">' + corpo + '<button type="button" class="btn-principal" data-aj-salvar>' + (bot || '✓ Salvar') + '</button></div>';
+  const texto = (id, rot, v, dica) => '<label for="' + id + '">' + rot + '</label><input id="' + id + '" class="campo" maxlength="80" autocomplete="off" placeholder="' + dica + '" value="' + esc(v) + '">';
+  const escolha = (id, rot, l, v, vazio) => '<label for="' + id + '">' + rot + '</label><select id="' + id + '" class="campo">' + (vazio ? '<option value="">' + vazio + '</option>' : '') + l.map(x => '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
+  // Dias da semana: toca para ligar e desligar (dentro de um formulário).
+  const escolheDias = (rot, l) => '<fieldset class="aj-semana"><legend>' + rot + '</legend><div class="aj-dias">' + DIAS.map((n, i) => '<button type="button" class="aba" data-liga="' + i + '" aria-pressed="' + l.includes(i) + '">' + n + '</button>').join('') + '</div></fieldset>';
+  const diasLidos = () => [...$('ajCorpo').querySelectorAll('[data-liga][aria-pressed="true"]')].map(b => +b.dataset.liga);
   const aj = () => ((App.equipe.dados() || {}).ajustes) || {};
 
   function desenhar() {
     const p = PAINEIS.find(x => x[0] === painel);
-    $('ajTit').textContent = item ? item.novo ? 'Novo produto' : item.item ? App.nome(item.item) : item.nome : p ? p[2] : 'Ajustes';
+    $('ajTit').textContent = item ? item.novo ? painel === 'fornecedores' ? 'Novo fornecedor' : 'Novo produto' : item.item ? App.nome(item.item) : item.nome : p ? p[2] : 'Ajustes';
     $('ajDica').textContent = p && !item ? p[4] : ''; $('ajDica').hidden = !$('ajDica').textContent;
     $('ajSair').hidden = !!p; $('ajVoltar').hidden = !p; $('ajVoltar').textContent = item ? '◀ ' + p[2] : '◀ Ajustes';
     $('ajMenu').hidden = !!p; $('eqSenhas').hidden = painel !== 'senhas'; $('eqLista').hidden = painel !== 'equipe'; $('ajCorpo').hidden = !p || painel === 'senhas' || painel === 'equipe';
@@ -43,8 +48,6 @@
   function produtos() {
     if (!item) return '<input id="ajBusca" class="campo" type="search" placeholder="Buscar produto ou fornecedor" autocomplete="off" aria-label="Buscar" value="' + esc(busca) + '" style="margin-bottom:12px"><button type="button" class="btn-acao forte" data-novo style="width:100%;margin-bottom:12px">+ Novo produto</button><div id="ajAchados">' + listaProdutos() + '</div>';
     const n = item.novo, fixos = dados.produtos.filter(p => p.fixo).map(p => p.forn).concat('Ricco'), forns = dados.fornecedores.map(f => f.nome).filter(x => n ? x !== 'Interno' : fixos.includes(x) === item.fixo || x === item.forn);
-    const texto = (id, rot, v, dica) => '<label for="' + id + '">' + rot + '</label><input id="' + id + '" class="campo" maxlength="80" autocomplete="off" placeholder="' + dica + '" value="' + esc(v) + '">';
-    const escolha = (id, rot, l, v, vazio) => '<label for="' + id + '">' + rot + '</label><select id="' + id + '" class="campo">' + (vazio ? '<option value="">' + vazio + '</option>' : '') + l.map(x => '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
     const semLista = item.quiosque === undefined;
     return form(texto('ajNome', n ? 'Nome' : 'Nome no app', nomeDe(item), n ? 'Creme de Avelã' : '') + texto('ajDet', 'Como vem', detDe(item), 'pacote com 12') + texto('ajMarcas', 'Marcas', item.marcas, 'Tirolez, Vigor ou Quatá') +
       escolha('ajForn', 'Fornecedor', forns, item.forn, n && 'Escolher') + (n ? escolha('ajCat', 'Categoria', dados.categorias, '', 'Escolher') : '') +
@@ -60,9 +63,17 @@
   /* ---------- Fornecedores ---------- */
   const prazo = n => { const p = (aj().prazos || {})[n]; return p == null ? 1 : p; };
   const dd = n => n + (n === 1 ? ' dia' : ' dias');
+  const diasForn = f => String(f.dias || '').split(/,\s*/).map(x => DIAS.indexOf(x)).filter(x => x >= 0);
   function fornecedores() {
-    if (!item) return '<div class="fi-grupo">' + dados.fornecedores.filter(f => f.nome !== 'Interno').map(f => '<button type="button" class="aj-item sem-ico" data-item="' + esc(f.nome) + '"><span><b>' + esc(f.nome) + '</b><small>' + (f.zap ? esc(f.zap) : '⚠ sem WhatsApp') + '</small></span><span class="num2">' + dd(prazo(f.nome)) + '</span></button>').join('') + '</div>';
-    return form('<label for="ajZap">WhatsApp (DDD e número)</label><input id="ajZap" class="campo" inputmode="tel" autocomplete="off" value="' + esc(item.zap) + '">' + campo('ajPrazo', 'Prazo de entrega', prazo(item.nome), 'em dias', 'numeric'));
+    if (!item) return '<button type="button" class="btn-acao forte" data-novo style="width:100%;margin-bottom:12px">+ Novo fornecedor</button><div class="fi-grupo">' + dados.fornecedores.filter(f => f.nome !== 'Interno').map(f => '<button type="button" class="aj-item sem-ico" data-item="' + esc(f.nome) + '"><span><b>' + esc(f.nome) + '</b><small>' + [f.zap ? esc(f.zap) : '⚠ sem WhatsApp', f.contato && esc(f.contato), f.pede || f.propria ? '' : '✕ fora do pedido'].filter(Boolean).join(' · ') + '</small></span><span class="num2">' + dd(prazo(f.nome)) + '<small>de entrega</small></span></button>').join('') + '</div>';
+    const n = item.novo;
+    return form((n ? texto('ajNome', 'Nome', '', 'como você chama') : '') + texto('ajCurto', 'Nome curto', n ? '' : item.curto, 'aparece nas listas do app') +
+      '<label for="ajZap">WhatsApp (DDD e número)</label><input id="ajZap" class="campo" inputmode="tel" autocomplete="off" value="' + esc(item.zap) + '">' + texto('ajContato', 'Falar com', item.contato, 'nome do vendedor') +
+      (item.propria ? '<p class="nota">O pedido deste fornecedor é feito na tela ' + (item.nome === 'Caixamix' ? 'Embalagens' : 'Hortifruti e Massas') + '.</p>' : escolha('ajPede', 'Aparece no Pedido?', ['Sim', 'Não'], item.pede ? 'Sim' : 'Não')) +
+      escolheDias('Dias de fazer pedido', diasForn(item)) +
+      campo('ajPrazo', 'Prazo de entrega', n ? 1 : prazo(item.nome), 'em dias', 'numeric') + campo('ajMinimo', 'Pedido mínimo', item.minimo ? txt(item.minimo) : '', 'R$, se tiver') +
+      texto('ajPaga', 'Como paga', item.paga, 'boleto 28 dias, Pix…') + '<label for="ajObs">Observação</label><textarea id="ajObs" class="campo" rows="2" maxlength="200">' + esc(item.obs) + '</textarea>', n ? '✓ Cadastrar' : '') +
+      (n ? '' : '<div class="eq-acoes">' + (item.itens ? '<button type="button" class="btn-acao" data-verprod>Ver ' + (item.itens === 1 ? '1 produto' : 'os ' + item.itens + ' produtos') + '</button>' : item.propria ? '' : '<button type="button" class="btn-acao" data-excforn>🗑 Excluir fornecedor</button>') + '</div>');
   }
   /* ---------- Metas e taxas ---------- */
   const nomeP = x => { const n = x.c || x.nome; return painel === 'metas' ? n.charAt(0) + n.slice(1).toLowerCase() : n; };
@@ -79,8 +90,24 @@
   }
   /* ---------- Caixa e horários ---------- */
   const caixa = () => form(campo('ajMeta', 'Troco que deve ficar', txt(aj().trocoMinimo), 'meta, em R$') + campo('ajPiso', 'Mínimo para fechar', txt(aj().trocoPiso), 'com menos, o app não fecha') + campo('ajTol', 'Avisar diferença a partir de', txt(aj().tolerancia), 'R$') + campo('ajJust', 'Exigir explicação a partir de', txt(aj().justifica), 'R$'));
-  const horarios = () => form(campo('ajAbre', 'Cobrar o checklist de abertura', txt(aj().aberturaAte), 'a partir de que hora', 'numeric') + campo('ajMassa', 'Contar as massas', txt(aj().massasAte), 'até que hora', 'numeric') +
-    '<label for="ajSup">Supervisora manda o hortifruti direto?</label><select id="ajSup" class="campo"><option value="nao">Não, passa por mim</option><option value="sim"' + (aj().supHorti ? ' selected' : '') + '>Sim</option></select>');
+  // Rotinas: hora com fração (20.5 = 20h30); null = não cobra. Regras em Rotinas.gs.
+  const ROTS = [['abertura', 'Checklist de abertura'], ['horti', 'Hortifruti'], ['massas', 'Massas'], ['fechamento', 'Checklist de fechamento'], ['caixa', 'Fechamento de caixa']];
+  const TODOS = [0, 1, 2, 3, 4, 5, 6];
+  const rot = k => ((aj().rotinas || {})[k]) || { ate: k === 'abertura' ? aj().aberturaAte : k === 'massas' ? aj().massasAte : null, antes: k === 'massas' ? 4 : 0, dias: TODOS };
+  const horaTxt = v => { const m = Math.round(v * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''); };
+  // De meia em meia hora, das 5h às 23h30, mais a hora que já estava.
+  const horas = v => { const l = Array.from({ length: 38 }, (_, i) => 5 + i / 2); if (!l.includes(v)) l.push(v); return l.sort((a, b) => a - b).map(h => '<option value="' + h + '"' + (h === v ? ' selected' : '') + '>' + horaTxt(h) + '</option>').join(''); };
+  const diasTxt = l => l.length === 7 ? 'todos os dias' : l.map(i => DIAS[i].toLowerCase()).join(', '), antesTxt = n => n ? n + (n === 1 ? ' hora antes' : ' horas antes') : 'só quando atrasar';
+  function horarios() {
+    if (!item) return '<div class="fi-grupo">' + ROTS.map(([k, n]) => { const r = rot(k), cobra = r.ate != null; return '<button type="button" class="aj-item sem-ico" data-rot="' + k + '"><span><b>' + n + '</b><small>' + diasTxt(r.dias) + (cobra && r.antes ? ' · lembra ' + antesTxt(r.antes) : '') + '</small></span><span class="num2">' + (cobra ? horaTxt(r.ate) : '<small>sem hora</small>') + '</span></button>'; }).join('') +
+      '<button type="button" class="aj-item sem-ico" data-rot="sup"><span><b>Hortifruti da supervisora</b><small>quem manda ao fornecedor</small></span><span class="num2"><small>' + (aj().supHorti ? 'manda direto' : 'passa por mim') + '</small></span></button></div>';
+    if (item.rot === 'sup') return form('<label for="ajSup">Supervisora manda o hortifruti direto?</label><select id="ajSup" class="campo"><option value="nao">Não, passa por mim</option><option value="sim"' + (aj().supHorti ? ' selected' : '') + '>Sim</option></select>');
+    const r = rot(item.rot), cobra = r.ate != null, l = [0, 1, 2, 3, 4, 5, 6, 8]; if (!l.includes(r.antes)) l.push(r.antes);
+    return form('<label for="ajCobra">Avisar quando atrasar?</label><select id="ajCobra" class="campo"><option value="sim">Sim</option><option value="nao"' + (cobra ? '' : ' selected') + '>Não avisar</option></select>' +
+      '<div id="ajHoraCx"' + (cobra ? '' : ' hidden') + '><div class="aj-campo"><label for="ajHora">Fazer até<small>depois disso, fica atrasado</small></label><select id="ajHora" class="campo">' + horas(cobra ? r.ate : 21) + '</select></div>' +
+      '<label for="ajAntes">Lembrar a equipe antes?</label><select id="ajAntes" class="campo">' + l.map(n => '<option value="' + n + '"' + (n === r.antes ? ' selected' : '') + '>' + (n ? antesTxt(n) : 'Não, só quando atrasar') + '</option>').join('') + '</select></div>' +
+      escolheDias('Em que dias tem que fazer', r.dias));
+  }
   /* ---------- Checklists ---------- */
   const copia = o => JSON.parse(JSON.stringify(o));
   function atuais() { const C = CONFIG.CHECKLISTS, l = {}; DIAS.forEach((_, i) => { l[i] = copia((C.limpezas || {})[i] || []); }); return { abertura: copia(C.abertura.itens), fechamento: copia(C.fechamento.itens), limpezas: l }; }
@@ -126,14 +153,17 @@
   function chegou(j) { dados = j; localStorage.setItem('itensDet', JSON.stringify(j.produtos.map(p => ({ n: p.item, un: p.un, f: p.forn, nome: p.nome, det: p.det, marcas: p.marcas })))); }
   async function naPlanilha(d) {
     if (ocupado) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para mudar os ajustes.');
-    ocupado = true; App.toast('⏳ Salvando…'); let j;
+    ocupado = true; App.toast('⏳ Salvando…'); let j; const novoProduto = item && item.novo && painel === 'produtos';
     try { j = await App.comPin('ajuste', d); } catch (e) { ocupado = false; return App.toast('⚠ Sem conexão. Confira se mudou e tente de novo.'); }
     ocupado = false; if (j.sessao) return; if (!j.ok) return App.toast('⚠ ' + (j.erro || 'Não consegui salvar.'));
-    chegou(j); if (j.ajustes) App.equipe.ajustes(j.ajustes); if (item && item.novo) busca = d.nome; item = null; desenhar(); window.scrollTo(0, 0); App.toast('✓ Salvo.');
+    chegou(j); if (j.ajustes) App.equipe.ajustes(j.ajustes); if (novoProduto) busca = d.nome; item = null; desenhar(); window.scrollTo(0, 0); App.toast('✓ Salvo.');
   }
   async function noApp(d) {
     if (ocupado) return; ocupado = true;
-    try { if (await App.equipe.adm(d, 'Salvo.')) { chk = null; mudou = false; editando = -1; desenhar(); } } finally { ocupado = false; }
+    try { if (await App.equipe.adm(d, 'Salvo.')) { chk = null; item = null; mudou = false; editando = -1; desenhar(); window.scrollTo(0, 0); } } finally { ocupado = false; }
+  }
+  async function excluirForn() {
+    const nome = item.nome; if (await App.confirmar('Tem certeza que quer excluir este fornecedor?\n\n' + nome + '\n\nEle sai do Cadastro e das listas do app. O que já foi pedido ou recebido continua no histórico.', '🗑 Excluir', 'Voltar')) naPlanilha({ op: 'fornecedorExcluir', nome });
   }
   async function salvar() {
     const v = id => num($(id).value), ruim = t => App.toast('⚠ ' + t);
@@ -154,9 +184,14 @@
         ['Lista do depósito', NAO_LISTA, d.lista || NAO_LISTA], ['Mínimo no quiosque', txt(item.quiosque), d.quiosque === undefined ? txt(item.quiosque) : txt(d.quiosque)], ['Quem conta', item.conta, d.conta || item.conta], ['Onde fica', item.local, d.local || item.local]])) naPlanilha(d);
     }
     if (painel === 'fornecedores') {
-      const d = { op: 'fornecedor', nome: item.nome, zap: $('ajZap').value.trim(), prazo: v('ajPrazo') }, z = d.zap.replace(/\D/g, '');
-      if (z && (z.length < 10 || z.length > 11)) return ruim('O WhatsApp precisa do DDD e do número.'); if (!(d.prazo >= 0 && d.prazo <= 120) || d.prazo % 1) return ruim('Prazo de 0 a 120 dias.');
-      if (await confirmar(item.nome, [['WhatsApp', item.zap.replace(/\D/g, ''), z], ['Prazo', dd(prazo(item.nome)), dd(d.prazo)]])) naPlanilha(d);
+      const lido = id => $(id).value.replace(/\s+/g, ' ').trim(), n = item.novo, so = t => String(t || '').replace(/\D/g, ''), dias = diasLidos(), diasT = l => l.map(i => DIAS[i]).join(', ');
+      const d = { op: n ? 'fornecedorNovo' : 'fornecedor', nome: n ? lido('ajNome') : item.nome, curto: lido('ajCurto'), zap: $('ajZap').value.trim(), prazo: v('ajPrazo'), contato: lido('ajContato'), minimo: lido('ajMinimo') ? v('ajMinimo') : '', dias, paga: lido('ajPaga'), obs: lido('ajObs'), pede: item.propria ? undefined : $('ajPede').value === 'Sim' }, z = so(d.zap);
+      if (!d.nome) return ruim('Escreva o nome.'); if (!n && !d.curto) d.curto = item.nome;
+      if (z !== so(item.zap) && z && (z.length < 10 || z.length > 11)) return ruim('O WhatsApp precisa do DDD e do número.'); if (!(d.prazo >= 0 && d.prazo <= 120) || d.prazo % 1) return ruim('Prazo de 0 a 120 dias.');
+      if (d.minimo !== '' && !(d.minimo >= 0)) return ruim('Confira o pedido mínimo.');
+      const sn = x => x ? 'Sim' : 'Não', rs = x => x ? 'R$ ' + txt(x) : '';
+      if (n ? await App.confirmar('Tem certeza que quer cadastrar este fornecedor?\n\n' + d.nome + '\n• ' + [z ? 'WhatsApp: ' + d.zap : 'Sem WhatsApp', 'Entrega em ' + dd(d.prazo), 'Aparece no Pedido: ' + sn(d.pede)].join('\n• '), '✓ Cadastrar', 'Voltar') :
+        await confirmar(item.nome, [['Nome curto', item.curto, d.curto], ['WhatsApp', so(item.zap), z], ['Falar com', item.contato, d.contato], ['Aparece no Pedido', sn(item.pede), item.propria ? sn(item.pede) : sn(d.pede)], ['Dias de pedido', diasT(diasForn(item)), diasT(dias)], ['Prazo', dd(prazo(item.nome)), dd(d.prazo)], ['Pedido mínimo', rs(item.minimo), rs(d.minimo)], ['Como paga', item.paga, d.paga], ['Observação', item.obs, d.obs]])) naPlanilha(d);
     }
     if (painel === 'metas' || painel === 'taxas') {
       const l = dados[painel].map((x, i) => ({ nome: x.c || x.nome, rot: nomeP(x), antes: x.p, p: v('ajP' + i) / 100 })); if (l.some(x => !(x.p >= 0 && x.p < 1))) return ruim('Confira as porcentagens.');
@@ -167,8 +202,10 @@
       if (await confirmar('Caixa', [['Troco que deve ficar', a.trocoMinimo, n.trocoMinimo], ['Mínimo para fechar', a.trocoPiso, n.trocoPiso], ['Avisar diferença', a.tolerancia, n.tolerancia], ['Exigir explicação', a.justifica, n.justifica]].map(x => [x[0], 'R$ ' + txt(x[1]), 'R$ ' + txt(x[2])]))) noApp({ op: 'ajustes', ajustes: n });
     }
     if (painel === 'horarios') {
-      const n = { aberturaAte: v('ajAbre'), massasAte: v('ajMassa'), supHorti: $('ajSup').value === 'sim' }, a = aj(); if (![n.aberturaAte, n.massasAte].every(x => x >= 6 && x <= 23 && x % 1 === 0)) return ruim('A hora é de 6 a 23.');
-      if (await confirmar('Horários dos avisos', [['Checklist de abertura', a.aberturaAte + 'h', n.aberturaAte + 'h'], ['Massas', a.massasAte + 'h', n.massasAte + 'h'], ['Supervisora manda hortifruti', a.supHorti ? 'Sim' : 'Não', n.supHorti ? 'Sim' : 'Não']])) noApp({ op: 'ajustes', ajustes: n });
+      if (item.rot === 'sup') { const s = $('ajSup').value === 'sim'; if (await confirmar(item.nome, [['Manda direto', aj().supHorti ? 'Sim' : 'Não', s ? 'Sim' : 'Não']])) noApp({ op: 'ajustes', ajustes: { supHorti: s } }); return; }
+      const r = rot(item.rot), cobra = $('ajCobra').value === 'sim', n = { ate: cobra ? +$('ajHora').value : null, antes: cobra ? +$('ajAntes').value : r.antes, dias: diasLidos() }, ate = x => x == null ? 'não avisa' : 'até ' + horaTxt(x);
+      if (!n.dias.length) return ruim('Escolha pelo menos um dia.');
+      if (await confirmar(item.nome, [['Hora', ate(r.ate), ate(n.ate)], ['Lembrar', antesTxt(r.antes), antesTxt(n.antes)], ['Dias', diasTxt(r.dias), diasTxt(n.dias)]])) noApp({ op: 'ajustes', ajustes: { rotinas: { [item.rot]: n } } });
     }
     if (painel === 'checklists') {
       fecharItem(); desenhar(); if (!chk.abertura.length || !chk.fechamento.length) return ruim('Abertura e Fechamento não podem ficar vazios.');
@@ -194,12 +231,18 @@
   $('ajCorpo').addEventListener('click', e => {
     if (e.target.closest('[data-aj-salvar]')) return salvar();
     if (painel === 'checklists') return cliqueLista(e);
+    const lig = e.target.closest('[data-liga]'); if (lig) return lig.setAttribute('aria-pressed', lig.getAttribute('aria-pressed') !== 'true');
+    const ro = e.target.closest('[data-rot]'); if (ro) { item = { rot: ro.dataset.rot, nome: ro.querySelector('b').textContent }; desenhar(); return window.scrollTo(0, 0); }
+    if (e.target.closest('[data-verprod]')) { busca = item.nome; item = null; painel = 'produtos'; desenhar(); return window.scrollTo(0, 0); }
+    if (e.target.closest('[data-excforn]')) return excluirForn();
+    if (e.target.closest('[data-novo]') && painel === 'fornecedores') { item = { novo: true, nome: '', curto: '', zap: '', contato: '', minimo: '', dias: '', paga: '', obs: '', pede: true }; desenhar(); return window.scrollTo(0, 0); }
     if (e.target.closest('[data-novo]')) { item = { novo: true, marcas: '', min: '', alvo: '', mult: 1, forn: '', pede: true, conta: 'Equipe', local: 'Outros' }; desenhar(); return window.scrollTo(0, 0); }
     const b = e.target.closest('[data-item]'); if (!b) return;
     item = painel === 'produtos' ? dados.produtos.find(p => p.item === b.dataset.item) : dados.fornecedores.find(f => f.nome === b.dataset.item); desenhar(); window.scrollTo(0, 0);
   });
   $('ajCorpo').addEventListener('change', e => {
     if (e.target.id === 'ajForn' && item && item.novo) $('ajComum').hidden = FIXOS.includes(e.target.value);
+    if (e.target.id === 'ajCobra') $('ajHoraCx').hidden = e.target.value === 'nao';
     if (e.target.id === 'ajLista') $('ajQuiCx').hidden = e.target.value === NAO_LISTA;
   });
   $('ajCorpo').addEventListener('input', e => {

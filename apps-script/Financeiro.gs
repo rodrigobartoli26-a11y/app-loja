@@ -16,7 +16,7 @@ function lerComPin_(d) {
   if (d.que === 'avisos') {
     return { ok: true, semPin: !p, avisos: !p ? [] : avisosPara_(p) };
   }
-  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], ajustes: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
+  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], ajustes: ['Gestão'], equipe: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
     fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS, limite: EQ_PAPEIS }[d.que];
   if (!quem) return { ok: false, erro: 'acao desconhecida' };
   if (quem.indexOf(papel) < 0) return semPin_();
@@ -25,6 +25,7 @@ function lerComPin_(d) {
   if (d.que === 'pendencias') return listaPendencias_(papel === 'Gestão');
   if (d.que === 'vendas') return guardado_('vendas' + mesPedido_(d.mes, hoje_(planilha_())), () => dadosVendas_(d.mes), r => r.franquia);
   if (d.que === 'ajustes') return lerAjustes_();
+  if (d.que === 'equipe') return dadosEquipe_(true);
   const resultado = mes => guardado_('resultado' + mesPedido_(mes, hoje_(planilha_())), () => { const r = dadosResultado_(mes); gravarLimite_(r); return r; }, r => r.franquia);
   if (d.que === 'resultado') return resultado(d.mes);
   if (d.que === 'limite') { resultado(''); return { ok: true }; } // só atualiza a aba "Limite do mês"; nenhum valor vai para o celular
@@ -179,5 +180,6 @@ function avisosContas_(ss) {
   if (at.length) t.push(at.length + (at.length === 1 ? ' vencida' : ' vencidas'));
   if (hj) t.push(hj + (hj === 1 ? ' vence hoje' : ' vencem hoje'));
   const total = ab.reduce((s, c) => s + c.valor, 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
-  return [{ tipo: 'critico', icone: '$', titulo: 'Contas a pagar: ' + t.join(' e '), sub: 'total R$ ' + total, ir: 'financeiro', gestao: true, dono: true }];
+  return [{ tipo: 'critico', icone: '$', titulo: 'Contas a pagar: ' + t.join(' e '), sub: 'total R$ ' + total, ir: 'financeiro', gestao: true, dono: true,
+    contas: ab.sort((a, b) => a.venc.localeCompare(b.venc) || b.valor - a.valor).map(c => ({ oque: c.oque, valor: c.valor, venc: c.venc, fixa: !!c.fixa })), hoje: hoje }]; // a lista abre ali mesmo; nunca fica guardada no celular (dono)
 }

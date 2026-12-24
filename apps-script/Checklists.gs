@@ -38,17 +38,6 @@ function checklistsHoje_() {
   return { ok: true, feitos: feitos };
 }
 
-function avisoChecklist_() {
-  try {
-    const ss = planilha_();
-    const h = Number(Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H'));
-    const ate = ajustes_().aberturaAte;
-    if (h < ate) return null;
-    if (checklistsHoje_().feitos.some(f => f.nome === 'Abertura')) return null;
-    return { tipo: 'critico', icone: '✓', titulo: 'Checklist de abertura não feito', sub: 'passou das ' + ate + 'h', ir: 'checklists', naLinha: true };
-  } catch (e) { return null; }
-}
-
 function pastaChecklists_() {
   const ps = DriveApp.getFoldersByName('02 - Entrada');
   const entrada = ps.hasNext() ? ps.next() : DriveApp.getRootFolder();

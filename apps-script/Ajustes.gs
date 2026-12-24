@@ -3,23 +3,36 @@
  *  - Produtos: Cadastro C (fornecedor), D (mínimo), E (alvo), F (múltiplo), G (entra no pedido), H (origem do alvo), J (quem conta),
  *    X (nome no app), Y (detalhe), Z (marcas) e AA (local na contagem); mínimo do quiosque na aba "Lista do quiosque", coluna C.
  *    A coluna A nunca muda: é a chave. Produto novo entra na linha seguinte à última: assim ninguém muda de número na aba Pedido.
- *  - Fornecedores: Cadastro Q (WhatsApp). O prazo de entrega fica nos ajustes do script (Equipe.gs).
+ *  - Fornecedores: Cadastro K (nome, não muda: é a chave), L (entra no pedido), P (nome curto) e Q (WhatsApp). Contato, pedido mínimo, dias de pedido,
+ *    pagamento e observação ficam na aba "Fornecedores". O prazo de entrega fica nos ajustes do script (Equipe.gs).
  *  - Metas: aba "CMV" da cópia de consulta, coluna C. Taxas: aba "Taxas", coluna B.
  * Nunca escreve por cima de fórmula. A planilha oficial da franquia (.xlsm) não é tocada.
  */
 const AJ_FIXOS = ['Interno', 'Eco Frutas', 'Irineu Citrus', 'Ricco']; // massas e hortifruti ficam fora do pedido de propósito (têm tela própria)
+const AJ_TELA_PROPRIA = AJ_FIXOS.concat('Caixamix'); // Caixamix: pedido pela tela Embalagens
+const FN_ABA = 'Fornecedores', FN_CAB = ['Fornecedor', 'Falar com', 'Pedido mínimo (R$)', 'Dias de pedido', 'Como paga', 'Observação'];
+const FN_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 function lerAjustes_() {
   const ss = planilha_(), cad = ss.getSheetByName('Cadastro').getRange('A2:AA301').getValues(), n = v => v === '' || !isFinite(v) ? '' : Number(v), t = v => String(v == null ? '' : v).trim(), quiosque = {};
   ajQuiosque_(ss).forEach(q => { quiosque[q.item] = n(q.min); }); // só os itens da lista do depósito têm mínimo no quiosque
   const unicos = l => l.filter((x, i) => x && l.indexOf(x) === i), LOC = typeof LOCAL !== 'undefined' ? LOCAL : {};
+  const extra = fornExtra_(ss);
   let metas = []; try { metas = ajMetas_().map(m => ({ c: m.c, p: m.p })); } catch (e) { console.error(e); }
   return { ok: true,
     produtos: cad.filter(r => r[0]).map(r => ({ item: String(r[0]), un: String(r[1]), forn: String(r[2]), min: n(r[3]), alvo: n(r[4]), mult: n(r[5]), pede: String(r[6]) !== 'Não', fixo: AJ_FIXOS.indexOf(String(r[2])) >= 0,
       conta: String(r[9]) === 'Rodrigo' ? 'Gestão' : 'Equipe', nome: t(r[23]), det: t(r[24]), marcas: t(r[25]), quiosque: quiosque[t(r[0])], local: t(r[26]) || LOC[r[0]] || 'Outros' })),
     locais: unicos((typeof LOCAIS_ORDEM !== 'undefined' ? LOCAIS_ORDEM : []).concat('Outros')), listas: unicos(ajQuiosque_(ss).map(q => q.local)), categorias: unicos(cad.map(r => t(r[18]))).sort(),
-    fornecedores: cad.filter(r => r[10]).map(r => ({ nome: String(r[10]), zap: String(r[16]) })),
+    fornecedores: cad.filter(r => r[10]).map(r => Object.assign({ nome: String(r[10]), zap: String(r[16]), curto: t(r[15]) || String(r[10]), pede: String(r[11]) !== 'Não', propria: AJ_TELA_PROPRIA.indexOf(String(r[10])) >= 0,
+      itens: cad.filter(x => x[0] && String(x[2]) === String(r[10])).length }, extra[String(r[10])] || FN_VAZIO)),
     metas: metas, taxas: ajTaxas_(ss).map(t => ({ nome: t.nome, p: t.p })) };
+}
+// Aba "Fornecedores": { nome: { contato, minimo, dias: 'Seg, Qui', paga, obs } }. Usada também na tela Pedido.
+const FN_VAZIO = { contato: '', minimo: '', dias: '', paga: '', obs: '' };
+function fornExtra_(ss) {
+  const sh = ss.getSheetByName(FN_ABA), o = {}, t = v => String(v == null ? '' : v).trim(); if (!sh) return o;
+  linhas_(sh, FN_CAB.length).forEach((r, k) => { if (t(r[0])) o[t(r[0])] = { contato: t(r[1]), minimo: Number(r[2]) > 0 ? Number(r[2]) : '', dias: t(r[3]), paga: t(r[4]), obs: t(r[5]), lin: k + 2 }; });
+  return o;
 }
 function ajQuiosque_(ss) {
   const sh = ss.getSheetByName('Lista do quiosque'); if (!sh) return [];
@@ -34,30 +47,35 @@ function ajTaxas_(ss) {
   return linhas_(sh, 2).map((r, k) => ({ nome: String(r[0]).trim(), p: Number(r[1]) || 0, cel: () => sh.getRange(k + 2, 2) })).filter(t => VD_TAXAS[t.nome.toLowerCase()]);
 }
 
-// Tirar ou pôr um item no pedido muda a linha dos outros na aba Pedido, mas os ajustes à mão (E) e o fornecedor trocado (AB) ficam parados.
-// Guarda de quem era cada um e devolve na linha certa depois.
+// Tirar ou pôr um item (ou fornecedor) no pedido muda a linha dos outros na aba Pedido, mas o que foi marcado à mão fica parado: ajustes (E) e
+// fornecedor trocado (AB) de cada item; Enviar (V) e Feito (W) de cada fornecedor. Guarda de quem era cada um e devolve na linha certa depois.
 function ajSemTrocar_(ss, muda) {
   const sh = ss.getSheetByName('Pedido'); if (!sh) return muda();
-  const ler = c => sh.getRange(c + '4:' + c + '303').getValues().map(r => r[0]), antes = ler('I'), cols = ['E', 'AB'].map(c => ({ c: c, v: ler(c) }));
-  const res = muda(), agora = ler('I'); if (!res.ok || antes.join('|') === agora.join('|')) return res;
-  cols.forEach(x => {
-    if (!x.v.some(y => y !== '')) return;
-    const de = {}; antes.forEach((it, i) => { if (it !== '' && x.v[i] !== '') de[it] = x.v[i]; });
-    sh.getRange(x.c + '4:' + x.c + '303').setValues(agora.map(it => [de[it] === undefined ? '' : de[it]]));
+  const PARTES = [{ chave: 'I', cols: ['E', 'AB'], ate: 303, vazio: '' }, { chave: 'T', cols: ['V', 'W'], ate: 63, vazio: false }];
+  const ler = (c, ate) => sh.getRange(c + '4:' + c + ate).getValues().map(r => r[0]);
+  PARTES.forEach(p => { p.antes = ler(p.chave, p.ate); p.v = p.cols.map(c => ler(c, p.ate)); });
+  const res = muda(); if (!res.ok) return res;
+  PARTES.forEach(p => {
+    const agora = ler(p.chave, p.ate); if (p.antes.join('|') === agora.join('|')) return;
+    p.cols.forEach((c, n) => {
+      const v = p.v[n], de = {}; if (!v.some(y => y !== '' && y !== false)) return;
+      p.antes.forEach((it, i) => { if (it !== '' && v[i] !== '') de[it] = v[i]; });
+      sh.getRange(c + '4:' + c + p.ate).setValues(agora.map(it => [de[it] === undefined ? p.vazio : de[it]]));
+    });
   });
   return res;
 }
 
-// d = { token, op: 'novo' | 'produto' | 'fornecedor' | 'metas' | 'taxas', ... }. Devolve a lista nova.
+// d = { token, op: 'novo' | 'produto' | 'fornecedor' | 'fornecedorNovo' | 'fornecedorExcluir' | 'metas' | 'taxas', ... }. Devolve a lista nova.
 function ajusteAdm_(d) {
   if (!ehDonoToken_(d.token)) return semPin_();
   const ss = planilha_(), cad = ss.getSheetByName('Cadastro'), erro = t => ({ ok: false, erro: t }), dia_ = () => Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy');
   let chave = d.op === 'produto' ? String(d.item).trim() : '';
   // Confere todas as células antes de gravar a primeira: ou muda tudo, ou nada.
-  const gravar = l => {
+  const gravar = (l, depois) => {
     if (l.some(x => x[0].getFormula())) return erro('Essa célula tem fórmula na planilha. Não mudei nada.');
     l.forEach(x => { if (x[2]) x[0].setNumberFormat('@'); x[0].setValue(x[1]); }); // x[2]: é texto, para "10/12" não virar data
-    SpreadsheetApp.flush(); return lerAjustes_();
+    if (depois) depois(); SpreadsheetApp.flush(); return lerAjustes_();
   };
   if (d.op === 'novo' || d.op === 'produto') {
     const novo = d.op === 'novo', v = cad.getRange('A2:AA301').getValues(), k = novo ? v.reduce((u, r, i) => r[0] ? i : u, -1) + 1 : v.findIndex(r => r[0] && String(r[0]) === String(d.item));
@@ -103,15 +121,7 @@ function ajusteAdm_(d) {
     if (d.alvo !== r[4]) m.push([cad.getRange(lin, 8), 'ajustado no app em ' + dia_()]);
     return ajSemTrocar_(ss, () => gravar(m));
   }
-  if (d.op === 'fornecedor') {
-    const v = cad.getRange('K2:Q61').getValues(), k = v.findIndex(r => r[0] && String(r[0]) === String(d.nome)); if (k < 0) return erro('Não achei esse fornecedor no Cadastro.');
-    const z = String(d.zap || '').replace(/\D/g, ''); if (z && (z.length < 10 || z.length > 11)) return erro('O WhatsApp precisa do DDD e do número.');
-    if (!(Number(d.prazo) >= 0 && Number(d.prazo) <= 120)) return erro('O prazo é de 0 a 120 dias.');
-    const novo = z ? z.slice(0, 2) + ' ' + z.slice(2) : '', velho = String(v[k][6]);
-    const res = gravar(novo.replace(/\D/g, '') === velho.replace(/\D/g, '') ? [] : [[cad.getRange(k + 2, 17), novo]]);
-    if (res.ok) { const p = {}; p[String(d.nome)] = Math.round(Number(d.prazo)); salvarAjustes_({ prazos: Object.assign({}, ajustes_().prazos, p) }); res.ajustes = ajustes_(); }
-    return res;
-  }
+  if (d.op === 'fornecedor' || d.op === 'fornecedorNovo' || d.op === 'fornecedorExcluir') return ajFornecedor_(ss, cad, d, gravar, erro);
   if (d.op === 'metas' || d.op === 'taxas') {
     const lista = d.op === 'metas' ? ajMetas_() : ajTaxas_(ss), m = [];
     for (const x of d.lista || []) {
@@ -123,4 +133,41 @@ function ajusteAdm_(d) {
     return r;
   }
   return erro('acao desconhecida');
+}
+
+// d = { op, nome, curto, zap, prazo, pede, contato, minimo, dias: [1, 4], paga, obs }. O que não vier fica como está (versão antiga do app só manda zap e prazo).
+function ajFornecedor_(ss, cad, d, gravar, erro) {
+  const v = cad.getRange('K2:Q61').getValues(), limpo = (x, n) => String(x || '').replace(/\s+/g, ' ').replace(/^[=+@\s]+/, '').trim().slice(0, n), igual = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  const novo = d.op === 'fornecedorNovo', nome = novo ? limpo(String(d.nome || '').replace(/[,;:|\/]+/g, ' '), 30) : String(d.nome); // sem , ; : | no nome: as fórmulas e os textos separam com eles
+  if (!nome) return erro('Escreva o nome do fornecedor.');
+  const k = novo ? v.findIndex(r => !r[0]) : v.findIndex(r => r[0] && String(r[0]) === nome);
+  if (k < 0) return erro(novo ? 'O Cadastro está cheio (60 fornecedores).' : 'Não achei esse fornecedor no Cadastro.');
+  const r = v[k], lin = k + 2, m = [], cel = c => cad.getRange(lin, c);
+  if (d.op === 'fornecedorExcluir') {
+    if (AJ_TELA_PROPRIA.indexOf(nome) >= 0) return erro('Esse fornecedor tem tela própria no app e não pode ser excluído.');
+    if (cad.getRange('C2:C301').getValues().some(x => String(x[0]) === nome)) return erro('Ainda tem produto desse fornecedor. Troque o fornecedor deles antes.');
+    const pf = ss.getSheetByName(PF_ABA); if (pf && linhas_(pf, 7).some(x => x[2] === nome && x[6] === 'Aguardando entrega')) return erro('Tem pedido desse fornecedor para chegar.');
+    [11, 12, 16, 17].forEach(c => m.push([cel(c), '']));
+    return ajSemTrocar_(ss, () => gravar(m, () => { const x = fornExtra_(ss)[nome]; if (x) ss.getSheetByName(FN_ABA).deleteRow(x.lin); }));
+  }
+  if (novo && v.some(x => x[0] && (igual(x[0], nome) || igual(x[5], nome)))) return erro('Já existe um fornecedor com esse nome.');
+  const so = x => String(x || '').replace(/\D/g, ''), z = so(d.zap);
+  if (z !== so(r[6])) { if (z && (z.length < 10 || z.length > 11)) return erro('O WhatsApp precisa do DDD e do número.'); m.push([cel(17), z ? z.slice(0, 2) + ' ' + z.slice(2) : '']); }
+  if (d.prazo === '' || d.prazo === null || !(Number(d.prazo) >= 0 && Number(d.prazo) <= 120)) return erro('O prazo é de 0 a 120 dias.');
+  if (novo) m.push([cel(11), nome, true]);
+  if (novo || d.curto !== undefined) {
+    const c = limpo(d.curto, 20) || nome.slice(0, 20); if (v.some((x, i) => i !== k && x[0] && (igual(x[5], c) || igual(x[0], c)))) return erro('Já existe outro fornecedor com esse nome curto.');
+    if (c !== String(r[5]).trim()) m.push([cel(16), c, true]);
+  }
+  if (novo || (d.pede !== undefined && AJ_TELA_PROPRIA.indexOf(nome) < 0)) { const p = d.pede === false ? 'Não' : 'Sim'; if (p !== (String(r[1]) || (novo ? '' : 'Sim'))) m.push([cel(12), p]); }
+  const temExtra = d.contato !== undefined, min = d.minimo === '' || d.minimo === null || d.minimo === undefined ? 0 : Number(d.minimo);
+  if (!(min >= 0 && min <= 100000)) return erro('Confira o pedido mínimo.');
+  const linha = [nome, limpo(d.contato, 40), min || '', (Array.isArray(d.dias) ? d.dias : []).map(Number).sort().map(x => FN_DIAS[x]).filter(Boolean).join(', '), limpo(d.paga, 60), limpo(d.obs, 200)];
+  return ajSemTrocar_(ss, () => { const res = gravar(m, () => {
+    if (temExtra) {
+      const x = fornExtra_(ss)[nome];
+      if (x || linha.slice(1).some(y => y !== '')) { const sh = aba_(ss, FN_ABA, FN_CAB), g = sh.getRange(x ? x.lin : sh.getLastRow() + 1, 1, 1, FN_CAB.length); g.setNumberFormats([['@', '@', '#,##0.00', '@', '@', '@']]); g.setValues([linha]); }
+    }
+    const p = {}; p[nome] = Math.round(Number(d.prazo)); salvarAjustes_({ prazos: Object.assign({}, ajustes_().prazos, p) });
+  }); if (res.ok) res.ajustes = ajustes_(); return res; });
 }

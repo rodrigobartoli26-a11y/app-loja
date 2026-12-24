@@ -355,12 +355,6 @@ function avisosGerais_() {
     if (crit.length) av.push({ itens: crit, tipo: 'critico', icone: '!', titulo: 'Estoque crítico: ' + crit.length + (crit.length === 1 ? ' item' : ' itens'), sub: crit.map(c => c.n).join(', ') });
   } catch (e) { /* aba pode não existir */ }
 
-  const agora = new Date(), h = Number(Utilities.formatDate(agora, ss.getSpreadsheetTimeZone(), 'H'));
-  const shM = ss.getSheetByName(MASSAS_ABA);
-  const contouHoje = shM && linhas_(shM, 1).some(r => r[0] instanceof Date && hoje_(ss, r[0]) === hoje_(ss, agora));
-  const ate = ajustes_().massasAte;
-  if (!contouHoje && h >= ate - 4) av.push({ tipo: h >= ate ? 'critico' : '', icone: 'M', titulo: h >= ate ? 'Massas não contadas hoje' : 'Contagem das massas pendente', sub: (h >= ate ? 'passou das ' : 'até as ') + ate + 'h', ir: 'hortifruti', naLinha: true }); // naLinha: a Gestão já vê em "Feito hoje"
-
   const pend = hortiPendentes_(ss);
   if (pend.length) {
     const nomes = pend.map(p => p.forn).filter((x, i, a) => a.indexOf(x) === i);
@@ -379,32 +373,14 @@ function avisosGerais_() {
   } catch (e) { falhou = true; console.error(e); }
   [avisosPedidos_, avisosLembretes_, avisosContas_, avisosFechamento_, avisosEmbalagens_].forEach(fn => junta(fn));
   junta(avisosSemCaixa_, true);
-  junta(ss => [feitoHoje_(ss)]);
+  junta(feitoHoje_);
   junta(avisosContagem_, true);
   junta(avisosConferir_, true);
   junta(avisosCaixaAberto_, true);
-  const ac = avisoChecklist_();
-  if (ac) av.unshift(ac);
+  junta(avisosRotinas_, true);
   const ap = avisoPendencias_();
   if (ap) av.push(ap);
   return { ok: true, avisos: av, falhou: falhou };
-}
-
-// Linha "Feito hoje" da tela inicial (só Gestão): o que já foi lançado hoje, por quem e a que horas. ok: '' = ainda não.
-function feitoHoje_(ss) {
-  const agora = new Date(), dia = hoje_(ss, agora), tz = ss.getSpreadsheetTimeZone(), hora = d => d instanceof Date && !isNaN(d) ? Utilities.formatDate(d, tz, 'HH:mm') : '';
-  const ultimo = (aba, cols, serve) => { const sh = ss.getSheetByName(aba), l = sh ? linhas_(sh, cols).filter(r => r[0] instanceof Date && hoje_(ss, r[0]) === dia && (!serve || serve(r))) : []; return l[l.length - 1]; };
-  const passo = (n, ir, quem, d) => ({ n: n, ir: ir, ok: !!quem, quem: String(quem || ''), hora: hora(d) });
-  const chk = checklistsHoje_().feitos, ck = (n, nome) => { const f = chk.filter(x => x.nome === nome).pop(); return { n: n, ir: 'checklists', ok: !!f, quem: f ? String(f.quem) : '', hora: f ? f.hora : '' }; };
-  const h = ultimo('Baixas', 5, r => r[4] === 'Hortifruti'), m = ultimo(MASSAS_ABA, 2);
-  const sf = ss.getSheetByName(FECH_ABA), fc = sf ? linhas_(sf, FECH_CAB.length).filter(r => diaFech_(ss, r) === dia).pop() : null;
-  const l = [ck('Checklist de abertura', 'Abertura'), passo('Hortifruti', 'hortifruti', h && h[1], h && h[0]), passo('Massas', 'hortifruti', m && m[1], m && m[0]),
-    ck('Checklist de fechamento', 'Fechamento'), passo('Fechamento de caixa', 'fechamento', fc && fc[1], fc && new Date(Number(String(fc[FECH_ID]).split('-')[0])))];
-  // Hora combinada (Ajustes › Horários). Passou e não fez: atrasado.
-  const aj = ajustes_(), h0 = Number(Utilities.formatDate(agora, tz, 'H'));
-  [[0, aj.aberturaAte], [2, aj.massasAte]].forEach(x => { l[x[0]].ate = x[1]; l[x[0]].atrasado = !l[x[0]].ok && h0 >= x[1]; });
-  const feitos = l.filter(x => x.ok), falta = l.filter(x => !x.ok);
-  return { feito: l, gestao: true, icone: '✓', titulo: 'Feito hoje: ' + feitos.length + ' de ' + l.length, sub: falta.length ? 'Falta: ' + falta.map(x => x.n).join(', ') : 'Tudo feito' };
 }
 
 // Preço que subiu mais de 5% em relação à compra anterior (coluna Y da aba "Preços", já calculada lá). Só Gestão.
