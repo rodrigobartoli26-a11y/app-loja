@@ -50,9 +50,9 @@
   // Formato: [{ tipo: 'critico'|'normal', icone: '!', titulo: '...', sub: '...', gestao: true|false, ir: 'hortifruti' }]
   // Enquanto busca, mostra os que já tem (só os de hoje) com "⏳ Carregando"; depois "✓ Atualizado" ou "✕ Não atualizou".
   let vezAv = 0, situacao = '', memoria = null, buscouEm = 0;
-  // "Rotinas da loja hoje" não é aviso: fica fora da conta e aparece numa linha só, embaixo (Gestão).
+  // "Rotinas da loja hoje" não é aviso: fica fora da conta e aparece numa linha só, embaixo, para todos. A equipe vê também o aviso de cada uma na hora de lembrar.
   let feito = null, verFeito = false;
-  const filtrar = av => { const gestao = App.ehGestao(); feito = gestao && localStorage.getItem('avisosDia') === new Date().toDateString() && av.find(a => a.feito) || null; return av.filter(a => !a.feito && !(feito && a.naLinha) && (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
+  const filtrar = av => { const gestao = App.ehGestao(); feito = localStorage.getItem('avisosDia') === new Date().toDateString() && av.find(a => a.feito) || null; return av.filter(a => !a.feito && !(feito && gestao && a.naLinha) && (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
   async function carregarAvisos() {
     const minha = ++vezAv, dia = new Date().toDateString(), quem = (App.sessao() || {}).id, daqui = localStorage.getItem('avisosDia') === dia;
     const guardados = lerGuardados(), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;
@@ -123,7 +123,7 @@
     const falta = feito.feito.filter(x => !x.ok).length, atras = feito.feito.filter(x => x.atrasado).length;
     const st = x => x.ok ? '<span class="ok">✓ ' + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') + '</span>' : x.atrasado ? '<span class="atraso">⚠ atrasado</span>' : '<span>ainda não</span>', marcar = x => x.alerta && !x.ok ? '<button type="button" class="btn-acao" data-marca="' + esc(x.k) + '" data-nome="' + esc(x.n) + '">✓ Marcar como feito</button>' : '';
     return '<div class="av-feito' + (atras ? ' atraso' : '') + '"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span>' + (atras ? '⚠ ' : falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b><small>' + (atras ? atras + (atras === 1 ? ' atrasada. ' : ' atrasadas. ') : '') + esc(feito.sub) + '</small></span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
-      (verFeito ? '<ul>' + feito.feito.map(x => '<li><b>' + esc(x.n) + (x.ate ? '<small>até ' + horaTxt(x.ate) + '</small>' : '') + '</b>' + st(x) + marcar(x) + '</li>').join('') + '</ul><button type="button" class="btn-acao" data-anteriores>◀ Ver dias anteriores</button>' : '') + '</div>';
+      (verFeito ? '<ul>' + feito.feito.map(x => { const t = '<b>' + esc(x.n) + (x.ate ? '<small>até ' + horaTxt(x.ate) + '</small>' : '') + '</b>' + st(x); return '<li>' + (x.ir && !x.ok ? '<a href="#' + esc(x.ir) + '">' + t + '<span class="av-ir" aria-hidden="true">▶</span></a>' : t) + marcar(x) + '</li>'; }).join('') + '</ul>' + (App.ehGestao() ? '<button type="button" class="btn-acao" data-anteriores>◀ Ver dias anteriores</button>' : '') : '') + '</div>';
   }
   // Contas vencidas e de hoje, ali mesmo na tela inicial. Para marcar como paga, abre o Financeiro.
   function listaContas(a) {

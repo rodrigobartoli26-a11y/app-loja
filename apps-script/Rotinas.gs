@@ -13,7 +13,7 @@ const ROTINAS = [
 ];
 const ROT_NOITE_H = 5, ROT_DIAS = 14;
 // Dia em que a loja começa a usar o app: ajustes.inicioUso, 'yyyy-MM-dd' ou '' = ainda sem data (Ajustes › Horários dos avisos).
-// Antes dele, nenhuma rotina é cobrada nem conta como não feita. O que alguém lançar aparece como feito. Os alertas da Gestão têm a própria data (desde).
+// Antes dele, a lista do dia aparece, mas nenhuma rotina fica atrasada nem conta como não feita. Os alertas da Gestão têm a própria data (desde).
 function emUso_(dia) { const i = ajustes_().inicioUso; return !!i && dia >= i; }
 
 /* ---------- Alertas incluídos pela Gestão (Ajustes › Horários dos avisos) ----------
@@ -103,18 +103,19 @@ function rotinasDoDia_(ss, dia, feitas, todas) {
 }
 function rotAgora_(ss) { const t = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H:mm').split(':'); return Number(t[0]) + Number(t[1]) / 60; }
 function rotinasHoje_(ss) {
-  const dia = hoje_(ss), h = rotAgora_(ss), uso = emUso_(dia), l = rotinasDoDia_(ss, dia, rotinasFeitas_(ss, dia), rotinasTodas_()).filter(x => uso || x.ok || x.alerta);
-  l.forEach(x => { x.atrasado = !x.ok && x.devida && x.ate !== undefined && h >= x.ate; x.lembra = !x.ok && x.devida && x.ate !== undefined && h >= x.ate - x.antes; });
+  const dia = hoje_(ss), h = rotAgora_(ss), uso = emUso_(dia), l = rotinasDoDia_(ss, dia, rotinasFeitas_(ss, dia), rotinasTodas_());
+  // Antes do começo do uso na loja, a lista do dia aparece, mas sem atraso nem lembrete.
+  l.forEach(x => { const cobra = !x.ok && x.devida && x.ate !== undefined && (uso || x.alerta); x.atrasado = cobra && h >= x.ate; x.lembra = cobra && h >= x.ate - x.antes; });
   return l;
 }
 
-// Linha "Rotinas da loja hoje" da tela inicial (só Gestão): o que já foi lançado hoje, por quem e a que horas. Embaixo do título, o que falta.
+// Linha "Rotinas da loja hoje" da tela inicial (todos veem): o que já foi lançado hoje, por quem e a que horas. Embaixo do título, o que falta.
 function feitoHoje_(ss) {
   const l = rotinasHoje_(ss), falta = l.filter(x => !x.ok), i = ajustes_().inicioUso, av = [];
-  if (!emUso_(hoje_(ss))) av.push({ gestao: true, dono: true, icone: '✓', titulo: i ? 'A loja começa a usar o app em ' + i.slice(8, 10) + '/' + i.slice(5, 7) : 'Rotinas da loja: falta o dia de começar', sub: i ? 'até lá, nenhuma rotina é cobrada' : 'checklists, hortifruti, massas e caixa', ir: 'equipe' });
-  return !l.length ? av : av.concat([{ feito: l, gestao: true, icone: '✓', titulo: (l.some(x => !x.alerta) ? 'Rotinas da loja hoje: ' : 'Alertas de hoje: ') + (l.length - falta.length) + ' de ' + l.length + (l.some(x => !x.alerta) ? ' feitas' : ' feitos'), sub: falta.length ? 'Falta: ' + falta.map(x => x.curto || x.n).join(', ') : 'Tudo feito' }]);
+  if (!emUso_(hoje_(ss))) av.push({ gestao: true, dono: true, icone: '✓', titulo: i ? 'A loja começa a usar o app em ' + i.slice(8, 10) + '/' + i.slice(5, 7) : 'Rotinas da loja: falta o dia de começar', sub: 'até lá, nada fica atrasado', ir: 'equipe' });
+  return !l.length ? av : av.concat([{ feito: l, icone: '✓', titulo: (l.some(x => !x.alerta) ? 'Rotinas da loja hoje: ' : 'Alertas de hoje: ') + (l.length - falta.length) + ' de ' + l.length + (l.some(x => !x.alerta) ? ' feitas' : ' feitos'), sub: falta.length ? 'Falta: ' + falta.map(x => x.curto || x.n).join(', ') : 'Tudo feito' }]);
 }
-// Avisos para a equipe. naLinha: a Gestão já vê em "Rotinas da loja hoje".
+// Avisos na hora de lembrar ou atrasado. naLinha: para a Gestão basta a linha "Rotinas da loja hoje"; a equipe vê os dois.
 function avisosRotinas_(ss) {
   const todas = rotinasTodas_();
   return rotinasHoje_(ss).filter(x => x.lembra).map(x => { const r = todas.find(y => y.k === x.k);
