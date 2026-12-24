@@ -50,7 +50,7 @@
   // Formato: [{ tipo: 'critico'|'normal', icone: '!', titulo: '...', sub: '...', gestao: true|false, ir: 'hortifruti' }]
   // Enquanto busca, mostra os que já tem (só os de hoje) com "⏳ Carregando"; depois "✓ Atualizado" ou "✕ Não atualizou".
   let vezAv = 0, situacao = '', memoria = null, buscouEm = 0;
-  // "Feito hoje" não é aviso: fica fora da conta e aparece numa linha só, embaixo (Gestão).
+  // "Rotinas da loja hoje" não é aviso: fica fora da conta e aparece numa linha só, embaixo (Gestão).
   let feito = null, verFeito = false;
   const filtrar = av => { const gestao = App.ehGestao(); feito = gestao && localStorage.getItem('avisosDia') === new Date().toDateString() && av.find(a => a.feito) || null; return av.filter(a => !a.feito && !(feito && a.naLinha) && (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
   async function carregarAvisos() {
@@ -95,7 +95,7 @@
   const qt = v => Number(v).toLocaleString('pt-BR');
   const lerGuardados = () => JSON.parse(localStorage.getItem('avisos') || '[]');
   // Todos os botões sempre à vista, em qualquer tamanho de tela: se não couber, primeiro aperta as linhas, depois mostra menos avisos.
-  // Com algo aberto (ver mais, um aviso, Feito hoje) a pessoa pediu para ver: aí pode rolar, e nada muda de tamanho.
+  // Com algo aberto (ver mais, um aviso, as rotinas) a pessoa pediu para ver: aí pode rolar, e nada muda de tamanho.
   function desenharAvisos() {
     if (todos || aberto || verFeito || $('tela-inicio').hidden) return pintar();
     // O quadro cresce com a quantidade: até 6 avisos, com letra maior quando sobra espaço.
@@ -122,7 +122,7 @@
     if (!feito) return '';
     const falta = feito.feito.filter(x => !x.ok).length, atras = feito.feito.filter(x => x.atrasado).length;
     const st = x => x.ok ? '<span class="ok">✓ ' + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') + '</span>' : x.atrasado ? '<span class="atraso">⚠ atrasado</span>' : '<span>ainda não</span>', marcar = x => x.alerta && !x.ok ? '<button type="button" class="btn-acao" data-marca="' + esc(x.k) + '" data-nome="' + esc(x.n) + '">✓ Marcar como feito</button>' : '';
-    return '<div class="av-feito' + (atras ? ' atraso' : '') + '"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span>' + (atras ? '⚠ ' : falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b>' + (atras ? ', ' + atras + (atras === 1 ? ' atrasado' : ' atrasados') : falta ? '' : ', tudo pronto') + '</span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
+    return '<div class="av-feito' + (atras ? ' atraso' : '') + '"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span>' + (atras ? '⚠ ' : falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b><small>' + (atras ? atras + (atras === 1 ? ' atrasada. ' : ' atrasadas. ') : '') + esc(feito.sub) + '</small></span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
       (verFeito ? '<ul>' + feito.feito.map(x => '<li><b>' + esc(x.n) + (x.ate ? '<small>até ' + horaTxt(x.ate) + '</small>' : '') + '</b>' + st(x) + marcar(x) + '</li>').join('') + '</ul><button type="button" class="btn-acao" data-anteriores>◀ Ver dias anteriores</button>' : '') + '</div>';
   }
   // Contas vencidas e de hoje, ali mesmo na tela inicial. Para marcar como paga, abre o Financeiro.

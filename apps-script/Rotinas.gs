@@ -1,15 +1,15 @@
 /**
  * Rotinas do dia: o que a loja tem que lançar, até que hora e em que dias (Ajustes › Horários dos avisos).
- * Alimenta a linha "Feito hoje", os avisos de atraso e, no Histórico do dia, o que ficou sem fazer nos últimos dias.
+ * Alimenta a linha "Rotinas da loja hoje", os avisos de atraso e, no Histórico do dia, o que ficou sem fazer nos últimos dias.
  * ate: hora com fração (20.5 = 20h30) ou null = não cobrar. antes: quantas horas antes já lembra. dias: 0 = domingo.
  * Fechamento e massas lançados de madrugada (antes das 5h) contam para o dia anterior.
  */
 const ROTINAS = [
-  { k: 'abertura', n: 'Checklist de abertura', ir: 'checklists', ate: 11, antes: 0, falta: 'Checklist de abertura não feito', pend: 'Checklist de abertura pendente' },
-  { k: 'horti', n: 'Hortifruti', ir: 'hortifruti', ate: null, antes: 0, falta: 'Hortifruti não contado hoje', pend: 'Contagem do hortifruti pendente' },
-  { k: 'massas', n: 'Massas', ir: 'hortifruti', ate: 20, antes: 4, falta: 'Massas não contadas hoje', pend: 'Contagem das massas pendente' },
-  { k: 'fechamento', n: 'Checklist de fechamento', ir: 'checklists', ate: null, antes: 0, falta: 'Checklist de fechamento não feito', pend: 'Checklist de fechamento pendente' },
-  { k: 'caixa', n: 'Fechamento de caixa', ir: 'fechamento', ate: null, antes: 0, falta: 'Caixa de hoje não fechado', pend: 'Falta fechar o caixa de hoje' }
+  { k: 'abertura', curto: 'Abertura', n: 'Checklist de abertura', ir: 'checklists', ate: 11, antes: 0, falta: 'Checklist de abertura não feito', pend: 'Checklist de abertura pendente' },
+  { k: 'horti', curto: 'Hortifruti', n: 'Hortifruti', ir: 'hortifruti', ate: null, antes: 0, falta: 'Hortifruti não contado hoje', pend: 'Contagem do hortifruti pendente' },
+  { k: 'massas', curto: 'Massas', n: 'Massas', ir: 'hortifruti', ate: 20, antes: 4, falta: 'Massas não contadas hoje', pend: 'Contagem das massas pendente' },
+  { k: 'fechamento', curto: 'Fechamento', n: 'Checklist de fechamento', ir: 'checklists', ate: null, antes: 0, falta: 'Checklist de fechamento não feito', pend: 'Checklist de fechamento pendente' },
+  { k: 'caixa', curto: 'Caixa', n: 'Fechamento de caixa', ir: 'fechamento', ate: null, antes: 0, falta: 'Caixa de hoje não fechado', pend: 'Falta fechar o caixa de hoje' }
 ];
 const ROT_NOITE_H = 5, ROT_DIAS = 14;
 // Dia em que a loja começa a usar o app: ajustes.inicioUso, 'yyyy-MM-dd' ou '' = ainda sem data (Ajustes › Horários dos avisos).
@@ -97,7 +97,7 @@ function rotinasDoDia_(ss, dia, feitas, todas) {
   const tz = ss.getSpreadsheetTimeZone(), sem = new Date(dia + 'T12:00:00Z').getUTCDay(), f = feitas[dia] || {};
   return todas.map(r => {
     const x = f[r.k], c = r.c, q = x && x.quando;
-    return { k: r.k, n: r.n, ir: r.ir, alerta: r.alerta, ok: !!x, quem: x ? x.quem : '', hora: q instanceof Date && !isNaN(q) ? Utilities.formatDate(q, tz, 'HH:mm') : '', faltaram: x ? x.faltaram : 0,
+    return { k: r.k, n: r.n, curto: r.curto, ir: r.ir, alerta: r.alerta, ok: !!x, quem: x ? x.quem : '', hora: q instanceof Date && !isNaN(q) ? Utilities.formatDate(q, tz, 'HH:mm') : '', faltaram: x ? x.faltaram : 0,
       devida: c.dias.indexOf(sem) >= 0 && (!c.desde || dia >= c.desde), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
   }).filter(x => x.devida || x.ok);
 }
@@ -108,13 +108,13 @@ function rotinasHoje_(ss) {
   return l;
 }
 
-// Linha "Feito hoje" da tela inicial (só Gestão): o que já foi lançado hoje, por quem e a que horas.
+// Linha "Rotinas da loja hoje" da tela inicial (só Gestão): o que já foi lançado hoje, por quem e a que horas. Embaixo do título, o que falta.
 function feitoHoje_(ss) {
   const l = rotinasHoje_(ss), falta = l.filter(x => !x.ok), i = ajustes_().inicioUso, av = [];
-  if (!emUso_(hoje_(ss))) av.push({ gestao: true, dono: true, icone: '✓', titulo: i ? 'A loja começa a usar o app em ' + i.slice(8, 10) + '/' + i.slice(5, 7) : 'Rotinas: falta o dia em que a loja começa', sub: i ? 'até lá, nenhuma rotina é cobrada' : 'marque em Ajustes › Horários', ir: 'equipe' });
-  return !l.length ? av : av.concat([{ feito: l, gestao: true, icone: '✓', titulo: 'Feito hoje: ' + (l.length - falta.length) + ' de ' + l.length, sub: falta.length ? 'Falta: ' + falta.map(x => x.n).join(', ') : 'Tudo feito' }]);
+  if (!emUso_(hoje_(ss))) av.push({ gestao: true, dono: true, icone: '✓', titulo: i ? 'A loja começa a usar o app em ' + i.slice(8, 10) + '/' + i.slice(5, 7) : 'Rotinas da loja: falta o dia de começar', sub: i ? 'até lá, nenhuma rotina é cobrada' : 'checklists, hortifruti, massas e caixa', ir: 'equipe' });
+  return !l.length ? av : av.concat([{ feito: l, gestao: true, icone: '✓', titulo: (l.some(x => !x.alerta) ? 'Rotinas da loja hoje: ' : 'Alertas de hoje: ') + (l.length - falta.length) + ' de ' + l.length + (l.some(x => !x.alerta) ? ' feitas' : ' feitos'), sub: falta.length ? 'Falta: ' + falta.map(x => x.curto || x.n).join(', ') : 'Tudo feito' }]);
 }
-// Avisos para a equipe. naLinha: a Gestão já vê em "Feito hoje".
+// Avisos para a equipe. naLinha: a Gestão já vê em "Rotinas da loja hoje".
 function avisosRotinas_(ss) {
   const todas = rotinasTodas_();
   return rotinasHoje_(ss).filter(x => x.lembra).map(x => { const r = todas.find(y => y.k === x.k);
