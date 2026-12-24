@@ -34,7 +34,7 @@
   // Dinheiro guardado agora: envelopes dos fechamentos menos o que a Gestão marcou como depositado (Envelope.gs).
   function guardado() {
     const E = dados.envelope; if (!E) return '';
-    return bloco('Dinheiro dos envelopes', lin('Guardado', cent(E.guardado), 'envelopes desde ' + dm(E.desde) + ', menos os depósitos', 'grande') +
+    return bloco('Dinheiro guardado para depositar', lin('Guardado', cent(E.guardado), 'dos fechamentos desde ' + dm(E.desde) + ', menos os depósitos', 'grande') +
       (E.guardado > 0 ? '<div class="av-env"><label for="ccEnv">Quanto você depositou?</label><input id="ccEnv" class="campo" inputmode="decimal" autocomplete="off" value="' + E.guardado.toFixed(2).replace('.', ',') + '"><button type="button" class="btn-acao forte" data-deposito>✓ Já depositei</button></div>' : '') +
       E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem) + (x.id ? ' <button type="button" class="hi-exc" data-excdep="' + esc(x.id) + '">🗑 Excluir</button>' : ''))).join(''), 'O app avisa a cada R$ 1.000. Depositou em vários boletos? Marque a soma, ou uma parte de cada vez.');
   }
