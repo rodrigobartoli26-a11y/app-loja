@@ -47,10 +47,11 @@ function dadosPedido_() {
   });
   const forn = [];
   todos.concat(itens.map(x => x.forn)).forEach(f => { if (f && forn.indexOf(f) < 0) forn.push(f); });
+  const extra = fornExtra_(ss); // contato, pedido mínimo, dias e pagamento (Ajustes › Fornecedores)
   const dc = ss.getSheetByName('Consumo').getRange('B4').getValue();
   const pf = ss.getSheetByName(PF_ABA), feitos = pf ? linhas_(pf, 8) : [];
   const travado = f => { const u = feito[f] ? ultimoPedido_(feitos, f) : null; return !!(u && u.travado); };
-  return { ok: true, itens: itens, forn: forn.map(f => ({ nome: f, curto: curto[f] || f, feito: !!feito[f], travado: travado(f), fone: fone[f] || '' })),
+  return { ok: true, itens: itens, forn: forn.map(f => ({ nome: f, curto: curto[f] || f, feito: !!feito[f], travado: travado(f), fone: fone[f] || '', info: extra[f] || null })),
     dataContagem: dc instanceof Date ? Utilities.formatDate(dc, tz, 'dd/MM') : String(dc || '') };
 }
 

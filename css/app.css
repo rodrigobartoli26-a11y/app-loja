@@ -617,3 +617,16 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .hi-exc { display: block; min-height: 34px; margin: 6px 0 0 auto; padding: 2px 12px; font: inherit; font-size: 14px; font-weight: 700; color: var(--vermelho); background: none; border: 1px solid currentColor; border-radius: var(--raio); }
 .hi-excl { list-style: none; margin: 0; padding: 0 10px; } .hi-excl li { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.12); font-size: 15px; } .hi-excl small { display: block; font-size: 14px; color: var(--creme); }
 .tela .com-un { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; cursor: text; } .com-un input { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-width: 0; max-width: 60%; text-align: right; outline: 0; } .com-un:focus-within { border-color: var(--amarelo) !important; } .com-un span { font-size: 16px; font-weight: 700; }
+
+/* v0.60.0: contas a pagar abertas na tela inicial, rotinas no Histórico, dias da semana nos formulários e diaristas */
+.av-contas { padding: 0 0 8px; } .av-contas > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: 16px; line-height: 1.25; }
+.av-contas small { display: block; font-size: 14px; font-weight: 600; color: var(--creme); } .av-contas b { text-align: right; font-weight: 800; color: var(--amarelo); white-space: nowrap; }
+.av-feito button.btn-acao { justify-content: center; width: 100%; min-height: 40px; margin: 2px 0 8px; font-size: 16px; color: var(--texto); border: 2px solid var(--contorno); border-radius: 12px; text-align: center; }
+.hi-rot { list-style: none; margin: 0 0 10px; padding: 4px 12px; background: var(--bloco); border-radius: var(--raio); } .hi-rot li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: 16px; } .hi-rot li + li { border-top: 1px solid rgba(255,255,255,.12); }
+.hi-rot .ok { color: var(--verde); font-weight: 700; } .hi-rot .atraso { color: var(--vermelho); font-weight: 800; } .hi-rot li > span { text-align: right; }
+.hi-faltas { padding: 4px 12px; } .hi-faltas button { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; min-height: 44px; padding: 7px 0; font: inherit; font-size: 16px; line-height: 1.3; text-align: left; color: var(--texto); background: none; border: 0; border-top: 1px solid rgba(255,255,255,.18); } .hi-faltas button .av-ir { color: var(--amarelo); }
+.aj-semana { border: 0; margin: 8px 0; padding: 0; min-width: 0; } .aj-semana legend { padding: 0; margin-bottom: 4px; } .aj-semana .aj-dias { margin-bottom: 4px; }
+#tela-equipe .aj-semana .aj-dias { grid-template-columns: repeat(7, minmax(0, 1fr)); } #tela-equipe .aj-semana .aba { min-width: 0; padding: 4px 0; font-size: 14px; color: var(--creme); background: var(--dentro); border: 2px solid var(--contorno); }
+#tela-equipe .aj-semana .aba[aria-pressed="true"] { color: #000; background: var(--amarelo); border-color: var(--amarelo); font-weight: 800; }
+.eq-diaria { display: inline-block; padding: 0 7px; margin-right: 4px; font-size: 13px; font-weight: 800; color: #000; background: var(--amarelo); border-radius: 7px; }
+.ped-info { margin: 0 0 6px; }

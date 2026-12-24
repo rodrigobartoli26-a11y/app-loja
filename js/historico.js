@@ -27,6 +27,23 @@
     </div>`;
   }
 
+  // Rotinas do dia: o que era para fazer e quem fez. Embaixo, os dias anteriores em que ficou algo sem fazer.
+  const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7), SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], semana = iso => SEM[new Date(iso + 'T12:00:00Z').getUTCDay()];
+  function desenharRotinas() {
+    const r = dados && dados.feito; $('hiRotinas').hidden = $('hiRotTit').hidden = !r; if (!r) { $('hiRotinas').innerHTML = ''; return; }
+    const hoje = dados.data === r.hoje, n = r.rotinas.filter(x => x.ok).length, ab = abertos.semFazer, l = r.semFazer;
+    const st = x => x.ok ? '<span class="' + (x.faltaram ? 'atraso">⚠ ' : 'ok">✓ ') + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') + '</span>' : hoje ? '<span>ainda não</span>' : '<span class="atraso">✕ não fez</span>';
+    $('hiRotTit').textContent = 'Rotinas do dia' + (r.fechada || !r.rotinas.length ? '' : ': ' + n + ' de ' + r.rotinas.length);
+    $('hiRotinas').innerHTML = (r.fechada ? '<p class="info">A loja não abriu neste dia.</p>' : r.rotinas.length ? '<ul class="hi-rot">' + r.rotinas.map(x => '<li><b>' + esc(x.n) + '</b>' + st(x) + '</li>').join('') + '</ul>' : '') +
+      '<button type="button" class="grupo-cab' + (ab ? ' aberto' : '') + '" data-semfazer aria-expanded="' + !!ab + '"><span class="seta" aria-hidden="true">' + (ab ? '▾' : '▸') + '</span><b>Ficou sem fazer</b><small>' + (l.length ? '⚠ ' + l.length + (l.length === 1 ? ' dia' : ' dias') : 'nada') + '</small></button>' +
+      (ab ? '<div class="hi-faltas"><p class="dica">Últimos ' + r.dias + ' dias, sem contar hoje. ' + (l.length ? 'Toque no dia para abrir.' : 'Nada ficou sem fazer desde o primeiro lançamento no app.') + '</p>' + l.map(x => '<button type="button" data-dia="' + esc(x.d) + '"><b>' + semana(x.d) + ', ' + dm(x.d) + '</b><span>' +
+        (x.falta.length === x.total && x.falta.every(y => !y.faltaram) ? '✕ Nada foi lançado' : x.falta.map(y => (y.faltaram ? '⚠ ' : '✕ ') + esc(y.n) + (y.faltaram ? ' (faltou ' + y.faltaram + (y.faltaram === 1 ? ' item)' : ' itens)') : '')).join('<br>')) + '</span><span class="av-ir" aria-hidden="true">▶</span></button>').join('') + '</div>' : '');
+  }
+  $('hiRotinas').addEventListener('click', e => {
+    if (e.target.closest('[data-semfazer]')) { abertos.semFazer = !abertos.semFazer; return desenharRotinas(); }
+    const d = e.target.closest('[data-dia]'); if (d) { carregar(d.dataset.dia); window.scrollTo(0, 0); }
+  });
+
   function item(x) {
     return `<div class="hi-item${x.alerta ? ' alerta' : ''}${x.desfeito ? ' desfeito' : ''}">${x.desfeito ? '<strong class="hi-desf">✕ PEDIDO DESFEITO: não vale mais</strong>' : ''}<div class="cab"><b class="h">${esc(x.hora)}</b><b>${esc(App.trocarNomes(x.txt))}</b><small>${esc(x.quem)}</small></div>
       ${x.st && !x.desfeito ? `<strong class="hi-st">${esc(x.st)}</strong>` : ''}
@@ -94,7 +111,7 @@
     $('hiData').value = dia; if (!ficar) abertos = {};
     const guard = JSON.parse(localStorage.getItem('historico') || '{}');
     dados = guard[dia] || null;
-    if (dados) { desenharFech(); desenharGrupos(); } else { $('hiFech').innerHTML = ''; $('hiGrupos').innerHTML = ''; }
+    desenharRotinas(); if (dados) { desenharFech(); desenharGrupos(); } else { $('hiFech').innerHTML = ''; $('hiGrupos').innerHTML = ''; }
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('hiInfo').textContent = dados ? '⚠ Sem internet: mostrando o que foi visto antes.' : '⚠ Sem internet.'; return; }
     $('hiInfo').textContent = 'Carregando…';
     const meu = ++pedido;
@@ -103,7 +120,7 @@
       if (meu !== pedido) return;
       if (!j.ok) throw new Error(j.erro);
       dados = j; localStorage.setItem('historico', JSON.stringify({ [dia]: j }));
-      $('hiInfo').textContent = ''; desenharFech(); desenharGrupos();
+      $('hiInfo').textContent = ''; desenharRotinas(); desenharFech(); desenharGrupos();
     } catch (e) { if (meu === pedido) $('hiInfo').textContent = '⚠ Não consegui carregar. Tente de novo.'; }
   }
   const mudar = n => { const d = new Date(($('hiData').value || isoLocal(new Date())) + 'T12:00:00'); d.setDate(d.getDate() + n); carregar(isoLocal(d)); };
@@ -111,6 +128,9 @@
   $('hiDepois').onclick = () => mudar(1);
   $('hiData').addEventListener('change', () => { if ($('hiData').value) carregar($('hiData').value); });
 
-  document.addEventListener('tela', e => { if (e.detail === 'historico') carregar($('hiData').value || isoLocal(new Date())); });
+  document.addEventListener('tela', e => { if (e.detail !== 'historico') return;
+    // Veio de "Ver dias anteriores" na tela inicial: abre em ontem, já com a lista do que ficou sem fazer.
+    if (App.irHistorico) { App.irHistorico = false; abertos = { semFazer: true }; const o = new Date(); o.setDate(o.getDate() - 1); return carregar(isoLocal(o), true); }
+    carregar($('hiData').value || isoLocal(new Date())); });
   if (!$('tela-historico').hidden) carregar(isoLocal(new Date()));
 })();

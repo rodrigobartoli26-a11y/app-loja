@@ -12,6 +12,8 @@
     return r.json();
   }
   function guardar(j) {
+    // A lista aberta (tela do PIN) não traz quem é diarista: mantém o que a Gestão já tinha recebido.
+    if (eq) j.pessoas.forEach(p => { const a = eq.pessoas.find(x => x.id === p.id); if (p.diarista === undefined && a && a.diarista !== undefined) p.diarista = a.diarista; });
     eq = { pessoas: j.pessoas, ajustes: j.ajustes }; localStorage.setItem('equipe', JSON.stringify(eq)); App.usarEquipe();
     // PIN zerado, nome desativado ou papel trocado: o que este celular sabia não vale mais.
     const pins = lerPins(); let mudou = false;
@@ -24,10 +26,10 @@
   // geracao: muda quando alguém entra, cria PIN ou mexe na equipe. Resposta pedida antes disso está velha e é jogada fora
   // (senão o celular "esquecia" o PIN recém-criado e pedia para criar de novo).
   let geracao = 0;
-  async function atualizar() {
+  async function atualizar(gestao) {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
     const g = geracao;
-    try { const j = await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=equipe')).json(); if (j.ok && Array.isArray(j.pessoas) && g === geracao) guardar(j); } catch (e) { /* usa a guardada */ }
+    try { const j = gestao ? await App.ler('equipe') : await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=equipe')).json(); if (j.ok && Array.isArray(j.pessoas) && g === geracao) guardar(j); } catch (e) { /* usa a guardada */ }
   }
 
   // ---------- Conferência sem internet ----------
@@ -135,17 +137,19 @@
   const linhaEdita = p => `<div class="cartao destaque" data-ed="${p ? esc(p.id) : ''}">
       <label for="eqNome">Nome</label><input id="eqNome" class="campo" maxlength="30" autocomplete="off" value="${p ? esc(p.nome) : ''}">
       <label for="eqPapel">O que pode ver</label><select id="eqPapel" class="campo">${[['Equipe', 'Equipe: dia a dia e rotinas'], ['Supervisora', 'Supervisora: também Pedido, Embalagens, Entregas e Histórico'], ['Gestão', 'Gestão: tudo, inclusive esta tela']].map(([v, t]) => `<option value="${v}"${(p ? p.papel : 'Equipe') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <label for="eqVinc">Vínculo</label><select id="eqVinc" class="campo"><option value="fixa">Equipe fixa</option><option value="diarista"${p && p.diarista ? ' selected' : ''}>Diarista</option></select>
       <div class="dois"><button type="button" class="btn-acao" data-op="fechar">Cancelar</button><button type="button" class="btn-acao forte" data-op="salvar">✓ Salvar</button></div></div>`;
   function desenhar() {
     if (!eq) { $('eqLista').innerHTML = '<p class="info">⏳ Carregando…</p>'; return; }
     const s = App.sessao() || {};
     // Os botões só aparecem depois de tocar no nome, para ninguém zerar um PIN sem querer.
     const linha = p => editando === p.id ? linhaEdita(p) : `<div class="cartao" data-id="${esc(p.id)}">
-      <button type="button" class="eq-nome" data-op="abrir" aria-expanded="${tocado === p.id}"><span><b>${esc(p.nome)}</b><small>${esc(p.papel)} • ${!p.ativo ? '✕ desativado' : p.temPin ? '✓ PIN criado' : '⏳ ainda não criou o PIN'}</small></span><span aria-hidden="true">${tocado === p.id ? '▲' : '▼'}</span></button>
-      <div class="eq-acoes"${tocado === p.id ? '' : ' hidden'}>${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏️ Editar</button>${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
+      <button type="button" class="eq-nome" data-op="abrir" aria-expanded="${tocado === p.id}"><span><b>${esc(p.nome)}</b><small>${p.diarista ? '<span class="eq-diaria">DIARISTA</span> ' : ''}${esc(p.papel)} • ${!p.ativo ? '✕ desativado' : p.temPin ? '✓ PIN criado' : '⏳ ainda não criou o PIN'}</small></span><span aria-hidden="true">${tocado === p.id ? '▲' : '▼'}</span></button>
+      <div class="eq-acoes"${tocado === p.id ? '' : ' hidden'}>${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏️ Editar</button>${p.papel === 'Equipe' ? `<button type="button" class="btn-acao" data-op="vinculo">${p.diarista ? '↩ É da equipe fixa' : '◷ É diarista'}</button>` : ''}${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
         : '<button type="button" class="btn-acao" data-op="ativar">↩ Ativar de novo</button>'}</div></div>`;
     const at = eq.pessoas.filter(p => p.ativo), ina = eq.pessoas.filter(p => !p.ativo);
-    $('eqLista').innerHTML = at.map(linha).join('') + (editando === 'novo' ? linhaEdita(null) : '<button type="button" class="btn-principal" data-op="novo">+ Nova pessoa</button>') +
+    const parte = (t, l) => l.length ? '<h2 class="secao">' + t + ' (' + l.length + ')</h2>' + l.map(linha).join('') : '';
+    $('eqLista').innerHTML = parte('Gestão', at.filter(p => p.papel !== 'Equipe')) + parte('Equipe fixa', at.filter(p => p.papel === 'Equipe' && !p.diarista)) + parte('Diaristas', at.filter(p => p.papel === 'Equipe' && p.diarista)) + (editando === 'novo' ? linhaEdita(null) : '<button type="button" class="btn-principal" data-op="novo">+ Nova pessoa</button>') +
       (ina.length ? '<h2 class="secao">Desativados</h2>' + ina.map(linha).join('') : '');
     // Senhas: escolhe a pessoa e só então aparece o botão.
     const pv = p => '<button type="button" class="opcao q-nome" data-senha="' + esc(p.id) + '" aria-pressed="' + (senhaDe === p.id) + '"' + (p.temPin ? '' : ' disabled') + '><b>' + esc(p.nome) + '</b><small>' + (p.temPin ? '✓ tem PIN' : '⏳ ainda não criou') + '</small></button>';
@@ -167,7 +171,8 @@
     if (op === 'novo') { editando = 'novo'; desenhar(); $('eqNome').focus(); }
     if (op === 'editar') { editando = p.id; desenhar(); }
     if (op === 'fechar') { editando = null; desenhar(); }
-    if (op === 'salvar') { const id = b.closest('[data-ed]').dataset.ed; if (!$('eqNome').value.trim()) return App.toast('⚠ Escreva o nome.'); adm({ op, id, nome: $('eqNome').value, papel: $('eqPapel').value }, 'Salvo.'); }
+    if (op === 'salvar') { const id = b.closest('[data-ed]').dataset.ed; if (!$('eqNome').value.trim()) return App.toast('⚠ Escreva o nome.'); adm({ op, id, nome: $('eqNome').value, papel: $('eqPapel').value, diarista: $('eqVinc').value === 'diarista' }, 'Salvo.'); }
+    if (op === 'vinculo') adm({ op, id: p.id, diarista: !p.diarista }, p.nome + (p.diarista ? ': equipe fixa.' : ': diarista.'));
     if (op === 'desativar' && await App.confirmar('Tem certeza que quer desativar ' + p.nome + '? Não entra mais no app. O que já registrou continua na planilha.', '✕ Desativar')) adm({ op: 'ativo', id: p.id, ativo: false }, p.nome + ' desativado.');
     if (op === 'ativar') adm({ op: 'ativo', id: p.id, ativo: true }, p.nome + ' ativo. Cria o PIN na próxima entrada.');
   });
@@ -179,7 +184,7 @@
   });
   // Usado pelos outros painéis dos Ajustes (ajustes.js).
   App.equipe = { adm, dados: () => eq, limpar: () => { editando = null; tocado = senhaDe = ''; desenhar(); }, ajustes: a => { eq.ajustes = Object.assign({}, eq.ajustes, a); localStorage.setItem('equipe', JSON.stringify(eq)); App.usarEquipe(); } };
-  async function abrirEquipe() { editando = null; tocado = senhaDe = ''; desenhar(); await atualizar(); if (!editando && !$('tela-equipe').hidden) desenhar(); }
+  async function abrirEquipe() { editando = null; tocado = senhaDe = ''; desenhar(); await atualizar(true); if (!editando && !$('tela-equipe').hidden) desenhar(); }
 
   document.addEventListener('tela', e => { if (e.detail === 'quem') abrirQuem(); if (e.detail === 'equipe') abrirEquipe(); });
   if (!$('tela-quem').hidden) abrirQuem(); else { if (!$('tela-equipe').hidden) abrirEquipe(); else atualizar(); }

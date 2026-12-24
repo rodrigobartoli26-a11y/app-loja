@@ -7,7 +7,7 @@
  *  - Mudar o valor: grava em VALOR (H) da cópia. Nunca grava por cima de fórmula.
  */
 const FX_ABA = 'Fixas pagas', FX_CAB = ['MÊS', 'CONTA', 'VENCIMENTO', 'VALOR', 'DATA PGTO', 'COMO FOI PAGO'];
-const FX_INICIO = '2026-12', FX_LINHA = 7, FX_N = 20, FX_ADIANTE = 10, FX_CACHE = 'FIXAS_AVISO';
+const FX_INICIO = '2026-12', FX_LINHA = 7, FX_N = 20, FX_ADIANTE = 10, FX_CACHE = 'FIXAS_AVISO2';
 
 function fxMes_(m, n) { const t = (+m.slice(0, 4)) * 12 + (+m.slice(5, 7)) - 1 + n; return Math.floor(t / 12) + '-' + ('0' + (t % 12 + 1)).slice(-2); }
 function fxVenc_(m, dia) { const u = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate(); return m + '-' + ('0' + Math.min(dia, u)).slice(-2); }
@@ -79,7 +79,7 @@ function fixaAcao_(d, eu, lanc, hoje, agora) {
 function fixasAviso_(lanc, hoje) {
   const cache = CacheService.getScriptCache(), g = cache.get(FX_CACHE);
   if (g) { const j = JSON.parse(g); if (j.hoje === hoje) return j.l; }
-  const l = fixas_(lanc, hoje).abertas.map(c => ({ venc: c.venc, valor: c.valor }));
+  const l = fixas_(lanc, hoje).abertas.map(c => ({ venc: c.venc, valor: c.valor, oque: c.oque, fixa: true }));
   cache.put(FX_CACHE, JSON.stringify({ hoje: hoje, l: l }), 600);
   return l;
 }

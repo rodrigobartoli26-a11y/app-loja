@@ -42,6 +42,9 @@
         <option value="">Pedir de outro fornecedor só desta vez…</option>${dados.forn.filter(x => x.nome !== fornDe(i)).map(x => `<option value="${esc(x.nome)}">${esc(x.curto)}</option>`).join('')}
         ${troc ? '<option value="-">↩ Voltar ao fornecedor padrão</option>' : ''}</select>` : ''}</div>`;
   }
+  // O que está em Ajustes › Fornecedores: dias, pedido mínimo, com quem falar, como paga.
+  const infoDe = f => { const x = f.info; if (!x) return ''; const l = [x.dias && 'Pedir: ' + x.dias, x.minimo && 'Mínimo ' + reais(x.minimo), x.contato && 'Falar com ' + x.contato, x.paga && 'Paga: ' + x.paga, x.obs].filter(Boolean); return l.length ? `<p class="dica ped-info">${esc(l.join(' · '))}</p>` : ''; };
+  const abaixo = (f, total) => f.info && f.info.minimo && total && total < f.info.minimo ? `<p class="aviso">Pedido mínimo ${reais(f.info.minimo)}. Pela estimativa, faltam ${reais(f.info.minimo - total)}.</p>` : '';
   function desenhar() {
     if (!dados) return;
     const gs = grupos(), abertos = gs.filter(g => !g.f.feito), feitos = gs.filter(g => g.f.feito);
@@ -49,14 +52,14 @@
     const totalDe = g => vaiDe(g).reduce((a, i) => a + (i.preco || 0) * finalDe(i), 0);
     $('pdLista').innerHTML = abertos.map(g => {
       const vai = vaiDe(g), resto = g.itens.filter(i => !(finalDe(i) > 0));
-      return `<div class="cartao ped-grupo"><div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vai.length} no pedido</small></div>
+      return `<div class="cartao ped-grupo"><div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vai.length} no pedido</small></div>${infoDe(g.f)}
         ${vai.map(i => linha(i, g.f)).join('') || '<p class="dica">Nada a pedir pela sugestão.</p>'}
         ${resto.length ? `<button type="button" class="btn-link" data-todos="${esc(g.f.nome)}">${todos[g.f.nome] ? '▴ Esconder' : '▾ Ver'} ${resto.length === 1 ? 'mais 1 item' : 'os outros ' + resto.length + ' itens'}</button>${todos[g.f.nome] ? resto.map(i => linha(i, g.f)).join('') : ''}` : ''}</div>`;
     }).join('');
     // Conferir e enviar (só no fim)
     const prontos = abertos.filter(g => vaiDe(g).length);
     $('pdEnviar').innerHTML = (prontos.length ? '<h2 class="secao">Conferir e enviar</h2>' : '') + prontos.map(g => `<div class="cartao ped-resumo">
-        <div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vaiDe(g).length} ite${vaiDe(g).length === 1 ? "m" : "ns"}${totalDe(g) ? ' • ≈ ' + reais(totalDe(g)) : ''}</small></div>
+        <div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vaiDe(g).length} ite${vaiDe(g).length === 1 ? "m" : "ns"}${totalDe(g) ? ' • ≈ ' + reais(totalDe(g)) : ''}</small></div>${abaixo(g.f, totalDe(g))}
         <ul>${vaiDe(g).map(i => `<li>${esc(App.nome(nomeDe(i)))}${i.cru ? '' : ' <small>' + esc(App.detalhe(i.item, i.un)) + '</small>'}: <b>${fmt(finalDe(i))}</b>${i.cru ? ' kg' : ''}</li>`).join('')}</ul>
         ${Envio.botoes(esc(g.f.nome))}</div>`).join('') +
       (feitos.length ? '<h2 class="secao">Pedidos feitos nesta semana</h2><p class="dica">Saem daqui na próxima contagem semanal. Depois ficam só no Histórico do dia.</p>' : '') +

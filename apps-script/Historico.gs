@@ -4,6 +4,7 @@
  * GET ?acao=historico&data=yyyy-MM-dd  (sem data = hoje)
  * Pedidos: fornecedores, embalagens e hortifruti feitos no dia, com a situação de agora.
  * del = [tipo, chave] para excluir o lançamento (Excluir.gs); excluidos = o que já foi excluído do dia.
+ * feito = rotinas do dia e o que ficou sem fazer nos dias anteriores (Rotinas.gs).
  * Resposta: { ok, data, fechamento: {...}|null, grupos: [{ id, titulo, itens: [{ hora, quem, txt, sub, links: [{t, url}] }] }] }
  */
 function historico_(dataTxt) {
@@ -96,7 +97,8 @@ function historico_(dataTxt) {
   });
   grupo('pendencias', 'Pendências', pend);
 
-  return { ok: true, data: dia, fechamento: fechamento, grupos: grupos, excluidos: excluidosDoDia_(ss, dia) };
+  let feito = null; try { feito = rotinasHistorico_(ss, dia); } catch (e) { console.error(e); } // sem isso, o resto do dia aparece igual
+  return { ok: true, data: dia, fechamento: fechamento, grupos: grupos, excluidos: excluidosDoDia_(ss, dia), feito: feito };
 }
 
 // Pedidos feitos no dia (aba "Pedidos feitos": fornecedores e embalagens; aba do hortifruti: o que foi pedido).
