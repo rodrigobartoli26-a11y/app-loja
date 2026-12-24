@@ -14,6 +14,7 @@
   function guardar(j) {
     // A lista aberta (tela do PIN) não traz quem é diarista: mantém o que a Gestão já tinha recebido.
     if (eq) j.pessoas.forEach(p => { const a = eq.pessoas.find(x => x.id === p.id); if (p.diarista === undefined && a && a.diarista !== undefined) p.diarista = a.diarista; });
+    if (eq && j.ajustes && !j.ajustes.alertas && (eq.ajustes || {}).alertas) j.ajustes.alertas = eq.ajustes.alertas; // idem para os alertas incluídos
     eq = { pessoas: j.pessoas, ajustes: j.ajustes }; localStorage.setItem('equipe', JSON.stringify(eq)); App.usarEquipe();
     // PIN zerado, nome desativado ou papel trocado: o que este celular sabia não vale mais.
     const pins = lerPins(); let mudou = false;

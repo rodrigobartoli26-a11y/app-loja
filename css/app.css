@@ -630,3 +630,5 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 #tela-equipe .aj-semana .aba[aria-pressed="true"] { color: #000; background: var(--amarelo); border-color: var(--amarelo); font-weight: 800; }
 .eq-diaria { display: inline-block; padding: 0 7px; margin-right: 4px; font-size: 13px; font-weight: 800; color: #000; background: var(--amarelo); border-radius: 7px; }
 .ped-info { margin: 0 0 6px; }
+/* v0.61.0: alertas incluídos pela Gestão */
+.av-feito li:has([data-marca]) { flex-wrap: wrap; } .av-feito li button.btn-acao { flex: 1 0 100%; margin: 6px 0 4px; }
