@@ -92,6 +92,8 @@
   const caixa = () => form(campo('ajMeta', 'Troco que deve ficar', txt(aj().trocoMinimo), 'meta, em R$') + campo('ajPiso', 'Mínimo para fechar', txt(aj().trocoPiso), 'com menos, o app não fecha') + campo('ajTol', 'Avisar diferença a partir de', txt(aj().tolerancia), 'R$') + campo('ajJust', 'Exigir explicação a partir de', txt(aj().justifica), 'R$'));
   // Rotinas: hora com fração (20.5 = 20h30); null = não cobra. Regras em Rotinas.gs.
   const ROTS = [['abertura', 'Checklist de abertura'], ['horti', 'Hortifruti'], ['massas', 'Massas'], ['fechamento', 'Checklist de fechamento'], ['caixa', 'Fechamento de caixa']];
+  // Tarefas a que um alerta novo pode ser ligado: as que o app sabe quando foram feitas. Mesma lista de AL_TAREFAS em Rotinas.gs.
+  const TAR = ROTS.slice(0, 4).concat([['deposito', 'Buscar no depósito'], ['recebimento', 'Recebimento'], ['descarte', 'Descarte'], ['contagem', 'Contagem semanal']], ROTS.slice(4)), tarN = t => (TAR.find(x => x[0] === t) || [])[1] || '';
   const TODOS = [0, 1, 2, 3, 4, 5, 6];
   const rot = k => ((aj().rotinas || {})[k]) || { ate: k === 'abertura' ? aj().aberturaAte : k === 'massas' ? aj().massasAte : null, antes: k === 'massas' ? 4 : 0, dias: TODOS };
   const horaTxt = v => { const m = Math.round(v * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''); };
@@ -101,16 +103,16 @@
   const alertas = () => aj().alertas || [];
   const dmUso = d => d ? d.split('-').reverse().join('/') : '';
   function horarios() {
-    if (!item) return '<button type="button" class="btn-acao forte" data-novo style="width:100%;margin-bottom:12px">+ Novo alerta</button><div class="fi-grupo"><button type="button" class="aj-item sem-ico" data-rot="uso"><span><b>Começo do uso na loja</b><small>antes desse dia, nenhuma rotina é cobrada</small></span><span class="num2">' + (aj().inicioUso ? dmUso(aj().inicioUso) : '<small>sem data</small>') + '</span></button>' + ROTS.concat(alertas().map(x => [x.k, esc(x.n), x])).map(([k, n, x]) => { const r = x || rot(k), cobra = r.ate != null; return '<button type="button" class="aj-item sem-ico" data-rot="' + k + '"><span><b>' + n + '</b><small>' + diasTxt(r.dias) + (cobra && r.antes ? ' · lembra ' + antesTxt(r.antes) : '') + '</small></span><span class="num2">' + (cobra ? horaTxt(r.ate) : '<small>sem hora</small>') + '</span></button>'; }).join('') +
+    if (!item) return '<button type="button" class="btn-acao forte" data-novo style="width:100%;margin-bottom:12px">+ Novo alerta</button><div class="fi-grupo"><button type="button" class="aj-item sem-ico" data-rot="uso"><span><b>Começo do uso na loja</b><small>antes desse dia, nenhuma rotina é cobrada</small></span><span class="num2">' + (aj().inicioUso ? dmUso(aj().inicioUso) : '<small>sem data</small>') + '</span></button>' + ROTS.concat(alertas().map(x => [x.k, esc(x.n || tarN(x.tar)), x])).map(([k, n, x]) => { const r = x || rot(k), cobra = r.ate != null; return '<button type="button" class="aj-item sem-ico" data-rot="' + k + '"><span><b>' + n + '</b><small>' + (x ? (x.tar ? 'alerta de ' + tarN(x.tar) + ' · ' : '⚠ toque e escolha a tarefa · ') : '') + diasTxt(r.dias) + (cobra && r.antes ? ' · lembra ' + antesTxt(r.antes) : '') + '</small></span><span class="num2">' + (cobra ? horaTxt(r.ate) : '<small>sem hora</small>') + '</span></button>'; }).join('') +
       '<button type="button" class="aj-item sem-ico" data-rot="sup"><span><b>Hortifruti da supervisora</b><small>quem manda ao fornecedor</small></span><span class="num2"><small>' + (aj().supHorti ? 'manda direto' : 'passa por mim') + '</small></span></button></div>';
     if (item.rot === 'uso') return form('<label for="ajUso">Em que dia a loja começa a usar o app?</label><input id="ajUso" class="campo" type="date" data-vazio value="' + esc(aj().inicioUso || '') + '"><p class="nota">Desse dia em diante, o app cobra as rotinas e mostra o que ficou sem fazer. Sem data, não cobra nada.</p>');
     if (item.rot === 'sup') return form('<label for="ajSup">Supervisora manda o hortifruti direto?</label><select id="ajSup" class="campo"><option value="nao">Não, passa por mim</option><option value="sim"' + (aj().supHorti ? ' selected' : '') + '>Sim</option></select>');
     const al = item.al, r = al || rot(item.rot), cobra = r.ate != null, l = [0, 1, 2, 3, 4, 5, 6, 8]; if (!l.includes(r.antes)) l.push(r.antes);
-    const nomeAl = al ? '<label for="ajNome">O que precisa ser feito?</label><input id="ajNome" class="campo" maxlength="40" autocomplete="off" placeholder="Limpar a chapa" value="' + esc(al.n) + '">' : '';
+    const nomeAl = al ? '<label for="ajTar">Qual tarefa?</label><select id="ajTar" class="campo">' + (al.tar ? '' : '<option value="">Escolha a tarefa</option>') + TAR.map(([k, n]) => '<option value="' + k + '"' + (k === al.tar ? ' selected' : '') + '>' + n + '</option>').join('') + '</select><label for="ajNome">Texto do aviso (opcional)</label><input id="ajNome" class="campo" maxlength="40" autocomplete="off" placeholder="Se deixar vazio, vai o nome da tarefa" value="' + esc(al.n) + '">' : '';
     return form(nomeAl + '<label for="ajCobra"' + (al ? ' hidden' : '') + '>Avisar quando atrasar?</label><select id="ajCobra" class="campo"' + (al ? ' hidden' : '') + '><option value="sim">Sim</option><option value="nao"' + (cobra ? '' : ' selected') + '>Não avisar</option></select>' +
       '<div id="ajHoraCx"' + (cobra ? '' : ' hidden') + '><div class="aj-campo"><label for="ajHora">Fazer até<small>depois disso, fica atrasado</small></label><select id="ajHora" class="campo">' + horas(cobra ? r.ate : 21) + '</select></div>' +
       '<label for="ajAntes">Lembrar a equipe antes?</label><select id="ajAntes" class="campo">' + l.map(n => '<option value="' + n + '"' + (n === r.antes ? ' selected' : '') + '>' + (n ? antesTxt(n) : 'Não, só quando atrasar') + '</option>').join('') + '</select></div>' +
-      escolheDias('Em que dias tem que fazer', r.dias), al && !al.k ? '✓ Incluir' : '') + (al ? '<p class="nota">A equipe vê o alerta na tela inicial e toca em "✓ Marcar como feito".</p>' : '') +
+      escolheDias('Em que dias tem que fazer', r.dias), al && !al.k ? '✓ Incluir' : '') + (al ? '<p class="nota">A equipe vê o aviso na tela inicial. O toque abre a tarefa, e o aviso sai sozinho quando ela é feita no dia. Não é tarefa do app? Inclua em Ajustes › Checklists ou crie um lembrete em Pendências.</p>' : '') +
       (al && al.k ? '<div class="eq-acoes"><button type="button" class="btn-acao" data-excalerta>🗑 Excluir alerta</button></div>' : '');
   }
   /* ---------- Checklists ---------- */
@@ -171,7 +173,7 @@
     const nome = item.nome; if (await App.confirmar('Tem certeza que quer excluir este fornecedor?\n\n' + nome + '\n\nEle sai do Cadastro e das listas do app. O que já foi pedido ou recebido continua no histórico.', '🗑 Excluir', 'Voltar')) naPlanilha({ op: 'fornecedorExcluir', nome });
   }
   async function excluirAlerta() {
-    if (await App.confirmar('Tem certeza que quer excluir este alerta?\n\n' + item.al.n + '\n\nEle também sai do Histórico do dia.', '🗑 Excluir', 'Voltar')) noApp({ op: 'alerta', alerta: { k: item.al.k }, excluir: true });
+    if (await App.confirmar('Tem certeza que quer excluir este alerta?\n\n' + (item.al.n || tarN(item.al.tar)) + '\n\nEle também sai do Histórico do dia.', '🗑 Excluir', 'Voltar')) noApp({ op: 'alerta', alerta: { k: item.al.k }, excluir: true });
   }
   async function salvar() {
     const v = id => num($(id).value), ruim = t => App.toast('⚠ ' + t);
@@ -215,10 +217,11 @@
       const al = item.al, r = al || rot(item.rot), cobra = $('ajCobra').value === 'sim', n = { ate: cobra ? +$('ajHora').value : null, antes: cobra ? +$('ajAntes').value : r.antes, dias: diasLidos() }, ate = x => x == null ? 'não avisa' : 'até ' + horaTxt(x);
       if (!n.dias.length) return ruim('Escolha pelo menos um dia.');
       if (al) {
-        const nome = $('ajNome').value.replace(/\s+/g, ' ').trim(); if (!nome) return ruim('Escreva o que precisa ser feito.');
-        const d = { op: 'alerta', alerta: Object.assign({ k: al.k, n: nome }, n) };
-        if (al.k ? await confirmar(al.n, [['Nome', al.n, nome], ['Hora', ate(r.ate), ate(n.ate)], ['Lembrar', antesTxt(r.antes), antesTxt(n.antes)], ['Dias', diasTxt(r.dias), diasTxt(n.dias)]]) :
-          await App.confirmar('Tem certeza que quer incluir este alerta?\n\n' + nome + '\n• ' + ['Fazer ' + ate(n.ate), 'Lembrar: ' + antesTxt(n.antes), 'Dias: ' + diasTxt(n.dias)].join('\n• ') + '\n\nToda a equipe vai ver.', '✓ Incluir', 'Voltar')) noApp(d);
+        const nome = $('ajNome').value.replace(/\s+/g, ' ').trim(), tar = $('ajTar').value; if (!tar) return ruim('Escolha a tarefa.');
+        const h = new Date(), passou = !al.k && n.dias.includes(h.getDay()) && h.getHours() + h.getMinutes() / 60 >= n.ate;
+        const d = { op: 'alerta', alerta: Object.assign({ k: al.k, tar, n: nome }, n) };
+        if (al.k ? await confirmar(al.n || tarN(al.tar), [['Tarefa', tarN(al.tar) || 'nenhuma', tarN(tar)], ['Texto', al.n || 'nome da tarefa', nome || 'nome da tarefa'], ['Hora', ate(r.ate), ate(n.ate)], ['Lembrar', antesTxt(r.antes), antesTxt(n.antes)], ['Dias', diasTxt(r.dias), diasTxt(n.dias)]]) :
+          await App.confirmar('Tem certeza que quer incluir este alerta?\n\n' + (nome || tarN(tar)) + '\n• ' + ['Tarefa: ' + tarN(tar), 'Aparece para a equipe às ' + horaTxt(Math.max(0, n.ate - n.antes)), 'Fica atrasado depois das ' + horaTxt(n.ate), 'Dias: ' + diasTxt(n.dias)].concat(passou ? 'Começa amanhã, porque já passou das ' + horaTxt(n.ate) : []).join('\n• ') + '\n\nToda a equipe vai ver.', '✓ Incluir', 'Voltar')) noApp(d);
         return;
       }
       if (await confirmar(item.nome, [['Hora', ate(r.ate), ate(n.ate)], ['Lembrar', antesTxt(r.antes), antesTxt(n.antes)], ['Dias', diasTxt(r.dias), diasTxt(n.dias)]])) noApp({ op: 'ajustes', ajustes: { rotinas: { [item.rot]: n } } });
@@ -251,7 +254,7 @@
     const ro = e.target.closest('[data-rot]'); if (ro) { item = { rot: ro.dataset.rot, nome: ro.querySelector('b').textContent, al: alertas().find(x => x.k === ro.dataset.rot) }; desenhar(); return window.scrollTo(0, 0); }
     if (e.target.closest('[data-verprod]')) { busca = item.nome; item = null; painel = 'produtos'; desenhar(); return window.scrollTo(0, 0); }
     if (e.target.closest('[data-excforn]')) return excluirForn(); if (e.target.closest('[data-excalerta]')) return excluirAlerta();
-    if (e.target.closest('[data-novo]') && painel === 'horarios') { item = { rot: 'novo', nome: 'Novo alerta', al: { k: '', n: '', ate: 18, antes: 2, dias: TODOS } }; desenhar(); return window.scrollTo(0, 0); }
+    if (e.target.closest('[data-novo]') && painel === 'horarios') { item = { rot: 'novo', nome: 'Novo alerta', al: { k: '', tar: '', n: '', ate: 18, antes: 2, dias: TODOS } }; desenhar(); return window.scrollTo(0, 0); }
     if (e.target.closest('[data-novo]') && painel === 'fornecedores') { item = { novo: true, nome: '', curto: '', zap: '', contato: '', minimo: '', dias: '', paga: '', obs: '', pede: true }; desenhar(); return window.scrollTo(0, 0); }
     if (e.target.closest('[data-novo]')) { item = { novo: true, marcas: '', min: '', alvo: '', mult: 1, forn: '', pede: true, conta: 'Equipe', local: 'Outros' }; desenhar(); return window.scrollTo(0, 0); }
     const b = e.target.closest('[data-item]'); if (!b) return;
