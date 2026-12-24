@@ -634,7 +634,7 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .av-feito li:has([data-marca]) { flex-wrap: wrap; } .av-feito li button.btn-acao { flex: 1 0 100%; margin: 6px 0 4px; }
 
 /* Financeiro › Fluxo de caixa */
-.abas.cinco { grid-template-columns: repeat(5, auto); } #tela-financeiro .abas.cinco .aba { padding-inline: 2px; font-size: 15px; } #tela-financeiro .abas.cinco .aba[aria-selected="true"]::before { content: ""; } #tela-financeiro .abas.cinco .aba[aria-selected="true"] { text-decoration: underline; font-weight: 800; }
-#fiCaixa .linha { align-items: baseline; } #fiCaixa .linha b { white-space: nowrap; } #fiCaixa .linha .nota { margin-top: 0; }
+:is(#fiCaixa, #fiConf) .linha { align-items: baseline; } :is(#fiCaixa, #fiConf) .linha b { white-space: nowrap; } :is(#fiCaixa, #fiConf) .linha .nota { margin-top: 0; }
 .cx-dia { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 0; font: inherit; font-size: 16px; color: var(--texto); background: none; border: 0; border-top: 1px solid rgba(255,255,255,.18); text-align: left; }
 .cx-dia:first-child { border-top: 0; } .cx-dia b { white-space: nowrap; } .cx-dia small { color: var(--amarelo); font-weight: 700; margin-left: 8px; } .cx-dia:focus-visible { outline: 4px solid #fff; } .cx-det { padding: 0 0 8px 18px; }
+#fiConf .cx-dia small { font-size: 14px; }
