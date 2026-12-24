@@ -31,23 +31,11 @@
       [tem(r.degust) ? 'Degust ' + cent(r.degust) : '', tem(r.fech) ? 'fechamento ' + cent(r.fech) : '', tem(r.ext) ? (EXTRATO[r.f] || 'Getnet') + ' ' + cent(r.ext) : '', tem(r.caiu) ? 'caiu ' + cent(r.caiu) : ''].filter(Boolean).join(' · ') + (fora(r.onde) || r.obs ? '. ' + esc([fora(r.onde), r.obs].filter(Boolean).join(' ')) : ''))).join('');
   }
 
-  // Dinheiro guardado agora: envelopes dos fechamentos menos o que a Gestão marcou como depositado (Envelope.gs).
+  // Dinheiro guardado agora: o dos fechamentos menos os depósitos lançados do extrato (Envelope.gs).
   function guardado() {
     const E = dados.envelope; if (!E) return '';
     return bloco('Dinheiro guardado para depositar', lin('Guardado', cent(E.guardado), 'dos fechamentos desde ' + dm(E.desde) + ', menos os depósitos', 'grande') +
-      (E.guardado > 0 ? '<div class="av-env"><label for="ccEnv">Quanto você depositou?</label><input id="ccEnv" class="campo" inputmode="decimal" autocomplete="off" value="' + E.guardado.toFixed(2).replace('.', ',') + '"><button type="button" class="btn-acao forte" data-deposito>✓ Já depositei</button></div>' : '') +
-      E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem) + (x.id ? ' <button type="button" class="hi-exc" data-excdep="' + esc(x.id) + '">🗑 Excluir</button>' : ''))).join(''), 'O app avisa a cada R$ 1.000. Depositou em vários boletos? Marque a soma, ou uma parte de cada vez.');
-  }
-  async function mudarEnvelope(e) {
-    let j = null;
-    if (e.target.closest('[data-deposito]')) j = await App.depositeiEnvelope($('ccEnv').value, dados.envelope.guardado);
-    else {
-      const id = e.target.closest('[data-excdep]').dataset.excdep, x = dados.envelope.depositos.find(y => y.id === id);
-      if (!await App.confirmar('Tem certeza que quer excluir este depósito?\n\n' + dm(x.d) + ', ' + cent(x.v) + '\n\nO valor volta para os envelopes.', '🗑 Excluir', 'Voltar')) return;
-      try { j = await App.comPin('envelopeDepositado', { excluir: id }); } catch (er) { return App.toast('⚠ Sem conexão. Tente de novo.'); }
-      if (!j.ok) { if (!j.sessao) App.toast('⚠ ' + (j.erro || 'Não consegui excluir.')); return; } App.toast('✓ Excluído.');
-    }
-    if (j && j.envelope && dados) { dados.envelope = j.envelope; desenhar(); }
+      E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem))).join(''), 'O app avisa a cada R$ 1.000. O depósito entra aqui quando aparece no extrato do C6.');
   }
   function desenhar() {
     $('ccRel').hidden = !dados || !dados.linhas.length;
@@ -78,7 +66,7 @@
       bloco('Vales', vales.map(x => lin('Previsto para ' + dm(x.d), estado(x), esc([x.det + '.', x.obs].filter(Boolean).join(' ')))).join('')) +
       '<p class="nota">Tudo vem da planilha Gestão do mês (abas Conferência, Conciliação e Extratos).</p>';
   }
-  $('ccCorpo').addEventListener('click', e => { if (e.target.closest('[data-deposito],[data-excdep]')) return mudarEnvelope(e); const b = e.target.closest('[data-d]'); if (!b) return; aberto = aberto === b.dataset.d ? '' : b.dataset.d; desenhar(); const n = $('ccCorpo').querySelector('[data-d="' + b.dataset.d + '"]'); if (n) n.focus({ preventScroll: true }); });
+  $('ccCorpo').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; aberto = aberto === b.dataset.d ? '' : b.dataset.d; desenhar(); const n = $('ccCorpo').querySelector('[data-d="' + b.dataset.d + '"]'); if (n) n.focus({ preventScroll: true }); });
   // Na imagem vai o resumo; o dia a dia fica só na tela.
   $('ccRel').onclick = () => { const c = $('ccCorpo').cloneNode(true), d = c.querySelectorAll('.cc-dias, .cc-env'); d.forEach(x => x.remove()); Relatorio.enviar('RELATÓRIO – CONFERÊNCIA', MES[+dados.mes.slice(5) - 1] + ' de ' + dados.mes.slice(0, 4), c); };
 
