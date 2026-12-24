@@ -11,7 +11,7 @@
 
   function desenharFech() {
     const f = dados.fechamento, hoje = dados.data === isoLocal(new Date());
-    if (!f) { $('hiFech').innerHTML = `<div class="hi-fech hi-vazio">${hoje ? 'Ainda não lançado hoje.' : '<span class="hi-status aviso">Não lançado</span>'}</div>`; return; }
+    if (!f) { $('hiFech').innerHTML = `<div class="hi-fech hi-vazio">${hoje ? 'Ainda não lançado hoje.' : dados.feito && dados.feito.antes ? 'Não lançado. A loja ainda não usava o app.' : '<span class="hi-status aviso">Não lançado</span>'}</div>`; return; }
     const dif = Number(f.diferenca) || 0, tol = CONFIG.FECH_TOLERANCIA || 20, ok = Math.abs(dif) < tol;
     const linha = (a, b) => `<div class="linha"><span>${a}</span><b>${b}</b></div>`;
     $('hiFech').innerHTML = `<div class="hi-fech${ok && !f.alertas ? '' : ' alerta'}">
@@ -34,12 +34,15 @@
     const hoje = dados.data === r.hoje, t = r.rotinas.length, n = r.rotinas.filter(x => x.ok).length, abR = t && abertos.rotinas, ab = abertos.semFazer, l = r.semFazer;
     const st = x => x.ok ? '<span class="' + (x.faltaram ? 'atraso">⚠ ' : 'ok">✓ ') + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') + '</span>' : hoje ? '<span>ainda não</span>' : '<span class="atraso">✕ não fez</span>';
     const cab = (qual, nome, aberto, info, vazio) => '<button type="button" class="grupo-cab' + (aberto ? ' aberto' : '') + '" data-abre="' + qual + '" aria-expanded="' + !!aberto + '"' + (vazio ? ' disabled' : '') + '><span class="seta" aria-hidden="true">' + (vazio ? '–' : aberto ? '▾' : '▸') + '</span><b>' + nome + '</b><small>' + info + '</small></button>';
-    const resumo = r.fechada ? 'a loja não abriu' : r.antes ? 'antes do app' : !t ? 'nenhuma' : (n === t ? '✓ ' : hoje ? '' : '⚠ ') + n + ' de ' + t;
+    const resumo = r.fechada ? 'a loja não abriu' : r.antes ? (t ? '✓ ' + n : 'ainda sem uso') : !t ? 'nenhuma' : (n === t ? '✓ ' : hoje ? '' : '⚠ ') + n + ' de ' + t + (hoje && n < t ? ' até agora' : '');
+    // Dias anteriores: conta tarefas, não dias. Checklist enviado com itens faltando não é "não feita", mas aparece.
+    const nao = x => x.falta.filter(y => !y.faltaram).length, soma = l.reduce((s, x) => s + nao(x), 0), feitas = k => k === 1 ? ' não feita' : ' não feitas';
+    const explica = !r.uso ? 'Ainda não conta: falta o dia em que a loja começa a usar o app. A Gestão marca em Ajustes › Horários dos avisos.' : r.uso >= r.hoje ? 'A conta começa em ' + dm(r.uso) + ', o primeiro dia de uso na loja.' : 'Últimos ' + r.dias + ' dias, sem contar hoje. ' + (l.length ? 'Toque no dia para abrir.' : 'Nada ficou sem fazer.');
     $('hiRotinas').innerHTML = cab('rotinas', 'Feitas no dia', abR && !r.fechada, resumo, r.fechada || !t) +
       (abR && !r.fechada ? '<ul class="hi-rot">' + r.rotinas.map(x => '<li><b>' + esc(x.n) + '</b>' + st(x) + '</li>').join('') + '</ul>' : '') +
-      cab('semFazer', 'Ficou sem fazer', ab, l.length ? '⚠ ' + l.length + (l.length === 1 ? ' dia' : ' dias') : 'nada') +
-      (ab ? '<div class="hi-faltas"><p class="dica">Últimos ' + r.dias + ' dias, sem contar hoje. ' + (l.length ? 'Toque no dia para abrir.' : 'Nada ficou sem fazer.') + '</p>' + l.map(x => '<button type="button" data-dia="' + esc(x.d) + '"><b>' + semana(x.d) + ', ' + dm(x.d) + '</b><span>' +
-        (x.falta.length === x.total && x.falta.every(y => !y.faltaram) ? '✕ Nada foi lançado' : x.falta.map(y => (y.faltaram ? '⚠ ' : '✕ ') + esc(y.n) + (y.faltaram ? ' (faltou ' + y.faltaram + (y.faltaram === 1 ? ' item)' : ' itens)') : '')).join('<br>')) + '</span><span class="av-ir" aria-hidden="true">▶</span></button>').join('') + '</div>' : '');
+      cab('semFazer', 'Dias anteriores', ab, !r.uso || r.uso >= r.hoje ? 'ainda não conta' : soma ? '⚠ ' + soma + feitas(soma) : l.length ? '⚠ itens faltando' : '✓ tudo feito') +
+      (ab ? '<div class="hi-faltas"><p class="dica">' + explica + '</p>' + l.map(x => '<button type="button" data-dia="' + esc(x.d) + '"><b>' + semana(x.d) + ', ' + dm(x.d) + '</b><span>' +
+        (nao(x) ? '<strong>✕ ' + nao(x) + ' de ' + x.total + feitas(nao(x)) + '</strong>' : '') + (nao(x) === x.total ? '' : [x.falta.filter(y => !y.faltaram).map(y => esc(y.n)).join(', ')].concat(x.falta.filter(y => y.faltaram).map(y => '⚠ ' + esc(y.n) + ' (faltou ' + y.faltaram + (y.faltaram === 1 ? ' item)' : ' itens)'))).filter(Boolean).map(y => '<small>' + y + '</small>').join('')) + '</span><span class="av-ir" aria-hidden="true">▶</span></button>').join('') + '</div>' : '');
   }
   $('hiRotinas').addEventListener('click', e => {
     const a = e.target.closest('[data-abre]'); if (a) { abertos[a.dataset.abre] = !abertos[a.dataset.abre]; return desenharRotinas(); }
