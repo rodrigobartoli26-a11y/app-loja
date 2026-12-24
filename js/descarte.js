@@ -89,18 +89,10 @@
   });
 
   // Foto reduzida (lado maior 1280 px, JPEG) para caber na fila do celular e enviar rápido.
-  ['dFoto', 'dFotoGal'].forEach(id => $(id).addEventListener('change', e => {
+  ['dFoto', 'dFotoGal'].forEach(id => $(id).addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    const img = new Image();
-    img.onload = () => {
-      const k = Math.min(1, 1280 / Math.max(img.width, img.height));
-      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      fotoBase64 = c.toDataURL('image/jpeg', 0.72);
-      $('dPrevia').src = fotoBase64; $('dPrevia').hidden = false;
-      URL.revokeObjectURL(img.src);
-    };
-    img.src = URL.createObjectURL(f);
+    const nova = await App.lerFoto(f); if (!nova) { e.target.value = ''; return; }
+    fotoBase64 = nova; $('dPrevia').src = fotoBase64; $('dPrevia').hidden = false;
   }));
 
   function erro(msg) { $('dErro').textContent = msg; $('dErro').hidden = !msg; if (msg) $('dErro').scrollIntoView({ block: 'center' }); }

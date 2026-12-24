@@ -14,7 +14,8 @@
   $('pUrg').addEventListener('click', e => { const b = e.target.closest('.opcao'); if (b) { marcar('pUrg', b); urgente = b.dataset.v === '1'; } });
   ['pFoto', 'pFotoGal'].forEach(id => $(id).addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    foto = await App.reduzirFoto(f); $('pPrevia').src = foto; $('pPrevia').hidden = false;
+    const nova = await App.lerFoto(f); if (!nova) { e.target.value = ''; return; }
+    foto = nova; $('pPrevia').src = foto; $('pPrevia').hidden = false;
   }));
   $('pNovaBtn').onclick = () => { $('formPend').hidden = false; $('pNovaBtn').hidden = true; $('pOque').focus(); };
   $('pCancelar').onclick = limpar;

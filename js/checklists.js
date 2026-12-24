@@ -60,21 +60,9 @@
   });
   ['cFotoInput'].forEach(id => $(id).addEventListener('change', async e => {
     const arq = e.target.files[0]; if (!arq || fotoAlvo < 0) return;
-    const r = rascunho(); r.fotos[fotoAlvo] = await reduzir(arq); r.ok[fotoAlvo] = true; salvar(r); desenhar();
+    const alvo = fotoAlvo, foto = await App.lerFoto(arq, 1024, 0.7); if (!foto) return; // menor, para caber no celular e enviar rápido
+    const r = rascunho(); r.fotos[alvo] = foto; r.ok[alvo] = true; salvar(r); desenhar();
   }));
-  // Foto menor (lado maior 1024 px) para caber no celular e enviar rápido.
-  function reduzir(arq) {
-    return new Promise(ok => {
-      const img = new Image();
-      img.onload = () => {
-        const k = Math.min(1, 1024 / Math.max(img.width, img.height));
-        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); ok(c.toDataURL('image/jpeg', 0.7));
-      };
-      img.src = URL.createObjectURL(arq);
-    });
-  }
-
   // ---------- Concluir ----------
   function erro(m) { $('cErro').textContent = m; $('cErro').hidden = !m; if (m) $('cErro').scrollIntoView({ block: 'center' }); }
   $('cEnviar').onclick = async () => {

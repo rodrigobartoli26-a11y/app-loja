@@ -2,13 +2,14 @@
  * Planilha "Gestão do mês – meu Crepe": a BASE da gestão (DRE por competência, CMV real pelas contagens e caixa). O app e o widget mostram o que ela calcula.
  * Aqui o app leva para ela, sozinho, o que já foi lançado em outro lugar. Nenhum valor do negócio fica no código (o repositório é público).
  *  - Vendas: um dia por linha, do 1º dia do mês da planilha em diante (fechamento de caixa do app ou Movimentações da cópia da franquia).
+ *    Coluna M (Origem) = "app": linha que o app criou. Caixa excluído = a linha dele sai; as sem "app" nunca são apagadas.
  *  - Compras: uma linha por item, pela data da nota. Só mexe nas linhas com "app" na coluna Origem; as lançadas à mão ficam como estão.
  *    A categoria não é trocada depois: corrigiu na planilha, fica corrigido.
  *  - Estoque: cada contagem nova vira uma coluna no dia seguinte, e as datas da aba Regras andam junto.
  *  - Regras: metas e taxas iguais às de Ajustes. Comparação: o que foi pago no mês.
  * Custos, Contas e o mês (Regras) são acertados no fechamento: o app não mexe.
  */
-const GS_ID = '1Ui7kbS8aNVQDwkAy8V61WlotzT_YbaBAKirG1Pg976o', GS_APP = 'app';
+const GS_ID = '1Ui7kbS8aNVQDwkAy8V61WlotzT_YbaBAKirG1Pg976o', GS_APP = 'app', GS_V_ORIGEM = 13;
 const GS_CONTAGEM_DESDE = '2026-12-21'; // as contagens de antes foram conferidas à mão
 const GS_COMPARA = { 'IMPOSTOS': 'Simples Nacional', 'TAXA DE ROYALTIES': 'Royalties e publicidade', 'SALÁRIOS': 'Pessoal', 'DIÁRIAS': 'Pessoal', 'ENCARGOS TRABALHISTAS': 'Pessoal', 'INCENTIVOS EQUIPE': 'Pessoal', 'TRABALHISTA VARIÁVEL': 'Pessoal',
   'ALUGUEL': 'Ocupação', 'ENERGIA ELÉTRICA': 'Ocupação', 'TAXA DE PUBLICIDADE': 'Ocupação', 'CONTADOR': 'Administrativo e marketing', 'INTERNET E TELEFONE': 'Administrativo e marketing', 'SISTEMA PDV': 'Administrativo e marketing' };
@@ -23,7 +24,7 @@ function gsRegras_(g) {
 // Primeira linha livre, pela coluna A (as fórmulas e formatos podem ir além).
 function gsLivre_(sh, desde) { const u = sh.getLastRow(); if (u < desde) return desde; const a = sh.getRange(desde, 1, u - desde + 1, 1).getValues(); let n = a.length; while (n && a[n - 1][0] === '') n--; return desde + n; }
 
-// x = { ss, hoje, cad, fr, vendas, compras, taxas, atualizar }. Devolve o que a planilha calcula, ou null se não der para ler.
+// x = { ss, hoje, de (1º dia lido em vendas), cad, fr, vendas, compras, taxas, atualizar }. Devolve o que a planilha calcula, ou null se não der para ler.
 function gestao_(x) {
   try {
     const g = SpreadsheetApp.openById(GS_ID), mes = gsIso_(g, gsRegras_(g)('Mês do DRE').v).slice(0, 7); if (!mes) throw new Error('Falta o mês na aba Regras');
@@ -41,7 +42,7 @@ function gestao_(x) {
 /* ---------- Leva os dados ---------- */
 function gsVendas_(g, x, mes) {
   const sh = g.getSheetByName('Vendas'), ini = mes + '-01', livre = gsLivre_(sh, 4), por = {};
-  const atual = livre > 4 ? sh.getRange(4, 1, livre - 4, 11).getValues() : []; atual.forEach((r, i) => { const d = gsIso_(g, r[0]); if (d) por[d] = { lin: i + 4, r: r }; });
+  const atual = livre > 4 ? sh.getRange(4, 1, livre - 4, GS_V_ORIGEM).getValues() : []; atual.forEach((r, i) => { const d = gsIso_(g, r[0]); if (d) por[d] = { lin: i + 4, r: r }; });
   let nova = livre;
   x.vendas.filter(v => v.d >= ini && vdTotal_(v) > 0).forEach(v => {
     const t = x.fr && x.fr.mes[v.d.slice(0, 7)] ? x.fr.mes[v.d.slice(0, 7)].tx[v.d] : null, q = k => rsCent_(v[k] || 0);
@@ -51,12 +52,17 @@ function gsVendas_(g, x, mes) {
     const lin = ja ? ja.lin : nova++;
     if (!ja) {
       sh.getRange(lin - 1, 1, 1, 12).copyTo(sh.getRange(lin, 1, 1, 12), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
-      sh.getRange(lin, 1).setValue(dataLanc_(g, v.d));
+      sh.getRange(lin, 1).setValue(dataLanc_(g, v.d)); sh.getRange(lin, GS_V_ORIGEM).setValue(GS_APP);
       [7, 12].forEach(col => sh.getRange(lin, col).setFormulaR1C1(sh.getRange(4, col).getFormulaR1C1()));
     }
     if (!ja || !igual(b, 1)) sh.getRange(lin, 2, 1, 5).setValues([b]);
     if (!ja || !igual(c, 7)) sh.getRange(lin, 8, 1, 4).setValues([c]);
   });
+  // Dia que o app criou e que não tem mais venda (caixa excluído): sai. Sem a cópia da franquia não dá para saber, então não apaga nada.
+  if (!x.fr) return;
+  const tem = {}; x.vendas.forEach(v => { if (vdTotal_(v) > 0) tem[v.d] = 1; });
+  Object.keys(por).filter(d => por[d].r[GS_V_ORIGEM - 1] === GS_APP && d >= ini && d >= x.de && d <= x.hoje && !tem[d])
+    .map(d => por[d].lin).sort((a, b) => b - a).forEach(l => sh.deleteRow(l)); // de baixo para cima
 }
 
 // Assinatura da linha, sem a categoria: a correção feita na planilha continua valendo.
