@@ -489,13 +489,15 @@ body:has(#tela-quem:not([hidden])) main { flex: 1; width: 100%; display: flex; f
 body:has(#tela-inicio:not([hidden])) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 body:has(#tela-inicio:not([hidden])) main { flex: 1; width: 100%; display: flex; flex-direction: column; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); }
 #tela-inicio { flex: 1 1 auto; display: flex; flex-direction: column; }
-#tela-inicio .grade { flex: var(--linhas, 1) 1 auto; gap: 7px; grid-auto-rows: minmax(46px, 1fr); max-height: calc(var(--linhas, 1) * 76px); } a.aj-item { text-decoration: none; } #gradeInicio { margin-top: 12px; }
+#tela-inicio .grade { flex: var(--linhas, 1) 1 auto; gap: 7px; grid-auto-rows: minmax(64px, 1fr); max-height: calc(var(--linhas, 1) * 76px); } a.aj-item { text-decoration: none; } #gradeInicio { margin-top: 12px; }
 #tela-inicio .secao { margin: 8px 0 4px; font-size: 14px; line-height: 1.2; }
 #tela-inicio .botao { min-height: 0; padding: 3px 10px; align-items: center; } #tela-inicio .botao.largo { grid-column: 1 / -1; }
 #tela-inicio .botao .ico { flex: 0 0 32px; height: 32px; font-size: 17px; } #tela-inicio .botao b { font-size: 17px; line-height: 1.1; }
 #tela-inicio .botao small { margin-top: 2px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tela-inicio .av-cab { padding: 5px 0 2px; } #tela-inicio .av-linha { min-height: 46px; padding: 3px 0; } #tela-inicio .av-linha .txt b, #tela-inicio .av-linha .txt small { line-height: 1.15; } #tela-inicio .av-mais { min-height: 34px; }
-@media (max-height: 740px) { #tela-inicio .botao small { display: none; } }
+@media (max-height: 740px) { #tela-inicio .botao small { display: none; } #tela-inicio .grade { grid-auto-rows: minmax(46px, 1fr); } }
+/* Sobrou espaço: avisos maiores. */
+#tela-inicio.folga .av-linha { min-height: 60px; padding: 7px 0; } #tela-inicio.folga .av-linha .txt b { font-size: 19px; } #tela-inicio.folga .av-linha .txt small { font-size: 16px; } #tela-inicio.folga .av-ico { font-size: 24px; } #tela-inicio.folga .av-cab { padding: 8px 0 5px; } #tela-inicio.folga .av-cab b { font-size: 20px; }
 /* Aperto (js/inicio.js liga quando a tela não cabe): linhas mais baixas e título do aviso em uma linha. */
 #tela-inicio.aperto .grade { grid-auto-rows: minmax(38px, 1fr); gap: 5px; } #tela-inicio.aperto .secao { margin: 5px 0 3px; } #tela-inicio.aperto .botao small { display: none; } #tela-inicio.aperto .botao { padding: 1px 8px; gap: 7px; } #tela-inicio.aperto .botao b { font-size: 15.5px; line-height: 1.05; } #tela-inicio.aperto .botao .ico { flex-basis: 28px; height: 28px; font-size: 15px; }
 #tela-inicio.aperto .av-linha { min-height: 40px; padding: 2px 0; } #tela-inicio.aperto .av-linha:not(.abre) .txt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

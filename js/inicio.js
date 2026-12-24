@@ -1,49 +1,49 @@
-// Tela inicial: avisos no topo + botões. Funções parecidas ficam num botão só (Estoque, Compras e entregas).
+// Tela inicial: avisos no topo + botões. Funções parecidas ficam num botão só (Estoque, Compras e entregas, Outras tarefas).
 (function () {
   const $ = id => document.getElementById(id);
-  // so: quem vê ('gestao' = Gestão e Supervisora, 'dono' = só Gestão). Sem "so", todos veem.
-  const GRUPOS = {
-    estoque: { t: 'Estoque', itens: [
-      { l: 'H', t: 'Hortifruti e Massas', s: 'contagem diária', h: 'hortifruti' },
-      { l: 'C', t: 'Contagem semanal', s: 'todo domingo', h: 'contagem' },
-      { l: 'E', t: 'Embalagens', s: 'contagem e pedido Caixa Mix', h: 'embalagens', so: 'gestao' },
-      { l: 'D', t: 'Buscar no depósito', s: 'lista do que pegar', h: 'deposito' },
-      { l: 'X', t: 'Descarte', s: 'perda e motivo', h: 'descarte' }] },
-    compras: { t: 'Compras e entregas', itens: [
-      { l: 'P', t: 'Pedido a fornecedores', s: 'o que pedir e enviar', h: 'pedido', so: 'gestao' },
-      { l: 'R', t: 'Recebimento', s: 'chegou mercadoria ou nota', h: 'recebimento' },
-      { l: '→', t: 'Entregas', s: 'o que vai chegar', h: 'entregas' }] }
+  // Cada tarefa uma vez só. A tela de cada papel diz o que fica na frente e o que fica dentro de um botão.
+  const TAREFAS = {
+    hortifruti: ['H', 'Hortifruti e Massas', 'contagem diária'], contagem: ['C', 'Contagem semanal', 'todo domingo'],
+    embalagens: ['E', 'Embalagens', 'contagem e pedido Caixa Mix'], deposito: ['D', 'Buscar no depósito', 'o que pegar'],
+    descarte: ['X', 'Descarte', 'perda e motivo'], pedido: ['P', 'Pedido a fornecedores', 'o que pedir e enviar'],
+    recebimento: ['R', 'Recebimento', 'chegou mercadoria'], entregas: ['→', 'Entregas', 'o que vai chegar'],
+    checklists: ['✓', 'Checklists', 'abrir e fechar'], fechamento: ['$', 'Fechamento de caixa', 'fim do dia'],
+    pendencias: ['!', 'Pendências', 'conserto ou falta'], historico: ['◷', 'Histórico do dia', 'o que foi lançado'],
+    financeiro: ['%', 'Financeiro', 'contas e vendas'], equipe: ['≡', 'Ajustes', 'senhas, produtos'],
+    estoque: ['E', 'Estoque', 'contar e baixar'], compras: ['P', 'Compras e entregas', 'pedir e receber'],
+    outros: ['+', 'Outras tarefas', 'contagem semanal, entregas, pendências']
   };
-  const BOTOES = [
-    { l: 'E', t: 'Estoque', s: 'contar e baixar', h: 'estoque' },
-    { l: 'R', t: 'Compras e entregas', s: 'pedir e receber', se: 'o que chegou', h: 'compras' },
-    { l: '✓', t: 'Checklists', s: 'abrir e fechar', h: 'checklists' },
-    { l: '$', t: 'Fechamento de caixa', s: 'fim do dia', h: 'fechamento' },
-    { l: '!', t: 'Pendências', s: 'conserto ou falta', h: 'pendencias' },
-    { l: '◷', t: 'Histórico do dia', s: 'o que foi lançado', h: 'historico', so: 'gestao' },
-    { l: '%', t: 'Financeiro', s: 'contas e vendas', h: 'financeiro', so: 'dono' },
-    { l: '≡', t: 'Ajustes', s: 'senhas, produtos', h: 'equipe', so: 'dono' }
-  ];
+  const TELAS = {
+    'Gestão': { frente: ['estoque', 'compras', 'checklists', 'fechamento', 'pendencias', 'historico', 'financeiro', 'equipe'],
+      estoque: ['hortifruti', 'contagem', 'embalagens', 'deposito', 'descarte'], compras: ['pedido', 'recebimento', 'entregas'] },
+    'Supervisora': { frente: ['hortifruti', 'recebimento', 'checklists', 'fechamento', 'estoque', 'compras', 'pendencias', 'historico'],
+      estoque: ['contagem', 'embalagens', 'deposito', 'descarte'], compras: ['pedido', 'entregas'] },
+    // Funcionárias: na frente o que fazem no dia a dia; o que é da semana ou de vez em quando fica em Outras tarefas.
+    'Equipe': { frente: ['checklists', 'hortifruti', 'deposito', 'recebimento', 'descarte', 'fechamento', 'outros'],
+      outros: ['contagem', 'entregas', 'pendencias'] }
+  };
+  const tela = () => TELAS[(App.sessao() || {}).papel] || TELAS.Equipe;
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  const ve = b => !b.so || (b.so === 'dono' ? App.ehDono() : App.ehGestao());
   function montar() {
-    const v = BOTOES.filter(ve), g = $('gradeInicio');
+    const v = tela().frente, g = $('gradeInicio');
     // Número ímpar de botões: o último ocupa a linha toda.
-    g.innerHTML = v.map((b, i) => `<a class="botao${v.length % 2 && i === v.length - 1 ? ' largo' : ''}" href="#${b.h}"><span class="ico">${esc(b.l)}</span><span class="txt"><b>${esc(b.t)}</b><small>${esc(!App.ehGestao() && b.se || b.s)}</small></span></a>`).join('');
+    g.innerHTML = v.map((k, i) => { const [l, t, d] = TAREFAS[k]; return `<a class="botao${v.length % 2 && i === v.length - 1 ? ' largo' : ''}" href="#${k}"><span class="ico">${esc(l)}</span><span class="txt"><b>${esc(t)}</b><small>${esc(d)}</small></span></a>`; }).join('');
     g.style.setProperty('--linhas', Math.ceil(v.length / 2)); g.style.setProperty('--linhas3', Math.ceil(v.length / 3));
   }
-  // Estoque e Compras: a escolha fica lá dentro. O "Voltar" da tela escolhida volta para essa lista.
+  // Botão que junta tarefas: a escolha fica lá dentro. O "Voltar" da tarefa escolhida volta para essa lista.
   let veio = '';
   function abrirGrupo(k) {
-    $('tela-' + k).innerHTML = `<div class="cab-tela"><a href="#inicio" class="voltar">◀ Voltar</a><h1>${GRUPOS[k].t}</h1></div><div class="fi-grupo">` + GRUPOS[k].itens.filter(ve).map(b =>
-      `<a class="aj-item" href="#${b.h}"><span class="ico" aria-hidden="true">${esc(b.l)}</span><span><b>${esc(b.t)}</b><small>${esc(b.s)}</small></span><span class="av-ir" aria-hidden="true">▶</span></a>`).join('') + '</div>';
+    $('tela-' + k).innerHTML = `<div class="cab-tela"><a href="#inicio" class="voltar">◀ Voltar</a><h1>${TAREFAS[k][1]}</h1></div><div class="fi-grupo">` + tela()[k].map(x => { const [l, t, d] = TAREFAS[x];
+      return `<a class="aj-item" href="#${x}"><span class="ico" aria-hidden="true">${esc(l)}</span><span><b>${esc(t)}</b><small>${esc(d)}</small></span><span class="av-ir" aria-hidden="true">▶</span></a>`; }).join('') + '</div>';
   }
-  function navegar(tela) {
-    if (GRUPOS[tela]) { veio = tela; return abrirGrupo(tela); }
-    if (tela === 'inicio') veio = '';
-    const v = document.querySelector('#tela-' + tela + ' > .cab-tela > a.voltar');
-    if (v) v.setAttribute('href', '#' + (veio && GRUPOS[veio].itens.some(b => b.h === tela) ? veio : 'inicio'));
+  const GRUPOS = ['estoque', 'compras', 'outros'];
+  function navegar(aberta) {
+    const T = tela();
+    if (GRUPOS.includes(aberta)) { if (!T[aberta]) { location.replace('#inicio'); return; } veio = aberta; return abrirGrupo(aberta); }
+    if (aberta === 'inicio') veio = '';
+    const v = document.querySelector('#tela-' + aberta + ' > .cab-tela > a.voltar');
+    if (v) v.setAttribute('href', '#' + ((T[veio] || []).includes(aberta) ? veio : 'inicio'));
   }
 
   // Avisos: vêm da planilha (acao=avisos) e ficam guardados para abrir sem internet.
@@ -85,7 +85,7 @@
   // Voltou para o app depois de um tempo: busca de novo, para "Atualizado" ser verdade.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('tela-inicio').hidden && Date.now() - buscouEm > 12e4) carregarAvisos(); });
   window.addEventListener('online', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
-  // Um bloco só, com até 3 avisos à vista (urgentes primeiro). A tela inteira cabe sem rolar: ver caber(). O resto fica em "ver mais", que diz se tem urgente lá.
+  // Um bloco só, com até 6 avisos à vista (urgentes primeiro). A tela inteira cabe sem rolar: ver caber(). O resto fica em "ver mais", que diz se tem urgente lá.
   let mostra = 3;
   // Aviso que só informa traz "ciente": toca, lê inteiro e tira da tela. Os outros somem quando forem resolvidos.
   let lista = [], todos = false, aberto = '';
@@ -98,8 +98,9 @@
   // Com algo aberto (ver mais, um aviso, Feito hoje) a pessoa pediu para ver: aí pode rolar, e nada muda de tamanho.
   function desenharAvisos() {
     if (todos || aberto || verFeito || $('tela-inicio').hidden) return pintar();
-    for (const [n, aperta] of [[3, false], [3, true], [2, true], [1, true]]) {
-      mostra = n; $('tela-inicio').classList.toggle('aperto', aperta); pintar();
+    // O quadro cresce com a quantidade: até 6 avisos, com letra maior quando sobra espaço.
+    for (const [n, jeito] of [[6, 'folga'], [6, ''], [5, 'folga'], [5, ''], [4, 'folga'], [4, ''], [3, 'folga'], [3, ''], [3, 'aperto'], [2, 'aperto'], [1, 'aperto']]) {
+      mostra = n; ['folga', 'aperto'].forEach(c => $('tela-inicio').classList.toggle(c, c === jeito)); pintar();
       if (document.documentElement.scrollHeight <= window.innerHeight) return;
     }
   }
