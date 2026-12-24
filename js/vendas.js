@@ -111,12 +111,13 @@
       if (!igual) desenhar();
     } catch (e) { if (meu !== pedido) return; buscando = ''; $('vdInfo').textContent = '⚠ Não consegui ' + (mes && meses[mes] ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
-  function aba(k) { // '' = nenhuma aberta, C = contas, V = vendas, R = CMV e D = DRE (resultado.js)
-    ['C', 'V', 'R', 'D'].forEach(x => $('fiAba' + x).setAttribute('aria-selected', x === k));
-    $('fiEscolha').hidden = !!k; $('fiContas').hidden = k !== 'C'; $('fiVendas').hidden = k !== 'V'; $('fiResultado').hidden = k !== 'R' && k !== 'D';
+  function aba(k) { // '' = nenhuma aberta, C = contas, V = vendas, R = CMV e D = DRE (resultado.js), F = Fluxo de caixa (caixa.js)
+    ['C', 'V', 'R', 'D', 'F'].forEach(x => $('fiAba' + x).setAttribute('aria-selected', x === k));
+    $('fiEscolha').hidden = !!k; $('fiContas').hidden = k !== 'C'; $('fiVendas').hidden = k !== 'V'; $('fiResultado').hidden = k !== 'R' && k !== 'D'; $('fiCaixa').hidden = k !== 'F';
     if (k === 'R' || k === 'D') document.dispatchEvent(new CustomEvent('abaResultado', { detail: k }));
+    if (k === 'F') document.dispatchEvent(new CustomEvent('abaCaixa'));
   }
-  ['C', 'V', 'R', 'D'].forEach(k => { $('fiAba' + k).onclick = () => aba(k); });
+  ['C', 'V', 'R', 'D', 'F'].forEach(k => { $('fiAba' + k).onclick = () => aba(k); });
   document.addEventListener('tela', e => {
     pedido++; modo = 'D'; $('vdInfo').textContent = '';
     if (!App.ehDono() || (App.sessao() || {}).id !== dono) { dados = null; meses = {}; } // saiu ou trocou de pessoa: apaga da memória

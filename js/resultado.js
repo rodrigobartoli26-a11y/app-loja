@@ -72,6 +72,12 @@
 
   /* ---------- DRE por competência, da planilha Gestão do mês ---------- */
   const GRUPO = ['Pessoal', 'Ocupação', 'Administrativo', 'Outros']; // grupos da aba Custos
+  // Ponto de equilíbrio: a planilha calcula (aba DRE, linhas 19 a 21), aqui só mostra.
+  function equilibrio(G, venda) {
+    const [min, media] = G.equilibrio || [], falta = G.minimo - venda;
+    return '<h2 class="secao">Ponto de equilíbrio</h2><div class="hi-fech">' + (min ? lin('Precisa vender por dia', reais(min), 'para pagar os custos do mês, sem lucro nem prejuízo', 'grande') + lin('Média por dia até agora', (media < min ? '✕ ' : '✓ ') + reais(media), '', media < min ? 'ruim' : 'bom') : '') +
+      lin('No mês inteiro', reais(G.minimo), falta > 0 ? 'faltam ' + reais(falta) : '✓ as vendas do mês já passaram desse valor') + '</div>';
+  }
   function dreGestao(G) {
     const aberto = G.ate.slice(0, 7) === dados.hoje.slice(0, 7); // mês fechado não é mais parcial
     const venda = G.dre[0].v, prev = G.dre[0].p, res = G.dre[G.dre.length - 1], limpo = n => n.replace(/^\([−=]\)\s*/, ''), sinal = v => (v < 0 ? '✕ Faltou ' : '✓ Sobrou ') + reais(Math.abs(v)), cor = v => v < 0 ? 'ruim' : 'bom';
@@ -85,12 +91,12 @@
     }).join('');
     const cab = '<div class="rs-dre cab"><span></span><b>Valor</b><em>% vendas</em></div>', pago = G.comp[G.comp.length - 1].a;
     return '<div class="hi-fech"><div class="rs-topo"><div><small>Resultado até ' + dm(G.ate) + '</small><strong class="' + cor(res.v) + '">' + sinal(res.v) + '</strong></div></div><p class="rs-frase rs-alerta">⚠ ' + (aberto ? 'Parcial, antes' : 'Antes') + ' do pró-labore. Não é dinheiro livre na conta.</p>' +
-      lin('Previsão do mês', (res.p < 0 ? '✕ Deve faltar ' : '✓ Deve sobrar ') + reais(Math.abs(res.p)), 'vendas de ' + reais(prev)) + lin('Venda mínima para não ter prejuízo', reais(G.minimo)) + '</div>' +
+      lin('Previsão do mês', (res.p < 0 ? '✕ Deve faltar ' : '✓ Deve sobrar ') + reais(Math.abs(res.p)), 'vendas de ' + reais(prev)) + '</div>' + equilibrio(G, venda) +
       '<h2 class="secao">DRE</h2><div class="hi-fech">' + cab + tabela('v', venda) + '</div>' +
       '<div class="hi-fech">' + abre('prev', 'Previsão do mês inteiro') + '<b>' + reais(res.p) + '</b><em></em></button>' + (abertos.prev ? cab + tabela('p', prev) : '') +
       abre('comp', 'Comparar com o que foi pago') + '<b></b><em></em></button>' + (abertos.comp ? '<div class="rs-comp cab"><span></span><b>Pago</b><b>Do mês</b></div>' + G.comp.map((c, i) => '<div class="rs-comp' + (i === G.comp.length - 1 ? ' fim' : '') + '"><span>' + esc(c.n === 'RESULTADO' ? 'Resultado' : c.n) + '</span><b>' + reais(c.a) + '</b><b>' + reais(c.b) + '</b></div>').join('') +
         '<p class="nota">"Pago" conta tudo que saiu da conta neste mês, como na planilha da franquia. "Do mês" conta só o que é deste mês, mesmo que seja pago depois. A diferença é de ' + reais(Math.abs(res.v - pago)) + '.</p>' + lin('Se o 13º e o aluguel dobrado pesassem só em dezembro', reais(G.semDividir)) : '') + '</div>' +
-      '<h2 class="secao">Antes de retirar</h2><div class="hi-fech">' + lin('Pró-labore que cabe', reais(G.caixa.prolabore), '', 'grande') + lin('Menor saldo previsto', reais(G.caixa.menor), esc(G.caixa.dia.charAt(0).toLowerCase() + G.caixa.dia.slice(1))) + lin('Capital de giro que deve ficar', reais(G.caixa.minimo)) + '<small class="nota">Sem contar a reserva aplicada.</small></div>' +
+      '<button type="button" class="vd-item" data-fluxo><span>Quanto dá para retirar</span><b>Fluxo de caixa ▶</b></button>' +
       '<p class="nota">Cada venda e cada custo entra no mês em que aconteceu. Tudo vem da planilha Gestão do mês.</p><p class="nota">Toque numa linha com ▶ para abrir.</p>';
   }
 
@@ -183,10 +189,10 @@
   // Relatório em imagem. No DRE do mês vão todas as linhas abertas, mesmo as fechadas na tela.
   $('rsRel').onclick = () => {
     const caixa = document.createElement('div'), antes = abertos, doMes = aba === 'D' && modo === 'M';
-    if (doMes) { abertos = { v: true, c: true, a: true, f: true }; GRUPO.forEach(g => { abertos['gv' + g] = true; }); caixa.innerHTML = dados.gestao ? dreGestao(dados.gestao) : dre(periodo()[0]); caixa.querySelectorAll('[data-dre="comp"], [data-dre="prev"]').forEach(b => b.remove()); abertos = antes; }
+    if (doMes) { abertos = { v: true, c: true, a: true, f: true }; GRUPO.forEach(g => { abertos['gv' + g] = true; }); caixa.innerHTML = dados.gestao ? dreGestao(dados.gestao) : dre(periodo()[0]); caixa.querySelectorAll('[data-dre="comp"], [data-dre="prev"], [data-fluxo]').forEach(b => b.remove()); abertos = antes; }
     Relatorio.enviar('RELATÓRIO – ' + (aba === 'R' ? 'CMV' : doMes ? 'DRE' : 'SEMANA'), $('rsNome').textContent + (aba === 'R' || doMes ? '' : ' de ' + periodo()[1].slice(0, 4)), doMes ? caixa : $('rsCorpo'));
   };
-  $('rsCorpo').addEventListener('click', e => { if (e.target.closest('[data-meta]')) { App.irAjuste = 'metas'; location.hash = '#equipe'; return; } const b = e.target.closest('[data-dre]'); if (!b) return; abertos[b.dataset.dre] = !abertos[b.dataset.dre]; desenhar(); });
+  $('rsCorpo').addEventListener('click', e => { if (e.target.closest('[data-fluxo]')) { $('fiAbaF').click(); window.scrollTo(0, 0); return; } if (e.target.closest('[data-meta]')) { App.irAjuste = 'metas'; location.hash = '#equipe'; return; } const b = e.target.closest('[data-dre]'); if (!b) return; abertos[b.dataset.dre] = !abertos[b.dataset.dre]; desenhar(); });
   // Trocou entre mês e semana dentro do período atual: vai para o de hoje.
   const trocar = m => { const [a, b] = periodo(); if (dados.hoje >= a && dados.hoje <= b) ref = dados.hoje; modo = m; desenhar(); };
   $('rsM').onclick = () => trocar('M'); $('rsS').onclick = () => trocar('S');
@@ -214,6 +220,6 @@
     if (e.detail !== 'financeiro') { $('rsCorpo').innerHTML = ''; return; }
     desenhar(); if (App.ehDono()) carregar(dados ? dados.mes : ''); // já vai lendo, antes de tocar em CMV ou DRE
   });
-  // Página atualizada já nesta tela: app.js abriu antes de financeiro.js, vendas.js e este carregarem. Este é o último, então avisa os três.
+  // Página atualizada já nesta tela: app.js abriu antes de financeiro.js, vendas.js, caixa.js e este carregarem. Este é o último, então avisa todos.
   if (!$('tela-financeiro').hidden) document.dispatchEvent(new CustomEvent('tela', { detail: 'financeiro' }));
 })();

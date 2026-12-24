@@ -185,9 +185,9 @@
     <div class="cab-tela">
       <a href="#inicio" class="voltar">◀ Voltar</a>
       <h1>Financeiro</h1>
-      <div class="abas quatro" role="tablist"><button id="fiAbaC" class="aba" type="button" role="tab" aria-selected="false">Contas</button><button id="fiAbaV" class="aba" type="button" role="tab" aria-selected="false">Vendas</button><button id="fiAbaR" class="aba" type="button" role="tab" aria-selected="false">CMV</button><button id="fiAbaD" class="aba" type="button" role="tab" aria-selected="false">DRE</button></div>
+      <div class="abas cinco" role="tablist"><button id="fiAbaC" class="aba" type="button" role="tab" aria-selected="false">Contas</button><button id="fiAbaV" class="aba" type="button" role="tab" aria-selected="false">Vendas</button><button id="fiAbaR" class="aba" type="button" role="tab" aria-selected="false">CMV</button><button id="fiAbaD" class="aba" type="button" role="tab" aria-selected="false">DRE</button><button id="fiAbaF" class="aba" type="button" role="tab" aria-selected="false">Fluxo</button></div>
     </div>
-    <p id="fiEscolha" class="info">Toque em Contas, Vendas, CMV ou DRE para ver.</p>
+    <p id="fiEscolha" class="info">Toque em Contas, Vendas, CMV, DRE ou Fluxo (de caixa) para ver.</p>
     <div id="fiContas" hidden>
     <p id="fiInfo" class="info" role="status"></p>
     <a id="fiConferir" class="aviso-topo" href="#entregas" hidden></a>
@@ -240,6 +240,20 @@
       </div>
       <div id="rsRelArea"><button type="button" class="btn-acao btn-rel" id="rsRel">📲 Enviar relatório em imagem…</button></div>
       <div id="rsCorpo"></div>
+    </div>
+    <div id="fiCaixa" hidden>
+      <p id="cxInfo" class="info" role="status"></p>
+      <button type="button" class="btn-acao btn-rel" id="cxSaldoBtn" hidden>✏️ Digitar o saldo</button>
+      <form id="cxForm" class="cartao destaque" hidden novalidate>
+        <label for="cxC6">Saldo no C6 (R$)</label><input id="cxC6" class="campo num" inputmode="decimal" autocomplete="off" placeholder="0,00">
+        <label for="cxSan">Saldo no Santander (R$)</label><input id="cxSan" class="campo num" inputmode="decimal" autocomplete="off" placeholder="0,00">
+        <label for="cxRes">Reserva da Stone (R$)</label><input id="cxRes" class="campo num" inputmode="decimal" autocomplete="off" placeholder="0,00">
+        <label for="cxDia">Saldo do fim de que dia?</label><input id="cxDia" class="campo" type="date">
+        <p class="nota">Contas pagas até esse dia já saíram do saldo. As pagas depois, o app desconta quando você marca em Contas.</p>
+        <p id="cxErro" class="aviso" role="alert" hidden></p>
+        <div class="dois"><button type="button" class="btn-acao" id="cxCancelar">Voltar</button><button type="submit" class="btn-acao forte">✓ Salvar</button></div>
+      </form>
+      <div id="cxCorpo"></div>
     </div>
   </section>
   <div id="fiDlg" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="fiDlgTxt">
@@ -558,6 +572,7 @@
 <script src="js/financeiro.js"></script>
 <script src="js/boletos.js"></script>
 <script src="js/vendas.js"></script>
+<script src="js/caixa.js"></script>
 <script src="js/resultado.js"></script>
   <div id="confirma" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="confirmaTxt">
     <div class="confirma-caixa">
