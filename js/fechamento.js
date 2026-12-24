@@ -23,10 +23,11 @@
   const lista = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
   let fechados = lista('fechDias'), semCaixa = lista('fechSemCaixa');
   // Dias anteriores a hoje que ficaram sem fechar, do mais antigo para o mais novo. Conta a partir do primeiro caixa fechado no app.
+  const NAO_ABRE = ['12-25', '01-01']; // a loja nunca abre: não pede caixa. Igual a LOJA_FECHA em Rotinas.gs
   function abertos() {
     const h = hojeISO(), dias = fechados.map(x => x.d).sort(), r = []; if (!dias.length) return r;
     for (const d = new Date(dias[0] + 'T12:00:00Z'); d.toISOString().slice(0, 10) < h; d.setUTCDate(d.getUTCDate() + 1)) {
-      const i = d.toISOString().slice(0, 10); if (!dias.includes(i) && !semCaixa.includes(i)) r.push(i);
+      const i = d.toISOString().slice(0, 10); if (!dias.includes(i) && !semCaixa.includes(i) && !NAO_ABRE.includes(i.slice(5))) r.push(i);
     }
     return r;
   }
