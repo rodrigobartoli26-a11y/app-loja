@@ -6,15 +6,27 @@
  */
 const ROTINAS = [
   { k: 'abertura', curto: 'Abertura', n: 'Checklist de abertura', ir: 'checklists', ate: 11, antes: 0, falta: 'Checklist de abertura não feito', pend: 'Checklist de abertura pendente' },
-  { k: 'horti', curto: 'Hortifruti', n: 'Hortifruti', ir: 'hortifruti', ate: null, antes: 0, falta: 'Hortifruti não contado hoje', pend: 'Contagem do hortifruti pendente' },
+  { k: 'horti', curto: 'Hortifruti', n: 'Hortifruti', ir: 'hortifruti', ate: 20, antes: 4, falta: 'Hortifruti não contado hoje', pend: 'Contagem do hortifruti pendente' },
   { k: 'massas', curto: 'Massas', n: 'Massas', ir: 'hortifruti', ate: 20, antes: 4, falta: 'Massas não contadas hoje', pend: 'Contagem das massas pendente' },
-  { k: 'fechamento', curto: 'Fechamento', n: 'Checklist de fechamento', ir: 'checklists', ate: null, antes: 0, falta: 'Checklist de fechamento não feito', pend: 'Checklist de fechamento pendente' },
-  { k: 'caixa', curto: 'Caixa', n: 'Fechamento de caixa', ir: 'fechamento', ate: null, antes: 0, falta: 'Caixa de hoje não fechado', pend: 'Falta fechar o caixa de hoje' }
+  { k: 'fechamento', curto: 'Fechamento', n: 'Checklist de fechamento', ir: 'checklists', ate: 22.5, antes: 1, falta: 'Checklist de fechamento não feito', pend: 'Checklist de fechamento pendente' },
+  { k: 'caixa', curto: 'Caixa', n: 'Fechamento de caixa', ir: 'fechamento', ate: 22.5, antes: 1, falta: 'Caixa de hoje não fechado', pend: 'Falta fechar o caixa de hoje' }
 ];
 const ROT_NOITE_H = 5, ROT_DIAS = 14;
+// Dias em que a loja nunca abre (mês-dia): as rotinas não são cobradas. Os alertas da Gestão continuam.
+const LOJA_FECHA = ['12-25', '01-01'];
+function naoAbre_(dia) { return LOJA_FECHA.indexOf(dia.slice(5)) >= 0; }
 // Dia em que a loja começa a usar o app: ajustes.inicioUso, 'yyyy-MM-dd' ou '' = ainda sem data (Ajustes › Horários dos avisos).
 // Antes dele, a lista do dia aparece, mas nenhuma rotina fica atrasada nem conta como não feita. Os alertas da Gestão têm a própria data (desde).
 function emUso_(dia) { const i = ajustes_().inicioUso; return !!i && dia >= i; }
+
+// Uma vez só: quem ainda tinha os ajustes de antes da v0.66.5 (sem data de começo e três rotinas sem hora) passa a ter as rotinas completas.
+// Depois do primeiro salvamento fica marcado em "completo" e vale o que a Gestão escolher, inclusive "sem data" e "não avisar".
+function ligarRotinas_(a) {
+  if (a.completo) return a;
+  const g = Object.assign({}, a.rotinas);
+  ROTINAS.forEach(r => { if (g[r.k] && g[r.k].ate === null) g[r.k] = Object.assign({}, g[r.k], { ate: r.ate, antes: r.antes }); });
+  return Object.assign({}, a, { completo: true, inicioUso: a.inicioUso || AJ_PADRAO.inicioUso, rotinas: g });
+}
 
 /* ---------- Alertas incluídos pela Gestão (Ajustes › Horários dos avisos) ----------
  * Ficam nos ajustes: alertas = [{ k: 'alerta-…', n, ate, antes, dias, desde: 'yyyy-MM-dd' }]. A equipe marca como feito no próprio aviso.
@@ -98,7 +110,7 @@ function rotinasDoDia_(ss, dia, feitas, todas) {
   return todas.map(r => {
     const x = f[r.k], c = r.c, q = x && x.quando;
     return { k: r.k, n: r.n, curto: r.curto, ir: r.ir, alerta: r.alerta, ok: !!x, quem: x ? x.quem : '', hora: q instanceof Date && !isNaN(q) ? Utilities.formatDate(q, tz, 'HH:mm') : '', faltaram: x ? x.faltaram : 0,
-      devida: c.dias.indexOf(sem) >= 0 && (!c.desde || dia >= c.desde), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
+      devida: c.dias.indexOf(sem) >= 0 && (r.alerta || !naoAbre_(dia)) && (!c.desde || dia >= c.desde), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
   }).filter(x => x.devida || x.ok);
 }
 function rotAgora_(ss) { const t = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H:mm').split(':'); return Number(t[0]) + Number(t[1]) / 60; }
@@ -130,11 +142,11 @@ function rotinasHistorico_(ss, dia) {
   semCaixa_(ss).forEach(x => { fechada[x.d] = true; });
   const uso = ajustes_().inicioUso, antes = !emUso_(dia);
   for (let n = 1; n <= ROT_DIAS; n++) {
-    const d = atras(n); if (!emUso_(d)) break; if (fechada[d]) continue;
+    const d = atras(n); if (!emUso_(d)) break; if (fechada[d] || naoAbre_(d)) continue;
     const l = rotinasDoDia_(ss, d, feitas, todas), falta = l.filter(x => !x.ok || x.faltaram);
     if (falta.length) semFazer.push({ d: d, total: l.length, falta: falta.map(x => ({ n: x.n, faltaram: x.faltaram })) });
   }
-  return { rotinas: dia > hoje ? [] : rotinasDoDia_(ss, dia, feitas, todas).filter(x => !antes || x.ok), antes: antes, uso: uso, fechada: !!fechada[dia], hoje: hoje, dias: ROT_DIAS, semFazer: semFazer };
+  return { rotinas: dia > hoje ? [] : rotinasDoDia_(ss, dia, feitas, todas).filter(x => !antes || x.ok), antes: antes, uso: uso, fechada: !!fechada[dia] || naoAbre_(dia), hoje: hoje, dias: ROT_DIAS, semFazer: semFazer };
 }
 
 /* ---------- Aba "Horários dos avisos" (Planilha de Compras): o widget do celular do Rodrigo lê A2:F6 daqui ---------- */

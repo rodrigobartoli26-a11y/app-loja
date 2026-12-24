@@ -9,7 +9,7 @@ const EQ_ABA = 'Equipe';
 const EQ_CAB = ['Nome', 'Papel', 'Ativo', 'PIN', 'ID', 'Vínculo'];
 const EQ_PAPEIS = ['Equipe', 'Supervisora', 'Gestão'];
 const EQ_TENTATIVAS = 5, EQ_ESPERA_MIN = 10, EQ_SESSAO_H = 12, EQ_SESSAO_EQUIPE_H = 30 * 24; // a equipe não sai sozinha do app
-const AJ_PADRAO = { inicioUso: '', aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false, trocoMinimo: 350, trocoPiso: 250, justifica: 50, prazos: { 'Mateus': 1, 'Caixamix': 40 } };
+const AJ_PADRAO = { inicioUso: '2026-12-24', aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false, trocoMinimo: 350, trocoPiso: 250, justifica: 50, prazos: { 'Mateus': 1, 'Caixamix': 40 } };
 
 function abaEquipe_() {
   const ss = planilha_();
@@ -29,7 +29,7 @@ function pessoas_() {
 function ajustes_() {
   let a = {};
   try { a = JSON.parse(PropertiesService.getScriptProperties().getProperty('AJUSTES') || '{}'); } catch (e) {}
-  a = Object.assign({}, AJ_PADRAO, a); a.rotinas = rotinasDe_(a); a.alertas = Array.isArray(a.alertas) ? a.alertas : []; // Rotinas.gs
+  a = Object.assign({}, AJ_PADRAO, ligarRotinas_(a)); a.rotinas = rotinasDe_(a); a.alertas = Array.isArray(a.alertas) ? a.alertas : []; // Rotinas.gs
   return a;
 }
 // Muda só o que veio; o resto continua como estava.
