@@ -123,7 +123,7 @@
     const falta = feito.feito.filter(x => !x.ok).length, atras = feito.feito.filter(x => x.atrasado).length;
     const st = x => x.ok ? '<span class="ok">✓ ' + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') + '</span>' : x.atrasado ? '<span class="atraso">⚠ atrasado</span>' : '<span>ainda não</span>', marcar = x => x.alerta && !x.ok ? '<button type="button" class="btn-acao" data-marca="' + esc(x.k) + '" data-nome="' + esc(x.n) + '">✓ Marcar como feito</button>' : '';
     return '<div class="av-feito' + (atras ? ' atraso' : '') + '"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span>' + (atras ? '⚠ ' : falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b><small>' + (atras ? atras + (atras === 1 ? ' atrasada. ' : ' atrasadas. ') : '') + esc(feito.sub) + '</small></span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
-      (verFeito ? '<ul>' + feito.feito.map(x => { const t = '<b>' + esc(x.n) + (x.ate ? '<small>até ' + horaTxt(x.ate) + '</small>' : '') + '</b>' + st(x); return '<li>' + (x.ir && !x.ok ? '<a href="#' + esc(x.ir) + '">' + t + '<span class="av-ir" aria-hidden="true">▶</span></a>' : t) + marcar(x) + '</li>'; }).join('') + '</ul>' + (App.ehGestao() ? '<button type="button" class="btn-acao" data-anteriores>◀ Ver dias anteriores</button>' : '') : '') + '</div>';
+      (verFeito ? '<ul>' + feito.feito.map(x => { const t = '<b>' + esc(x.n) + (x.ate ? '<small>' + (x.tarefa ? esc(x.tarefa) + ', ' : '') + 'até ' + horaTxt(x.ate) + '</small>' : '') + '</b>' + st(x); return '<li>' + (x.ir && !x.ok ? '<a href="#' + esc(x.ir) + '">' + t + '<span class="av-ir" aria-hidden="true">▶</span></a>' : t) + marcar(x) + '</li>'; }).join('') + '</ul>' + (App.ehGestao() ? '<button type="button" class="btn-acao" data-anteriores>◀ Ver dias anteriores</button>' : '') : '') + '</div>';
   }
   // Contas vencidas e de hoje, ali mesmo na tela inicial. Para marcar como paga, abre o Financeiro.
   function listaContas(a) {
@@ -148,7 +148,7 @@
       (ab && a.envelope ? '<p class="av-env">O aviso sai sozinho quando o depósito aparecer no extrato do C6. Se depositar só uma parte, a soma diminui. Em "Estou ciente", ele volta quando completar mais R$ 1.000.</p>' : '') +
       (ab && a.ciente ? '<div class="av-acoes">' + (a.ir ? '<a class="btn-acao" href="#' + esc(a.ir) + '">▶ Ver</a>' : '') + '<button type="button" class="btn-acao forte" data-ciente="' + i + '">✓ Estou ciente</button></div>' : '');
   }
-  // Alerta incluído pela Gestão: qualquer pessoa marca, e some para todos até o próximo dia.
+  // Alerta antigo, sem tarefa: qualquer pessoa marca, e some para todos até o próximo dia.
   let marcando = false;
   async function marcarFeito(k, nome) {
     if (marcando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para marcar.');
