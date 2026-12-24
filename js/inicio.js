@@ -103,7 +103,7 @@
     const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (urg ? '<small class="urg">⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') + '</small>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + lista.slice(0, ver).map((a, i) =>
-      a.itens || a.contas || a.precos || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
+      a.itens || a.contas || a.precos || a.marca || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
         <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small>${esc(App.trocarNomes(a.sub))}</small></span><span class="av-ir" aria-hidden="true">${a.ir || a.pin ? '▶' : '▼'}</span></a>`).join('') +
       (resto > 0 || todos && lista.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       linhaFeito() +
@@ -112,9 +112,9 @@
   function linhaFeito() {
     if (!feito) return '';
     const falta = feito.feito.filter(x => !x.ok).length, atras = feito.feito.filter(x => x.atrasado).length;
-    const st = x => x.ok ? '<span class="ok">✓ ' + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') + '</span>' : x.atrasado ? '<span class="atraso">⚠ atrasado</span>' : '<span>ainda não</span>';
+    const st = x => x.ok ? '<span class="ok">✓ ' + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') + '</span>' : x.atrasado ? '<span class="atraso">⚠ atrasado</span>' : '<span>ainda não</span>', marcar = x => x.alerta && !x.ok ? '<button type="button" class="btn-acao" data-marca="' + esc(x.k) + '" data-nome="' + esc(x.n) + '">✓ Marcar como feito</button>' : '';
     return '<div class="av-feito' + (atras ? ' atraso' : '') + '"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span>' + (atras ? '⚠ ' : falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b>' + (atras ? ', ' + atras + (atras === 1 ? ' atrasado' : ' atrasados') : falta ? '' : ', tudo pronto') + '</span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
-      (verFeito ? '<ul>' + feito.feito.map(x => '<li><b>' + esc(x.n) + (x.ate ? '<small>até ' + horaTxt(x.ate) + '</small>' : '') + '</b>' + st(x) + '</li>').join('') + '</ul><button type="button" class="btn-acao" data-anteriores>◀ Ver dias anteriores</button>' : '') + '</div>';
+      (verFeito ? '<ul>' + feito.feito.map(x => '<li><b>' + esc(x.n) + (x.ate ? '<small>até ' + horaTxt(x.ate) + '</small>' : '') + '</b>' + st(x) + marcar(x) + '</li>').join('') + '</ul><button type="button" class="btn-acao" data-anteriores>◀ Ver dias anteriores</button>' : '') + '</div>';
   }
   // Contas vencidas e de hoje, ali mesmo na tela inicial. Para marcar como paga, abre o Financeiro.
   function listaContas(a) {
@@ -135,7 +135,18 @@
       (ab && a.itens ? '<div class="av-itens"><div class="cab"><span>Item</span><span>Tem</span><span>Mínimo</span></div>' + a.itens.map(x => '<div><span>' + esc(App.nome(x.n)) + ' <small>' + esc(App.detalhe(x.n)) + '</small></span><b>' + (x.tem > 0 ? '▼ ' + qt(x.tem) : '✕ acabou') + '</b><span>' + qt(x.min) + '</span></div>').join('') + '</div>' : '') +
       (ab && a.contas ? listaContas(a) : '') +
       (ab && a.precos ? listaPrecos(a) : '') +
+      (ab && a.marca ? '<div class="av-acoes"><button type="button" class="btn-acao forte" data-marca="' + esc(a.marca) + '" data-nome="' + esc(a.titulo) + '">✓ Marcar como feito</button></div>' : '') +
       (ab && a.ciente ? '<div class="av-acoes">' + (a.ir ? '<a class="btn-acao" href="#' + esc(a.ir) + '">▶ Ver</a>' : '') + '<button type="button" class="btn-acao forte" data-ciente="' + i + '">✓ Estou ciente</button></div>' : '');
+  }
+  // Alerta incluído pela Gestão: qualquer pessoa marca, e some para todos até o próximo dia.
+  let marcando = false;
+  async function marcarFeito(k, nome) {
+    if (marcando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para marcar.');
+    if (!await App.confirmar('Tem certeza que já foi feito?\n\n' + nome + '\n\nFica anotado o seu nome e a hora.', '✓ Já foi feito', 'Voltar')) return;
+    marcando = true; let j; try { j = await App.comPin('alertaFeito', { k }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { marcando = false; }
+    if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui marcar.'));
+    aberto = ''; const fora = l => l.filter(x => x.marca !== k); lista = fora(lista); if (memoria) memoria.av = fora(memoria.av); localStorage.setItem('avisos', JSON.stringify(fora(lerGuardados())));
+    App.toast(j.repetido ? '✓ Já estava marcado hoje.' : '✓ Marcado como feito.'); carregarAvisos();
   }
   async function marcarCiente(a) {
     if (!navigator.onLine) return App.toast('⚠ Precisa de internet para marcar.');
@@ -150,6 +161,7 @@
     const inf = e.target.closest('[data-inf]'), ci = e.target.closest('[data-ciente]');
     if (inf) { const c = chaveDe(lista[inf.dataset.inf]); aberto = aberto === c ? '' : c; return desenharAvisos(); }
     if (ci) return marcarCiente(lista[ci.dataset.ciente]);
+    const mf = e.target.closest('[data-marca]'); if (mf) return marcarFeito(mf.dataset.marca, mf.dataset.nome);
     if (e.target.closest('[data-anteriores]')) { App.irHistorico = true; location.hash = '#historico'; return; }
     if (e.target.closest('[data-feito-hoje]')) { verFeito = !verFeito; return desenharAvisos(); }
     if (e.target.closest('[data-denovo]')) return carregarAvisos(); if (e.target.closest('[data-pin]')) return App.sair(); if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }

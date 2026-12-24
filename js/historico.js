@@ -31,17 +31,19 @@
   const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7), SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], semana = iso => SEM[new Date(iso + 'T12:00:00Z').getUTCDay()];
   function desenharRotinas() {
     const r = dados && dados.feito; $('hiRotinas').hidden = $('hiRotTit').hidden = !r; if (!r) { $('hiRotinas').innerHTML = ''; return; }
-    const hoje = dados.data === r.hoje, n = r.rotinas.filter(x => x.ok).length, ab = abertos.semFazer, l = r.semFazer;
+    const hoje = dados.data === r.hoje, t = r.rotinas.length, n = r.rotinas.filter(x => x.ok).length, abR = t && abertos.rotinas, ab = abertos.semFazer, l = r.semFazer;
     const st = x => x.ok ? '<span class="' + (x.faltaram ? 'atraso">⚠ ' : 'ok">✓ ') + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') + '</span>' : hoje ? '<span>ainda não</span>' : '<span class="atraso">✕ não fez</span>';
-    $('hiRotTit').textContent = 'Rotinas do dia' + (r.fechada || !r.rotinas.length ? '' : ': ' + n + ' de ' + r.rotinas.length);
-    $('hiRotinas').innerHTML = (r.fechada ? '<p class="info">A loja não abriu neste dia.</p>' : r.rotinas.length ? '<ul class="hi-rot">' + r.rotinas.map(x => '<li><b>' + esc(x.n) + '</b>' + st(x) + '</li>').join('') + '</ul>' : '') +
-      '<button type="button" class="grupo-cab' + (ab ? ' aberto' : '') + '" data-semfazer aria-expanded="' + !!ab + '"><span class="seta" aria-hidden="true">' + (ab ? '▾' : '▸') + '</span><b>Ficou sem fazer</b><small>' + (l.length ? '⚠ ' + l.length + (l.length === 1 ? ' dia' : ' dias') : 'nada') + '</small></button>' +
-      (ab ? '<div class="hi-faltas"><p class="dica">Últimos ' + r.dias + ' dias, sem contar hoje. ' + (l.length ? 'Toque no dia para abrir.' : 'Nada ficou sem fazer desde o primeiro lançamento no app.') + '</p>' + l.map(x => '<button type="button" data-dia="' + esc(x.d) + '"><b>' + semana(x.d) + ', ' + dm(x.d) + '</b><span>' +
+    const cab = (qual, nome, aberto, info, vazio) => '<button type="button" class="grupo-cab' + (aberto ? ' aberto' : '') + '" data-abre="' + qual + '" aria-expanded="' + !!aberto + '"' + (vazio ? ' disabled' : '') + '><span class="seta" aria-hidden="true">' + (vazio ? '–' : aberto ? '▾' : '▸') + '</span><b>' + nome + '</b><small>' + info + '</small></button>';
+    const resumo = r.fechada ? 'a loja não abriu' : r.antes ? 'antes do app' : !t ? 'nenhuma' : (n === t ? '✓ ' : hoje ? '' : '⚠ ') + n + ' de ' + t;
+    $('hiRotinas').innerHTML = cab('rotinas', 'Feitas no dia', abR && !r.fechada, resumo, r.fechada || !t) +
+      (abR && !r.fechada ? '<ul class="hi-rot">' + r.rotinas.map(x => '<li><b>' + esc(x.n) + '</b>' + st(x) + '</li>').join('') + '</ul>' : '') +
+      cab('semFazer', 'Ficou sem fazer', ab, l.length ? '⚠ ' + l.length + (l.length === 1 ? ' dia' : ' dias') : 'nada') +
+      (ab ? '<div class="hi-faltas"><p class="dica">Últimos ' + r.dias + ' dias, sem contar hoje. ' + (l.length ? 'Toque no dia para abrir.' : 'Nada ficou sem fazer.') + '</p>' + l.map(x => '<button type="button" data-dia="' + esc(x.d) + '"><b>' + semana(x.d) + ', ' + dm(x.d) + '</b><span>' +
         (x.falta.length === x.total && x.falta.every(y => !y.faltaram) ? '✕ Nada foi lançado' : x.falta.map(y => (y.faltaram ? '⚠ ' : '✕ ') + esc(y.n) + (y.faltaram ? ' (faltou ' + y.faltaram + (y.faltaram === 1 ? ' item)' : ' itens)') : '')).join('<br>')) + '</span><span class="av-ir" aria-hidden="true">▶</span></button>').join('') + '</div>' : '');
   }
   $('hiRotinas').addEventListener('click', e => {
-    if (e.target.closest('[data-semfazer]')) { abertos.semFazer = !abertos.semFazer; return desenharRotinas(); }
-    const d = e.target.closest('[data-dia]'); if (d) { carregar(d.dataset.dia); window.scrollTo(0, 0); }
+    const a = e.target.closest('[data-abre]'); if (a) { abertos[a.dataset.abre] = !abertos[a.dataset.abre]; return desenharRotinas(); }
+    const d = e.target.closest('[data-dia]'); if (d) { abertos = { rotinas: true }; carregar(d.dataset.dia, true); window.scrollTo(0, 0); }
   });
 
   function item(x) {
@@ -108,7 +110,7 @@
   });
 
   async function carregar(dia, ficar) {
-    $('hiData').value = dia; if (!ficar) abertos = {};
+    $('hiData').value = dia; if (!ficar) abertos = { rotinas: abertos.rotinas, semFazer: abertos.semFazer }; // o que ele deixou aberto ou fechado em Rotinas vale para o outro dia
     const guard = JSON.parse(localStorage.getItem('historico') || '{}');
     dados = guard[dia] || null;
     desenharRotinas(); if (dados) { desenharFech(); desenharGrupos(); } else { $('hiFech').innerHTML = ''; $('hiGrupos').innerHTML = ''; }

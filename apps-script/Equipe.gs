@@ -29,16 +29,16 @@ function pessoas_() {
 function ajustes_() {
   let a = {};
   try { a = JSON.parse(PropertiesService.getScriptProperties().getProperty('AJUSTES') || '{}'); } catch (e) {}
-  a = Object.assign({}, AJ_PADRAO, a); a.rotinas = rotinasDe_(a); // Rotinas.gs
+  a = Object.assign({}, AJ_PADRAO, a); a.rotinas = rotinasDe_(a); a.alertas = Array.isArray(a.alertas) ? a.alertas : []; // Rotinas.gs
   return a;
 }
 // Muda só o que veio; o resto continua como estava.
 function salvarAjustes_(novo) { PropertiesService.getScriptProperties().setProperty('AJUSTES', JSON.stringify(Object.assign(ajustes_(), novo))); }
 // Listas dos checklists mudadas no app. Sem mudança, valem as do config.js do app.
 function listasChecklist_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('CHECKLISTS') || 'null'); } catch (e) { return null; } }
-// completo: com o vínculo (só para a Gestão). A tela do PIN, que é aberta, não recebe.
+// completo: com o vínculo e os alertas incluídos (só para a Gestão). A tela do PIN, que é aberta, não recebe.
 function dadosEquipe_(completo) {
-  return { ok: true, ajustes: Object.assign(ajustes_(), { checklists: listasChecklist_() }), pessoas: pessoas_().map(p => Object.assign({ id: p.id, nome: p.nome, papel: p.papel, ativo: p.ativo, temPin: p.temPin }, completo ? { diarista: p.diarista } : {})) };
+  return { ok: true, ajustes: Object.assign(ajustes_(), { checklists: listasChecklist_() }, completo ? {} : { alertas: undefined }), pessoas: pessoas_().map(p => Object.assign({ id: p.id, nome: p.nome, papel: p.papel, ativo: p.ativo, temPin: p.temPin }, completo ? { diarista: p.diarista } : {})) };
 }
 
 function segredo_() {
@@ -89,7 +89,7 @@ function entrar_(d) {
   return { ok: true, pessoa: { id: p.id, nome: p.nome, papel: p.papel }, token: tokenDe_(p) };
 }
 
-// Só Gestão (Rodrigo). d = { token, op: 'salvar'|'vinculo'|'ativo'|'zerar'|'ajustes'|'checklists', id, nome, papel, ativo, ajustes }
+// Só Gestão (Rodrigo). d = { token, op: 'salvar'|'vinculo'|'ativo'|'zerar'|'ajustes'|'alerta'|'checklists', id, nome, papel, ativo, ajustes }
 function equipeAdm_(d) {
   const eu = pessoaDoToken_(d.token);
   if (!eu || eu.papel !== 'Gestão') return { ok: false, sessao: true, erro: 'Entre de novo com o PIN da Gestão.' };
@@ -109,6 +109,7 @@ function equipeAdm_(d) {
     if (novo.rotinas) gravarHorarios_(); // Rotinas.gs
     return dadosEquipe_(true);
   }
+  if (d.op === 'alerta') return salvarAlerta_(d); // Rotinas.gs
   if (d.op === 'checklists') {
     const lista = (l, vazia) => { const o = (Array.isArray(l) ? l : []).map(x => { const i = { t: String(x.t || '').replace(/\s+/g, ' ').trim().slice(0, 140) }; if (x.foto) i.foto = true; return i; }).filter(x => x.t); return o.length || vazia ? o : null; };
     const c = d.checklists || {}, novo = { abertura: lista(c.abertura), fechamento: lista(c.fechamento), limpezas: {} };
