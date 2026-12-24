@@ -1,6 +1,6 @@
 // Tela Fechamento de caixa (fim do dia).
 // Fotos: Degust = SISTEMA; Getnet (crédito/débito) + C6 (pix) = REAL; iFood = delivery. O Google lê e pré-preenche.
-// Só o dinheiro é contado à mão (cédulas). Gera a imagem no layout do CAIXA DIÁRIO para o grupo Financeiro.
+// Só o dinheiro é contado à mão (cédulas); a foto dele (envelope e notas) não é lida, vai no pacote para conferir. Gera a imagem no layout do CAIXA DIÁRIO para o grupo Financeiro.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,6 +16,7 @@
     { k: 'c6', t: 'C6 Pay – Relatório totais', s: 'Pix' },
     { k: 'ifood', t: 'iFood – Total faturado', s: 'delivery' }
   ];
+  const DIN = { k: 'dinheiro', t: 'Foto do dinheiro', s: 'envelope e notas' }; // pedida depois da contagem, sem leitura
   const FORMAS = [['credito', 'Cartão de crédito'], ['debito', 'Cartão de débito'], ['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['vale', 'Vale refeição/alimentação']];
   const RASCUNHO = 'fechamentoRascunho';
   // Dias com caixa fechado e dias em que a loja não abriu, como estão na planilha (cópia no celular para abrir sem internet).
@@ -77,7 +78,7 @@
   const puxarAbertura = () => { if (!st.corrige) st.abertura = ficou() ? virgula(ficou()) : st.abDegust; };
   const abErrada = () => !!(ficou() && !vazio(st.abDegust) && Math.abs(ficou() - num(st.abDegust)) > 0.005);
   // ---------- Data das fotos ----------
-  const NOMES = { degust: 'Degust', getnet: 'Getnet', c6: 'C6', ifood: 'iFood' };
+  const NOMES = { degust: 'Degust', getnet: 'Getnet', c6: 'C6', ifood: 'iFood', dinheiro: 'Dinheiro' };
   function dataFoto(k) {
     const d = st.fotos[k] && st.fotos[k].res && st.fotos[k].res.data;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return '';
@@ -98,11 +99,11 @@
   const difTxt = v => Math.abs(v) < 0.005 ? '✓ igual' : (v > 0 ? '▲ sobrou ' : '▼ faltou ') + reais(Math.abs(v));
 
   // ---------- Fotos ----------
-  function lerArquivo(f) {
+  function lerArquivo(f, max) {
     return new Promise((ok, erro) => {
       const img = new Image();
       img.onload = () => {
-        const k = Math.min(1, 2000 / Math.max(img.width, img.height)); // cupom comprido: precisa ficar legível
+        const k = Math.min(1, (max || 2000) / Math.max(img.width, img.height)); // cupom comprido: precisa ficar legível
         const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
         ok(c.toDataURL('image/jpeg', 0.8));
@@ -113,6 +114,10 @@
   }
   async function foto(k, f) {
     if (!f) return;
+    if (k === 'dinheiro') { // guarda quanto era o envelope na hora da foto, para avisar se a contagem mudar depois
+      try { const dataUrl = await lerArquivo(f, 1400); st.fotos[k] = { dataUrl, estado: 'ok', res: { envelope: contas().envelope } }; } catch (e) { return App.toast('⚠ ' + e.message); }
+      return tela();
+    }
     const antes = st.fotos[k];
     try { st.fotos[k] = { dataUrl: await lerArquivo(f), estado: 'lendo' }; } catch (e) { return App.toast('⚠ ' + e.message); }
     // Trocou a foto: o que veio da foto antiga sai, para não ficar valor velho se a nova não for lida.
@@ -239,6 +244,20 @@
     st.separei = !!Object.keys(st.manual).length;
     tela(); window.scrollTo(0, 0);
   }
+  const cartao = f => '<div class="cartao fc-foto' + (st.fotos[f.k] || (f.k === 'ifood' && st.semIfood) ? ' feito' : '') + '"><div class="cartao-topo"><b>' + f.t + '</b><small>' + f.s + '</small></div>' +
+    (f.k === 'dinheiro' ? '<p class="nota" id="fcDinDica"></p>' : '') +
+    (st.recusa[f.k] ? '<p class="aviso fc-err fc-recusa">⛔ ' + esc(st.recusa[f.k]) + '</p>' : '') +
+    (st.fotos[f.k] ? '<img class="fc-mini" src="' + st.fotos[f.k].dataUrl + '" alt="Foto ' + f.t + '">' : '') +
+    '<div class="dois"><label class="btn-foto" for="fcCam' + f.k + '">📷 ' + (st.fotos[f.k] ? 'Trocar' : 'Tirar foto') + '</label><label class="btn-foto" for="fcArq' + f.k + '">🖼️ ' + (st.fotos[f.k] ? 'Trocar pela galeria' : 'Galeria') + '</label></div>' +
+    '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
+    (f.k === 'ifood' && !st.fotos.ifood ? '<button type="button" class="opcao fc-sem" id="fcSemIfood" aria-pressed="' + st.semIfood + '">Sem iFood hoje</button>' : '') +
+    '<p class="nota forte" aria-live="polite"' + (f.k === 'dinheiro' ? ' id="fcDinEst"' : '') + '>' + (f.k === 'dinheiro' ? '' : esc(lido(f.k))) + '</p></div>';
+  // Foto do dinheiro: o texto acompanha o valor do envelope enquanto a pessoa conta.
+  const envMudou = c => { const e = ((st.fotos.dinheiro || {}).res || {}).envelope; return e > 0.004 && Math.abs(e - c.envelope) > 0.004; };
+  function textosDinheiro(c, t) {
+    t('fcDinDica', c.contado && c.envelope < 0.005 ? 'Hoje não vai dinheiro no envelope: não precisa de foto.' : 'Ponha as notas abertas ao lado do envelope' + (c.envelope > 0.004 ? ' (' + reais(c.envelope) + ')' : '') + ', com o valor, a data e o seu nome aparecendo.');
+    t('fcDinEst', !st.fotos.dinheiro ? (st.corrige ? '✓ Foto já enviada. Se o envelope mudou, tire outra.' : '') : envMudou(c) ? '⚠ O envelope era ' + reais(st.fotos.dinheiro.res.envelope) + ' na foto e agora é ' + reais(c.envelope) + '. Tire outra foto.' : '✓ Foto do dinheiro pronta');
+  }
   function tela() {
     if (enviado) return telaEnviado();
     $('fcCorpo').classList.remove('so-data');
@@ -248,19 +267,13 @@
       (st.veio && !st.corrige ? '<div class="aviso">Este caixa foi começado em ' + dm(st.veio) + ' e não foi enviado.<button type="button" class="btn-acao forte" id="fcVeio" data-dia="' + st.veio + '">É o caixa de ' + dm(st.veio) + '</button><small class="nota">Se for outro caixa, toque em "Limpar fechamento" no fim da tela.</small></div>' : '') +
       '<div id="fcDatas" class="aviso" role="alert" hidden></div>' +
       '<label>1. Fotos dos relatórios</label><p class="dica">Uma foto de cada, bem de perto e reta. Com internet o app lê sozinho.</p>' +
-      FOTOS.map(f => '<div class="cartao fc-foto' + (st.fotos[f.k] || (f.k === 'ifood' && st.semIfood) ? ' feito' : '') + '"><div class="cartao-topo"><b>' + f.t + '</b><small>' + f.s + '</small></div>' +
-        (st.recusa[f.k] ? '<p class="aviso fc-err fc-recusa">⛔ ' + esc(st.recusa[f.k]) + '</p>' : '') +
-        (st.fotos[f.k] ? '<img class="fc-mini" src="' + st.fotos[f.k].dataUrl + '" alt="Foto ' + f.t + '">' : '') +
-        '<div class="dois"><label class="btn-foto" for="fcCam' + f.k + '">📷 ' + (st.fotos[f.k] ? 'Trocar' : 'Tirar foto') + '</label><label class="btn-foto" for="fcArq' + f.k + '">🖼️ ' + (st.fotos[f.k] ? 'Trocar pela galeria' : 'Galeria') + '</label></div>' +
-        '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
-        (f.k === 'ifood' && !st.fotos.ifood ? '<button type="button" class="opcao fc-sem" id="fcSemIfood" aria-pressed="' + st.semIfood + '">Sem iFood hoje</button>' : '') +
-        '<p class="nota forte" aria-live="polite">' + esc(lido(f.k)) + '</p></div>').join('') +
+      FOTOS.map(cartao).join('') +
       // Quase nunca tem: fica fechado e vale "não". Só abre quem teve.
       '<div class="cartao fc-mov"><button type="button" class="opcao" id="fcMov" aria-pressed="' + (st.mov === 'Sim') + '" aria-expanded="' + (st.mov === 'Sim') + '">Teve saída ou entrada de dinheiro no caixa</button>' +
       (st.mov === 'Sim' ? '<div class="fc-ced"><span>Saídas (R$)</span>' + campo('saidas', st.saidas) + '</div><div class="fc-ced"><span>Entradas (R$)</span>' + campo('acrescimos', st.acrescimos) + '</div>' +
         '<label for="fcJust" class="rot">Justifique (o quê, para quem)</label><textarea id="fcJust" class="campo" rows="2">' + esc(st.just) + '</textarea><small class="nota">Não teve? Toque de novo no botão para fechar.</small>'
         : '<small class="nota">Se não teve, não precisa tocar.</small>') + '</div>' +
-      '<label>2. Conte o dinheiro</label><p class="dica">Digite só quantas notas tem de cada na gaveta. O app separa o que fica no caixa e o que vai no envelope.</p>' + dinheiro() +
+      '<label>2. Conte o dinheiro</label><p class="dica">Digite só quantas notas tem de cada na gaveta. O app separa o que fica no caixa e o que vai no envelope.</p>' + dinheiro() + cartao(DIN) +
       '<label>3. Resultado</label>' + (lendo ? '<p class="info">⏳ Esperando a leitura das fotos…</p>' : '') +
       '<div class="cartao fc-res">' +
       '<div class="fc-r"><span>Abertura do caixa<small class="fc-peq" id="fcAbDe"></small></span>' + (st.ver && st.corrige ? campo('abertura', st.abertura) : '<b id="fcRab"></b>') + '</div>' +
@@ -301,6 +314,7 @@
     $('fcDatas').innerHTML = !od.length ? '' : '⛔ Foto de outra data: ' + od.map(k => esc(NOMES[k]) + ' é do dia ' + dm(dataFoto(k))).join(', ') + '. Este caixa é do dia ' + dm(st.data) + '. ' +
       (dataTravada() ? 'Não dá para fechar assim: tire a foto do relatório certo' + (dia ? ' ou mude a data do caixa.' : '.') : 'A foto já foi trocada: confira bem antes de fechar.') +
       (dia ? '<button type="button" class="btn-acao forte" id="fcUsarData" data-dia="' + dia + '">Mudar a data do caixa para ' + dm(dia) + '</button>' : '');
+    textosDinheiro(c, t);
     t('fcTothoje', reais(c.contado)); t('fcTotamanha', reais(c.seguinte));
     $('fcPiso').hidden = !poucoTroco(c); t('fcPiso', 'Está ficando pouco no caixa: ' + reais(c.seguinte) + '. A meta é ' + reais(META()) + ' e o mínimo é ' + reais(Math.min(PISO(), c.contado)) + '.');
     FORMAS.forEach(([k]) => { t('fcS' + k, vazio(st.sis[k]) && k !== 'vale' ? '…' : reais(c.sis[k])); t('fcV' + k, (k === 'dinheiro' ? !c.contado : vazio(st.real[k]) && k !== 'vale') ? '…' : reais(c.real[k])); });
@@ -373,6 +387,8 @@
     if (st.mov === 'Sim' && !c.saidas && !c.acrescimos) erro('o valor da saída ou da entrada (se não teve, toque no botão para fechar)', ['[data-c="saidas"]', '[data-c="acrescimos"]']);
     if (st.mov === 'Sim' && (c.saidas || c.acrescimos) && !st.just.trim()) erro('justificar a saída/entrada', '#fcJust');
     if (!c.contado) erro('contar o dinheiro da gaveta', '[data-cedq="hoje"]');
+    if (!st.corrige && c.envelope > 0.004 && !st.fotos.dinheiro) erro('a foto do dinheiro', cartaoFoto('dinheiro'));
+    if (envMudou(c) && c.envelope > 0.004) erro('outra foto do dinheiro, porque o valor do envelope mudou', cartaoFoto('dinheiro'));
     if (poucoTroco(c)) erro('deixar no caixa pelo menos ' + reais(Math.min(PISO(), c.contado)) + ' (está ficando só ' + reais(c.seguinte) + ')',
       Object.keys(st.manual).filter(n => (n === 'moedas' ? num(st.amanha[n]) < num(st.hoje[n]) : st.amanha[n] < (Number(st.hoje[n]) || 0))).map(n => n === 'moedas' ? '[data-moedas="amanha"]' : '[data-cedq="amanha"][data-n="' + n + '"]'));
     // Foto que ainda não foi tirada já está na lista: não pede de novo os números dela.
@@ -430,7 +446,7 @@
     const limpo = s => String(s).replace(/\s*[|\n]+\s*/g, ' ').trim();
     if (abErrada()) alertas.push('abertura no Degust ' + reais(num(st.abDegust)) + ' ≠ ficou no caixa ' + reais(ficou()) + ': ' + limpo(st.abJust));
     od.forEach(k => alertas.push('foto ' + NOMES[k] + ' parece ser do dia ' + dataFoto(k).split('-').reverse().join('/')));
-    if (Object.keys(st.fotos).length && !Object.keys(st.fotos).some(dataFoto)) alertas.push('data das fotos não conferida (o app não conseguiu ler)');
+    if (FOTOS.some(f => st.fotos[f.k]) && !Object.keys(st.fotos).some(dataFoto)) alertas.push('data das fotos não conferida (o app não conseguiu ler)');
     const semLer = Object.keys(st.fotos).filter(k => (st.fotos[k].res || {}).naoReconhecida);
     if (semLer.length) alertas.push('o app não confirmou a foto ' + semLer.map(k => DE[k]).join(', ') + ': confira os valores');
     if (c.saidas) alertas.push('saída de ' + reais(c.saidas) + ': ' + st.just.trim());
@@ -460,7 +476,7 @@
   // Pacote para o grupo: a imagem do fechamento primeiro, depois as fotos dos relatórios. Já fica pronto antes do toque.
   function arquivos() {
     const arq = (dataUrl, nome) => { const [cab, b64] = dataUrl.split(','), b = atob(b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new File([u], nome, { type: (cab.match(/data:([^;]+)/) || [])[1] || 'image/jpeg' }); };
-    return [arq(enviado.imagem, enviado.nome)].concat(FOTOS.filter(f => enviado.fotos[f.k]).map(f => arq(enviado.fotos[f.k], enviado.data + ' ' + NOMES[f.k] + '.jpg')));
+    return [arq(enviado.imagem, enviado.nome)].concat(FOTOS.concat(DIN).filter(f => enviado.fotos[f.k]).map(f => arq(enviado.fotos[f.k], enviado.data + ' ' + NOMES[f.k] + '.jpg')));
   }
   function baixar(lista) {
     lista.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1e4); }, i * 400));
@@ -468,9 +484,9 @@
   function telaEnviado() {
     const falta1 = enviado.data < alvo() && !fechados.some(x => x.d === alvo()); // fechou um atrasado: já mostra o próximo
     const pac = arquivos(), nf = pac.length - 1, oque = nf ? 'o relatório e ' + (nf === 1 ? 'a foto' : 'as ' + nf + ' fotos') : 'a imagem';
-    $('fcCorpo').innerHTML = '<div class="cartao destaque"><p class="fc-grande">' + (enviado.corr ? '✓ Correção enviada' : '✓ Caixa fechado') + '</p><p class="nota">Registrado na planilha (vai sozinho quando tiver internet). Agora mande ' + oque + ' no grupo Financeiro: vai tudo junto.' + (enviado.corr && nf < 3 ? ' As fotos do primeiro envio não estão mais neste celular; elas já foram para o grupo.' : '') + '</p></div>' +
+    $('fcCorpo').innerHTML = '<div class="cartao destaque"><p class="fc-grande">' + (enviado.corr ? '✓ Correção enviada' : '✓ Caixa fechado') + '</p><p class="nota">Registrado na planilha (vai sozinho quando tiver internet). Agora mande ' + oque + ' no grupo Financeiro: vai tudo junto.' + (enviado.corr && ['degust', 'getnet', 'c6'].some(k => !enviado.fotos[k]) ? ' As fotos do primeiro envio não estão mais neste celular; elas já foram para o grupo.' : '') + '</p></div>' +
       '<img class="previa fc-img" src="' + enviado.imagem + '" alt="Imagem do fechamento de caixa">' +
-      (nf ? '<div class="fc-pac">' + FOTOS.filter(f => enviado.fotos[f.k]).map(f => '<figure><img src="' + enviado.fotos[f.k] + '" alt="Foto ' + f.t + '"><figcaption>' + NOMES[f.k] + '</figcaption></figure>').join('') + '</div>' : '') +
+      (nf ? '<div class="fc-pac">' + FOTOS.concat(DIN).filter(f => enviado.fotos[f.k]).map(f => '<figure><img src="' + enviado.fotos[f.k] + '" alt="Foto ' + f.t + '"><figcaption>' + NOMES[f.k] + '</figcaption></figure>').join('') + '</div>' : '') +
       '<button id="fcEnviar" class="btn-principal" type="button">📲 Enviar ' + (nf ? 'relatório + ' + nf + (nf === 1 ? ' foto' : ' fotos') : 'imagem') + '…</button>' +
       '<button id="fcBaixar" class="btn-acao fc-baixar" type="button" style="width:100%">⬇ Salvar no celular</button>' +
       '<button id="fcCorrigir2" class="btn-acao fc-baixar" type="button" style="width:100%">✏️ Errou? Corrigir este fechamento</button>' +
