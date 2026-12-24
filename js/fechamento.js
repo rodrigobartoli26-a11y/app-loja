@@ -1,6 +1,6 @@
 // Tela Fechamento de caixa (fim do dia).
 // Fotos: Degust = SISTEMA; Getnet (crédito/débito) + C6 (pix) = REAL; iFood = delivery. O Google lê e pré-preenche.
-// Só o dinheiro é contado à mão (cédulas); a foto dele (envelope e notas) não é lida, vai no pacote para conferir. Gera a imagem no layout do CAIXA DIÁRIO para o grupo Financeiro.
+// Só o dinheiro é contado à mão (cédulas); a foto do envelope não é lida, vai no pacote para conferir. Gera a imagem no layout do CAIXA DIÁRIO para o grupo Financeiro.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,7 +16,7 @@
     { k: 'c6', t: 'C6 Pay – Relatório totais', s: 'Pix' },
     { k: 'ifood', t: 'iFood – Total faturado', s: 'delivery' }
   ];
-  const DIN = { k: 'dinheiro', t: 'Foto do dinheiro', s: 'envelope e notas' }; // pedida depois da contagem, sem leitura
+  const DIN = { k: 'dinheiro', t: 'Foto do envelope', s: 'dinheiro do dia' }; // pedida depois da contagem, sem leitura
   const FORMAS = [['credito', 'Cartão de crédito'], ['debito', 'Cartão de débito'], ['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['vale', 'Vale refeição/alimentação']];
   const RASCUNHO = 'fechamentoRascunho';
   // Dias com caixa fechado e dias em que a loja não abriu, como estão na planilha (cópia no celular para abrir sem internet).
@@ -78,7 +78,7 @@
   const puxarAbertura = () => { if (!st.corrige) st.abertura = ficou() ? virgula(ficou()) : st.abDegust; };
   const abErrada = () => !!(ficou() && !vazio(st.abDegust) && Math.abs(ficou() - num(st.abDegust)) > 0.005);
   // ---------- Data das fotos ----------
-  const NOMES = { degust: 'Degust', getnet: 'Getnet', c6: 'C6', ifood: 'iFood', dinheiro: 'Dinheiro' };
+  const NOMES = { degust: 'Degust', getnet: 'Getnet', c6: 'C6', ifood: 'iFood', dinheiro: 'Envelope' };
   function dataFoto(k) {
     const d = st.fotos[k] && st.fotos[k].res && st.fotos[k].res.data;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return '';
@@ -252,11 +252,11 @@
     '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
     (f.k === 'ifood' && !st.fotos.ifood ? '<button type="button" class="opcao fc-sem" id="fcSemIfood" aria-pressed="' + st.semIfood + '">Sem iFood hoje</button>' : '') +
     '<p class="nota forte" aria-live="polite"' + (f.k === 'dinheiro' ? ' id="fcDinEst"' : '') + '>' + (f.k === 'dinheiro' ? '' : esc(lido(f.k))) + '</p></div>';
-  // Foto do dinheiro: o texto acompanha o valor do envelope enquanto a pessoa conta.
+  // Foto do envelope: o texto acompanha o valor do envelope enquanto a pessoa conta.
   const envMudou = c => { const e = ((st.fotos.dinheiro || {}).res || {}).envelope; return e > 0.004 && Math.abs(e - c.envelope) > 0.004; };
   function textosDinheiro(c, t) {
-    t('fcDinDica', c.contado && c.envelope < 0.005 ? 'Hoje não vai dinheiro no envelope: não precisa de foto.' : 'Ponha as notas abertas ao lado do envelope' + (c.envelope > 0.004 ? ' (' + reais(c.envelope) + ')' : '') + ', com o valor, a data e o seu nome aparecendo.');
-    t('fcDinEst', !st.fotos.dinheiro ? (st.corrige ? '✓ Foto já enviada. Se o envelope mudou, tire outra.' : '') : envMudou(c) ? '⚠ O envelope era ' + reais(st.fotos.dinheiro.res.envelope) + ' na foto e agora é ' + reais(c.envelope) + '. Tire outra foto.' : '✓ Foto do dinheiro pronta');
+    t('fcDinDica', c.contado && c.envelope < 0.005 ? 'Hoje não vai dinheiro no envelope: não precisa de foto.' : 'Feche o envelope' + (c.envelope > 0.004 ? ' com ' + reais(c.envelope).replace(' ', '\u00a0') : '') + ' e fotografe a frente, com o valor, a data e o seu nome aparecendo.');
+    t('fcDinEst', !st.fotos.dinheiro ? (st.corrige ? '✓ Foto já enviada. Se o envelope mudou, tire outra.' : '') : envMudou(c) ? '⚠ O envelope era ' + reais(st.fotos.dinheiro.res.envelope) + ' na foto e agora é ' + reais(c.envelope) + '. Tire outra foto.' : '✓ Foto do envelope pronta');
   }
   function tela() {
     if (enviado) return telaEnviado();
@@ -387,8 +387,8 @@
     if (st.mov === 'Sim' && !c.saidas && !c.acrescimos) erro('o valor da saída ou da entrada (se não teve, toque no botão para fechar)', ['[data-c="saidas"]', '[data-c="acrescimos"]']);
     if (st.mov === 'Sim' && (c.saidas || c.acrescimos) && !st.just.trim()) erro('justificar a saída/entrada', '#fcJust');
     if (!c.contado) erro('contar o dinheiro da gaveta', '[data-cedq="hoje"]');
-    if (!st.corrige && c.envelope > 0.004 && !st.fotos.dinheiro) erro('a foto do dinheiro', cartaoFoto('dinheiro'));
-    if (envMudou(c) && c.envelope > 0.004) erro('outra foto do dinheiro, porque o valor do envelope mudou', cartaoFoto('dinheiro'));
+    if (!st.corrige && c.envelope > 0.004 && !st.fotos.dinheiro) erro('a foto do envelope', cartaoFoto('dinheiro'));
+    if (envMudou(c) && c.envelope > 0.004) erro('outra foto do envelope, porque o valor mudou', cartaoFoto('dinheiro'));
     if (poucoTroco(c)) erro('deixar no caixa pelo menos ' + reais(Math.min(PISO(), c.contado)) + ' (está ficando só ' + reais(c.seguinte) + ')',
       Object.keys(st.manual).filter(n => (n === 'moedas' ? num(st.amanha[n]) < num(st.hoje[n]) : st.amanha[n] < (Number(st.hoje[n]) || 0))).map(n => n === 'moedas' ? '[data-moedas="amanha"]' : '[data-cedq="amanha"][data-n="' + n + '"]'));
     // Foto que ainda não foi tirada já está na lista: não pede de novo os números dela.
