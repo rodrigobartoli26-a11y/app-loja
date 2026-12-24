@@ -15,8 +15,9 @@
 
 // Sem PIN só saem os nomes da equipe, para a tela de entrada. Todo o resto é por POST 'ler' com a entrada do PIN (Financeiro.gs).
 function apiGet_(e) {
+  abrirUmaVez_();
   // Tela do PIN aberta: já deixa os avisos prontos no Google enquanto a pessoa digita. Não devolve dado nenhum.
-  if (e.parameter.acao === 'preparar') { try { avisos_({ papel: 'Equipe' }); } catch (err) { console.error(err); }
+  if (e.parameter.acao === 'preparar') { try { umaLeitura_(() => avisos_({ papel: 'Equipe' })); } catch (err) { console.error(err); }
     try { const h = hoje_(planilha_()); frLer_(h, [h.slice(0, 7)]); } catch (err) { console.error(err); } // adianta o Financeiro
     return json_({ ok: true }); }
   return json_(e.parameter.acao === 'equipe' ? dadosEquipe_() : semPin_());
@@ -47,25 +48,26 @@ function podeEnviar_(r) {
 function entrarJa_(d) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   let r; try { r = entrar_(d); } finally { lock.releaseLock(); }
-  if (r.ok && d.avisos) try { r.avisos = avisosPara_(r.pessoa); } catch (e) { console.error(e); }
+  if (r.ok && d.avisos) try { r.avisos = umaLeitura_(() => avisosPara_(r.pessoa)); } catch (e) { console.error(e); }
   return r;
 }
 
 function doPost(e) {
+  abrirUmaVez_(); let acao = '';
   // Leitura da nota (OCR): só lê, não grava nada; fica fora da trava para não segurar os outros envios.
   try {
     const r0 = JSON.parse(e.postData.contents);
     if (['ler', 'entrar', 'vencimento'].indexOf(r0.acao) < 0 && !podeEnviar_(r0)) return json_(semPin_()); // esses três conferem sozinhos
     if (r0.acao === 'entrar') return json_(entrarJa_(r0.dados || {}));
     if (r0.acao === 'lerNota') return json_(lerNota_(r0.dados || {}));
-    if (r0.acao === 'ler') return json_(lerComPin_(r0.dados || {}));
+    if (r0.acao === 'ler') return json_(umaLeitura_(() => lerComPin_(r0.dados || {})));
     if (r0.acao === 'lerBoletos') return json_(lerBoletos_(r0.dados || {}));
     if (r0.acao === 'lerFechamento') return json_(lerFechamento_(r0.dados || {}));
   } catch (err) { return json_({ ok: false, erro: String(err) }); }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const req = JSON.parse(e.postData.contents);
+    const req = JSON.parse(e.postData.contents); acao = String(req.acao);
     if (req.acao === 'equipeAdm') return json_(equipeAdm_(req.dados || {}));
     if (req.acao === 'ajuste') return json_(ajusteAdm_(req.dados || {}));
     if (req.acao === 'descarte') return json_(gravarDescarte_(req.id, req.dados));
@@ -102,7 +104,7 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, erro: String(err) });
   } finally {
-    mudouAlgo_();
+    mudouAlgo_(acao);
     lock.releaseLock();
   }
 }
@@ -174,8 +176,28 @@ function aba_(ss, nome, cab) {
   }
   return sh;
 }
-function linhas_(sh, n) { const u = sh.getLastRow(); return u > 1 ? sh.getRange(2, 1, u - 1, n).getValues() : []; }
-function hoje_(ss, d) { return Utilities.formatDate(d || new Date(), ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd'); }
+function linhas_(sh, n) {
+  const ler = c => { const u = sh.getLastRow(); return u > 1 ? sh.getRange(2, 1, u - 1, c).getValues() : []; };
+  if (!LIDAS) return ler(n);
+  const nome = sh.getName(), k = nome + '|' + sh.getSheetId(), g = LIDAS[k];
+  if (!g || g.n < n) { const c = Math.max(n, larguraAba_(nome)); LIDAS[k] = { n: c, v: ler(c) }; }
+  return LIDAS[k].v.map(r => r.slice(0, n)); // cópia: quem recebe pode mexer
+}
+// Dentro de umaLeitura_ cada aba é lida uma vez só. SÓ para pedidos que não gravam nas abas lidas com linhas_: quem grava precisa ler de novo.
+let LIDAS = null;
+function umaLeitura_(fn) { LIDAS = {}; try { return fn(); } finally { LIDAS = null; } }
+// Abas que várias partes leem com larguras diferentes: já na primeira vez lê a maior.
+function larguraAba_(nome) { return { [MASSAS_ABA]: 7, [CHECK_ABA]: 7, [FECH_ABA]: FECH_CAB.length, [REC_ABA]: REC_CAB.length, [PF_ABA]: 9, [LEMB_ABA]: 8, [PEND_ABA]: 11 }[nome] || 0; }
+// planilha_() vem do Código.gs e abre a Planilha de Compras a cada chamada: aqui passa a abrir uma vez por pedido.
+function abrirUmaVez_() { try { const abrir = planilha_; let ss = null; planilha_ = () => ss || (ss = abrir()); } catch (e) { console.error(e); } }
+
+// Dia (yyyy-MM-dd) no fuso da planilha. Cada data é convertida uma vez só: as abas repetem muito as mesmas datas.
+const FUSOS = new Map(), DIAS = {};
+function hoje_(ss, d) {
+  let tz = FUSOS.get(ss); if (!tz) { tz = ss.getSpreadsheetTimeZone(); FUSOS.set(ss, tz); }
+  if (!d) return Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const k = tz + Number(d); return DIAS[k] || (DIAS[k] = Utilities.formatDate(d, tz, 'yyyy-MM-dd'));
+}
 
 function dadosApp2_() {
   const ss = planilha_();

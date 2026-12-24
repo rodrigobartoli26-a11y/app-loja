@@ -43,16 +43,23 @@ function lerComPin_(d) {
   if (d.que === 'entregas') { const e = dadosEntregas_(); if (papel === 'Equipe') e.conferir = []; return e; }
   return dadosFechamento_(papel !== 'Equipe' && ISO_.test(String(d.data || '')) ? d.data : '');
 }
-// Contas demoradas (Vendas, CMV e DRE) ficam prontas por 10 minutos no Google, nunca no celular. Qualquer envio do app apaga (mudouAlgo_).
+// Contas demoradas (Vendas, CMV e DRE) ficam prontas por 10 minutos no Google, nunca no celular. O envio que muda essas contas apaga (mudouAlgo_).
 // Mudança feita direto na planilha aparece em até 10 minutos. serve(r): só guarda resposta completa.
 function guardado_(nome, conta, serve, seg) {
-  const cache = CacheService.getScriptCache(), k = ['PRONTO', nome, hoje_(planilha_()), cache.get('MUDOU') || '0'].join('_'), g = cache.get(k);
+  const cache = CacheService.getScriptCache(), k = ['PRONTO', nome, hoje_(planilha_()), cache.get('MUDOU') || '0'].concat(nome.indexOf('avisos') === 0 ? cache.get('MUDOU_AV') || '0' : []).join('_'), g = cache.get(k);
   if (g) return JSON.parse(g);
   const r = conta();
   try { if (r.ok && serve(r)) cache.put(k, JSON.stringify(r), seg || 600); } catch (e) { /* passou do tamanho: calcula sempre */ }
   return r;
 }
-function mudouAlgo_() { try { CacheService.getScriptCache().put('MUDOU', Utilities.getUuid(), 21600); } catch (e) { /* vale até 10 minutos */ } }
+// O que cada envio desatualiza. Quem não está nas listas apaga tudo: na dúvida (ou envio novo), deixar fora delas.
+// MUDA_NADA: não aparece nos avisos guardados nem em Vendas, CMV e DRE. MUDA_AVISOS: só nos avisos da tela inicial.
+const MUDA_NADA = ['descarte', 'ciente', 'contagemImagem'];
+const MUDA_AVISOS = ['checklist', 'massas', 'pendencia', 'pendenciaResolvida', 'lembreteAdm', 'lembreteFeito', 'deposito', 'hortiEnviado', 'hortiCancelar', 'pedidoSalvar', 'pedidoFeito', 'conta'];
+function mudouAlgo_(acao) {
+  if (MUDA_NADA.indexOf(acao) >= 0) return;
+  try { CacheService.getScriptCache().put(MUDA_AVISOS.indexOf(acao) >= 0 ? 'MUDOU_AV' : 'MUDOU', Utilities.getUuid(), 21600); } catch (e) { /* vale até 10 minutos */ }
+}
 function semPin_() { return { ok: false, sessao: true, erro: 'Entre de novo com o seu PIN.' }; }
 function ehDonoToken_(t) { const p = pessoaDoToken_(t); return p && p.papel === 'Gestão' ? p : null; }
 
