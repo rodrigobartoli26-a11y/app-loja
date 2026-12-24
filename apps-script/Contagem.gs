@@ -69,7 +69,9 @@ function gravarContagem_(id, d) {
   const nv = { 'Quem está contando?': [d.quem || ''] };
   Object.keys(d.valores || {}).forEach(k => { nv[k] = [String(d.valores[k])]; });
   CONTAGEM_PELO_APP = !!d.lista;
-  processarContagem_(planilha_(), nv);
+  // A data da contagem (Consumo!B4) é a última coisa gravada. Se ela mudou, só o e-mail falhou: segue, senão o reenvio fecharia a semana duas vezes.
+  const ss = planilha_(), data = () => Number(ss.getSheetByName('Consumo').getRange('B4').getValue()), antes = data();
+  try { processarContagem_(ss, nv); } catch (e) { if (data() === antes) throw e; console.error(e); }
   props.setProperty('CONT_' + id, '1');
   const q = new Date(d.quando || Date.now()); // guardada sem internet: vale a hora em que contou
   props.setProperty('CONT_ULTIMA', JSON.stringify({ id: String(id), quando: (isNaN(q) ? new Date() : q).getTime(), quem: String(d.quem || ''), n: Object.keys(d.valores || {}).length }));

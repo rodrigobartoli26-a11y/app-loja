@@ -2,7 +2,8 @@
  * Recebimento (chegou mercadoria ou nota). Fase 1: foto(s) + Com nota / Sem nota + fornecedor + itens (opcional com nota,
  * obrigatório sem nota). Itens viram Entrada na aba Baixas. Fotos/PDF no Drive "02 - Entrada/Notas e boletos".
  * Carnes (frango e carne): a nota do RR é da carne crua, que vai para o Gabriel. Ela fica registrada, mas NÃO entra no estoque.
- * O estoque só sobe com o tipo "Carnes do Gabriel" (pacotes prontos entregues na loja), que também soma em Consumo!J19:J20.
+ * O estoque só sobe com o tipo "Carnes do Gabriel" (pacotes prontos entregues na loja), que também soma em Consumo!J19:J20
+ * (o que entrou na semana, para o histórico e os "dias que dura"). "Estoque agora" soma só a aba Baixas: somar as duas contaria em dobro.
  * Queijo e presunto às vezes, e peito de peru sempre, vão para o Gabriel triturar: na nota, o item marcado (d.gabriel) não entra no estoque
  * e fica na Observação ("Foi para o Gabriel: …"); entra quando o Gabriel entrega. Se ele entrega queijo ou presunto sem nota marcada,
  * a nota já pode ter somado: essa parte espera a Gestão, para não contar duas vezes.
@@ -74,8 +75,7 @@ function recebimentosRecentes_(ss, linhas) {
 function excluirRecebimento_(id, d) {
   const ss = planilha_(), sh = ss.getSheetByName(REC_ABA), todos = sh ? linhas_(sh, REC_CAB.length) : [];
   const r = todos.find(x => x[0] === d.rec);
-  if (!r) return { ok: false, erro: 'Recebimento não encontrado.' };
-  if (r[8] === 'Desfeito') return { ok: true, repetido: true };
+  if (!r || r[8] === 'Desfeito') return { ok: true, repetido: true }; // já apagado em outro celular: não há mais o que excluir
   const pf = ss.getSheetByName(PF_ABA), pedidos = {}, outros = {};
   if (pf) {
     const vals = linhas_(pf, 10);
@@ -197,7 +197,7 @@ function paraConferir_(ss) {
 // d = { rec, decisao: 'somar'|'guardar', quem }
 function conferirRecebimento_(id, d) {
   const ss = planilha_(), sh = ss.getSheetByName(REC_ABA), todos = sh ? linhas_(sh, REC_CAB.length) : [], k = todos.findIndex(r => r[0] === d.rec);
-  if (k < 0) return { ok: false, erro: 'Recebimento não encontrado.' };
+  if (k < 0) return { ok: false, recusado: true, erro: 'Recebimento não encontrado: já foi apagado' }; // não adianta mandar de novo
   const r = todos[k];
   if (r[14] !== 'Esperando' || r[8] === 'Desfeito') return { ok: true, repetido: true };
   const somar = d.decisao === 'somar', itens = itensDoTexto_(r[15]);

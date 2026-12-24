@@ -30,6 +30,7 @@ html, body { margin: 0; background: var(--fundo); color: var(--texto);
 .btn-topo { border-radius: 10px; font: inherit; font-weight: 800; background: #000; color: var(--amarelo); border: 2px solid #000;
   padding: 4px 10px; min-height: 40px; }
 .btn-topo.ajuda { min-width: 44px; font-size: 24px; line-height: 1; } /* "?" amarelo no preto: o emoji ❓ vermelho tem pouco contraste */
+.barra-fila.toque { cursor: pointer; text-decoration: underline; padding: 14px 12px !important; }
 .barra-fila { background: #000; color: var(--amarelo); padding: 8px 12px; border-bottom: 2px solid var(--amarelo); }
 main { padding: 14px; max-width: 640px; margin: 0 auto; }
 h1, h2 { margin: 6px 0 14px; font-weight: 800; }

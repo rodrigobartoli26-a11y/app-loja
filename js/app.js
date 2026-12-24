@@ -155,8 +155,9 @@
   }
 
   // Foto reduzida (lado maior 1280 px, JPEG): usada por Descarte, Pendências etc.
+  // Arquivo que não abre dá erro (com aviso): quem chama trata e deixa escolher outra.
   function reduzirFoto(arquivo, max, q) {
-    return new Promise(ok => {
+    return new Promise((ok, falhou) => {
       const img = new Image();
       img.onload = () => {
         const k = Math.min(1, (max || 1280) / Math.max(img.width, img.height));
@@ -164,9 +165,13 @@
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(img.src); ok(c.toDataURL('image/jpeg', q || 0.72));
       };
+      img.onerror = () => { URL.revokeObjectURL(img.src); falhou(new Error('A foto não abriu')); };
       img.src = URL.createObjectURL(arquivo);
     });
   }
+
+  // Igual, mas já avisa na tela; devolve '' se a foto não abriu.
+  function lerFoto(arquivo, max, q) { return reduzirFoto(arquivo, max, q).catch(() => { toast('⚠ Não consegui abrir esta foto. Escolha outra ou tire de novo.'); return ''; }); }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   // Pergunta do próprio app (a do navegador mostra o endereço do site).
@@ -199,6 +204,6 @@
   const token = () => (sessao() || {}).token || '';
   const ler = (que, mais) => comPin('ler', Object.assign({ que }, mais));
 
-  window.App = { nome, detalhe, marcas, comDetalhe, trocarNomes, comPin, ler, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto, motivo };
+  window.App = { nome, detalhe, marcas, comDetalhe, trocarNomes, comPin, ler, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto, lerFoto, motivo };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar(); if (usuario()) carregarItens();
 })();

@@ -85,7 +85,10 @@ function gravarEmbalagens_(id, d) {
     // Contou de novo no mesmo dia (correção): troca só o estoque atual. Passar pelo caminho normal zeraria os dias e o consumo.
     const tab = sh.getRange(EMB_INI, 1, EMB_FIM - EMB_INI + 1, 12).getValues();
     tab.forEach((r, k) => { const v = d.atual && r[0] ? d.atual[r[0]] : null; if (v !== null && v !== undefined && v !== '') sh.getRange(EMB_INI + k, 7).setValue(Math.round(Number(v) * (Number(r[11]) || 1))); });
-  } else aoReceberEmbalagens_(ss, nv);
+  } else try { aoReceberEmbalagens_(ss, nv); } catch (e) {
+    const dia = sh.getRange('D2').getValue(); // última coisa gravada: se já é hoje, só o e-mail falhou
+    if (!(dia instanceof Date && hoje_(ss, dia) === hoje_(ss))) throw e; console.error(e);
+  }
   props.setProperty('EMB_' + id, '1');
   // A contagem já está gravada: falha no e-mail não pode fazer o celular mandar de novo.
   if (img) try { enviarEmailLista_('Contagem de embalagens – ' + (d.quem || ''), 'Quanto tem, para quantos dias dá e quanto pedir. Para ajustar e enviar aos fornecedores, abra Embalagens no app.', img, 'Contagem de embalagens'); } catch (e) { console.error(e); }

@@ -31,7 +31,7 @@ function dadosResultado_(mesPedido) {
   pagos.filter(p => p.d < comeco && RS_SEM_NOTA.indexOf(p.c) < 0).forEach(p => compras.push({ d: p.d, c: p.c, v: p.v, pago: true }));
   if (fr && fr.mes[mes] && fr.mes[mes].dre) dre[mes] = fr.mes[mes].dre;
   // Base da gestão: do mês da planilha em diante, as compras e contagens valem como estão nela (Gestao.gs).
-  const taxas = taxasVendas_(ss), atual = mes === hoje.slice(0, 7), g = gestao_({ ss: ss, hoje: hoje, cad: cad, fr: fr, vendas: v.dias, compras: compras, taxas: taxas, atualizar: atual });
+  const taxas = taxasVendas_(ss), atual = mes === hoje.slice(0, 7), g = gestao_({ ss: ss, hoje: hoje, de: j.antes, cad: cad, fr: fr, vendas: v.dias, compras: compras, taxas: taxas, atualizar: atual });
   let lista = compras, cont = rsContagens_(ss, cad, '', hoje);
   if (g) {
     lista = compras.filter(c => c.d < g.mes + '-01').concat(g.compras.filter(c => c.d >= g.mes + '-01'));

@@ -11,8 +11,11 @@ function gravarDeposito_(id, d) {
   const ss = planilha_(), quando = d.quando ? new Date(d.quando) : new Date();
   const linhas = (d.itens || []).filter(x => x.item && Number(x.qtd) > 0).map(x => [quando, d.quem || '', String(x.item), Number(x.qtd), 'Baixa']);
   if (linhas.length) {
-    if (typeof gravarBaixas_ === 'function') gravarBaixas_(ss, linhas, d.quem || '');
-    else { const bx = ss.getSheetByName('Baixas'); bx.getRange(bx.getLastRow() + 1, 1, linhas.length, 5).setValues(linhas); }
+    const bx = ss.getSheetByName('Baixas'), antes = bx.getLastRow();
+    // Já gravou e falhou depois (e-mail de estoque baixo): segue, senão o celular manda de novo e a retirada sai em dobro.
+    if (typeof gravarBaixas_ === 'function') try { gravarBaixas_(ss, linhas, d.quem || ''); } catch (e) { if (bx.getLastRow() < antes + linhas.length) throw e; console.error(e); }
+    else bx.getRange(bx.getLastRow() + 1, 1, linhas.length, 5).setValues(linhas);
+    props.setProperty('DEP_' + id, '1');
   }
   const faltou = (d.faltaram || []).filter(x => x.item).map(x => [quando, d.quem || '', String(x.item), Number(x.qtd) || '', String(x.motivo || ''), id]);
   if (faltou.length) { const sf = aba_(ss, DEPF_ABA, DEPF_CAB); sf.getRange(sf.getLastRow() + 1, 1, faltou.length, 6).setValues(faltou); }
