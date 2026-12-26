@@ -89,7 +89,7 @@
   let mostra = 3;
   // Aviso que só informa traz "ciente": toca, lê inteiro e tira da tela. Os outros somem quando forem resolvidos.
   let lista = [], todos = false, aberto = '';
-  const chaveDe = a => a.ciente ? a.ciente.join('\n') : a.itens ? 'itens' : a.contas ? 'contas' : '';
+  const chaveDe = a => a.ciente ? a.ciente.join('\n') : a.aprova ? 'aprova' + a.aprova.id : a.itens ? 'itens' : a.contas ? 'contas' : '';
   const reais = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
   const horaTxt = v => { const m = Math.round(v * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''); };
   const qt = v => Number(v).toLocaleString('pt-BR');
@@ -119,7 +119,7 @@
     const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (urg ? '<small class="urg">⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') + '</small>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + lista.slice(0, ver).map((a, i) =>
-      a.itens || a.contas || a.precos || a.marca || a.envelope || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
+      a.itens || a.contas || a.precos || a.marca || a.envelope || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, i) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
         <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small>${esc(App.trocarNomes(a.sub))}</small></span><span class="av-ir" aria-hidden="true">${a.ir || a.pin ? '▶' : '▼'}</span></a>`).join('') +
       (resto > 0 || todos && lista.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       linhaFeito() +
@@ -144,6 +144,22 @@
     return '<div class="av-contas">' + a.precos.map(p => '<div><span>' + esc(p.n) + '<small>' + esc(p.forn) + ', ' + p.d.slice(8, 10) + '/' + p.d.slice(5, 7) + '</small><small>Antes: ' + reais(p.de) + (p.antes ? ' (' + esc(p.antes) + ')' : '') + '</small></span><b>' +
       reais(p.para) + '<small>' + (p.un ? 'por ' + esc(p.un) : '') + '</small><small>▲ ' + p.sobe + '%</small></b></div>').join('') + '</div>';
   }
+  // Envelope que o app não conferiu sozinho: a Gestão olha a foto, completa o lacre se faltar e aprova.
+  function aprovar(a) {
+    const x = a.aprova;
+    return '<div class="av-contas"><div><span>Tem que ter no envelope<small>fechado por ' + esc(x.quem) + '</small></span><b>' + reais(x.v) + '</b></div>' + (x.lacre ? '<div><span>Lacre lido</span><b>' + esc(x.lacre) + '</b></div>' : '') + '</div>' +
+      (x.lacre ? '' : '<label for="avLacre" class="rot">Número do lacre, como está na foto</label><input id="avLacre" class="campo" autocomplete="off" autocapitalize="characters" maxlength="20">') +
+      '<div class="av-acoes">' + (x.foto ? '<a class="btn-acao" href="' + esc(x.foto) + '" target="_blank" rel="noopener">📷 Ver a foto</a>' : '') + '<button type="button" class="btn-acao forte" data-aprova="' + esc(x.id) + '">✓ Aprovar</button></div>';
+  }
+  async function aprovarEnvelope(a) {
+    if (marcando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para aprovar.');
+    const x = a.aprova, lacre = x.lacre || ($('avLacre').value || '').trim(); if (lacre.length < 4) { App.toast('⚠ Digite o número do lacre que está na foto.'); return $('avLacre').focus(); }
+    if (!await App.confirmar('Tem certeza que quer aprovar este envelope?\n\nLacre ' + lacre + ', com ' + reais(x.v) + '.', '✓ Aprovar', 'Voltar')) return;
+    marcando = true; let j; try { j = await App.comPin('envelopeOk', { id: x.id, lacre }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { marcando = false; }
+    if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui aprovar.'));
+    aberto = ''; const fora = l => l.filter(y => chaveDe(y) !== chaveDe(a)); lista = fora(lista); if (memoria) memoria.av = fora(memoria.av);
+    App.toast('✓ Envelope aprovado.'); carregarAvisos();
+  }
   function informa(a, i) {
     const ab = aberto === chaveDe(a);
     return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}"><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
@@ -152,7 +168,7 @@
       (ab && a.contas ? listaContas(a) : '') +
       (ab && a.precos ? listaPrecos(a) : '') +
       (ab && a.marca ? '<div class="av-acoes"><button type="button" class="btn-acao forte" data-marca="' + esc(a.marca) + '" data-nome="' + esc(a.titulo) + '">✓ Marcar como feito</button></div>' : '') +
-      (ab && a.abertos ? Guardado.html(a.abertos) : '') + (ab && a.envelope ? '<p class="av-env">O aviso sai sozinho quando o depósito aparecer no extrato do C6. Se depositar só uma parte, a soma diminui. Em "Estou ciente", ele volta quando completar mais R$ 1.000.</p>' : '') +
+      (ab && a.aprova ? aprovar(a) : '') + (ab && a.abertos ? Guardado.html(a.abertos) : '') + (ab && a.envelope ? '<p class="av-env">O aviso sai sozinho quando o depósito aparecer no extrato do C6. Se depositar só uma parte, a soma diminui. Em "Estou ciente", ele volta quando completar mais R$ 1.000.</p>' : '') +
       (ab && a.ciente ? '<div class="av-acoes">' + (a.ir ? '<a class="btn-acao" href="#' + esc(a.ir) + '">▶ Ver</a>' : '') + '<button type="button" class="btn-acao forte" data-ciente="' + i + '">✓ Estou ciente</button></div>' : '');
   }
   // Alerta antigo, sem tarefa: qualquer pessoa marca, e some para todos até o próximo dia.
@@ -177,6 +193,7 @@
   $('avisos').addEventListener('click', e => {
     const inf = e.target.closest('[data-inf]'), ci = e.target.closest('[data-ciente]');
     if (inf) { const c = chaveDe(lista[inf.dataset.inf]); aberto = aberto === c ? '' : c; return desenharAvisos(); }
+    const ap = e.target.closest('[data-aprova]'); if (ap) return aprovarEnvelope(lista.find(x => x.aprova && x.aprova.id === ap.dataset.aprova));
     if (ci) return marcarCiente(lista[ci.dataset.ciente]);
     const mf = e.target.closest('[data-marca]'); if (mf) return marcarFeito(mf.dataset.marca, mf.dataset.nome);
     if (e.target.closest('[data-anteriores]')) { App.irHistorico = true; location.hash = '#historico'; return; }

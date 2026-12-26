@@ -12,7 +12,7 @@
   function html(abertos) {
     lista = abertos || []; const l = vai(); if (!lista.length) return '';
     return '<div class="gd"><p class="nota">Todos vão na lista. Toque em um para tirar.</p>' + lista.map(x => '<button type="button" class="gd-lin" role="checkbox" aria-checked="' + !fora[x.d] + '" data-gd="' + x.d + '"><i aria-hidden="true">' + (fora[x.d] ? '' : '✓') + '</i><span>' +
-      (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + (x.de ? ', ' + parte(x) : '') + '</small></span><b>' + reais(x.v) + '</b></button>').join('') +
+      (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + (x.de ? ', ' + parte(x) : '') + (x.espera ? ', ⚠ espera o seu OK' : '') + '</small></span><b>' + reais(x.v) + '</b></button>').join('') +
       '<p class="gd-tot"><span>' + n(l.length) + '</span><b>' + reais(total(l)) + '</b></p><button type="button" class="btn-acao forte" data-gd-enviar' + (l.length ? '' : ' disabled') + '>📲 Enviar lista em imagem…</button></div>';
   }
   function imagem(l) {

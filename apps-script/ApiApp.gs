@@ -103,6 +103,7 @@ function doPost(e) {
     if (req.acao === 'excluir') return json_(excluirLancamento_(req.id, req.dados || {}));
     if (req.acao === 'embalagens') return json_(gravarEmbalagens_(req.id, req.dados || {}));
     if (req.acao === 'fechamento') return json_(gravarFechamento_(req.id, req.dados || {}));
+    if (req.acao === 'envelopeOk') return json_(envelopeOk_(req.dados || {}));
     if (req.acao === 'lojaNaoAbriu') return json_(lojaNaoAbriu_(req.dados || {}));
     return json_({ ok: false, erro: 'acao desconhecida' });
   } catch (err) {
@@ -380,6 +381,7 @@ function avisosGerais_() {
   junta(feitoHoje_);
   junta(avisosContagem_, true);
   junta(avisosConferir_, true);
+  junta(avisosEnvelopeOk_, true);
   junta(avisosCaixaAberto_, true);
   junta(avisosRotinas_, true);
   const ap = avisoPendencias_();

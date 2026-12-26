@@ -28,12 +28,32 @@ assert.strictEqual(le('350,00 Thalia 22/12'), '');
 const fecha = (id, data, envelope, lacre, mais) => { g.id = id; g.d = { data, quem: 'Ana', envelope, lacre, alertas: [], ...mais }; return roda('gravarFechamento_(id, d)'); };
 assert(fecha('1-a', '2026-12-22', 200, '0012345').ok);
 assert.deepStrictEqual([F.l[0][33], F.l[1][33]], ['Lacre do envelope', '0012345'], 'cria a coluna e guarda os zeros');
-fecha('2-a', '2026-12-23', 150.5, '12345'); assert(/o lacre 12345 já estava no caixa de 22\/12/.test(F.l[2][27]), 'repetido avisa');
-fecha('3-a', '2026-12-23', 150.5, '0012346', { corrige: '2-a', motivo: 'número errado' });
-assert(F.l[2][33] === '0012346' && /Lacre 12345 → 0012346/.test(F.l[2][32]) && !/já estava/.test(F.l[2][27]));
+fecha('2-a', '2026-12-23', 150.5, '12345'); assert(/o lacre 12345 já estava no caixa de 22\/12/.test(F.l[2][34]) && /^Esperando OK/.test(F.l[2][34]), 'repetido espera o OK');
+fecha('3-a', '2026-12-23', 150.5, '0012346', { corrige: '2-a', motivo: 'número errado', envFalta: [] });
+assert(F.l[2][33] === '0012346' && /Lacre 12345 → 0012346/.test(F.l[2][32]) && !/já estava/.test(F.l[2][34]));
 fecha('4-a', '2026-12-23', 150.5, undefined, { corrige: '2-a', motivo: 'app antigo' }); assert.strictEqual(F.l[2][33], '0012346', 'versão antiga não apaga o lacre');
 fecha('5-a', '2026-12-24', 0, '');
 assert.deepStrictEqual(JSON.parse(roda('JSON.stringify(dadosFechamento_().lacres)')), [{ d: '2026-12-22', n: '0012345' }, { d: '2026-12-23', n: '0012346' }]);
+
+// A foto é mesmo do envelope?
+const foto = t => { g.t = t; return JSON.parse(roda('JSON.stringify(lerEnvelope_(t))')); };
+assert.deepStrictEqual(foto('LACRE 0012345\nBANCO CENTRAL DO BRASIL\n50 REAIS'), { ok: true, tipo: 'envelope', reconhecida: true, lacre: '0012345', soma: null });
+assert.strictEqual(foto('uma foto qualquer 10477375').reconhecida, false);
+g.t = 'GETNET\nRESUMO DE VENDAS\nCREDITO 100,00\nDEBITO 50,00'; assert.strictEqual(foto(g.t).trocada, roda("fechOrigem_('envelope', t)"));
+assert(foto(g.t).trocada, 'relatório da Getnet é recusado');
+assert(!foto('BANCO CENTRAL DO BRASIL\nC6 10477375').trocada, 'nota com um sinal solto não é recusada');
+
+// O que o app não conferiu espera o OK da Gestão
+const avisos = () => JSON.parse(roda('JSON.stringify(avisosEnvelopeOk_(ss))')), ok = d => { g.d = d; return roda('envelopeOk_(d)'); };
+roda("ehDonoToken_ = t => t === 'dono' ? { nome: 'Rodrigo' } : null; semPin_ = () => ({ ok: false, sessao: true });");
+const n0 = F.l.length; fecha('6-a', '2026-12-25', 80, '', { envFalta: ['o app não achou o número do lacre'] });
+let av = avisos(); assert(av.length === 1 && av[0].tipo === 'critico' && av[0].gestao && av[0].aprova.id === '6-a' && av[0].aprova.v === 80, JSON.stringify(av));
+fecha('7-a', '2026-12-25', 80, undefined, { corrige: '6-a', motivo: 'obs' }); assert.strictEqual(avisos().length, 1, 'corrigir outra coisa não tira a espera');
+const id = avisos()[0].aprova.id;
+assert.strictEqual(ok({ token: 'x', id, lacre: '0099' }).ok, false, 'só a Gestão');
+assert(/Digite o número/.test(ok({ token: 'dono', id, lacre: '' }).erro)); assert(/já está no caixa de 22\/12/.test(ok({ token: 'dono', id, lacre: '12345' }).erro));
+assert(ok({ token: 'dono', id, lacre: '0099887' }).ok); assert(F.l[n0][33] === '0099887' && /^OK de Rodrigo/.test(F.l[n0][34]) && !avisos().length);
+assert(ok({ token: 'dono', id, lacre: '0099887' }).repetido); F.l.splice(n0);
 
 // Lista para depositar
 const dia = d => new Date(d + 'T00:00:00Z'), env = () => JSON.parse(roda('JSON.stringify(envelopes_(ss))'));
