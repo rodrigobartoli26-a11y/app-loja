@@ -13,6 +13,7 @@ const REC = [['ID']], abas = { Recebimentos: aba(REC), Baixas: aba([['Data']]), 
 g.ss = { getSheetByName: n => abas[n] || null, getSpreadsheetTimeZone: fuso }; g.lanc = { getSheetByName: n => n === 'Contas à Pagar' ? g.cp : null, getSpreadsheetTimeZone: fuso }; g.cp = aba(CP);
 g.SpreadsheetApp = { openById: () => g.lanc, flush() {}, CopyPasteType: {} }; g.MailApp = { sendEmail: (...a) => mails.push(a) }; g.Session = { getEffectiveUser: () => ({ getEmail: () => 'x' }) };
 roda("planilha_ = () => ss; pessoaDoToken_ = t => ({ rod: { nome: 'Rodrigo', papel: 'Gestão' }, sup: { nome: 'Sup', papel: 'Supervisora' } })[t] || null; pastaNotas_ = () => null; carnesCruas_ = () => ({}); baixarPedidos_ = () => ({ achou: true, sobra: {} }); triturados_ = () => []; dadosFinanceiro_ = () => ({ ok: true, horti: hxGrupos_(contas_(lanc, cp), hxSemValor_(ss)) });");
+const abaNova = g.aba_; g.ss.insertSheet = n => (abas[n] = Object.assign(aba([]), { setFrozenRows() {} }));
 const grupos = () => js('hxGrupos_(contas_(lanc, cp), hxSemValor_(ss))'), eco = () => grupos().find(x => x.forn === 'Eco Frutas');
 const receber = (id, d) => { g.id = id; g.d = Object.assign({ quem: 'Ana', quando: '2026-12-26T15:00:00Z', tipo: 'Com nota', forn: 'Eco Frutas', dataNota: '2026-12-26', itens: [{ item: 'Alface', qtd: 2 }], vencimentos: [] }, d); return js('gravarRecebimento_(id, d)'); };
 
@@ -97,9 +98,12 @@ assert.deepStrictEqual(com(), [['c1', [['Carne Desfiada 1kg', 25]]]]);
 receber('c3', { forn: 'Mateus', valor: 10, dataNota: '2026-12-26', itens: [{ item: 'Frango Desfiado 1kg', qtd: 40 }, { item: 'Presunto Ralado', qtd: 3 }], decisao: 'somar' }); assert.deepStrictEqual(com()[1], ['c3', [['Frango Desfiado 1kg', 40]]]);
 abas['Estoque agora'] = aba([[], [], [], [], ['Frango Desfiado 1kg', '', '', '', 17, 35, 'ABAIXO DO MÍNIMO'], ['Carne Desfiada 1kg', '', '', '', 20, 15, 'OK']]);
 a = js('avisosGabriel_(ss)'); assert(a.length === 1 && a[0].gestao && a[0].sub === 'Frango Desfiado 1kg: tem 17, mínimo 35; com ele cerca de 40 desde 26/12', JSON.stringify(a));
+// A conta vai para a aba que o widget lê; sem mudança não grava de novo, e o que ele entregou sai.
+const comGab = () => (abas['Com o Gabriel'] || { l: [] }).l.slice(1).map(r => r.slice(0, 3)).filter(r => r[0]); assert.deepStrictEqual(comGab(), [['Carne Desfiada 1kg', 25, '2026-12-26'], ['Frango Desfiado 1kg', 40, '2026-12-26']]);
+g.aba_ = () => { throw new Error('gravou sem mudança'); }; js('avisosGabriel_(ss)'); g.aba_ = abaNova;
 receber('c4', { tipo: 'Carnes do Gabriel', forn: 'Gabriel', dataNota: '', itens: [{ item: 'Carne Desfiada 1kg', qtd: 22 }] }); assert.deepStrictEqual(com().map(x => x[0]), ['c3'], 'até 15% a menos fecha');
 assert.deepStrictEqual(gab().semValor[0].gab, { prod: 0, resto: '2026-12-26' }, 'mesma produção em duas entregas paga uma vez');
-js("tirarEntradas_(ss, { c4: 1 }, '')"); assert.strictEqual(com().length, 2); g.d = { acao: 'gabrielOk', rec: 'c3', quem: 'Rodrigo' }; js("acaoEntrega_('x1', d)"); js("acaoEntrega_('x2', d)"); assert(com().length === 1 && !js('avisosGabriel_(ss)').length);
+js("tirarEntradas_(ss, { c4: 1 }, '')"); assert.strictEqual(com().length, 2); g.d = { acao: 'gabrielOk', rec: 'c3', quem: 'Rodrigo' }; js("acaoEntrega_('x1', d)"); js("acaoEntrega_('x2', d)"); assert(com().length === 1 && !js('avisosGabriel_(ss)').length); assert.deepStrictEqual(comGab(), [['Carne Desfiada 1kg', 25, '2026-12-26']]);
 // Produção nova: valor fixo sugerido, mais temperos com foto; temperos que chegam depois somam uma vez; entrega sem nada a pagar só sai da lista.
 receber('c5', { tipo: 'Carnes do Gabriel', forn: 'Gabriel', dataNota: '', itens: [{ item: 'Frango Desfiado 1kg', qtd: 38 }] }); receber('c6', { tipo: 'Carnes do Gabriel', forn: 'Gabriel', dataNota: '', itens: [{ item: 'Presunto Ralado', qtd: 3 }] });
 assert.deepStrictEqual(gab().semValor.map(x => x.gab), [{ prod: 400, resto: '' }, { prod: '', resto: '' }]);

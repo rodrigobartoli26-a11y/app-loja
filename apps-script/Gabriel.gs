@@ -52,8 +52,19 @@ function gabrielOk_(d) {
 // Tela inicial, Gestão: cobrar só o que está acabando.
 function avisosGabriel_(ss) {
   const com = {}; comGabriel_(ss).forEach(n => n.itens.forEach(i => { const c = com[i.item] = com[i.item] || { d: n.d, q: 0 }; c.q += i.falta; }));
-  if (!Object.keys(com).length) return [];
+  gravarGabriel_(ss, com); if (!Object.keys(com).length) return [];
   const l = abaixoMinimo_(ss).filter(c => com[c.n]), num = v => String(Math.round(v * 10) / 10).replace('.', ',');
   return !l.length ? [] : [{ tipo: 'critico', icone: 'G', titulo: 'Cobrar a entrega do Gabriel', ir: 'entregas', gestao: true,
     sub: l.map(c => c.n + ': tem ' + num(c.tem) + ', mínimo ' + num(c.min) + '; com ele cerca de ' + num(com[c.n].q) + ' desde ' + lbDm_(com[c.n].d)).join(' • ') }];
+}
+// Aba "Com o Gabriel" (Planilha de Compras): cópia da conta acima, só para o widget do celular do Rodrigo, que não lê as notas. Não mudar a ordem das colunas.
+const GAB_ABA = 'Com o Gabriel', GAB_CAB = ['Produto', 'Com ele (cerca de)', 'Desde', 'Só leitura: o app preenche'];
+function gravarGabriel_(ss, com) {
+  try {
+    const l = Object.keys(com).sort().map(n => [n, Math.round(com[n].q * 10) / 10, com[n].d]), ja = ss.getSheetByName(GAB_ABA), n = ja ? Math.max(0, ja.getLastRow() - 1) : 0;
+    while (l.length < n) l.push(['', '', '']);
+    if (!l.length || (n === l.length && JSON.stringify(ja.getRange(2, 1, n, 3).getValues()) === JSON.stringify(l))) return;
+    const sh = aba_(ss, GAB_ABA, GAB_CAB); sh.getRange(2, 3, l.length, 1).setNumberFormat('@'); // a data fica como texto
+    sh.getRange(2, 1, l.length, 3).setValues(l);
+  } catch (e) { console.error(e); } // o widget fica com a conta anterior; o aviso do app não depende disto
 }
