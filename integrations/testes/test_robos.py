@@ -77,7 +77,7 @@ class Getnet(unittest.TestCase):
 
     def test_sem_digital_nao_conecta(self):
         with mock.patch.dict(os.environ, dict.fromkeys(("GETNET_HOST", "GETNET_PORTA", "GETNET_USUARIO", "GETNET_SENHA"), "1")), \
-                mock.patch.object(robo.socket, "create_connection") as c, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit), \
+                mock.patch.object(robo, "DIGITAL", ""), mock.patch.object(robo.socket, "create_connection") as c, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit), \
                 mock.patch.dict(sys.modules, {"paramiko": mock.Mock()}):
             list(robo.baixar())
         c.assert_not_called()

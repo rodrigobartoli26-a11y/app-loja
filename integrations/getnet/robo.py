@@ -19,7 +19,7 @@ import envio  # noqa: E402
 from getnet import extrato  # noqa: E402
 
 # Digital do servidor, mostrada pelo teste de conexão ("Digital: ... SHA256:xxxx"). É pública. Vazia = o robô não entra.
-DIGITAL = ""
+DIGITAL = "ZHWp/pxHh+u9o3kB5eBwM8idF47UIk3aB3a6PxvNFCk"
 DIAS_ATRAS = 45
 MAX_ARQUIVOS, MAX_BYTES, MAX_PASTAS = 200, 20_000_000, 50
 
