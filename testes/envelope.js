@@ -25,6 +25,7 @@ assert.strictEqual(le('555666\n777888'), '', 'na dúvida não escolhe');
 assert.strictEqual(le('350,00 Thalia 22/12'), '');
 
 // Gravar, repetir e corrigir
+const mails = []; g.MailApp = { sendEmail: (...a) => mails.push(a) }; g.Session = { getEffectiveUser: () => ({ getEmail: () => 'x' }) };
 const fecha = (id, data, envelope, lacre, mais) => { g.id = id; g.d = { data, quem: 'Ana', envelope, lacre, alertas: [], ...mais }; return roda('gravarFechamento_(id, d)'); };
 assert(fecha('1-a', '2026-12-22', 200, '0012345').ok);
 assert.deepStrictEqual([F.l[0][33], F.l[1][33]], ['Lacre do envelope', '0012345'], 'cria a coluna e guarda os zeros');
@@ -50,13 +51,15 @@ assert(!foto('BANCO CENTRAL DO BRASIL\nC6 10477375').trocada, 'nota com um sinal
 // O que o app não conferiu espera o OK da Gestão
 const avisos = () => JSON.parse(roda('JSON.stringify(avisosEnvelopeOk_(ss))')), ok = d => { g.d = d; return roda('envelopeOk_(d)'); };
 roda("ehDonoToken_ = t => t === 'dono' ? { nome: 'Rodrigo' } : null; semPin_ = () => ({ ok: false, sessao: true });");
-const n0 = F.l.length; fecha('6-a', '2026-12-25', 80, '', { envFalta: ['o app não achou o número do lacre'] });
+const n0 = F.l.length; mails.length = 0; fecha('6-a', '2026-12-25', 80, '', { envFalta: ['o app não achou o número do lacre'] });
+assert(mails.length === 1 && /envelope do caixa de 25\/12/.test(mails[0][1]) && /não achou o número do lacre/.test(mails[0][2]) && /emenda/.test(mails[0][2]), 'e-mail na dúvida');
+assert(JSON.parse(roda('JSON.stringify(envelopes_(ss))')).abertos.find(x => x.d === '2026-12-25').espera, 'em dúvida não vai para a lista');
 let av = avisos(); assert(av.length === 1 && av[0].tipo === 'critico' && av[0].gestao && av[0].aprova.id === '6-a' && av[0].aprova.v === 80, JSON.stringify(av));
-fecha('7-a', '2026-12-25', 80, undefined, { corrige: '6-a', motivo: 'obs' }); assert.strictEqual(avisos().length, 1, 'corrigir outra coisa não tira a espera');
+fecha('7-a', '2026-12-25', 80, undefined, { corrige: '6-a', motivo: 'obs' }); assert.strictEqual(avisos().length, 1, 'corrigir outra coisa não tira a espera'); assert.strictEqual(mails.length, 1, 'nem manda outro e-mail');
 const id = avisos()[0].aprova.id;
 assert.strictEqual(ok({ token: 'x', id, lacre: '0099' }).ok, false, 'só a Gestão');
 assert(/Digite o número/.test(ok({ token: 'dono', id, lacre: '' }).erro)); assert(/já está no caixa de 22\/12/.test(ok({ token: 'dono', id, lacre: '12345' }).erro));
-assert(ok({ token: 'dono', id, lacre: '0099887' }).ok); assert(F.l[n0][33] === '0099887' && /^OK de Rodrigo/.test(F.l[n0][34]) && !avisos().length);
+assert(ok({ token: 'dono', id, lacre: '0099887' }).ok); assert(F.l[n0][33] === '0099887' && /^Conferido por Rodrigo/.test(F.l[n0][34]) && !JSON.parse(roda('JSON.stringify(envelopes_(ss))')).abertos.find(x => x.d === '2026-12-25').espera && !avisos().length);
 assert(ok({ token: 'dono', id, lacre: '0099887' }).repetido); F.l.splice(n0);
 
 // Lista para depositar

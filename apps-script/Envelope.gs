@@ -9,7 +9,7 @@ const ENV_CADA = 1000;
 const ENV_INICIO = '2026-12-01'; // o último depósito foi em 01/12, com o dinheiro de novembro; o que entrou desde então está guardado (Rodrigo, 24/12)
 
 // { guardado, depositado, desde, depositos: os últimos 5, do mais novo para o mais antigo, abertos: envelopes ainda guardados }
-// abertos: do mais antigo para o mais novo, { d, v, lacre, de, espera }. espera: ainda sem o OK da Gestão. Cada depósito cobre primeiro os mais antigos; de = valor inteiro do que só foi coberto em parte. A soma dá sempre o guardado.
+// abertos: do mais antigo para o mais novo, { d, v, lacre, de, espera }. espera: em dúvida, a Gestão ainda não marcou "Conferido"; só depois entra na lista para depositar. Cada depósito cobre primeiro os mais antigos; de = valor inteiro do que só foi coberto em parte. A soma dá sempre o guardado.
 function envelopes_(ss) {
   const hoje = hoje_(ss), fech = ccFechamentos_(ss, ENV_INICIO, hoje), por = {}, lac = {}, esp = {}, dep = [], g = SpreadsheetApp.openById(GS_ID), ex = g.getSheetByName('Extratos'), n = gsLivre_(ex, 4) - 4;
   if (n > 0) ex.getRange(4, 1, n, CC_E_N).getValues().forEach(r => {
