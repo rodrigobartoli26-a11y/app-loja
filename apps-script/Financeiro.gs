@@ -112,13 +112,13 @@ function dadosFinanceiro_() {
   const venc = (a, b) => (a.venc || '9999').localeCompare(b.venc || '9999') || b.valor - a.valor;
   let conferir = 0; try { conferir = dadosVencimentos_().itens.length; } catch (e) {}
   let fx = { abertas: [], pagas: [], semValor: [] }, fixasErro = false; try { fx = fixas_(x.lanc, hoje); } catch (e) { console.error(e); fixasErro = true; }
-  return { ok: true, hoje: hoje, conferir: conferir, fixasErro: fixasErro, semValor: fx.semValor, horti: hxGrupos_(todas),
+  return { ok: true, hoje: hoje, conferir: conferir, fixasErro: fixasErro, semValor: fx.semValor, horti: hxGrupos_(todas, hxSemValor_(ss)),
     abertas: todas.filter(c => !c.temPgto).map(pub).concat(fx.abertas).sort(venc),
     pagas: todas.filter(c => c.pago && c.pago >= lim).map(pub).concat(fx.pagas.filter(c => c.pago >= lim)).sort((a, b) => b.pago.localeCompare(a.pago)),
     naoAut: na ? contas_(x.lanc, na).reverse().slice(0, 30).map(pub) : [] };
 }
 
-// d = { token, op: 'pago'|'desfazer'|'naoAutorizada'|'voltar'|'incluir'|'boletos'|'pixHorti'|'apagar', chave, data, oque, valor, venc, itens }. Devolve a lista já atualizada.
+// d = { token, op: 'pago'|'desfazer'|'naoAutorizada'|'voltar'|'incluir'|'boletos'|'pixHorti'|'valorHorti'|'apagar', chave, data, oque, valor, venc, itens }. Devolve a lista já atualizada.
 function contaPagar_(id, d) {
   const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
   const x = abaContas_(), ss = planilha_(), hoje = hoje_(ss);
@@ -140,6 +140,7 @@ function contaPagar_(id, d) {
     return pronto();
   }
   if (d.op === 'pixHorti') return hxPagar_(x, d, eu, hoje, agora) || pronto(); // várias notas num Pix só (HortiPix.gs)
+  if (d.op === 'valorHorti') return hxValor_(ss, d) || pronto(); // valor da entrega que veio sem nota
   if (d.op === 'voltar') {
     const na = abaNaoAut_(x.lanc), c = contas_(x.lanc, na).find(k => k.chave === d.chave); if (!c) return sumiu;
     const r = na.getRange(c.lin, 1, 1, CP_COLS).getValues()[0];

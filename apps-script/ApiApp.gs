@@ -64,6 +64,7 @@ function doPost(e) {
     if (r0.acao === 'ler') return json_(umaLeitura_(() => lerComPin_(r0.dados || {})));
     if (r0.acao === 'lerBoletos') return json_(lerBoletos_(r0.dados || {}));
     if (r0.acao === 'lerComprovante') return json_(lerComprovante_(r0.dados || {}));
+    if (r0.acao === 'lerPix') return json_(lerPix_(r0.dados || {}));
     if (r0.acao === 'lerFechamento') return json_(lerFechamento_(r0.dados || {}));
   } catch (err) { return json_({ ok: false, erro: String(err) }); }
   const lock = LockService.getScriptLock();
