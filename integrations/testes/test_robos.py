@@ -24,8 +24,9 @@ def linha(tipo, *campos):
     return "".join(l)
 
 
-def rv(numero, produto, loja="LOJA1"):
-    return linha("1", (2, loja.ljust(15)), (17, produto.ljust(2)), (22, "%09d" % numero))
+def rv(numero, produto, loja="LOJA1", dia="10012030", bruto=0, taxa=0, situacao="PF"):
+    return linha("1", (2, loja.ljust(15)), (17, produto.ljust(2)), (22, "%09d" % numero), (31, dia), (85, "%012d" % bruto), (97, "%012d" % (bruto - taxa)), (121, "%012d" % taxa),
+                 (169, situacao + "01"))
 
 
 def cv(numero, nsu, dia, valor, situacao="C", parcelas=1, parcela=1, loja="LOJA1"):
@@ -73,6 +74,15 @@ class Getnet(unittest.TestCase):
         self.assertEqual([[c.args[1][0][t] for t in ("credito", "debito", "vale")] for c in e.call_args_list], [[100, 0, 0], [0, 100, 0], [0, 0, 100], [0, 0, 0]])
         self.assertTrue(all(c.kwargs == {"gravar": False} for c in e.call_args_list))
         self.assertIn("produto ZZ como debito: 2 batem, 0 diferentes", saida.getvalue())
+
+    def test_taxa_do_lote_sem_contar_de_novo_no_pagamento(self):
+        a = extrato.ler(arquivo("10012030", rv(1, "SE", bruto=10000, taxa=119)))
+        b = extrato.ler(arquivo("11012030", rv(1, "SE", bruto=10000, taxa=119, situacao="PG"), rv(2, "SV", dia="11012030", bruto=5000, taxa=100)))
+        self.assertEqual([(r.produto, r.bruto, r.liquido, r.taxa) for r in extrato.lotes([b, a])], [("SE", 10000, 9881, 119), ("SV", 5000, 4900, 100)])
+        saida = io.StringIO()
+        with contextlib.redirect_stdout(saida):
+            robo.conferir_taxas([a, b])
+        self.assertIn("Lotes vendidos: 2 | com taxa: 2 | bruto menos taxa = líquido: 2", saida.getvalue())
 
     def test_venda_antiga_repetida_no_pagamento(self):
         a = arquivo("10012030", rv(1, "ZZ"), cv(1, 1, "09012030", 100))
