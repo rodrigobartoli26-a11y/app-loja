@@ -65,6 +65,15 @@ class Getnet(unittest.TestCase):
         for codigo, meio in (("ZZ", [rv(1, "ZZ"), cv(1, 1, "10012030", 100)]), ("sem código", [cv(1, 1, "10012030", 100)])):
             self.assertEqual(dias(arquivo("10012030", *meio), arquivo("11012030")), ([], {"2030-01-10": "produto desconhecido: " + codigo}))
 
+    def test_simula_cada_tipo_do_produto_novo_sem_gravar(self):
+        arqs = [extrato.ler(arquivo("10012030", rv(1, "ZZ"), cv(1, 1, "10012030", 100))), extrato.ler(arquivo("11012030"))]
+        saida = io.StringIO()
+        with mock.patch.object(envio, "enviar", return_value={"iguais": 2}) as e, contextlib.redirect_stdout(saida):
+            robo.testar_tipos(arqs)
+        self.assertEqual([[c.args[1][0][t] for t in ("credito", "debito", "vale")] for c in e.call_args_list], [[100, 0, 0], [0, 100, 0], [0, 0, 100], [0, 0, 0]])
+        self.assertTrue(all(c.kwargs == {"gravar": False} for c in e.call_args_list))
+        self.assertIn("produto ZZ como debito: 2 batem, 0 diferentes", saida.getvalue())
+
     def test_venda_antiga_repetida_no_pagamento(self):
         a = arquivo("10012030", rv(1, "ZZ"), cv(1, 1, "09012030", 100))
         self.assertEqual(dias(a, arquivo("11012030")), ([], {"2030-01-09": "venda anterior ao primeiro arquivo"}))

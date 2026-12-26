@@ -86,9 +86,15 @@ def ler(conteudo):
     return arq
 
 
-def por_dia(arquivos):
+def desconhecidos(arquivos):
+    """Códigos de produto de vendas aprovadas que não estão em PRODUTOS."""
+    return sorted({v.produto for a in arquivos for v in a.vendas if v.aprovada and v.produto.isascii() and v.produto.isalnum() and v.produto not in PRODUTOS})
+
+
+def por_dia(arquivos, extras=None):
     """Junta os arquivos. Devolve (dias, pendentes): dias = [{d, credito, debito, vale}] em centavos; pendentes = {dia: motivo}.
 
+    extras: {código: "credito", "debito", "vale" ou "fora"} para testar um produto ainda sem classificação.
     Um dia só sai quando chegaram o arquivo dele e o do dia seguinte (a venda da noite pode ser processada depois).
     """
     arquivos = sorted(arquivos, key=lambda a: (a.referencia, a.sequencia))
@@ -107,7 +113,10 @@ def por_dia(arquivos):
         if not v.aprovada:
             total[v.dia]  # noqa: B018 (dia com venda, mesmo que só cancelada)
             continue
-        tipo = PRODUTOS.get(v.produto)
+        tipo = PRODUTOS.get(v.produto) or (extras or {}).get(v.produto)
+        if tipo == "fora":
+            total[v.dia]  # noqa: B018
+            continue
         if not tipo:
             total[v.dia]  # noqa: B018
             # O código (Tabela I) é público; qualquer outra coisa não vai para o registro.
