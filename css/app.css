@@ -681,3 +681,7 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .fi-geral { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 8px 0 4px; font-size: 18px; font-weight: 800; } .fi-geral b { font-size: 22px; color: var(--amarelo); white-space: nowrap; } .fi-geral[hidden] { display: none; }
 #fiContas .grupo-cab { margin-top: 6px; } #fiContas .grupo-cab small { text-align: right; line-height: 1.2; white-space: nowrap; } #fiContas .grupo-cab + .fi-grupo { margin-top: 6px; } #fiContas .fi-dica { margin: 6px 4px 10px; }
 #fiOutras { margin-top: 18px; } #fiGuardadas { margin-top: 14px; }
+/* Gestão: avisos por assunto e entregas em uma linha */
+.av-dentro { margin: 0 0 6px 10px; padding-left: 10px; border-left: 3px solid var(--amarelo); } .av-dentro .av-linha:first-child { border-top: 0; }
+.en-item + .en-item { border-top: 1px solid rgba(255,255,255,.18); } .en-item .aj-item { min-height: 54px; padding: 6px 12px; } .en-item .aj-item small.alerta { color: var(--vermelho); font-weight: 700; } .en-item .cartao { margin: 0; border: 0; background: none; padding-top: 0; }
+#tela-financeiro .cab-tela .abas { grid-template-columns: 1fr 1fr; } #tela-financeiro .aba[hidden] { display: none; }

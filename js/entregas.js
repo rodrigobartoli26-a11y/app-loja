@@ -7,6 +7,7 @@
   const ddmm = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '?';
   const dias = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
   let dados = null, verRecebidos = false, alvo = null;
+  const abertos = new Set(); // Gestão: uma linha por pedido; o toque abre os itens e os botões
 
   // Ovos: compra em caixa fechada (12 cartelas).
   const qtdTxt = (item, q) => { const c = (CONFIG.CAIXA_FECHADA || {})[item]; if (!c || !(q > 0)) return fmt(q); const n = q / c.cada; return fmt(n) + (n === 1 ? ' caixa' : ' caixas') + ' (' + fmt(q) + ' cartelas)'; };
@@ -35,6 +36,16 @@
         <small class="nota">✓ Chegou = a mercadoria veio, mas falta a nota. O estoque só sobe quando a loja lança a nota no Recebimento.</small>` : ''}
       ${podeDesfazer(g) ? `<button type="button" class="btn-link" data-a="desfazer" data-p="${esc(g.id)}">↩ Desfazer chegada</button>` : ''}</div>`;
   }
+  // Só para a Gestão: fornecedor, situação e quantos itens; aberto, mostra o cartão inteiro.
+  const falta = prev => { const n = prev ? dias(dados.hoje, prev) : null; return n === null ? 'sem data' : n === 1 ? 'amanhã, ' + ddmm(prev) : diaSem(prev); };
+  function linha(id, nome, sub, alerta, corpo) {
+    const ab = abertos.has(id);
+    return `<div class="en-item"><button type="button" class="aj-item sem-ico" data-ab="${esc(id)}" aria-expanded="${ab}"><span><b>${esc(nome)}</b><small${alerta ? ' class="alerta"' : ''}>${esc(sub)}</small></span><span class="av-ir" aria-hidden="true">${ab ? '▲' : '▼'}</span></button>${ab ? corpo() : ''}</div>`;
+  }
+  function pedidos(l) {
+    if (!App.ehDono()) return l.map(cartao).join('');
+    return '<div class="fi-grupo">' + l.map(g => { const s = situacao(g), n = g.itens.length; return linha('p' + g.id, g.forn, (s === '⏳ aguardando' ? falta(g.prev) : s) + ', ' + n + (n === 1 ? ' item' : ' itens'), s[0] === '⚠', () => cartao(g)); }).join('') + '</div>';
+  }
   // Recebimentos que não entraram no estoque: nota sem pedido, sem nota, repetida ou com item fora do pedido.
   function conferir() {
     const l = dados.conferir || []; if (!l.length || !App.ehGestao()) return '';
@@ -57,9 +68,14 @@
   // Carne crua e o que foi triturar: a nota já entrou, falta o Gabriel entregar. Só entra no estoque quando ele entrega.
   function comGabriel() {
     const l = dados.gabriel || []; if (!l.length) return '';
-    return '<h2 class="secao">Aguardando o Gabriel entregar</h2><p class="dica">Sai daqui quando a entrega dele é lançada em Recebimento › Gabriel.</p>' + l.map(x => `<div class="cartao"><div class="cartao-topo"><b>${esc(x.forn)} – nota de ${ddmm(x.d)}</b><small>${(n => n > 0 ? 'com o Gabriel há ' + n + (n === 1 ? ' dia' : ' dias') : 'foi para ele hoje')(dias(x.d, dados.hoje || new Date().toLocaleDateString('sv-SE')))}</small></div>
+    return '<h2 class="secao">Aguardando o Gabriel entregar</h2><p class="dica">Sai daqui quando a entrega dele é lançada em Recebimento › Gabriel.</p>' + gabrielLista(l);
+  }
+  function gabrielLista(l) {
+    const ha = x => (n => n > 0 ? 'com o Gabriel há ' + n + (n === 1 ? ' dia' : ' dias') : 'foi para ele hoje')(dias(x.d, dados.hoje || new Date().toLocaleDateString('sv-SE')));
+    const inteiro = x => `<div class="cartao"><div class="cartao-topo"><b>${esc(x.forn)} – nota de ${ddmm(x.d)}</b><small>${ha(x)}</small></div>
       <ul class="ent-itens">${x.itens.map(i => `<li>${esc(App.nome(i.item))}: <b>cerca de ${fmt(i.falta)}</b> <small>${esc(App.detalhe(i.item))}${i.falta < i.qtd ? ', faltam de ' + fmt(i.qtd) : ''}</small></li>`).join('')}</ul>
-      ${App.ehGestao() ? `<button type="button" class="btn-link" data-gok="${esc(x.rec)}">✓ Ele já entregou tudo</button>` : ''}</div>`).join('');
+      ${App.ehGestao() ? `<button type="button" class="btn-link" data-gok="${esc(x.rec)}">✓ Ele já entregou tudo</button>` : ''}</div>`;
+    return App.ehDono() ? '<div class="fi-grupo">' + l.map(x => linha('g' + x.rec, x.forn + ', nota de ' + ddmm(x.d), ha(x), false, () => inteiro(x))).join('') + '</div>' : l.map(inteiro).join('');
   }
   async function gabrielOk(rec) {
     const x = dados.gabriel.find(z => z.rec === rec); if (!x) return;
@@ -71,7 +87,7 @@
   function desenhar() {
     if (!dados) return;
     const ativos = dados.pedidos.filter(g => g.itens.some(i => i.status !== 'Recebido')), rec = dados.pedidos.filter(g => !ativos.includes(g));
-    $('enLista').innerHTML = conferir() + (ativos.length ? ativos.map(cartao).join('') : '<p class="info">✓ Nenhum pedido a chegar.</p>') + comGabriel() +
+    $('enLista').innerHTML = conferir() + (ativos.length ? pedidos(ativos) : '<p class="info">✓ Nenhum pedido a chegar.</p>') + comGabriel() +
       (rec.length ? `<button type="button" class="btn-link" id="enVerRec">${verRecebidos ? '▴ Esconder' : '▾ Ver'} recebidos (últimos 10 dias): ${rec.length}</button>` + (verRecebidos ? rec.map(cartao).join('') : '') : '');
   }
   function aplicar(d) {
@@ -95,6 +111,7 @@
   }
   $('enLista').addEventListener('click', async e => {
     if (e.target.id === 'enVerRec') { verRecebidos = !verRecebidos; desenhar(); return; }
+    const ab = e.target.closest('[data-ab]'); if (ab) { const k = ab.dataset.ab; if (!abertos.delete(k)) abertos.add(k); desenhar(); const f = $('enLista').querySelector(`[data-ab="${CSS.escape(k)}"]`); if (f) f.focus({ preventScroll: true }); return; }
     if (!App.ehGestao()) return;
     const gk = e.target.closest('[data-gok]'); if (gk) return gabrielOk(gk.dataset.gok);
     const cf = e.target.closest('[data-cf]'); if (cf) return decidir(cf);
@@ -114,60 +131,11 @@
   $('enCancelar').onclick = () => { $('enDlg').hidden = true; alvo = null; };
   $('enOk').onclick = () => { if (!$('enData').value) return; $('enDlg').hidden = true; alvo.data = $('enData').value; enviar(alvo); alvo = null; };
 
-  // ---------- Vencimentos das notas → Contas a pagar (só entra depois do ✓ Confirmar) ----------
-  let venc = null;
   const reais = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
-  const virg = v => v === '' || v == null ? '' : Number(v).toFixed(2).replace('.', ',');
-  const num = v => { const t = String(v || '').trim(); const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return isNaN(n) ? 0 : n; };
-  function desenharVenc() {
-    if (!venc || !venc.itens.length) { $('enVenc').innerHTML = ''; return; }
-    $('enVenc').innerHTML = '<h2 class="secao">Vencimentos para conferir</h2><p class="dica">Lido das notas lançadas no Recebimento. Só entra em Contas a pagar depois do ✓ Confirmar.</p>' +
-      venc.itens.map(v => {
-        const parc = v.parc || (v.parc = v.venc.length ? v.venc.map(p => ({ data: p.data, valor: virg(p.valor !== '' ? p.valor : (v.venc.length === 1 ? v.valor : '')) })) : [{ data: '', valor: virg(v.valor) }]);
-        return `<div class="cartao destaque" data-rec="${esc(v.id)}"><div class="cartao-topo"><b>${esc(v.forn)} – nota de ${ddmm(v.data)}</b>
-          <small>${v.valor ? 'total ' + reais(v.valor) + ' · ' : ''}${v.prazo ? 'vencimento sugerido: ' + v.prazo + ' dias depois da nota' : v.venc.length ? '✓ vencimento lido da nota' : '⚠ a nota não trouxe vencimento: preencha'}${v.arquivos ? ` · <a href="${esc(v.arquivos)}" target="_blank" rel="noopener" class="btn-link">ver nota</a>` : ''}</small></div>
-          ${parc.map((p, i) => `<div class="ven-linha"><input class="campo" type="date" data-vazio data-vd="${i}" value="${esc(p.data)}" aria-label="Vencimento ${i + 1}"><input class="campo num" inputmode="decimal" data-vv="${i}" value="${esc(p.valor)}" placeholder="0,00" aria-label="Valor ${i + 1}"></div>`).join('')}
-          <button type="button" class="btn-link" data-vmais="1">+ parcela</button>
-          <button type="button" class="btn-principal" data-vok="1">✓ Confirmar → Contas a pagar</button>
-          <button type="button" class="btn-link btn-limpar" data-vsem="1">Sem boleto (pago na hora)</button></div>`;
-      }).join('');
-  }
-  $('enVenc').addEventListener('input', e => {
-    const c = e.target.closest('[data-rec]'); if (!c) return; const v = venc.itens.find(x => x.id === c.dataset.rec);
-    if (e.target.dataset.vd != null) v.parc[e.target.dataset.vd].data = e.target.value;
-    if (e.target.dataset.vv != null) v.parc[e.target.dataset.vv].valor = e.target.value;
-  });
-  $('enVenc').addEventListener('click', async e => {
-    const c = e.target.closest('[data-rec]'); if (!c) return; const v = venc.itens.find(x => x.id === c.dataset.rec);
-    if (e.target.dataset.vmais) { v.parc.push({ data: '', valor: '' }); desenharVenc(); return; }
-    if (e.target.dataset.vsem) {
-      if (!await App.confirmar(v.forn + ': tem certeza que é nota sem boleto (pago na hora)?\n\nNão entra em Contas a pagar.', '✓ Sem boleto', 'Voltar')) return;
-      if (!await gravarVenc({ rec: v.id, semBoleto: true })) return;
-    } else if (e.target.dataset.vok) {
-      const parc = v.parc.filter(p => p.data && num(p.valor) > 0);
-      if (!parc.length) return App.toast('⚠ Coloque a data e o valor do vencimento.');
-      if (!await App.confirmar('Tem certeza que quer lançar em Contas a pagar?\n\n' + parc.map(p => '• ' + ddmm(p.data) + '/' + p.data.slice(0, 4) + ' – ' + reais(num(p.valor))).join('\n') + '\n' + v.forn, '✓ Lançar', 'Voltar')) return;
-      if (!await gravarVenc({ rec: v.id, parcelas: parc.map(p => ({ data: p.data, valor: num(p.valor) })) })) return;
-    } else return;
-    venc.itens = venc.itens.filter(x => x !== v); desenharVenc();
-    App.toast('✓ Registrado.');
-  });
-  // Contas a pagar só grava com internet e com o PIN conferido na planilha.
-  async function gravarVenc(d) {
-    if (!navigator.onLine) { App.toast('⚠ Precisa de internet para lançar em Contas a pagar.'); return false; }
-    App.toast('⏳ Salvando…');
-    let j; try { j = await App.comPin('vencimento', d); } catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; }
-    if (!j.ok && !j.sessao) App.toast('⚠ ' + (j.erro || 'Não consegui salvar.'));
-    return !!j.ok;
-  }
 
   async function abrir() {
-    if (!App.ehDono()) { venc = null; desenharVenc(); } // contas a pagar: só o Rodrigo
-    if (App.ehDono() && navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
-      App.ler('vencimentos').then(j => { if (j.ok) { venc = j; desenharVenc(); } }).catch(() => {});
-    }
     const gestao = App.ehGestao();
-    $('enDica').textContent = gestao ? 'Pedidos feitos que ainda não chegaram e o que veio faltando na nota.' : 'O que a loja pediu e ainda vai chegar. É só para olhar: quando chegar, lance no Recebimento.';
+    $('enDica').textContent = App.ehDono() ? 'Toque no pedido para ver os itens e os botões.' : gestao ? 'Pedidos feitos que ainda não chegaram e o que veio faltando na nota.' : 'O que a loja pediu e ainda vai chegar. É só para olhar: quando chegar, lance no Recebimento.';
     dados = JSON.parse(localStorage.getItem('entDados') || 'null'); desenhar();
     if (!dados) $('enLista').innerHTML = navigator.onLine ? '<p class="info">Carregando…</p>' : '<p class="info">⚠ Sem internet. Abra com internet uma vez para ver as entregas.</p>';
     // Com envio pendente, a planilha ainda está atrasada: mostra o que está no celular.
