@@ -29,7 +29,7 @@ assert(vai('rod', 'excluir', 'b').ok && P.length === 2, 'Gestão exclui qualquer
 P.splice(1, 9, linha('a', 'Ana'), linha('b', 'Bia'), linha('c', 'Bia', 'Resolvida'));
 abas['Lembretes'] = aba([['ID'], ['l1', 'Caixa de gordura', 'Todo mês', '2020-01-10', 'Sim', 'Rodrigo', '', 'Não'], ['l2', 'Segredo', 'Todo mês', '2020-01-10', 'Sim', 'Rodrigo', '', 'Sim']]);
 const ve = t => { g.d = { token: t, que: 'pendencias' }; const j = vm.runInContext('lerComPin_(d)', g); return [j.abertas.map(p => p.oque).sort().join(), j.resolvidas.length]; };
-assert.deepStrictEqual([ve('ana'), ve('sup'), ve('rod')], [['Caixa de gordura,Item a', 0], ['Caixa de gordura,Item a,Item b', 1], ['Caixa de gordura,Item a,Item b,Segredo', 1]]);
+assert.deepStrictEqual([ve('ana'), ve('sup'), ve('rod')], [['Caixa de gordura,Item a', 0], ['Caixa de gordura,Item a,Item b', 1], ['Caixa de gordura,Item a,Item b', 1]]);
 const av = papel => { g.papel = papel; return vm.runInContext('avisos_ = () => avisoPendencias_(); avisosPara_({ papel })', g).map(a => a.titulo).join(); };
 assert.deepStrictEqual([av('Equipe'), av('Gestão')], ['Lembrete: Caixa de gordura', '3 pendências abertas']);
 console.log('Pendencias.gs OK');

@@ -668,3 +668,8 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .cc-corpo { margin: 0 12px; padding: 4px 0 10px; border-top: 1px solid rgba(255,255,255,.35); } .cc-corpo .linha { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 16px; } .cc-corpo .grande { font-size: 20px; }
 #tela-banco .dois { margin: 4px 0 10px; }
 .cc-sub { margin: 14px 0 4px !important; } .cc-corpo > .cc-sub:first-child { margin-top: 6px !important; }
+/* v0.77.0: Minha rotina (linhas iguais às de Pendências) */
+.rt-data { flex: none; font-size: 14px; font-weight: 700; color: var(--amarelo); white-space: nowrap; } .rt-data.atraso, .rt-al { color: var(--vermelho); }
+.rt-auto { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 6px 4px 0; color: var(--texto); font-size: 17px; line-height: 1.15; text-decoration: none; } .rt-auto > span:first-child { flex: 1; min-width: 0; } .rt-auto small { display: block; font-size: 14px; font-weight: 600; color: var(--creme); }
+.rt-auto:focus-visible { outline: 4px solid #fff; } .rt-ir { display: grid; place-items: center; margin-top: 8px; text-decoration: none; }
+#rtForm .dois { margin-top: 14px; } #tela-rotina .secao { margin: 10px 0 4px; } #tela-rotina .info { margin: 0; } #tela-rotina .info:empty { display: none; }

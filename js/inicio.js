@@ -8,13 +8,13 @@
     descarte: ['X', 'Descarte', 'perda e motivo'], pedido: ['P', 'Pedido a fornecedores', 'o que pedir e enviar'],
     recebimento: ['R', 'Recebimento', 'o que chegou'], entregas: ['→', 'Entregas', 'o que vai chegar'],
     checklists: ['✓', 'Checklists', 'abrir e fechar'], fechamento: ['$', 'Fechamento de caixa', 'fim do dia'],
-    pendencias: ['!', 'Pendências', 'conserto ou falta'], historico: ['◷', 'Histórico do dia', 'o que foi lançado'],
+    rotina: ['☑', 'Minha rotina', 'hoje, semana e mês'], pendencias: ['!', 'Pendências', 'conserto ou falta'], historico: ['◷', 'Histórico do dia', 'o que foi lançado'],
     financeiro: ['%', 'Financeiro', 'contas e vendas'], equipe: ['≡', 'Ajustes', 'senhas, produtos'],
     estoque: ['E', 'Estoque', 'contar e baixar'], compras: ['P', 'Compras e entregas', 'pedir e receber'],
     outros: ['+', 'Outras tarefas', 'contagem semanal, entregas, pendências']
   };
   const TELAS = {
-    'Gestão': { frente: ['estoque', 'compras', 'checklists', 'fechamento', 'pendencias', 'historico', 'financeiro', 'equipe'],
+    'Gestão': { frente: ['rotina', 'estoque', 'compras', 'checklists', 'fechamento', 'pendencias', 'historico', 'financeiro', 'equipe'],
       estoque: ['hortifruti', 'contagem', 'embalagens', 'deposito', 'descarte'], compras: ['pedido', 'recebimento', 'entregas'] },
     'Supervisora': { frente: ['hortifruti', 'recebimento', 'checklists', 'fechamento', 'estoque', 'compras', 'pendencias', 'historico'],
       estoque: ['contagem', 'embalagens', 'deposito', 'descarte'], compras: ['pedido', 'entregas'] },
@@ -27,8 +27,9 @@
 
   function montar() {
     const v = tela().frente, g = $('gradeInicio');
-    // Número ímpar de botões: o último ocupa a linha toda.
-    g.innerHTML = v.map((k, i) => { const [l, t, d] = TAREFAS[k]; return `<a class="botao${v.length % 2 && i === v.length - 1 ? ' largo' : ''}" href="#${k}"><span class="ico">${esc(l)}</span><span class="txt"><b>${esc(t)}</b><small>${esc(d)}</small></span></a>`; }).join('');
+    // Número ímpar de botões: Minha rotina (ou o último) ocupa a linha toda.
+    const largo = v.length % 2 ? v.includes('rotina') ? v.indexOf('rotina') : v.length - 1 : -1;
+    g.innerHTML = v.map((k, i) => { const [l, t, d] = TAREFAS[k]; return `<a class="botao${i === largo ? ' largo' : ''}" href="#${k}"><span class="ico">${esc(l)}</span><span class="txt"><b>${esc(t)}</b><small>${esc(d)}</small></span></a>`; }).join('');
     g.style.setProperty('--linhas', Math.ceil(v.length / 2)); g.style.setProperty('--linhas3', Math.ceil(v.length / 3));
   }
   // Botão que junta tarefas: a escolha fica lá dentro. O "Voltar" da tarefa escolhida volta para essa lista.
