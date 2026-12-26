@@ -33,6 +33,8 @@ fecha('2-a', '2026-12-23', 150.5, '12345'); assert(/o lacre 12345 já estava no 
 fecha('3-a', '2026-12-23', 150.5, '0012346', { corrige: '2-a', motivo: 'número errado', envFalta: [] });
 assert(F.l[2][33] === '0012346' && /Lacre 12345 → 0012346/.test(F.l[2][32]) && !/já estava/.test(F.l[2][34]));
 fecha('4-a', '2026-12-23', 150.5, undefined, { corrige: '2-a', motivo: 'app antigo' }); assert.strictEqual(F.l[2][33], '0012346', 'versão antiga não apaga o lacre');
+assert.strictEqual(F.l[0][35], 'Tickets'); fecha('4-b', '2026-12-23', 150.5, undefined, { corrige: '2-a', motivo: 'tickets', tickets: 40 }); fecha('4-c', '2026-12-23', 150.5, undefined, { corrige: '2-a', motivo: 'app antigo' });
+assert(F.l[2][35] === 40 && /Tickets 0 → 40/.test(F.l[2][32]) && JSON.parse(roda('JSON.stringify(dadosFechamento_().ultimo.dados.tickets)')) === 40, 'guarda os tickets e a versão antiga não apaga');
 fecha('5-a', '2026-12-24', 0, '');
 assert.deepStrictEqual(JSON.parse(roda('JSON.stringify(dadosFechamento_().lacres)')), [{ d: '2026-12-22', n: '0012345' }, { d: '2026-12-23', n: '0012346' }]);
 

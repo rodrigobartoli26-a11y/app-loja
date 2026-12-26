@@ -33,7 +33,7 @@
   }
   const alvo = () => abertos()[0] || hojeISO(); // o caixa que tem que ser fechado agora
   const novo = () => ({ data: alvo(), dia: hojeISO(), veio: '', fotos: {}, semIfood: false, hoje: {}, amanha: {}, mov: '', saidas: '', acrescimos: '', just: '',
-    sis: {}, real: {}, abertura: '', abDegust: '', abJust: '', trocas: {}, delivery: '', ver: false, obs: '', separei: false, manual: {}, recusa: {}, recusas: {}, lacre: '', envAntes: 0, envTent: 0, pedeOk: false });
+    sis: {}, real: {}, abertura: '', abDegust: '', abJust: '', trocas: {}, delivery: '', ver: false, obs: '', separei: false, manual: {}, recusa: {}, recusas: {}, lacre: '', tickets: '', envAntes: 0, envTent: 0, pedeOk: false });
   let st = novo(), ultimo = null, enviado = null, fotosEnviadas = null; // { id, fotos } do último fechamento, para o pacote da correção
   try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) { st = Object.assign(novo(), r); if (!r.dia) st.dia = st.data; if (!r.manual) st.separei = false; if (r.abDegust === undefined) st.abDegust = r.abertura || ''; } } catch (e) {}
   function guardar() {
@@ -172,7 +172,7 @@
   }
   const lacreVai = c => !temEnvelope(c) ? '' : st.fotos.dinheiro ? st.fotos.dinheiro.res.lacre || '' : st.lacre;
   function limparLidos(k, v) {
-    if (k === 'degust') { FORMAS.forEach(([f]) => { if (typeof v[f] === 'number') st.sis[f] = ''; }); if (typeof v.abertura === 'number') st.abDegust = ''; }
+    if (k === 'degust') { FORMAS.forEach(([f]) => { if (typeof v[f] === 'number') st.sis[f] = ''; }); if (typeof v.abertura === 'number') st.abDegust = ''; if (v.tickets) st.tickets = ''; }
     if (k === 'getnet') { ['credito', 'debito', 'vale'].forEach(f => { st.real[f] = ''; }); st.real.pixGetnet = ''; }
     if (k === 'c6') st.real.pixC6 = '';
     if (k === 'getnet' || k === 'c6') st.real.pix = vazio(st.real.pixC6) && vazio(st.real.pixGetnet) ? '' : virgula(num(st.real.pixC6) + num(st.real.pixGetnet));
@@ -200,6 +200,7 @@
       if (k === 'degust') {
         FORMAS.forEach(([f]) => { if (typeof v[f] === 'number') st.sis[f] = virgula(v[f]); else if (j.lido && f === 'vale') st.sis[f] = ''; });
         if (typeof v.abertura === 'number') st.abDegust = virgula(v.abertura);
+        if (v.tickets) st.tickets = String(v.tickets);
       }
       if (k === 'getnet') ['credito', 'debito', 'vale'].forEach(f => { if (typeof v[f] === 'number' && (v[f] || f !== 'vale')) st.real[f] = virgula(v[f]); });
       if (k === 'getnet' && v.pix) st.real.pixGetnet = virgula(v.pix);
@@ -218,13 +219,14 @@
     if (fo.estado === 'erro' || fo.estado === 'nada') return '⚠ Não consegui ler. Tire outra foto mais de perto ou digite no Resultado, em ✏️ Corrigir números.';
     const df = dataFoto(k), d = df && df !== st.data ? ' · ⛔ FOTO DO DIA ' + dm(df) : '';
     const conf = fo.res.confere === false ? ' · ⚠ a soma não bateu, confira' : '';
-    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abDegust) ? ' · ⚠ não li a ABERTURA do caixa: toque em ✏️ Corrigir números e digite' : ', ABERTURA do caixa ' + reais(num(st.abDegust))) + conf + d;
+    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abDegust) ? ' · ⚠ não li a ABERTURA do caixa: toque em ✏️ Corrigir números e digite' : ', ABERTURA do caixa ' + reais(num(st.abDegust))) + (nTickets() ? ', ' + nTickets() + ' tickets' : ' · ⚠ não li os TICKETS (TC-Total Cupom)') + conf + d;
     if (k === 'getnet') return '✓ Lido: crédito ' + reais(v.credito || 0) + ', débito ' + reais(v.debito || 0) + (v.vale ? ', vale refeição/alimentação ' + reais(v.vale) : ' · não teve vale refeição/alimentação') + conf + d;
     if (k === 'c6') return '✓ Lido: Pix ' + reais(v.pix || 0) + conf + (fo.res.cartao ? ' · ⚠ tem cartão no C6, confira' : '') + d;
     return '✓ Lido: delivery ' + reais(v.delivery || 0) + d;
   }
 
   // ---------- Tela ----------
+  const nTickets = () => parseInt(st.tickets, 10) || 0;
   const campo = (id, val) => '<input class="campo num fc-num" inputmode="decimal" placeholder="0,00" data-c="' + id + '" value="' + esc(val) + '">';
   // A pessoa conta só a gaveta. O app separa o que fica e o que vai no envelope; "Separei diferente" abre a coluna para digitar.
   const cedCampo = (qual, n) => '<input class="campo num" inputmode="numeric" data-cedq="' + qual + '" data-n="' + n + '" value="' + (st[qual][n] || '') + '" placeholder="0" aria-label="Notas de ' + n + (qual === 'hoje' ? ', tem na gaveta' : ', fica no caixa') + '">';
@@ -277,7 +279,7 @@
     st = novo(); enviado = null;
     Object.assign(st, { corrige: u.id, fechouQuem: u.quem || '', antes: u.antes || 0, data: u.data, hoje: Object.assign({}, d.cedulasHoje),
       mov: d.saidas || d.acrescimos ? 'Sim' : '', saidas: d.saidas ? v(d.saidas) : '', acrescimos: d.acrescimos ? v(d.acrescimos) : '', just: d.justificativa || '',
-      abertura: v(d.abertura), abDegust: d.abDegust ? v(d.abDegust) : '', abJust: d.abJust || '', delivery: d.delivery ? v(d.delivery) : '', semIfood: !d.delivery, obs: d.obs || '', lacre: d.lacre || '', envAntes: Number(d.envelope) || 0 });
+      abertura: v(d.abertura), abDegust: d.abDegust ? v(d.abDegust) : '', abJust: d.abJust || '', delivery: d.delivery ? v(d.delivery) : '', semIfood: !d.delivery, obs: d.obs || '', lacre: d.lacre || '', tickets: d.tickets ? String(d.tickets) : '', envAntes: Number(d.envelope) || 0 });
     FORMAS.forEach(([k]) => { const zero = k === 'vale' && !d.sistema.vale && !d.real.vale; st.sis[k] = zero ? '' : v(d.sistema[k]); if (k !== 'dinheiro') st.real[k] = zero ? '' : v(d.real[k]); });
     st.real.pixC6 = st.real.pix;
     // O que foi separado diferente da regra continua como estava; o resto o app recalcula se a contagem mudar.
@@ -334,6 +336,7 @@
         st.ver && k !== 'dinheiro' ? campo('real.' + k, st.real[k]) : '<b id="fcV' + k + '"></b>')).join('') +
       bloco('tot', 'Total balcão', '<b id="fcTotSis"></b>', '<b id="fcTotReal"></b>', ' fc-tot') +
       '<div class="fc-r"><span>Delivery (iFood)</span>' + (st.ver && !st.semIfood ? campo('delivery', st.delivery) : '<b id="fcVdel"></b>') + '</div>' +
+      '<div class="fc-r"><span>Tickets<small class="fc-peq">TC-Total Cupom, no Degust</small></span>' + (st.ver ? '<input class="campo num fc-num" inputmode="numeric" placeholder="0" data-c="tickets" value="' + esc(st.tickets) + '">' : '<b id="fcVtick"></b>') + '</div>' +
       '<p class="fc-grande">Total de vendas do dia: <b id="fcTotDia"></b></p>' +
       (st.ver ? '<small class="nota">Dinheiro real = dinheiro contado − abertura − entradas + saídas.</small>' : '') +
       '<button type="button" class="btn-acao" id="fcVer">' + (st.ver ? '✓ Pronto' : '✏️ Corrigir números') + '</button></div>' +
@@ -370,6 +373,7 @@
     $('fcPiso').hidden = !poucoTroco(c); t('fcPiso', 'Está ficando pouco no caixa: ' + reais(c.seguinte) + '. A meta é ' + reais(META()) + ' e o mínimo é ' + reais(Math.min(PISO(), c.contado)) + '.');
     FORMAS.forEach(([k]) => { t('fcS' + k, vazio(st.sis[k]) && k !== 'vale' ? '…' : reais(c.sis[k])); t('fcV' + k, (k === 'dinheiro' ? !c.contado : vazio(st.real[k]) && k !== 'vale') ? '…' : reais(c.real[k])); });
     t('fcVdel', !st.semIfood && vazio(st.delivery) ? '…' : reais(c.delivery));
+    t('fcVtick', nTickets() || '…');
     const td = (id, v, nada) => { t(id, nada ? '…' : difTxt(v)); const e = $(id); if (e) { e.classList.toggle('falta', !nada && v < -0.004); e.classList.toggle('sobra', !nada && v > 0.004); e.classList.toggle('igual', !nada && Math.abs(v) < 0.005); } };
     FORMAS.forEach(([k]) => td('fcR' + k, c.dif[k], k === 'vale' ? false : vazio(st.sis[k]) || (k === 'dinheiro' ? !c.contado : vazio(st.real[k]))));
     $('fcRlvale').hidden = !st.ver && !c.sis.vale && !c.real.vale; // quase nunca tem: só aparece quando tem valor
@@ -450,6 +454,7 @@
     if (tem('degust') && (vazio(st.abertura) || (!st.corrige && vazio(st.abDegust)))) erro('o valor da abertura que está no Degust', st.corrige ? '[data-c="abertura"]' : '[data-c="abDegust"]', true);
     if (abErrada() && !st.abJust.trim()) erro('explicar por que a abertura está diferente', '#fcAbJust');
     const semSis = ['credito', 'debito', 'dinheiro', 'pix'].filter(k => tem('degust') && vazio(st.sis[k])), semReal = ['credito', 'debito', 'pix'].filter(k => tem(k === 'pix' ? 'c6' : 'getnet') && vazio(st.real[k]));
+    if (!st.corrige && tem('degust') && !nTickets()) erro('os tickets: o número de TC-Total Cupom, no fim do Degust', '[data-c="tickets"]', true);
     if (semSis.length) erro('os valores do sistema (Degust)', semSis.map(k => '[data-c="sis.' + k + '"]'), true);
     if (semReal.length) erro('os valores reais (Getnet e C6)', semReal.map(k => '[data-c="real.' + k + '"]'), true);
     if (tem('ifood') && !st.semIfood && vazio(st.delivery)) erro('o valor do iFood', '[data-c="delivery"]', true);
@@ -510,7 +515,7 @@
     const ced = x => { const o = {}; NOTAS.forEach(n => { if (x[n]) o[n] = x[n]; }); if (num(x.moedas)) o.moedas = virgula(num(x.moedas)); return o; };
     const dados = { quem: App.usuario(), data: st.data, abertura: c.abertura, contado: c.contado, acrescimos: c.acrescimos, saidas: c.saidas, justificativa: st.mov === 'Sim' ? st.just.trim() : '',
       refVendas: c.refVendas, sistema: c.sis, real: c.real, totalSistema: c.totalSistema, totalReal: c.totalReal, diferenca: c.diferenca, delivery: c.delivery,
-      totalDia: c.totalDia, envelope: c.envelope, lacre: lacreVai(c), envFalta: envFalta(c), seguinte: c.seguinte, cedulasHoje: ced(st.hoje), cedulasAmanha: ced(st.amanha), alertas, obs: st.obs.trim(),
+      totalDia: c.totalDia, envelope: c.envelope, lacre: lacreVai(c), tickets: nTickets(), envFalta: envFalta(c), seguinte: c.seguinte, cedulasHoje: ced(st.hoje), cedulasAmanha: ced(st.amanha), alertas, obs: st.obs.trim(),
       fotos: Object.keys(st.fotos).map(k => ({ tipo: k, dataUrl: st.fotos[k].dataUrl })), imagem, totalTexto };
     const r2 = o => { Object.keys(o).forEach(k => { if (typeof o[k] === 'number') o[k] = Math.round(o[k] * 100) / 100; else if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) r2(o[k]); }); return o; };
     r2(dados);
