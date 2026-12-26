@@ -12,8 +12,8 @@ const CP = [['UNID'], conta('2026-12-09', 'Eco Frutas nota de 09/12 (total R$ 20
 const REC = [['ID']], abas = { Recebimentos: aba(REC), Baixas: aba([['Data']]), Consumo: aba([['', '']]) }, mails = [];
 g.ss = { getSheetByName: n => abas[n] || null, getSpreadsheetTimeZone: fuso }; g.lanc = { getSheetByName: n => n === 'Contas à Pagar' ? g.cp : null, getSpreadsheetTimeZone: fuso }; g.cp = aba(CP);
 g.SpreadsheetApp = { openById: () => g.lanc, flush() {}, CopyPasteType: {} }; g.MailApp = { sendEmail: (...a) => mails.push(a) }; g.Session = { getEffectiveUser: () => ({ getEmail: () => 'x' }) };
-roda("planilha_ = () => ss; pessoaDoToken_ = t => ({ rod: { nome: 'Rodrigo', papel: 'Gestão' }, sup: { nome: 'Sup', papel: 'Supervisora' } })[t] || null; pastaNotas_ = () => null; carnesCruas_ = () => ({}); baixarPedidos_ = () => ({ achou: true, sobra: {} }); triturados_ = () => []; dadosFinanceiro_ = () => ({ ok: true, horti: hxGrupos_(contas_(lanc, cp)) });");
-const grupos = () => js('hxGrupos_(contas_(lanc, cp))'), eco = () => grupos().find(x => x.forn === 'Eco Frutas');
+roda("planilha_ = () => ss; pessoaDoToken_ = t => ({ rod: { nome: 'Rodrigo', papel: 'Gestão' }, sup: { nome: 'Sup', papel: 'Supervisora' } })[t] || null; pastaNotas_ = () => null; carnesCruas_ = () => ({}); baixarPedidos_ = () => ({ achou: true, sobra: {} }); triturados_ = () => []; dadosFinanceiro_ = () => ({ ok: true, horti: hxGrupos_(contas_(lanc, cp), hxSemValor_(ss)) });");
+const grupos = () => js('hxGrupos_(contas_(lanc, cp), hxSemValor_(ss))'), eco = () => grupos().find(x => x.forn === 'Eco Frutas');
 const receber = (id, d) => { g.id = id; g.d = Object.assign({ quem: 'Ana', quando: '2026-12-26T15:00:00Z', tipo: 'Com nota', forn: 'Eco Frutas', dataNota: '2026-12-26', itens: [{ item: 'Alface', qtd: 2 }], vencimentos: [] }, d); return js('gravarRecebimento_(id, d)'); };
 
 // Soma por fornecedor; paga, com vencimento (boleto) e de outro fornecedor ficam fora.
@@ -22,7 +22,7 @@ assert.deepStrictEqual(eco().notas.map(n => [n.d, n.det]), [['2026-12-09', 'sald
 assert.deepStrictEqual(js('avisosHorti_()'), []);
 // Nota recebida pela equipe entra; reenvio, nota que já estava lançada, boleto, outro fornecedor e nota sem valor não.
 receber('r1', { valor: 40.4, numero: '77' }); assert.strictEqual(eco().total, 101); assert(CP[8][8] === 'App Recebimento r1 p1' && CP[8][2] === '' && CP[8][3] === 'Eco Frutas nota de 26/12 (Alface)' && REC[1][11] === 'Vencimento lançado');
-receber('r1', { valor: 40.4 }); receber('r2', { valor: 20.2, dataNota: '2026-12-12' }); receber('r3', { valor: 9, vencimentos: [{ data: '10/01/2027', valor: 9 }] }); receber('r4', { forn: 'RR', valor: 9 }); receber('r5', {});
+receber('r1', { valor: 40.4 }); receber('r2', { valor: 20.2, dataNota: '2026-12-12' }); receber('r3', { valor: 9, vencimentos: [{ data: '10/01/2027', valor: 9 }] }); receber('r4', { forn: 'RR', valor: 9 }); receber('r5', { forn: 'RR' });
 assert(eco().notas.length === 4 && REC[2][11] === 'Vencimento lançado' && !REC[3][11] && !REC[4][11] && !REC[5][11] && !mails.length);
 // Nota repetida espera: só entra se a Gestão somar.
 receber('r6', { valor: 41, numero: '77' }); assert(eco().notas.length === 4 && REC[6][14] === 'Esperando');
@@ -39,4 +39,30 @@ assert(!pagar({ token: 'sup', chaves: k }).ok && pagar({ chaves: k.concat('outra
 const r = pagar({ chaves: k }); assert(r.ok && !eco() && CP.filter(c => /^Pix de 5 notas/.test(c[10])).length === 5); assert.deepStrictEqual(js('avisosHorti_()'), []);
 js("tirarEntradas_(ss, { r1: 1 }, '')"); assert(CP.some(c => c[8] === 'App Recebimento r1 p1'), 'paga não sai');
 receber('r8', { valor: 3 }); assert(eco().notas.length === 1 && eco().faltam === 4);
+
+// Irineu: entrega sem nota espera o valor; o valor entra uma vez no recebimento (CMV) e uma nas contas.
+const iri = () => grupos().find(x => x.forn === 'Irineu Citrus'), porValor = d => { g.d = Object.assign({ token: 'rod', op: 'valorHorti' }, d); return js("contaPagar_('', d)"); };
+const entrega = (id, dia) => receber(id, { tipo: 'Irineu', forn: 'Irineu Citrus', dataNota: dia, itens: [{ item: 'Laranja saco 20kg', qtd: 2 }, { item: 'Ovo', qtd: 12 }] });
+entrega('i1', '2026-12-22'); entrega('i2', '2026-12-26');
+assert.deepStrictEqual(iri().semValor, [{ rec: 'i1', d: '2026-12-22', itens: '2 x Laranja saco 20kg, 12 x Ovo' }, { rec: 'i2', d: '2026-12-26', itens: '2 x Laranja saco 20kg, 12 x Ovo' }]); assert(!iri().notas.length && iri().total === 0);
+a = js('avisosHorti_()'); assert(a.length === 1 && a[0].dono && !a[0].tipo && a[0].sub === '2 entregas sem valor', JSON.stringify(a));
+const linhaI = REC.find(r => r[0] === 'i1'), nCP = CP.length;
+assert(!porValor({ token: 'sup', rec: 'i1', valor: 300 }).ok && !porValor({ rec: 'i1', valor: 0 }).ok && porValor({ rec: 'nada', valor: 3 }).mudou && linhaI[5] === '' && CP.length === nCP);
+assert(porValor({ rec: 'i1', valor: 320.5 }).ok && linhaI[5] === 320.5 && linhaI[11] === 'Vencimento lançado' && CP.length === nCP + 1);
+assert(porValor({ rec: 'i1', valor: 320.5 }).ok && porValor({ rec: 'i1', valor: 99 }).mudou && CP.length === nCP + 1, 'reenvio não duplica');
+assert(iri().total === 320.5 && iri().notas[0].det === '2 x Laranja saco 20kg, 12 x Ovo' && iri().semValor.length === 1);
+js("tirarEntradas_(ss, { i2: 1 }, '')"); assert(!iri().semValor.length); js("tirarEntradas_(ss, { i1: 1 }, '')"); assert(!iri());
+// Comprovante: guardado uma vez, com o link em cada nota paga; opcional; sem ele salvo, nada é marcado.
+entrega('i3', '2026-12-23'); entrega('i4', '2026-12-24'); porValor({ rec: 'i3', valor: 100 }); porValor({ rec: 'i4', valor: 50 });
+const salvos = []; g.pastaEntrada_ = n => ({ createFile: b => { salvos.push(n + '/' + b.nome); return { getUrl: () => 'https://drive/x' }; } }); g.lbFoto_ = u => u === 'ruim' ? null : { setName(n) { this.nome = n; return this; } };
+const ki = iri().notas.map(n => n.chave); assert(!pagar({ chaves: ki, comp: { dataUrl: 'ruim' } }).ok && iri().notas.length === 2);
+const comp = { dataUrl: 'foto', valor: 150, data: '2026-12-25' }; assert(pagar({ chaves: ki, data: '2026-12-25', comp }).ok && pagar({ chaves: ki, data: '2026-12-25', comp }).ok && !iri());
+assert.deepStrictEqual(salvos, ['Comprovantes de Pix/2026-12-25 Pix Irineu Citrus R$ 150,00.jpg']); assert.strictEqual(CP.filter(c => /^Pix de 2 notas .*; comprovante \(R\$ 150,00, 25\/12\): https:\/\/drive\/x$/.test(c[10])).length, 2);
+// Leitura do comprovante (textos inventados, no jeito de C6, Santander e Nubank).
+const ler = t => { g.t = t; const x = js("analisarPix_(t, '2026-12-26')"); return [x.reconhecida, x.valor, x.data, x.agendado]; };
+assert.deepStrictEqual(ler('Comprovante de transferência\nPix enviado\nValor\nR$ 1.320,00\nData e hora da transação\n11/12/2026 às 10:22\nEmitido em 26/12/2026'), [true, 1320, '2026-12-11', false]);
+assert.deepStrictEqual(ler('Pix realizado!\nR$ 685,50\nPara Fulano\nRealizado em 11 de dezembro de 2026 às 09:01\nSaldo disponível R$ 9.999,00'), [true, 685.5, '2026-12-11', false]);
+assert.deepStrictEqual(ler('Comprovante de transferência\n03 DEZ 2026 - 08:10:00\nValor R$ 320,00\nTipo de transferência Pix\nTarifa R$ 1,00'), [true, 320, '2026-12-03', false]);
+assert.deepStrictEqual(ler('Pix agendado\nValor R$ 10,00\nData do pagamento 30/12/2026'), [true, 10, '', true]);
+assert.deepStrictEqual(ler('Pix\nR$ 10,00\nR$ 20,00\n01/12/2026\n02/12/2026'), [true, null, '', false]); assert.deepStrictEqual(ler('Lista de compras\nR$ 10,00'), [false, null, '', false]);
 console.log('Hortifruti por Pix OK');

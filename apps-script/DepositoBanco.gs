@@ -86,12 +86,16 @@ function lerComprovante_(d) {
   if (!l) return { ok: false, erro: 'Esse depósito não está mais com você.' };
   if (typeof Drive === 'undefined') return { ok: false, erro: 'Leitura de foto ainda não ligada no Apps Script.' };
   const b = lbFoto_(d.dataUrl); if (!b) return { ok: false, erro: 'Escolha uma imagem.' };
+  const r = analisarComprovantes_(lbOcr_(b), hoje_(ss)); r.lista.forEach(c => { c.ass = lbAssina_(l.id, c.valor, c.data, d.dataUrl, c.ids); });
+  return Object.assign({ ok: true }, r);
+}
+// Texto da foto, pelo leitor do Google. O arquivo temporário é apagado.
+function lbOcr_(b) {
   const doc = Drive.Files.create({ name: 'leitura temporária de comprovante', mimeType: 'application/vnd.google-apps.document', parents: [pastaFechamentos_().getId()] }, b, { ocrLanguage: 'pt' });
   let texto = '';
   try { texto = DocumentApp.openById(doc.id).getBody().getText(); }
   finally { try { DriveApp.getFileById(doc.id).setTrashed(true); } catch (e) { /* fica na pasta */ } }
-  const r = analisarComprovantes_(texto, hoje_(ss)); r.lista.forEach(c => { c.ass = lbAssina_(l.id, c.valor, c.data, d.dataUrl, c.ids); });
-  return Object.assign({ ok: true }, r);
+  return texto;
 }
 function lbFoto_(dataUrl) {
   const x = String(dataUrl || '').split(','), mime = (x[0].match(/data:(image\/[\w.+-]+)/) || [])[1];
@@ -210,9 +214,10 @@ function bancoOk_(d) {
   return { ok: true };
 }
 // Drive "02 - Entrada/Comprovantes de depósito" (cria a subpasta se não existir).
-function pastaComprovantes_() {
-  const ps = DriveApp.getFoldersByName('02 - Entrada'), entrada = ps.hasNext() ? ps.next() : DriveApp.getRootFolder(), sub = entrada.getFoldersByName('Comprovantes de depósito');
-  return sub.hasNext() ? sub.next() : entrada.createFolder('Comprovantes de depósito');
+function pastaComprovantes_() { return pastaEntrada_('Comprovantes de depósito'); }
+function pastaEntrada_(nome) {
+  const ps = DriveApp.getFoldersByName('02 - Entrada'), entrada = ps.hasNext() ? ps.next() : DriveApp.getRootFolder(), sub = entrada.getFoldersByName(nome);
+  return sub.hasNext() ? sub.next() : entrada.createFolder(nome);
 }
 // Escreve na planilha a baixa que envelopes_ calculou. Só na Conferência, que já grava.
 function lbGravarBaixas_(ss, lotes) {
