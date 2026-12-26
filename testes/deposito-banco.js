@@ -14,11 +14,11 @@ g.gente = { rod: { id: 'p1', nome: 'Rodrigo', papel: 'Gestão', ativo: true, tem
 const mails = [], arquivos = []; g.MailApp = { sendEmail: (...a) => mails.push(a) }; g.Session = { getEffectiveUser: () => ({ getEmail: () => 'x' }) }; g.arq = b => { arquivos.push(b.n); return { getUrl: () => 'https://drive/' + arquivos.length }; };
 roda("planilha_ = () => ss; pessoaDoToken_ = t => gente[t] && gente[t].temPin ? gente[t] : null; pessoas_ = () => Object.values(gente); assinar_ = t => 'A(' + t + ')'; pastaComprovantes_ = () => ({ createFile: arq });");
 const vai = (fn, d, id) => { g.d = d; g.id = id; return js(fn + (fn === 'bancoCriar_' ? '(id, d)' : '(d)')); }, env = () => js('envelopes_(ss)'), av = () => js('avisosEnvelope_(ss)'), D = ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'];
-const comp = (lote, valor, data, foto) => { const dataUrl = 'data:image/jpeg;base64,' + foto; g.a = [lote, valor, data, dataUrl]; return { dataUrl, valor, data, ass: roda('lbAssina_(...a)') }; };
+const comp = (lote, valor, data, foto, ids = '') => { const dataUrl = 'data:image/jpeg;base64,' + foto; g.a = [lote, valor, data, dataUrl, ids]; return { dataUrl, valor, data, ids, ass: roda('lbAssina_(...a)') }; };
 const soma = l => Math.round(l.reduce((s, x) => s + x.v, 0) * 100) / 100, meus = t => { g.t = t; return js('lbMeus_(ss, gente[t])'); }, confere = () => { const e = env(); assert.strictEqual(soma(e.abertos), e.guardado, 'a lista soma o guardado'); return e; };
 
 // ---------- Leitura ----------
-const le = t => { g.t = t; return js("analisarComprovante_(t, '2026-12-26')"); };
+const leTudo = t => { g.t = t; return js("analisarComprovante_(t, '2026-12-26')"); }, le = t => { const r = leTudo(t); delete r.ids; return r; };
 const LOT = 'CAIXA ECONOMICA FEDERAL\nCORRESPONDENTE BANCARIO\nLOTERICA EXEMPLO\nCOMPROVANTE DE PAGAMENTO DE BOLETO\n33690.00009 00000.000000 00000.000000 1 12340000049800\nBENEFICIARIO: EMPRESA EXEMPLO\nDATA DE VENCIMENTO: 30/12/2026\nDATA DO PAGAMENTO: 26/12/2026 10:32\nVALOR DO DOCUMENTO: 498,00\nVALOR PAGO: 498,00\nVALOR RECEBIDO: 500,00\nTROCO: 2,00\nAUTENTICACAO 123';
 assert.deepStrictEqual(le(LOT), { reconhecida: true, trocada: '', valor: 498, data: '2026-12-26' });
 assert.deepStrictEqual(le(LOT.replace(/33690.*\n/, '')).valor, 498, 'sem o código, vale o valor pago, não o recebido');
@@ -29,6 +29,7 @@ assert.strictEqual(le('COMPROVANTE DE PAGAMENTO\nborrado').valor, null); assert.
 // Texto que o leitor do Google devolveu em 26/12 para um comprovante simulado: rótulo e valor em linhas separadas, com linhas vazias.
 const REAL = 'LOTERICA EXEMPLO|CAIXA ECONOMICA FEDERAL CORRESPONDENTE BANCARIO|26/12/2026|10:32:11|TERM 012345 NSU 000123|COMPROVANTE DE PAGAMENTO DE BOLETO|BANCO 336 - BCO C6 S.A. 33690.00009 00000.000000|00000.000000 1 12340000049800|BENEFICIARIO: EMPRESA EXEMPLO|DATA VENCIMENTO|25/12/2026|DATA PAGAMENTO|26/12/2026|VALOR DOCUMENTO|498,00|VALOR PAGO|498,00|VALOR RECEBIDO|500,00|TROCO|2,00|AUTENTICACAO'.split('|').join('\n\n');
 assert.deepStrictEqual(le(REAL), { reconhecida: true, trocada: '', valor: 498, data: '2026-12-26' }); assert.strictEqual(le(REAL.replace(/33690\S+ \S+\n\n.*49800/, '')).valor, 498, 'sem o código');
+assert.strictEqual(leTudo(REAL).ids, 'b=33690000090000000000000000000000112340000049800,n=000123,h=10:32:11'); assert.strictEqual(leTudo('COMPROVANTE DE PAGAMENTO\nBOLETO\n33690.00009 00000.000000 00000.000000 1 12340000049800\nAUTENTICACAO\nA1B2.C3D4').ids, 'b=33690000090000000000000000000000112340000049800,a=A1B2.C3D4');
 assert.strictEqual(le('GETNET\nFECHAMENTO FINAL\nSUB TOTAL 100,00').trocada, 'getnet');
 
 // ---------- Criar ----------
@@ -61,7 +62,21 @@ assert(!meus('bia').length, 'não lido: quem confere é a Gestão'); assert(!vai
 assert(vai('bancoOk_', { token: 'rod', id: 'L3', valor: 550 }).ok && T[2][9] === 550 && !av().some(x => x.tipo === 'critico')); confere();
 assert(vai('bancoCancelar_', { token: 'rod', id: 'L3' }).ok); assert.deepStrictEqual(confere().abertos.map(x => x.lote), ['', '']); assert(!vai('bancoEnviar_', { token: 'bia', id: 'L3', comps: [c1] }).ok);
 assert(vai('bancoCriar_', { token: 'rod', para: 'p4', dias: ['2026-12-10', '2026-12-13'] }, 'L4').ok);
-r = vai('bancoEnviar_', { token: 'bia', id: 'L4', comps: [comp('L4', 500, '2026-12-26', 'z'), comp('L4', 300, '2026-12-27', 'y')] }); assert(/repetido/.test(r.falta) && /data de 26\/12/.test(r.falta) && r.dep === 300, r.falta); assert(/repetido/.test(mails[mails.length - 1][2]));
+r = vai('bancoEnviar_', { token: 'bia', id: 'L4', comps: [comp('L4', 500, '2026-12-26', 'z'), comp('L4', 300, '2026-12-27', 'y')] }); assert(/mesmo valor e a mesma data/.test(r.falta) && /data de 26\/12/.test(r.falta) && r.dep === 800, 'sem números para comparar: soma e a Gestão confere');
 // Depositou a menos e a Gestão aceitou: a diferença continua guardada.
-assert(vai('bancoOk_', { token: 'rod', id: 'L4' }).ok); X.l.push([dia('2026-12-27'), 'Depósito', '', '', 300]); e = confere(); assert(e.lotes[0].baixa || e.lotes.find(l => l.id === 'L4').baixa); assert.strictEqual(e.guardado, 250); assert(!e.abertos[0].lote, 'volta para a lista');
+assert(vai('bancoOk_', { token: 'rod', id: 'L4', valor: 300 }).ok, 'a Gestão viu que era o mesmo e corrigiu'); X.l.push([dia('2026-12-27'), 'Depósito', '', '', 300]); e = confere(); assert(e.lotes[0].baixa || e.lotes.find(l => l.id === 'L4').baixa); assert.strictEqual(e.guardado, 250); assert(!e.abertos[0].lote, 'volta para a lista');
+
+// ---------- Dois boletos de R$ 500 no mesmo dia, e envelopes que se acumulam antes do depósito ----------
+agora = '2026-12-28'; X.l.push([dia('2026-12-27'), 'Envelope', 'Lacre 0020', '', 650], [dia('2026-12-28'), 'Envelope', 'Lacre 0021', '', 100]); const resto = env().abertos.map(x => x.d).filter(d => d < '2026-12-28');
+assert(vai('bancoCriar_', { token: 'rod', para: 'p3', dias: resto }, 'L5').ok); r = vai('bancoCriar_', { token: 'rod', para: 'p3', dias: ['2026-12-28'] }, 'L6'); assert(!r.ok && r.junta.id === 'L5' && r.junta.total === 900, 'pergunta antes de somar');
+for (const vez of [1, 2]) { r = vai('bancoCriar_', { token: 'rod', para: 'p3', dias: ['2026-12-28'], junto: 'L5' }, 'L6'); assert(r.ok && r.id === 'L5' && !!r.repetido === (vez === 2)); }
+let l5 = env().lotes.find(l => l.id === 'L5'); assert(l5.total === 1000 && l5.env.length === 3 && env().abertos.every(x => x.lote === 'L5')); confere();
+const nA = 'n=000101,h=10:01:01', nB = 'n=000102,h=10:02:02', A5 = comp('L5', 500, '2026-12-28', 'm', nA);
+r = vai('bancoEnviar_', { token: 'ana', id: 'L5', comps: [A5, comp('L5', 500, '2026-12-28', 'n', nA)] }); assert(/repetido/.test(r.falta) && r.dep === 500, 'o mesmo papel fotografado duas vezes não soma');
+assert(!vai('bancoCriar_', { token: 'rod', para: 'p3', dias: ['2026-12-28'], junto: 'L5' }, 'L7').ok, 'já mandou comprovante: não junta');
+assert(vai('bancoCancelar_', { token: 'rod', id: 'L5' }).ok); assert(vai('bancoCriar_', { token: 'rod', para: 'p3', dias: resto.concat('2026-12-28') }, 'L8').ok);
+r = vai('bancoEnviar_', { token: 'ana', id: 'L8', comps: [comp('L8', 500, '2026-12-28', 'm', nA), comp('L8', 500, '2026-12-28', 'o', nB)] }); assert(r.ok && r.falta === '' && r.dep === 1000, r.falta); // cancelado não conta como já usado
+assert(!vai('bancoEnviar_', { token: 'ana', id: 'L8', comps: [Object.assign(comp('L8', 500, '2026-12-28', 'p', nA), { ids: 'n=9,h=9' })] }).falta.includes('mesmo valor'), 'números trocados no celular: valor não vale');
+assert(!vai('bancoEnviar_', { token: 'ana', id: 'L8', comps: [...Array(13)].map((_, i) => comp('L8', 10 + i, '2026-12-28', 'q' + i)) }).ok, 'mais de 12 avisa, não some');
+const ig = (a, b) => { g.a = [a, b]; return js('lbIgual_(...a)'); }; assert.deepStrictEqual([ig(nA, nA), ig(nA, nB), ig(nA, 'n=000101,h=10:01:07'), ig(nA, ''), ig('h=10:01:01', 'h=10:02:02')], ['sim', 'nao', '', '', '']);
 console.log('DepositoBanco.gs OK'); if (process.argv[2]) console.log(mails[0].join('\n'));

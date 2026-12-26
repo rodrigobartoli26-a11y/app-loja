@@ -19,21 +19,22 @@
   function pessoas() { try { return JSON.parse(localStorage.getItem('equipe')).pessoas.filter(p => p.ativo); } catch (e) { return []; } }
   // Quadro de um depósito já entregue a alguém. titulo: na Conferência; no aviso, o próprio aviso já diz.
   function lote(l, titulo) {
-    lotes[l.id] = l; const sem = l.comps.some(c => c.v === null), lin = (a, b, v) => '<div><span>' + a + '<small>' + b + '</small></span><b>' + v + '</b></div>';
+    lotes[l.id] = l; const sem = l.comps.some(c => c.v === null || c.duv), lin = (a, b, v) => '<div><span>' + a + '<small>' + b + '</small></span><b>' + v + '</b></div>';
     const st = l.baixa ? '✓ No extrato de ' + dm(l.baixa) : l.alerta ? '⚠ Conferir: ' + l.alerta : l.comps.length ? '⏳ Comprovantes recebidos, aguardando o extrato' : '⏳ Aguardando os comprovantes';
     return '<div class="gd" data-gd-lote="' + esc(l.id) + '">' + (titulo ? '<p class="gd-tot"><span>' + esc(l.quem) + ', ' + dm(l.d) + '</span><b>' + reais(l.total) + '</b></p><p class="nota forte">' + esc(st) + '</p>' : '') +
       '<div class="av-contas">' + l.env.map(e => lin(e.lacre ? 'Lacre ' + esc(e.lacre) : 'Sem número', 'caixa de ' + dm(e.d), reais(e.v))).join('') +
-      l.comps.map((c, i) => lin('<a href="' + esc(c.url) + '" target="_blank" rel="noopener">📷 Comprovante ' + (i + 1) + '</a>', (c.d ? 'pago em ' + dm(c.d) : 'data não lida') + (c.rep ? ', repetido: não somado' : ''), c.v === null ? '⚠ não lido' : reais(c.v))).join('') +
+      l.comps.map((c, i) => lin('<a href="' + esc(c.url) + '" target="_blank" rel="noopener">📷 Comprovante ' + (i + 1) + '</a>', (c.d ? 'pago em ' + dm(c.d) : 'data não lida') + (c.rep ? ', repetido: não somado' : c.duv ? ', veja se não é igual a outro' : ''), c.v === null ? '⚠ não lido' : reais(c.v))).join('') +
       (l.comps.length ? lin('Soma dos comprovantes', 'esperado ' + reais(l.total), reais(l.dep)) : '') + '</div>' +
-      (l.alerta && !l.baixa && sem ? '<label class="rot">Valor total dos comprovantes, como está nas fotos<input class="campo" inputmode="decimal" autocomplete="off" data-gd-valor></label>' : '') +
+      (l.alerta && !l.baixa && sem ? '<label class="rot">Valor total dos comprovantes, como está nas fotos<input class="campo" inputmode="decimal" autocomplete="off" data-gd-valor' + (l.comps.some(c => c.v === null) ? '' : ' value="' + l.dep.toFixed(2).replace('.', ',') + '"') + '></label>' : '') +
       (l.baixa ? '' : '<div class="av-acoes"><button type="button" class="btn-acao" data-gd-cancela' + '>✕ Cancelar</button>' + (l.comps.length ? '' : '<button type="button" class="btn-acao forte" data-gd-img>📲 Enviar imagem…</button>') + (l.alerta ? '<button type="button" class="btn-acao forte" data-gd-ok>✓ Conferido</button>' : '') + '</div>') + '</div>';
   }
   // Grava e avisa as telas. id: o mesmo em todas as tentativas, para não criar dois.
   async function gravar(acao, dados, id, certo) {
     if (ocupado) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet.');
     ocupado = true; let j; try { j = await App.comPin(acao, dados, id); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { ocupado = false; }
+    if (j.junta) return j;
     if (!j.ok && !j.mudou) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui gravar.'));
-    App.toast(j.ok ? certo : '⚠ ' + j.erro); document.dispatchEvent(new CustomEvent('depositoMudou', { detail: j.ok && acao === 'bancoCriar' ? id : '' })); return j.ok;
+    App.toast(j.ok ? certo : '⚠ ' + j.erro); document.dispatchEvent(new CustomEvent('depositoMudou', { detail: j.ok && acao === 'bancoCriar' ? j.id || id : '' })); return j.ok;
   }
   let novoId = '', novoPara = '';
   async function criar() {
@@ -41,7 +42,12 @@
     if (!await App.confirmar('Tem certeza que quer enviar para depósito?\n\n' + n(l.length) + ', ' + reais(total(l)) + '\nQuem vai levar: ' + p.nome + '\n\nO depósito aparece na tela inicial dessa pessoa.', '✓ Enviar', 'Voltar')) return;
     const k = p.id + l.map(x => x.d); if (novoPara !== k) { novoId = ''; novoPara = k; } // mudou a escolha: é outro depósito
     novoId = novoId || 'dep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    if (await gravar('bancoCriar', { para: p.id, dias: l.map(x => x.d) }, novoId, '✓ Depósito com ' + p.nome + '.')) { novoId = ''; para = ''; fora = {}; }
+    const d = { para: p.id, dias: l.map(x => x.d) }; let r = await gravar('bancoCriar', d, novoId, '✓ Depósito com ' + p.nome + '.');
+    if (r && r.junta) { // a pessoa ainda não fez o anterior: vira um depósito só
+      if (!await App.confirmar(p.nome + ' já está com um depósito que ainda não foi feito. Tem certeza que quer somar estes envelopes a ele?\n\nJá está com ' + p.nome + ': ' + reais(r.junta.total) + '\nEnvelopes novos: ' + reais(total(l)) + '\nNovo total: ' + reais(r.junta.total + total(l)), '✓ Somar', 'Voltar')) return;
+      r = await gravar('bancoCriar', Object.assign(d, { junto: r.junta.id }), novoId, '✓ Depósito com ' + p.nome + ' atualizado.');
+    }
+    if (r === true) { novoId = ''; para = ''; fora = {}; }
   }
   async function noLote(l, b, caixa) {
     if (b.matches('[data-gd-img]')) return Envio.compartilhar(imagem(l.env, l.quem), 'Dinheiro para depositar ' + new Date().toLocaleDateString('sv-SE'));
