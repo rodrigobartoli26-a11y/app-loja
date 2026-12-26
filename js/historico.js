@@ -18,6 +18,7 @@
       <div class="linha grande"><span>Vendas do dia</span><b>${brl(f.totalDia)}</b></div>
       ${linha('Diferença no balcão', ok ? `<span class="hi-status ok">✓ OK ${brl(dif)}</span>` : `<span class="hi-status aviso">${brl(dif)}</span>`)}
       ${linha('iFood', brl(f.delivery))}
+      ${f.tickets ? linha('Tickets', f.tickets) : ''}
       ${linha('Envelope', brl(f.envelope))}
       ${f.lacre ? linha('Lacre do envelope', esc(f.lacre)) : ''}
       ${linha('Fica para amanhã', brl(f.seguinte))}

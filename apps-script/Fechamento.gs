@@ -1,7 +1,7 @@
 /**
  * Fechamento de caixa (fim do dia).
  * Fotos lidas pelo OCR grátis do Google (igual à nota do Recebimento):
- *   Degust "Fechamento de caixa"  → SISTEMA (dinheiro, débito, crédito, pix, vale) + fundo inicial (abertura)
+ *   Degust "Fechamento de caixa"  → SISTEMA (dinheiro, débito, crédito, pix, vale) + fundo inicial (abertura) + tickets (Total Cupom)
  *   Getnet "Fechamento final"     → REAL crédito e débito (soma dos SUB TOTAL de cada bandeira)
  *   C6 Pay "Relatório totais"     → REAL pix (Total VENDA)
  *   iFood Gestor de Pedidos       → DELIVERY (Total faturado)
@@ -14,10 +14,10 @@ const FECH_CAB = ['Data', 'Registrado por', 'Abertura (fundo)', 'Dinheiro contad
   'Dinheiro ref. vendas', 'Sistema crédito', 'Sistema débito', 'Sistema dinheiro', 'Sistema pix', 'Sistema vale',
   'Real crédito', 'Real débito', 'Real dinheiro', 'Real pix', 'Real vale', 'Total balcão sistema', 'Total balcão real',
   'Diferença', 'Delivery iFood', 'Total vendas do dia', 'Envelope depósito', 'Caixa dia seguinte',
-  'Cédulas do dia', 'Cédulas dia seguinte', 'Alertas', 'Obs', 'Fotos', 'Imagem', 'ID', 'Correções', 'Lacre do envelope', 'Conferência do envelope'];
-const FECH_ID = 31, FECH_LACRE = 33, FECH_CONF = 34; // posição das colunas ID, Lacre e Conferência do envelope (a partir de 0)
+  'Cédulas do dia', 'Cédulas dia seguinte', 'Alertas', 'Obs', 'Fotos', 'Imagem', 'ID', 'Correções', 'Lacre do envelope', 'Conferência do envelope', 'Tickets'];
+const FECH_ID = 31, FECH_LACRE = 33, FECH_CONF = 34, FECH_TICK = 35; // posição das colunas ID, Lacre, Conferência do envelope e Tickets (a partir de 0)
 
-// Aba do fechamento já com as colunas criadas depois (Correções e Lacre). criar = false: devolve null se a aba não existe.
+// Aba do fechamento já com as colunas criadas depois (Correções, Lacre, Tickets). criar = false: devolve null se a aba não existe.
 function abaFech_(ss, criar) {
   const sh = criar ? aba_(ss, FECH_ABA, FECH_CAB) : ss.getSheetByName(FECH_ABA);
   if (!sh) return null;
@@ -155,31 +155,52 @@ function fechData_(t) {
 }
 
 // Degust: o OCR costuma separar a tabela (nomes numa parte, números em outra). As linhas são refeitas pela conta do
-// próprio relatório: Sistema, % do total, Manual, % do total. Devolve [{ chave: valor do sistema }] conferido, ou null.
+// próprio relatório: Sistema, % do total, Manual, % do total. Devolve { total, valores: { chave: valor do sistema } } conferido, ou null.
+// Em alguns dias a tabela traz também as bandeiras (VISA CREDI, MASTER DEB, TICKET RES, VR…), quase sempre zeradas; cada uma soma na sua forma.
 const FECH_FORMAS = [['dinheiro', /^\s*DINHEIRO\b/], ['debito', /^\s*DEBITO\b/], ['credito', /^\s*CREDITO\b/], ['pix', /^\s*PIX\b/],
-  ['ifood', /^\s*IFOOD/], ['vale', /^\s*(VALE|VOUCHER|TICKET|REFEI|VR\b|ALIMENT)/]];
+  ['ifood', /^\s*IFOOD/], ['vale', /^\s*(VALE|VOUCHER|TICKET|REFEI|VR\b|VA\b|ALIMENT|SODEXO|PLUXEE|ALELO)/],
+  ['debito', /^\s*(VISA|MASTER\w*|ELO|CABAL|VERO|BANRI\w*)\s+DEB/], ['credito', /^\s*((VISA|MASTER\w*|ELO|CABAL|VERO|BANRI\w*)\s+CRE|AMEX|HIPER|DINERS)/], ['pix', /^\s*QR\s?LINX/]];
+const FECH_FIXAS = ['dinheiro', 'debito', 'credito', 'pix', 'ifood']; // as cinco primeiras linhas do relatório, sempre nesta ordem
 function fechTabelaDegust_(L, U, ini, total) {
   let fim = U.length;
   for (let i = ini; i < U.length; i++) if (/^\s*(EXPLIC|TROCO)/.test(U[i])) { fim = i; break; }
   const nomes = [], v = [];
   for (let i = ini; i < fim; i++) {
-    const f = FECH_FORMAS.find(x => x[1].test(U[i])); if (f) nomes.push(f[0]);
+    U[i].split(/\d\s+(?=[A-Z])/).forEach(p => { const f = FECH_FORMAS.find(x => x[1].test(p)); if (f) nomes.push(f[0]); }); // o nome pode vir depois dos números da linha de cima
     fechValores_(L[i]).forEach(x => v.push(x));
   }
   if (!nomes.length) return null;
   const tentar = T => {
-    const linhas = [], bate = (a, p) => Math.abs(a / T * 100 - p) < 0.02;
+    const linhas = [], bate = (a, p) => Math.abs(a / T * 100 - p) < 0.02; let pulou = false, limpas = 0;
     for (let i = 0; i + 3 < v.length;) {
-      if (v[i] <= T + 0.005 && bate(v[i], v[i + 1]) && bate(v[i + 2], v[i + 3])) { linhas.push(v[i]); i += 4; } else i++;
+      if (v[i] <= T + 0.005 && bate(v[i], v[i + 1]) && bate(v[i + 2], v[i + 3])) { linhas.push({ s: v[i], m: v[i + 2] }); if (!pulou) limpas++; i += 4; } else { pulou = true; i++; }
     }
-    return linhas.length === nomes.length && Math.abs(linhas.reduce((s, x) => s + x, 0) - T) < 0.05 ? linhas : null;
+    if (Math.abs(linhas.reduce((s, x) => s + x.s, 0) - T) >= 0.05) return null;
+    if (linhas.length === nomes.length) return linhas;
+    // O leitor perdeu alguma linha zerada ou algum nome das bandeiras. Só vale se as cinco fixas saíram inteiras, todas com valor, e no sistema o iFood e o resto são zero: aí não há dúvida de qual é qual.
+    const fixas = linhas.slice(0, 5);
+    return limpas >= 5 && FECH_FIXAS.every((k, i) => nomes[i] === k) && fixas.every(x => x.s || x.m) && !linhas.slice(4).some(x => x.s) ? fixas : null;
   };
   const totais = (typeof total === 'number' ? [total] : []).concat(v.filter(x => x > 0));
   for (let k = 0; k < totais.length; k++) {
     const linhas = tentar(totais[k]);
-    if (linhas) { const r = { total: totais[k], valores: {} }; nomes.forEach((n, i) => { r.valores[n] = linhas[i]; }); return r; }
+    if (linhas) { const r = { total: totais[k], valores: {} }; linhas.forEach((x, i) => { r.valores[nomes[i]] = Math.round(((r.valores[nomes[i]] || 0) + x.s) * 100) / 100; }); return r; }
   }
   return null;
+}
+// Tickets do dia (vão para o site de vendas do shopping): "TC-Total Cupom". A conta do próprio relatório confere: faturamento bruto ÷ ticket médio.
+// Se o leitor não achou um dos números, vale o outro; se os dois discordam, null (a pessoa digita).
+function fechTickets_(L, U) {
+  const linha = re => U.findIndex(u => re.test(u)), iC = linha(/TOTAL\s*CUPO[MN]/), iM = linha(/TICKET\s*MEDIO/), iB = linha(/FATURAMENTO\s*BRUTO/), iV = linha(/VENDA\s*BALCAO/);
+  let lido = null;
+  for (let k = iC; iC >= 0 && k < Math.min(L.length, iC + 3) && lido === null; k++) {
+    if (k > iC && /[A-Z]{3}/.test(U[k])) break; // já é a linha de outro item
+    const m = U[k].replace(/^.*CUPO[MN]/, '').match(/(?<![\d.,])\d{1,4}(?![\d]|[.,]\d)/); if (m) lido = Number(m[0]);
+  }
+  const medio = iM >= 0 ? fechDepois_(L, iM) : null, bruto = [iB, iV].map(i => i >= 0 ? fechDepois_(L, i) : null).find(x => x > 0);
+  const conta = medio > 0 && bruto ? bruto / medio : 0, n = Math.round(conta), certa = n > 0 && Math.abs(conta - n) <= n * 0.006 / medio + 0.001;
+  if (lido !== null) return !certa || lido === n ? lido : null;
+  return certa ? n : null;
 }
 
 // Separado para poder testar sem o Google.
@@ -191,6 +212,7 @@ function analisarFechamento_(tipo, texto) {
     const iF = achar(/FUNDO\s*INICIAL/); if (iF >= 0) r.valores.abertura = fechDepois_(L, iF);
     const iD = achar(/DATA\s*ABERTURA/); if (iD >= 0) r.data = fechData_(L[iD]);
     const iR = achar(/RES\.?\s*OPERACIONAL/); if (iR >= 0) r.valores.totalSistema = fechDepois_(L, iR);
+    const tk = fechTickets_(L, U); if (tk !== null) r.valores.tickets = tk;
     const ini = Math.max(0, achar(/NUMERARIO/));
     const tab = fechTabelaDegust_(L, U, ini, r.valores.totalSistema);
     if (tab) {
@@ -198,7 +220,7 @@ function analisarFechamento_(tipo, texto) {
       Object.keys(tab.valores).forEach(k => { if (k !== 'ifood') r.valores[k] = tab.valores[k]; });
       if (tab.valores.ifood) r.ifoodSistema = tab.valores.ifood;
     } else FECH_FORMAS.forEach(f => {
-      if (f[0] === 'ifood') return;
+      if (f[0] === 'ifood' || typeof r.valores[f[0]] === 'number') return;
       const i = achar(f[1], ini);
       if (i >= 0) { const v = fechValores_(L[i]); if (v.length) r.valores[f[0]] = v[0]; }
     });
@@ -262,7 +284,7 @@ function dadosFechamento_(dia) {
     dados: { abertura: n(r[2]), contado: n(r[3]), acrescimos: n(r[4]), saidas: n(r[5]), justificativa: String(r[6]),
       sistema: { credito: n(r[8]), debito: n(r[9]), dinheiro: n(r[10]), pix: n(r[11]), vale: n(r[12]) },
       real: { credito: n(r[13]), debito: n(r[14]), dinheiro: n(r[15]), pix: n(r[16]), vale: n(r[17]) },
-      delivery: n(r[21]), totalDia: n(r[22]), cedulasHoje: lerCedulas_(r[25]), cedulasAmanha: lerCedulas_(r[26]), obs: String(r[28]), lacre: lacreLimpo_(r[FECH_LACRE]) } } };
+      delivery: n(r[21]), totalDia: n(r[22]), cedulasHoje: lerCedulas_(r[25]), cedulasAmanha: lerCedulas_(r[26]), obs: String(r[28]), lacre: lacreLimpo_(r[FECH_LACRE]), tickets: n(r[FECH_TICK]) } } };
 }
 const diaFech_ = (ss, r) => r[0] instanceof Date ? hoje_(ss, r[0]) : String(r[0]);
 // "3× R$50, moedas R$ 4,50" → { 50: 3, moedas: '4,50' }
@@ -353,16 +375,18 @@ function gravarFechamento_(id, d) {
   // O que o app não conferiu (envFalta) espera a conferência da Gestão, sem travar o caixa. Correção sem mexer no envelope não manda envFalta: fica como estava.
   const falta = (d.envFalta || []).concat(rep ? 'o lacre ' + lacre + ' já estava no caixa de ' + rep.d.slice(8, 10) + '/' + rep.d.slice(5, 7) : []).map(x => String(x).slice(0, 160));
   const conf = !(Number(d.envelope) > 0) ? '' : falta.length ? ENV_ESPERA + falta.join('; ') : d.envFalta || pos < 0 ? '' : String(linhas[pos][FECH_CONF]);
+  const tickets = d.tickets === undefined && pos >= 0 ? linhas[pos][FECH_TICK] : Math.round(n(d.tickets)) || ''; // correção de versão antiga do app não manda
   const nova = [d.data, d.quem, n(d.abertura), n(d.contado), n(d.acrescimos), n(d.saidas), d.justificativa || '',
     n(d.refVendas), n(s.credito), n(s.debito), n(s.dinheiro), n(s.pix), n(s.vale),
     n(re.credito), n(re.debito), n(re.dinheiro), n(re.pix), n(re.vale), n(d.totalSistema), n(d.totalReal),
     n(d.diferenca), n(d.delivery), n(d.totalDia), n(d.envelope), n(d.seguinte),
-    ced(d.cedulasHoje), ced(d.cedulasAmanha), (d.alertas || []).join(' | '), d.obs || '', fotos, imagem, id, '', lacre && "'" + lacre, conf]; // o ' guarda como texto: não perde os zeros da frente
+    ced(d.cedulasHoje), ced(d.cedulasAmanha), (d.alertas || []).join(' | '), d.obs || '', fotos, imagem, id, '', lacre && "'" + lacre, conf, tickets]; // o ' guarda como texto: não perde os zeros da frente
   // Correção: atualiza a mesma linha e deixa escrito quem corrigiu, o motivo e o que mudou (antes → depois).
   if (pos >= 0) {
     const v = linhas[pos], br = x => n(x).toFixed(2).replace('.', ','), mudou = [];
     for (let k = 2; k <= 24; k++) if (k !== 6 && Math.abs(n(v[k]) - n(nova[k])) > 0.004) mudou.push(FECH_CAB[k] + ' ' + br(v[k]) + ' → ' + br(nova[k]));
     if (lacreLimpo_(v[FECH_LACRE]) !== lacre) mudou.push('Lacre ' + (lacreLimpo_(v[FECH_LACRE]) || 'sem número') + ' → ' + (lacre || 'sem número'));
+    if (n(v[FECH_TICK]) !== n(tickets)) mudou.push('Tickets ' + n(v[FECH_TICK]) + ' → ' + n(tickets));
     nova[1] = v[1]; nova[FECH_ID] = v[FECH_ID];
     // Os alertas são refeitos com os valores corrigidos. Correção do próprio Rodrigo não vira aviso para ele (fica na coluna Correções).
     // A abertura diferente do primeiro envio continua registrada, mesmo se a correção for feita em outro celular.
