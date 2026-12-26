@@ -63,7 +63,7 @@ function dadosConciliacao_() {
   const cf = g.getSheetByName('Conferência'), sh = g.getSheetByName('Conciliação'), ex = g.getSheetByName('Extratos'), ler = (aba, cols) => { const q = gsLivre_(aba, 4) - 4; return q > 0 ? aba.getRange(4, 1, q, cols).getValues() : []; };
   out.resumo = cf.getRange('A4:J9').getValues().map(r => ({ n: t(r[0]), degust: n(r[1]), fech: n(r[2]), ext: n(r[3]), dCaixa: n(r[4]), dExt: n(r[5]), caiu: n(r[6]), dBanco: n(r[7]), semDado: Number(r[9]) || 0 }));
   const d = cf.getRange('B12:B14').getValues().map(r => n(r[0])); out.dinheiro = { envelopes: d[0], depositos: d[1], falta: d[2] };
-  try { out.envelope = envelopes_(ss); } catch (e) { console.error(e); } // Envelope.gs
+  try { out.envelope = envelopes_(ss); lbGravarBaixas_(ss, out.envelope.lotes); } catch (e) { console.error(e); } // Envelope.gs
   out.linhas = ler(sh, 18).map(r => ({ d: gsIso_(g, r[0]), f: t(r[1]), degust: n(r[2]), fech: n(r[3]), ext: n(r[4]), caiu: n(r[5]), dCaixa: n(r[6]), dExt: n(r[7]), dBanco: n(r[9]), s: t(r[10]), onde: t(r[11]), obs: t(r[12]), total: n(r[14]), motivo: t(r[15]), eExt: r[16] === 'dif', eBanco: r[17] === 'dif' }))
     .filter(r => r.d.slice(0, 7) === mes).sort((a, b) => a.d.localeCompare(b.d));
   // Do mês, e o que ficou aberto de antes.

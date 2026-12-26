@@ -63,6 +63,7 @@ function doPost(e) {
     if (r0.acao === 'lerNota') return json_(lerNota_(r0.dados || {}));
     if (r0.acao === 'ler') return json_(umaLeitura_(() => lerComPin_(r0.dados || {})));
     if (r0.acao === 'lerBoletos') return json_(lerBoletos_(r0.dados || {}));
+    if (r0.acao === 'lerComprovante') return json_(lerComprovante_(r0.dados || {}));
     if (r0.acao === 'lerFechamento') return json_(lerFechamento_(r0.dados || {}));
   } catch (err) { return json_({ ok: false, erro: String(err) }); }
   const lock = LockService.getScriptLock();
@@ -104,6 +105,10 @@ function doPost(e) {
     if (req.acao === 'embalagens') return json_(gravarEmbalagens_(req.id, req.dados || {}));
     if (req.acao === 'fechamento') return json_(gravarFechamento_(req.id, req.dados || {}));
     if (req.acao === 'envelopeOk') return json_(envelopeOk_(req.dados || {}));
+    if (req.acao === 'bancoCriar') return json_(bancoCriar_(req.id, req.dados || {}));
+    if (req.acao === 'bancoCancelar') return json_(bancoCancelar_(req.dados || {}));
+    if (req.acao === 'bancoEnviar') return json_(bancoEnviar_(req.dados || {}));
+    if (req.acao === 'bancoOk') return json_(bancoOk_(req.dados || {}));
     if (req.acao === 'lojaNaoAbriu') return json_(lojaNaoAbriu_(req.dados || {}));
     return json_({ ok: false, erro: 'acao desconhecida' });
   } catch (err) {
@@ -342,6 +347,7 @@ function avisos_(p) {
     try { avisosDeposito_(ss, vi).forEach(a => av.push(a)); } catch (e) { console.error(e); }
     try { avisosPreco_(ss, vi).forEach(a => av.push(a)); } catch (e) { console.error(e); }
   }
+  try { if (p && p.id) lbMeus_(ss, p).forEach(a => av.unshift(a)); } catch (e) { console.error(e); }
   return av.filter(a => !a.ciente || !a.ciente.every(c => vi[c]));
 }
 // Ordem do estoque crítico (Rodrigo, 23/12): sem estes a loja não vende; depois frios, o resto e, no fim, as polpas. O widget usa a mesma ordem.

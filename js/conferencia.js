@@ -35,7 +35,7 @@
   function guardado() {
     const E = dados.envelope; if (!E) return '';
     return bloco('Dinheiro guardado para depositar', lin('Guardado', cent(E.guardado), 'dos fechamentos desde ' + dm(E.desde) + ', menos os depósitos', 'grande') +
-      E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem))).join(''), 'O app avisa a cada R$ 1.000. O depósito entra aqui quando aparece no extrato do C6.') + (E.abertos && E.abertos.length ? '<h2 class="secao">Envelopes para depositar</h2>' + Guardado.html(E.abertos) : '');
+      E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem))).join(''), 'O app avisa a cada R$ 1.000. O depósito entra aqui quando aparece no extrato do C6.') + ((E.abertos || []).some(x => !x.lote) ? '<h2 class="secao">Envelopes para depositar</h2>' + Guardado.html(E.abertos) : '') + ((E.lotes || []).length ? '<h2 class="secao">Depósitos e comprovantes</h2>' + E.lotes.map(l => Guardado.lote(l, true)).join('') : '');
   }
   function desenhar() {
     $('ccRel').hidden = !dados || !dados.linhas.length;
@@ -80,6 +80,7 @@
       const igual = JSON.stringify(dados) === JSON.stringify(j); dados = j; dono = quem; $('ccInfo').textContent = ''; if (!igual) desenhar();
     }).catch(e => { if (meu !== pedido) return; buscando = false; $('ccInfo').textContent = '⚠ Não consegui ' + (dados ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; });
   }
+  document.addEventListener('depositoMudou', () => { if ($('ccCorpo').innerHTML) carregar(); });
   document.addEventListener('abaConferencia', () => { if (dados) desenhar(); carregar(); });
   document.addEventListener('tela', () => {
     pedido++; buscando = false; aberto = ''; $('ccInfo').textContent = '';
