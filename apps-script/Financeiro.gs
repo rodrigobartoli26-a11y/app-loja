@@ -151,11 +151,9 @@ function contaPagar_(id, d) {
   const c = contas_(x.lanc, x.cp).find(k => k.chave === d.chave); if (!c) return sumiu;
   if (d.op === 'pago') {
     if (!ISO_.test(d.data || '') || d.data > hoje) return { ok: false, erro: 'A data do pagamento não pode ser depois de hoje.' };
-    if (c.temPgto) return pronto(); // já marcada (reenvio)
-    if (!x.cp.getRange(1, CP_COLS).getValue()) x.cp.getRange(1, CP_COLS).setValue('COMO FOI PAGO');
-    x.cp.getRange(c.lin, 7).setValue(dataLanc_(x.lanc, d.data)).setNumberFormat('dd/mm/yyyy');
-    x.cp.getRange(c.lin, CP_COLS).setValue('Marcado no app por ' + eu.nome + ' em ' + agora);
-    return pronto();
+    // d.juntas: outras contas do mesmo fornecedor pagas no mesmo Pix (RR, Gabriel, Mar Doce…). d.comp: comprovante, opcional (HortiPix.gs).
+    const todas = contas_(x.lanc, x.cp), l = [c].concat((d.juntas || []).filter(k => k !== d.chave).map(k => todas.find(y => y.chave === k))); if (l.some(y => !y)) return sumiu;
+    return pagarContas_(x, l, d, c.oque, (l.length > 1 ? 'Pagamento de ' + l.length + ' contas marcado' : 'Marcado') + ' no app por ' + eu.nome + ' em ' + agora) || pronto();
   }
   if (d.op === 'desfazer') {
     x.cp.getRange(c.lin, 7).setValue(''); x.cp.getRange(c.lin, CP_COLS).setValue('');

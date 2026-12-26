@@ -58,6 +58,24 @@ const salvos = []; g.pastaEntrada_ = n => ({ createFile: b => { salvos.push(n + 
 const ki = iri().notas.map(n => n.chave); assert(!pagar({ chaves: ki, comp: { dataUrl: 'ruim' } }).ok && iri().notas.length === 2);
 const comp = { dataUrl: 'foto', valor: 150, data: '2026-12-25' }; assert(pagar({ chaves: ki, data: '2026-12-25', comp }).ok && pagar({ chaves: ki, data: '2026-12-25', comp }).ok && !iri());
 assert.deepStrictEqual(salvos, ['Comprovantes de Pix/2026-12-25 Pix Irineu Citrus R$ 150,00.jpg']); assert.strictEqual(CP.filter(c => /^Pix de 2 notas .*; comprovante \(R\$ 150,00, 25\/12\): https:\/\/drive\/x$/.test(c[10])).length, 2);
+// O Irineu não segue a regra das 5: nem aviso de pagar, nem e-mail.
+const mailsAntes = mails.length; for (let i = 1; i <= 5; i++) { entrega('j' + i, '2026-12-0' + i); porValor({ rec: 'j' + i, valor: 10 + i }); }
+assert(iri().notas.length === 5 && iri().livre && !js('avisosHorti_()').length && mails.length === mailsAntes);
+// "Pago" de qualquer conta: duas do mesmo fornecedor no mesmo Pix, com um comprovante só; sem comprovante continua valendo.
+CP.push(conta('2026-12-16', 'RR NF 1 (mussarela)', 70, { venc: D('2026-12-17') }), conta('2026-12-18', 'RR NF 2', 30, { venc: D('2026-12-24') }), conta('2026-12-20', 'Limpeza da caixa d’água', 200));
+const chaveDe = t => js('contas_(lanc, cp)').find(c => c.oque.indexOf(t) === 0).chave, pago = d => pagar(Object.assign({ op: 'pago' }, d)), cr = [chaveDe('RR NF 1'), chaveDe('RR NF 2')], de = t => CP.find(c => String(c[3]).indexOf(t) === 0);
+assert(pago({ chave: cr[0], juntas: ['sumiu'] }).mudou && !pago({ chave: cr[0], comp: { dataUrl: 'ruim' } }).ok && !de('RR NF 1')[6]);
+const reenvio = { chave: cr[0], juntas: [cr[1]], comp: { dataUrl: 'foto', valor: 100, data: '2026-12-26' } }; assert(pago(reenvio).ok && pago(reenvio).ok);
+assert(salvos.length === 2 && salvos[1] === 'Comprovantes de Pix/2026-12-26 Pix RR NF 1 (mussarela) R$ 100,00.jpg' && [de('RR NF 1'), de('RR NF 2')].every(c => c[6] && /^Pagamento de 2 contas marcado .*; comprovante \(R\$ 100,00, 26\/12\): https/.test(c[10])));
+assert(pago({ chave: chaveDe('Limpeza') }).ok && /^Marcado no app por Rodrigo em [^;]*$/.test(de('Limpeza')[10]) && salvos.length === 2);
+// Nota de carne entregue direto no Gabriel: não entra no estoque; entra só o que ele entrega pronto.
+const BX = abas.Baixas.l, bx0 = BX.length; g.carnesCruas_ = () => ({ 'Carne Desfiada 1kg': {}, 'Frango Desfiado 1kg': {} }); g.triturados_ = () => [{ item: 'Presunto Ralado', un: '', sempre: false }];
+receber('c1', { forn: 'RR', valor: 900, itens: [{ item: 'Carne Desfiada 1kg', qtd: 50 }, { item: 'Presunto Ralado', qtd: 10 }, { item: 'Calabresa Fatiada', qtd: 5 }], gabriel: ['Presunto Ralado'], decisao: 'somar' });
+assert.deepStrictEqual(BX.slice(bx0).map(b => [b[2], b[3]]), [['Calabresa Fatiada', 5]]);
+receber('c2', { tipo: 'Carnes do Gabriel', forn: 'Gabriel', dataNota: '', itens: [{ item: 'Carne Desfiada 1kg', qtd: 25 }, { item: 'Presunto Ralado', qtd: 10 }] });
+assert.deepStrictEqual(BX.slice(bx0 + 1).map(b => [b[2], b[3]]), [['Carne Desfiada 1kg', 25], ['Presunto Ralado', 10]]);
+const cmv = js("rsCompras_({ getSheetByName: n => n === 'Preços' ? null : ss.getSheetByName(n), getSpreadsheetTimeZone: () => 'UTC' }, { cat: () => 'X', item: { 'Carne Desfiada 1kg': { custo: 10 }, 'Presunto Ralado': { custo: 10 }, 'Calabresa Fatiada': { custo: 10 } } }, '')").filter(c => /RR|Gabriel/.test(c.forn) && c.item !== 'Recebimento sem itens');
+assert(Math.abs(cmv.reduce((s, c) => s + c.v, 0) - 900) < 0.01, 'a carne conta uma vez no CMV');
 // Leitura do comprovante (textos inventados, no jeito de C6, Santander e Nubank).
 const ler = t => { g.t = t; const x = js("analisarPix_(t, '2026-12-26')"); return [x.reconhecida, x.valor, x.data, x.agendado]; };
 assert.deepStrictEqual(ler('Comprovante de transferência\nPix enviado\nValor\nR$ 1.320,00\nData e hora da transação\n11/12/2026 às 10:22\nEmitido em 26/12/2026'), [true, 1320, '2026-12-11', false]);
