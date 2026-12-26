@@ -1,4 +1,4 @@
-// Tela Pendências: equipe registra (o quê, tipo, urgente, foto opcional); lista abertas (urgentes primeiro, dias aberta);
+// Tela Pendências: equipe registra (o quê, tipo, urgente, foto opcional); a Gestão vê todas as abertas (urgentes primeiro, dias aberta); a equipe só vê o que ela mesma lançou;
 // só a Gestão marca como resolvida (com observação) e muda o urgente; cada pessoa corrige ou exclui o que lançou.
 // Registrar e resolver passam pela fila offline; mudar uma que já existe precisa de internet.
 (function () {
@@ -63,7 +63,8 @@
     const ids = new Set(lista.abertas.map(p => p.id).concat(lista.resolvidas.map(p => p.id)));
     const locais = JSON.parse(localStorage.getItem('pendLocal') || '[]').filter(p => !ids.has(p.id));
     localStorage.setItem('pendLocal', JSON.stringify(locais));
-    return [...locais, ...lista.abertas].filter(p => !resolvidasAqui.includes(p.id))
+    return [...locais, ...lista.abertas].filter(p => !resolvidasAqui.includes(p.id) && (App.ehGestao() || p.lembrete || p.quem === App.usuario())) // celular da loja: a lista guardada pode ser de outra pessoa
+     
       .sort((a, b) => (b.urgente - a.urgente) || String(a.aberta).localeCompare(String(b.aberta)));
   }
   const verFoto = p => p.foto && /^https:\/\/(drive|docs)\.google\.com\//.test(p.foto) ? `<a class="btn-link" href="${esc(p.foto)}" target="_blank" rel="noopener">📷 ver foto</a>` : '';
@@ -95,8 +96,10 @@
     const ab = abertas(), obs = {}, foco = (document.activeElement || {}).dataset;
     $('pAbertas').querySelectorAll('[data-obs]').forEach(x => { if (x.value) obs[x.dataset.obs] = x.value; }); // a lista se atualiza sozinha: não perder o que está sendo escrito
     const focoObs = foco && foco.obs;
+    const gestao = App.ehGestao(), lemb = gestao ? [] : ab.filter(p => p.lembrete), minhas = gestao ? [] : ab.filter(p => !p.lembrete), bloco = (t, l) => l.length ? `<h2 class="secao">${t}</h2><div class="cartao pd-lista">${l.map(linha).join('')}</div>` : '';
+    $('pTitAbertas').hidden = !gestao; document.querySelector('#tela-pendencias .resolvidas').hidden = !gestao;
     $('pTitAbertas').textContent = `Abertas (${ab.length})`;
-    $('pAbertas').innerHTML = ab.length ? `<div class="cartao pd-lista">${ab.map(linha).join('')}</div>` : '<p class="info">✓ Nada pendente agora.</p>';
+    $('pAbertas').innerHTML = !gestao ? bloco('Lembretes', lemb) + bloco('Lançadas por você', minhas) : ab.length ? `<div class="cartao pd-lista">${ab.map(linha).join('')}</div>` : '<p class="info">✓ Nada pendente agora.</p>';
     $('pAbertas').querySelectorAll('[data-obs]').forEach(x => { x.value = obs[x.dataset.obs] || ''; if (x.dataset.obs === focoObs) x.focus(); });
     lembretes();
     $('pResolvidas').innerHTML = lista.resolvidas.length ? lista.resolvidas.map(cartao).join('') : '<p class="info">Nenhuma ainda.</p>';

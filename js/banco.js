@@ -17,7 +17,7 @@
       l.comps.map(c => linha('✓ Já enviado', c.v === null ? 'valor não lido' : c.rep ? 'repetido, não somado' : c.d ? 'pago em ' + dm(c.d) : 'data não lida', c.v === null ? '?' : reais(c.v))).join('') +
       n.map((c, i) => '<div class="bc-foto"><img src="' + c.dataUrl + '" alt="Comprovante ' + (i + 1) + '"><span>' + (c.valor ? reais(c.valor) : '⚠ Valor não lido') + '<small>' + (c.valor ? det(c) : 'a Gestão vai conferir') + '</small></span><button type="button" class="btn-acao" data-tira="' + i + '" aria-label="Tirar o comprovante ' + (i + 1) + '">✕ Tirar</button></div>').join('') + '</div>' +
       (recusa[l.id] ? '<p class="aviso" role="alert">⛔ ' + esc(recusa[l.id]) + '</p>' : '') +
-      '<label class="btn-foto">' + (lendo === l.id ? '⏳ Lendo a foto…' : '📷 ' + (n.length || l.comps.length ? 'Mais um comprovante' : 'Foto do comprovante')) + '<input type="file" accept="image/*" multiple hidden data-arq' + (lendo ? ' disabled' : '') + '></label>' +
+      (lendo === l.id ? '<p class="nota forte" role="status">⏳ Lendo a foto…</p>' : '<div class="dois">' + [['📷 Tirar foto', 'capture="environment"'], ['🖼️ Galeria', 'multiple']].map(b => '<label class="btn-foto">' + b[0] + '<input type="file" accept="image/*" ' + b[1] + ' hidden data-arq' + (lendo ? ' disabled' : '') + '></label>').join('') + '</div>') +
       '<p class="gd-tot"><span>Comprovantes</span><b>' + reais(total) + '</b></p>' + (n.length || l.comps.length ? '<p class="nota forte">' + (sem ? '⚠ A Gestão vai conferir o valor que não foi lido.' : Math.abs(falta) < 0.005 ? '✓ Igual ao valor dos envelopes.' : falta > 0 ? '⚠ Faltam ' + reais(falta) + '.' : '⚠ ' + reais(-falta) + ' a mais que os envelopes.') + '</p>' : '') +
       '<button type="button" class="btn-principal" data-envia' + (n.length && !lendo && !enviando ? '' : ' disabled') + '>' + (enviando ? '⏳ Enviando…' : 'Enviar comprovantes') + '</button></div>';
   }
@@ -64,4 +64,5 @@
     const v = e.target.closest('[data-envia]'); if (v) enviar(achar(v));
   });
   document.addEventListener('tela', e => { if (e.detail === 'banco') carregar(); });
+  if (!$('tela-banco').hidden) carregar(); // o celular pode reabrir o app direto aqui ao voltar da câmera
 })();

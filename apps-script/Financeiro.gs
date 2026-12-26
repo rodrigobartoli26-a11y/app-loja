@@ -10,7 +10,7 @@ const CP_COLS = 11, CP_NA_ABA = 'Não autorizadas', CP_MANUAL = 'App manual ';
 
 /* ---------- Tudo que o app lê: só com a entrada pelo PIN ---------- */
 // d = { token, que, data }
-const avisosPara_ = p => avisos_(p).filter(a => a.dono ? p.papel === 'Gestão' : a.gestao ? p.papel === 'Gestão' || p.papel === 'Supervisora' : true);
+const avisosPara_ = p => avisos_(p).filter(a => a.soEquipe ? p.papel === 'Equipe' : a.dono ? p.papel === 'Gestão' : a.gestao ? p.papel === 'Gestão' || p.papel === 'Supervisora' : true);
 function lerComPin_(d) {
   const p = pessoaDoToken_(d.token), papel = p ? p.papel : '';
   if (d.que === 'avisos') {
@@ -24,7 +24,7 @@ function lerComPin_(d) {
   if (d.que === 'caixa') return dadosCaixa_(); // sempre na hora: muda com cada conta paga
   if (d.que === 'conciliacao') return dadosConciliacao_(); // só abre quando a pessoa toca; grava na planilha, então não fica guardada
   if (d.que === 'boletos') return { ok: true, itens: conferirBoletos_(bolLimpos_(d.itens)) };
-  if (d.que === 'pendencias') return listaPendencias_(papel === 'Gestão');
+  if (d.que === 'pendencias') return listaPendencias_(p);
   if (d.que === 'vendas') return guardado_('vendas' + mesPedido_(d.mes, hoje_(planilha_())), () => dadosVendas_(d.mes), r => r.franquia);
   if (d.que === 'ajustes') return lerAjustes_();
   if (d.que === 'equipe') return dadosEquipe_(true);

@@ -390,8 +390,7 @@ function avisosGerais_() {
   junta(avisosEnvelopeOk_, true);
   junta(avisosCaixaAberto_, true);
   junta(avisosRotinas_, true);
-  const ap = avisoPendencias_();
-  if (ap) av.push(ap);
+  avisoPendencias_().forEach(a => av.push(a));
   return { ok: true, avisos: av, falhou: falhou };
 }
 

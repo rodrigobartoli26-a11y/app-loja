@@ -52,7 +52,7 @@
   let vezAv = 0, situacao = '', memoria = null, buscouEm = 0;
   // "Rotinas da loja hoje" não é aviso: fica fora da conta e aparece numa linha só, embaixo, para todos. A equipe vê também o aviso de cada uma na hora de lembrar.
   let feito = null, verFeito = false;
-  const filtrar = av => { const gestao = App.ehGestao(); feito = localStorage.getItem('avisosDia') === new Date().toDateString() && av.find(a => a.feito) || null; return av.filter(a => !a.feito && !(feito && gestao && a.naLinha) && (gestao || !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
+  const filtrar = av => { const gestao = App.ehGestao(); feito = localStorage.getItem('avisosDia') === new Date().toDateString() && av.find(a => a.feito) || null; return av.filter(a => !a.feito && !(feito && gestao && a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
   async function carregarAvisos() {
     const minha = ++vezAv, dia = new Date().toDateString(), quem = (App.sessao() || {}).id, daqui = localStorage.getItem('avisosDia') === dia;
     const guardados = lerGuardados(), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;

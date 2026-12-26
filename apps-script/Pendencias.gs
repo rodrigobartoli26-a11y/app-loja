@@ -1,6 +1,6 @@
 /**
  * Pendências do quiosque (manual, botão "Pendências"): equipe registra conserto, falta ou aviso;
- * só a Gestão marca como resolvida e muda o urgente; cada pessoa corrige ou exclui o que lançou. Aba "Pendências" na Planilha de Compras.
+ * a equipe só registra e vê o que ela mesma lançou (Rodrigo, 26/12); só a Gestão marca como resolvida e muda o urgente; cada pessoa corrige ou exclui o que lançou. Aba "Pendências" na Planilha de Compras.
  * Colunas: ID | Aberta em | Quem | O quê | Tipo | Urgente | Foto | Status | Resolvida em | Resolvida por | Obs
  */
 const PEND_ABA = 'Pendências';
@@ -42,7 +42,7 @@ function pendenciaMudar_(d) {
   const p = pessoaDoToken_(d.token); if (!p) return semPin_();
   const ss = planilha_(), sh = ss.getSheetByName(PEND_ABA), dono = p.papel === 'Gestão', id = String(d.idPend || '');
   const vals = sh && id ? linhas_(sh, 8) : [], i = vals.findIndex(r => String(r[0]) === id), r = vals[i];
-  if (!r || r[7] !== 'Aberta') return Object.assign(listaPendencias_(dono), { ok: false, erro: 'Esta pendência já foi resolvida ou excluída.' });
+  if (!r || r[7] !== 'Aberta') return Object.assign(listaPendencias_(p), { ok: false, erro: 'Esta pendência já foi resolvida ou excluída.' });
   if (!dono && (d.op === 'urgente' || String(r[2]).trim() !== p.nome)) return { ok: false, erro: d.op === 'urgente' ? 'Só a Gestão muda o urgente.' : 'Só dá para mudar o que você lançou.' };
   if (d.op === 'urgente') sh.getRange(i + 2, 6).setValue(d.urgente ? 'Sim' : 'Não');
   else if (d.op === 'corrigir') {
@@ -54,19 +54,20 @@ function pendenciaMudar_(d) {
     excPendencia_(ss, id);
     aba_(ss, EXC_ABA, EXC_CAB).appendRow([r[1] instanceof Date ? hoje_(ss, r[1]) : '', new Date(), p.nome, EXC_NOME.pendencia + ': ' + String(r[3]).replace(/\s+/g, ' ').slice(0, 120), 'exc-' + id]);
   } else return { ok: false, erro: 'Não sei o que mudar.' };
-  return listaPendencias_(dono);
+  return listaPendencias_(p);
 }
 
 // Lista para o app: abertas (urgentes primeiro, mais antigas primeiro) + 15 últimas resolvidas.
-// dono = true (Gestão com PIN): inclui os lembretes marcados "Só Gestão". Sem isso eles nunca saem na resposta.
-function listaPendencias_(dono) {
+// p = pessoa do PIN. Gestão: tudo, com os lembretes "Só Gestão" (sem ela eles nunca saem na resposta). Equipe: só o que a própria pessoa lançou e os lembretes de todos.
+function listaPendencias_(p) {
+  const dono = !!p && p.papel === 'Gestão', vejo = r => !p || p.papel !== 'Equipe' || String(r[2]).trim() === p.nome;
   const sh = planilha_().getSheetByName(PEND_ABA);
   const lemb = lembretes_().filter(l => dono || !l.soGestao), hoje = hoje_(planilha_());
   const vencidos = lemb.filter(l => l.proxima <= hoje).map(l => ({ id: l.id + '|' + l.proxima, lembrete: l.id, aberta: l.proxima + 'T12:00:00.000Z', quem: '', oque: l.oque,
     tipo: 'Lembrete', freq: l.freq, soGestao: l.soGestao, urgente: false, foto: '', status: 'Aberta' }));
   if (!sh) return { ok: true, abertas: vencidos, resolvidas: [], lembretes: lemb };
   const iso = v => v instanceof Date ? v.toISOString() : '';
-  const todas = linhas_(sh, 11).filter(r => r[0]).map(r => ({
+  const todas = linhas_(sh, 11).filter(r => r[0] && vejo(r)).map(r => ({
     id: r[0], aberta: iso(r[1]), quem: r[2], oque: r[3], tipo: r[4], urgente: r[5] === 'Sim', foto: r[6],
     status: r[7], resolvida: iso(r[8]), por: r[9], obs: r[10] }));
   const abertas = todas.filter(p => p.status === 'Aberta').concat(vencidos)
@@ -109,7 +110,7 @@ function lembreteAdm_(d) {
   if (!eu || eu.papel !== 'Gestão') return { ok: false, sessao: true, erro: 'Entre de novo com o PIN da Gestão.' };
   const sh = aba_(planilha_(), LEMB_ABA, LEMB_CAB), l = d.id ? lembretes_().find(x => x.id === String(d.id)) : null;
   if (d.id && !l) return { ok: false, erro: 'Lembrete não encontrado.' };
-  if (d.op === 'apagar') { if (l) sh.getRange(l.lin, 5).setValue('Não'); return listaPendencias_(true); }
+  if (d.op === 'apagar') { if (l) sh.getRange(l.lin, 5).setValue('Não'); return listaPendencias_(eu); }
   const oque = String(d.oque || '').replace(/^[=+\-@\s]+/, '').trim().slice(0, 120);
   if (oque.length < 3) return { ok: false, erro: 'Escreva o que é para fazer.' };
   if (!(d.freq in LEMB_FREQ)) return { ok: false, erro: 'Escolha de quanto em quanto tempo.' };
@@ -117,7 +118,7 @@ function lembreteAdm_(d) {
   const so = d.soGestao ? 'Sim' : 'Não';
   if (l) { sh.getRange(l.lin, 2, 1, 3).setValues([[oque, d.freq, d.proxima]]); sh.getRange(l.lin, 8).setValue(so); }
   else sh.appendRow(['l' + Date.now(), oque, d.freq, d.proxima, 'Sim', eu.nome, '', so]);
-  return listaPendencias_(true);
+  return listaPendencias_(eu);
 }
 
 // d = { lembrete, prevista, quem, quando, obs }
@@ -140,15 +141,16 @@ function avisosLembretes_(ss) {
   return lembretes_().filter(l => l.soGestao && l.proxima <= hoje).map(l => ({ tipo: 'critico', icone: '!', titulo: 'Lembrete: ' + l.oque, sub: 'toque para abrir e marcar como feito', ir: 'pendencias', gestao: true, dono: true }));
 }
 
-// Aviso da tela inicial.
+// Avisos da tela inicial: as pendências, só para a Gestão; a equipe recebe só os lembretes que são dela também.
 function avisoPendencias_() {
   try {
     const l = listaPendencias_().abertas;
-    if (!l.length) return null;
-    const urg = l.filter(p => p.urgente).length;
-    return { tipo: urg ? 'critico' : '', icone: '!', titulo: l.length + (l.length === 1 ? ' pendência aberta' : ' pendências abertas'),
-      sub: urg ? urg + ' urgente' + (urg > 1 ? 's' : '') + ': ' + l[0].oque : 'mais antiga: ' + l[0].oque, ir: 'pendencias' };
-  } catch (e) { return null; }
+    if (!l.length) return [];
+    const urg = l.filter(p => p.urgente).length, lem = l.filter(p => p.lembrete);
+    return [{ gestao: true, tipo: urg ? 'critico' : '', icone: '!', titulo: l.length + (l.length === 1 ? ' pendência aberta' : ' pendências abertas'),
+      sub: urg ? urg + ' urgente' + (urg > 1 ? 's' : '') + ': ' + l[0].oque : 'mais antiga: ' + l[0].oque, ir: 'pendencias' }]
+      .concat(lem.length ? { soEquipe: true, icone: '!', titulo: lem.length === 1 ? 'Lembrete: ' + lem[0].oque : lem.length + ' lembretes', sub: lem.length === 1 ? 'era para ' + lem[0].aberta.slice(8, 10) + '/' + lem[0].aberta.slice(5, 7) : lem.map(p => p.oque).join(', '), ir: 'pendencias' } : []);
+  } catch (e) { return []; }
 }
 
 // Subpasta em "02 - Entrada" (cria se não existir).
