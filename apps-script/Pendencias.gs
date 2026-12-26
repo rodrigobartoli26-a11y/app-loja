@@ -114,7 +114,7 @@ function lembreteAdm_(d) {
   const eu = pessoaDoToken_(d.token);
   if (!eu || eu.papel !== 'Gestão') return { ok: false, sessao: true, erro: 'Entre de novo com o PIN da Gestão.' };
   const sh = aba_(planilha_(), LEMB_ABA, LEMB_CAB), l = d.id ? lembretes_(true).find(x => x.id === String(d.id)) : null;
-  const pronto = () => { if (!d.rotina) return listaPendencias_(eu); SpreadsheetApp.flush(); return dadosRotina_(eu, true); };
+  const pronto = () => { if (!d.rotina) return listaPendencias_(eu); SpreadsheetApp.flush(); return dadosRotina_(); };
   if (d.id && !l) return { ok: false, erro: 'Lembrete não encontrado.' };
   if (d.op === 'apagar') { if (l) sh.getRange(l.lin, 5).setValue('Não'); return pronto(); }
   const oque = String(d.oque || '').replace(/^[=+\-@\s]+/, '').trim().slice(0, 120);

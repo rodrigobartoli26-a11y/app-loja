@@ -10,15 +10,11 @@ const g = vm.createContext({ console, Date, SpreadsheetApp: { flush() {} }, Util
 fs.readdirSync(pasta).filter(f => f.endsWith('.gs')).forEach(f => vm.runInContext(fs.readFileSync(path.join(pasta, f), 'utf8'), g, { filename: f }));
 g.ss = { getSheetByName: n => abas[n] || null, getSpreadsheetTimeZone: () => 'UTC' };
 g.gente = { sup: { nome: 'Sup', papel: 'Supervisora' }, rod: { nome: 'Rodrigo', papel: 'Gestão' } };
-g.av = [{ gestao: true, tipo: 'critico', titulo: 'Contas', ir: 'financeiro' }, { gestao: true, titulo: 'Preço', ciente: ['x'] }, { gestao: true, titulo: 'Depositar', tipo: 'critico', ciente: ['x'], abertos: [] }, { gestao: true, titulo: 'Com Ana', banco: {} },
-  { gestao: true, titulo: '16 pendências', ir: 'pendencias' }, { gestao: true, rotina: true, titulo: 'Minha rotina' }, { titulo: 'Da loja' }, { feito: [], titulo: 'Rotinas' }];
-vm.runInContext(`planilha_ = () => ss; pessoaDoToken_ = t => gente[t] || null; avisos_ = () => av; hoje_ = (s, d) => d ? d.toISOString().slice(0, 10) : '2026-12-26';
-  abaContas_ = () => ({}); contas_ = () => [{ venc: '2026-12-26', valor: 5 }, { venc: '2026-12-30', valor: 10 }, { venc: '2027-01-02', valor: 1.5 }, { venc: '2027-01-03', valor: 7 }]; fixas_ = () => ({ abertas: [] });`, g);
+vm.runInContext(`planilha_ = () => ss; pessoaDoToken_ = t => gente[t] || null; hoje_ = (s, d) => d ? d.toISOString().slice(0, 10) : '2026-12-26';`, g);
 const f = (n, d) => { g.d = d; return JSON.parse(JSON.stringify(vm.runInContext(n, g))); }, ler = t => f('lerComPin_(d)', { token: t, que: 'rotina' });
 assert(ler('sup').sessao && ler('x').sessao, 'só a Gestão');
 let r = ler('rod'); assert.deepStrictEqual(r.itens.map(x => [x.id, x.proxima, x.abrir]), [['gord', '', ''], ['email-1', '2026-12-20', 'https://mail.google.com/x'], ['sem', '2026-12-28', '#pedido']]);
-assert.deepStrictEqual(r.auto.map(a => [a.t, a.ir, a.hoje]), [['Contas', 'financeiro', true], ['Depositar', 'inicio', true], ['16 pendências', 'pendencias', false], ['2 contas vencem nos próximos 7 dias', 'financeiro', false]]);
-assert.strictEqual(r.auto[3].sub, 'R$ 11,50');
+assert.deepStrictEqual(Object.keys(r).sort(), ['hoje', 'itens', 'ok'], 'nada dos avisos nem das contas');
 assert.deepStrictEqual(f('avisosRotina_(ss)').map(a => [a.titulo, a.sub, a.tipo]), [['Minha rotina: 1 atrasado', 'Auditoria', 'critico']]);
 assert.deepStrictEqual(f('listaPendencias_({ papel: "Gestão", nome: "Rodrigo" })').lembretes.map(x => x.id), ['eq'], 'os da Gestão não ficam em Pendências');
 // ✓: sem data conta a partir de hoje; avulso sai e a linha fica (não entra de novo); repetido não anda duas vezes.
@@ -31,6 +27,6 @@ const px = (a, b, c) => { g.a = [a, b, c]; return vm.runInContext('lembProxima_(
 assert.deepStrictEqual([px('2026-12-28', '2026-12-26', 'Toda semana'), px('2026-12-28', '2027-01-04', 'Toda semana'), px('2027-01-05', '2027-01-20', 'Todo mês'), px('2027-01-31', '2027-01-31', 'Todo mês'), px('2026-12-01', '2026-12-20', 'A cada 15 dias'), px('2026-12-01', '2026-12-03', 'A cada 15 dias')],
   ['2027-01-04', '2027-01-11', '2027-02-05', '2027-02-28', '2027-01-04', '2026-12-16']);
 r = f('lembreteAdm_(d)', { token: 'rod', rotina: true, op: 'salvar', id: 'sem', oque: 'Pedido novo', freq: 'Toda semana', proxima: '2027-01-05', soGestao: true });
-assert(r.auto === null && r.itens.find(x => x.id === 'sem').nota === 'Depois da contagem' && L[1][1] === 'Pedido novo', 'mudar mantém onde abrir e o detalhe');
+assert(r.itens.find(x => x.id === 'sem').nota === 'Depois da contagem' && L[1][1] === 'Pedido novo', 'mudar mantém onde abrir e o detalhe');
 assert(!f('lembreteAdm_(d)', { token: 'sup', rotina: true, op: 'apagar', id: 'sem' }).ok);
 console.log('Rotina.gs OK');
