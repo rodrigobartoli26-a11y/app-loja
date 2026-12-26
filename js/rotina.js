@@ -4,9 +4,10 @@
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const FREQ = ['Uma vez só', 'Toda semana', 'A cada 15 dias', 'Todo mês', 'A cada 2 meses', 'A cada 3 meses', 'A cada 5 meses', 'A cada 6 meses', 'Todo ano'];
-  const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], BLOCOS = ['Hoje', 'Semana', 'Mês', 'De vez em quando'];
+  const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], BLOCOS = ['Atrasados e hoje', 'Semana', 'Mês', 'De vez em quando'];
   const TELA = { pedido: 'Pedido', financeiro: 'Financeiro', entregas: 'Entregas', pendencias: 'Pendências', embalagens: 'Embalagens', historico: 'Histórico do dia' };
   let dados = null, dono = '', aberta = '', editando = null, ocupado = false, vez = 0, feitos = {}; // feitos: marcados agora, até a planilha responder
+  const abertos = new Set(); // partes abertas (índice em BLOCOS): começam fechadas a cada vez que o app abre
   const dias = iso => Math.round((Date.parse(iso + 'T12:00:00Z') - Date.parse(dados.hoje + 'T12:00:00Z')) / 864e5);
   const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7) + (iso.slice(0, 4) === dados.hoje.slice(0, 4) || dias(iso) < 60 ? '' : '/' + iso.slice(0, 4));
 
@@ -31,7 +32,12 @@
     if (!dados) { $('rtCorpo').innerHTML = ''; return; }
     const g = BLOCOS.map(() => []);
     dados.itens.filter(x => feitos[x.id] !== x.proxima).sort((a, b) => (a.proxima || '9').localeCompare(b.proxima || '9')).forEach(x => g[bloco(x)].push(linha(x)));
-    $('rtCorpo').innerHTML = BLOCOS.map((t, i) => `<h2 class="secao">${t}${g[i].length ? ` (${g[i].length})` : ''}</h2>` + (g[i].length ? `<div class="cartao pd-lista">${g[i].join('')}</div>` : `<p class="info">${i ? 'Nada aqui.' : '✓ Nada para hoje.'}</p>`)).join('');
+    // Atrasados e hoje fica sempre à vista; as outras partes abrem no toque, com a quantidade no título.
+    $('rtCorpo').innerHTML = BLOCOS.map((t, i) => {
+      const n = g[i].length, lista = n ? `<div class="pd-lista">${g[i].join('')}</div>` : `<p class="info">${i ? 'Nada aqui.' : '✓ Nada para hoje.'}</p>`, ab = abertos.has(i);
+      if (!i) return `<h2 class="secao">${t}${n ? ' · ' + n : ''}</h2>` + (n ? lista.replace('class="', 'class="cartao ') : lista);
+      return `<section class="cc-parte"><h2><button type="button" class="cx-dia" data-parte="${i}" aria-expanded="${ab}"><span><i aria-hidden="true">${ab ? '▼ ' : '▶ '}</i>${t} · ${n}</span></button></h2><div class="cc-corpo"${ab ? '' : ' hidden'}>${lista}</div></section>`;
+    }).join('');
   }
 
   // ---------- Novo item e mudar ----------
@@ -49,6 +55,7 @@
     let j; try { j = await App.comPin('lembreteAdm', Object.assign({ rotina: true, soGestao: true }, d)); } catch (e) { App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); return false; } finally { ocupado = false; }
     if (!j.ok) { if (!j.sessao) App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
     if (quem !== dono || !dados) return true;
+    const antes = new Set(dados.itens.map(x => x.id + x.proxima)); j.itens.filter(x => !antes.has(x.id + x.proxima)).forEach(x => abertos.add(bloco(x))); // o que acabou de salvar fica à vista
     vez++; dados = j; desenhar(); App.toast('✓ ' + msg); return true;
   }
   $('rtForm').addEventListener('submit', async e => {
@@ -58,7 +65,9 @@
     if (await gravar({ op: 'salvar', id, oque, freq, proxima }, 'Salvo na sua rotina.')) fechar();
   });
   $('rtCorpo').addEventListener('click', async e => {
-    const b = e.target.closest('button'), i = e.target.closest('[data-id]'); if (!b || !i || !dados) return;
+    const b = e.target.closest('button'), i = e.target.closest('[data-id]'); if (!b || !dados) return;
+    if (b.dataset.parte) { const k = +b.dataset.parte; if (!abertos.delete(k)) abertos.add(k); desenhar(); $('rtCorpo').querySelector(`[data-parte="${k}"]`).focus({ preventScroll: true }); return; }
+    if (!i) return;
     const x = dados.itens.find(y => y.id === i.dataset.id); if (!x) return;
     if (b.matches('[data-abre]')) { aberta = aberta === x.id ? '' : x.id; desenhar(); const f = $('rtCorpo').querySelector(`[data-id="${CSS.escape(x.id)}"] [data-abre]`); if (f) f.focus({ preventScroll: true }); return; }
     if (b.matches('[data-mudar]')) return form(x);
