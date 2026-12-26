@@ -135,7 +135,7 @@ function ajusteAdm_(d) {
   return erro('acao desconhecida');
 }
 
-// d = { op, nome, curto, zap, prazo, pede, contato, minimo, dias: [1, 4], paga, obs }. O que não vier fica como está (versão antiga do app só manda zap e prazo).
+// d = { op, nome, curto, zap, prazo, pede, contato, minimo, dias: [1, 4], entrega: [2, 5], paga, obs }. O que não vier fica como está (versão antiga do app só manda zap e prazo).
 function ajFornecedor_(ss, cad, d, gravar, erro) {
   const v = cad.getRange('K2:Q61').getValues(), limpo = (x, n) => String(x || '').replace(/\s+/g, ' ').replace(/^[=+@\s]+/, '').trim().slice(0, n), igual = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
   const novo = d.op === 'fornecedorNovo', nome = novo ? limpo(String(d.nome || '').replace(/[,;:|\/]+/g, ' '), 30) : String(d.nome); // sem , ; : | no nome: as fórmulas e os textos separam com eles
@@ -168,6 +168,8 @@ function ajFornecedor_(ss, cad, d, gravar, erro) {
       const x = fornExtra_(ss)[nome];
       if (x || linha.slice(1).some(y => y !== '')) { const sh = aba_(ss, FN_ABA, FN_CAB), g = sh.getRange(x ? x.lin : sh.getLastRow() + 1, 1, 1, FN_CAB.length); g.setNumberFormats([['@', '@', '#,##0.00', '@', '@', '@']]); g.setValues([linha]); }
     }
-    const p = {}; p[nome] = Math.round(Number(d.prazo)); salvarAjustes_({ prazos: Object.assign({}, ajustes_().prazos, p) });
+    const p = {}; p[nome] = Math.round(Number(d.prazo)); const a = ajustes_(), novo = { prazos: Object.assign({}, a.prazos, p) };
+    if (Array.isArray(d.entrega)) { const e = {}; e[nome] = d.entrega.map(Number).filter(x => FN_DIAS[x]).sort(); novo.entregaDias = Object.assign({}, a.entregaDias, e); }
+    salvarAjustes_(novo);
   }); if (res.ok) res.ajustes = ajustes_(); return res; });
 }

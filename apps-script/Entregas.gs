@@ -5,11 +5,11 @@
  */
 function dadosEntregas_() {
   const ss = planilha_(), pf = ss.getSheetByName(PF_ABA);
-  if (!pf || pf.getLastRow() < 2) return { ok: true, pedidos: [], recebidos: [], conferir: paraConferir_(ss) };
+  if (!pf || pf.getLastRow() < 2) return { ok: true, pedidos: [], recebidos: [], conferir: paraConferir_(ss), gabriel: comGabriel_(ss) };
   const tz = ss.getSpreadsheetTimeZone(), iso = x => x instanceof Date ? Utilities.formatDate(x, tz, 'yyyy-MM-dd') : '';
   const lim = iso(new Date(Date.now() - 10 * 864e5));
   const pagos = {}, shR = ss.getSheetByName(REC_ABA);
-  if (shR) linhas_(shR, 12).forEach(r => { if (r[11] === 'Vencimento lançado' && HORTI_FORN.indexOf(String(r[4])) < 0) pagos[r[0]] = 1; });
+  if (shR) linhas_(shR, 12).forEach(r => { if (r[11] === 'Vencimento lançado' && !contaSozinha_(r)) pagos[r[0]] = 1; });
   const vals = pf.getRange(2, 1, pf.getLastRow() - 1, 10).getValues(), grupos = {}, cruas = carnesCruas_(ss);
   vals.forEach(r => {
     const st = String(r[6]), ativo = ['Aguardando entrega', 'Chegou, falta nota', 'Faltou'].indexOf(st) >= 0;
@@ -20,7 +20,7 @@ function dadosEntregas_() {
       cru: cruas[r[3]] ? Math.round((Number(r[4]) || 0) / cruas[r[3]].rend) : null });
   });
   const lista = Object.keys(grupos).map(k => grupos[k]).sort((a, b) => (a.prev || '9').localeCompare(b.prev || '9'));
-  return { ok: true, hoje: iso(new Date()), pedidos: lista, conferir: paraConferir_(ss) };
+  return { ok: true, hoje: iso(new Date()), pedidos: lista, conferir: paraConferir_(ss), gabriel: comGabriel_(ss) };
 }
 
 // Desfaz a chegada de um pedido. Se já tinha recebimento lançado, tira do estoque o que ele deu de entrada
@@ -66,14 +66,16 @@ function tirarEntradas_(ss, recs, obs) {
       if (c >= 0 && (!(cont instanceof Date) || r[1] > cont)) { const cel = con.getRange(19 + c, 10); cel.setValue(Math.max(0, (Number(cel.getValue()) || 0) - Number(b[3])) || ''); }
     }
     shR.getRange(k + 2, 9).setValue('Desfeito');
-    if (r[11] === 'Vencimento lançado' && HORTI_FORN.indexOf(String(r[4])) >= 0) try { hxTirar_(r[0]); } catch (e) { console.error(e); }
+    if (r[11] === 'Vencimento lançado' && contaSozinha_(r)) try { hxTirar_(r[0]); } catch (e) { console.error(e); }
     if (obs) { cabRec_(shR); shR.getRange(k + 2, 13).setValue([r[12], obs].filter(Boolean).join(' | ')); }
   });
   return tirados;
 }
 
+// acao 'gabrielOk' (d.rec): ver Gabriel.gs.
 // d = { pedido: ID, acao: 'desfazer'|'chegou'|'atrasou'|'cancelado'|'depois'|'encerrar', data: 'yyyy-mm-dd', item }
 function acaoEntrega_(id, d) {
+  if (d.acao === 'gabrielOk') return gabrielOk_(d);
   const ss = planilha_(), pf = ss.getSheetByName(PF_ABA); if (!pf) return { ok: false, erro: 'Sem pedidos.' };
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('ENT_' + id)) return { ok: true, repetido: true };

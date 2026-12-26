@@ -11,6 +11,36 @@ const CATEG_FORN = { 'Mateus': 'INSUMOS GERAIS', 'Assaí': 'INSUMOS GERAIS', 'At
   'Caixamix': 'EMBALAGENS', 'Caixa Mix': 'EMBALAGENS', 'Eco Frutas': 'HORTIFRUTI', 'Ricco': 'HORTIFRUTI', 'Irineu Citrus': 'HORTIFRUTI',
   'Mar Doce': 'BEBIDAS', 'Dona da Fruta': 'BEBIDAS', 'Cantinho Doce': 'INSUMOS GERAIS', 'Scala': 'LATICÍNIOS' };
 
+// Dias para pagar, contados da data da nota (Rodrigo, 26/12). A nota destes entra sozinha em Contas a pagar; em Financeiro dá para mudar o vencimento.
+const PRAZO_PAGAR = { 'RR': 7 };
+const contaSozinha_ = r => !!hxDe_(r) || PRAZO_PAGAR[r[4]] !== undefined;
+// A conta que Claude lançou pela nota traz o número dela: "RR NF 1883 (…)".
+const contaTemNf_ = (oque, nf) => String(nf || '').length > 2 && (String(oque).match(/\d+/g) || []).some(n => n.replace(/^0+/, '') === String(nf).replace(/^0+/, ''));
+// "15/01/2027 R$ 100,00; …" → [{ data, valor: '' = não lido }]
+function vencLidos_(t) {
+  return String(t || '').split(';').map(p => p.trim()).filter(Boolean).map(p => {
+    const v = p.match(/R\$\s*([\d.]+,\d{2})/); return { data: vencData_(p), valor: v ? Number(v[1].replace(/\./g, '').replace(',', '.')) : '' };
+  }).filter(v => v.data);
+}
+// Nota recebida → Contas a pagar, sem esperar a Gestão. r = linha de Recebimentos; lin = número dela. Devolve true se a nota já está nas contas.
+function lancarConta_(ss, sh, r, lin) {
+  if (hxDe_(r)) return hxLancar_(ss, sh, r, lin);
+  const forn = String(r[4]), prazo = PRAZO_PAGAR[forn], valor = rsCent_(Number(r[5]) || 0);
+  if (prazo === undefined || r[3] !== 'Com nota' || !(valor > 0) || r[11]) return false;
+  const x = abaContas_(), na = x.lanc.getSheetByName(CP_NA_ABA), dia = hxDia_(ss, r), nf = soNum_(r[17]), origem = 'App Recebimento ' + r[0] + ' p';
+  const ja = contas_(x.lanc, x.cp).concat(na ? contas_(x.lanc, na) : []).some(c => c.origem.indexOf(origem) === 0 || (new RegExp('^' + forn + '\\b', 'i').test(c.oque) && (contaTemNf_(c.oque, nf) || (c.valor === valor && c.receb === dia))));
+  if (!ja) {
+    // Vencimento escrito na nota vale, se fizer sentido (depois da nota e com a soma certa). Senão, o prazo combinado.
+    const lidos = vencLidos_(r[9]).map((v, i, l) => ({ data: v.data, valor: v.valor === '' && l.length === 1 ? valor : Number(v.valor) || 0 }));
+    const serve = lidos.length && lidos.every(v => v.data > dia && v.data <= vdDia_(dia, 90)) && Math.abs(lidos.reduce((s, v) => s + v.valor, 0) - valor) < 0.02;
+    const itens = itensDoTexto_(r[6]).map(i => i.item).join(', ').slice(0, 90);
+    (serve ? lidos : [{ data: vdDia_(dia, prazo), valor: valor }]).forEach((p, i, l) => novaConta_(x.lanc, x.cp, ['SDI', dataLanc_(x.lanc, dia), dataLanc_(x.lanc, p.data),
+      forn + (nf ? ' NF ' + nf + ', ' : ' – ') + 'nota de ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) + (itens ? ' (' + itens + ')' : '') + (l.length > 1 ? ' parcela ' + (i + 1) + '/' + l.length : ''), '', p.valor, '', '', origem + (i + 1), '', '']));
+  }
+  sh.getRange(lin, 12).setValue('Vencimento lançado');
+  return true;
+}
+
 function vencData_(t) { const m = String(t).match(/(\d{2})\/(\d{2})\/(\d{2,4})/); if (!m) return ''; return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2] + '-' + m[1]; }
 
 function dadosVencimentos_() {
@@ -24,12 +54,12 @@ function dadosVencimentos_() {
   const lista = [];
   if (sh && sh.getLastRow() > 1) {
     const lim = new Date(Date.now() - 60 * 864e5);
-    sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues().forEach(r => {
+    linhas_(sh, REC_CAB.length).forEach(r => {
       if (r[3] !== 'Com nota' || r[8] === 'Desfeito' || VENC_FEITO.indexOf(String(r[11])) >= 0 || !(r[1] instanceof Date) || r[1] < lim) return;
-      const venc = String(r[9] || '').split(';').map(p => p.trim()).filter(Boolean).map(p => {
-        const v = p.match(/R\$\s*([\d.]+,\d{2})/); return { data: vencData_(p), valor: v ? Number(v[1].replace(/\./g, '').replace(',', '.')) : '' };
-      }).filter(v => v.data);
-      lista.push({ id: r[0], data: hoje_(ss, r[1]), forn: r[4], valor: Number(r[5]) || '', venc: venc, categoria: catDe(r[4]), arquivos: String(r[7] || '').split('\n')[0] });
+      if (hxDe_(r) && !(Number(r[5]) > 0) && !String(r[9]).trim()) return; // só falta o valor: aparece no aviso do Pix
+      const venc = vencLidos_(r[9]), prazo = PRAZO_PAGAR[r[4]], sugere = !venc.length && prazo !== undefined;
+      if (sugere) venc.push({ data: vdDia_(hxDia_(ss, r), prazo), valor: '' });
+      lista.push({ id: r[0], data: hoje_(ss, r[1]), forn: r[4], valor: Number(r[5]) || '', venc: venc, prazo: sugere ? prazo : null, categoria: catDe(r[4]), arquivos: String(r[7] || '').split('\n')[0] });
     });
   }
   return { ok: true, itens: lista.reverse(), categorias: categorias };

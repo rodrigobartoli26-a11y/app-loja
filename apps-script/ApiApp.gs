@@ -171,7 +171,6 @@ const HORTI_FORN = ['Eco Frutas', 'Irineu Citrus', 'Ricco'];
 // Comprado só em caixa fechada: quantas unidades do Cadastro vêm em 1 caixa (igual a CONFIG.CAIXA_FECHADA no app).
 const CAIXA_FECHADA = { 'Ovo': 12 };
 function pedirTxt_(item, q) { const c = CAIXA_FECHADA[item], n = Number(q) / c; return c && Number(q) > 0 ? String(Math.round(n * 100) / 100).replace('.', ',') + (n === 1 ? ' caixa' : ' caixas') + ' (' + q + ' cartelas)' : String(q); }
-const HORTI_PRAZO = 1; // dias até a entrega do hortifruti (previsão)
 const HORTI_ABA = 'Hortifruti pedidos'; // Data | Quem | Fornecedor | Item | Tem agora | Pedir | Status | Enviado em | ID
 const MASSAS_ABA = 'Massas';            // Data | Quem | Item | Rodei hoje | Tem agora | Consumo do dia | ID
 const RODADAS_ABA = 'Rodadas de massa'; // Data | Registrado por | Quem rodou | Massa | Baldes | Discos | Discos por balde | ID
@@ -293,13 +292,13 @@ function gravarHorti_(id, d) {
 function marcarHortiEnviado_(id, d, cancelar) {
   const ss = planilha_();
   const sh = ss.getSheetByName(HORTI_ABA); if (!sh) return { ok: true };
-  const vals = linhas_(sh, 9), quando = d.quando ? new Date(d.quando) : new Date(), novas = [];
+  const vals = linhas_(sh, 9), quando = d.quando ? new Date(d.quando) : new Date(), novas = [], prev = cancelar ? '' : previsaoEntrega_(ss, d.forn, quando);
   vals.forEach((r, i) => {
     if (r[8] !== d.idPedido || r[2] !== d.forn || r[6] !== 'Aguardando envio') return;
     if (cancelar) { sh.getRange(i + 2, 7, 1, 2).setValues([['Cancelado', new Date()]]); return; }
     const q = d.pedir && d.pedir[r[3]] !== undefined ? Number(d.pedir[r[3]]) : r[5];
     sh.getRange(i + 2, 6, 1, 3).setValues([[q, 'Enviado', new Date()]]);
-    if (q > 0) novas.push([quando, d.quem || r[1], d.forn, r[3], q, new Date(quando.getTime() + HORTI_PRAZO * 864e5), 'Aguardando entrega', d.idPedido + ' ' + d.forn]);
+    if (q > 0) novas.push([quando, d.quem || r[1], d.forn, r[3], q, prev, 'Aguardando entrega', d.idPedido + ' ' + d.forn]);
   });
   if (novas.length) { const pf = aba_(ss, PF_ABA, PF_CAB); pf.getRange(pf.getLastRow() + 1, 1, novas.length, 8).setValues(novas); }
   return { ok: true };
@@ -357,14 +356,14 @@ function importancia_(item) {
   const n = String(item).toLowerCase();
   return /mussarela|requeij|frango|carne/.test(n) ? 1 : /presunto|calabresa|bacon|peito de peru/.test(n) ? 2 : /^polpa/.test(n) ? 4 : 3;
 }
+const abaixoMinimo_ = ss => ss.getSheetByName('Estoque agora').getRange('A5:G40').getValues().filter(r => r[0] && r[6] === 'ABAIXO DO MÍNIMO')
+  .map(r => ({ n: String(r[0]), tem: Math.round((Number(r[4]) || 0) * 100) / 100, min: Number(r[5]) || 0 }));
 function avisosGerais_() {
   const ss = planilha_(), av = [];
   let falhou = false; // um pedaço não respondeu: mostra o resto, mas não guarda
   const junta = (fn, antes) => { try { fn(ss).forEach(a => antes ? av.unshift(a) : av.push(a)); } catch (e) { falhou = true; console.error(e); } };
   try {
-    const crit = ss.getSheetByName('Estoque agora').getRange('A5:G40').getValues()
-      .filter(r => r[0] && r[6] === 'ABAIXO DO MÍNIMO')
-      .map(r => ({ n: String(r[0]), tem: Math.round((Number(r[4]) || 0) * 100) / 100, min: Number(r[5]) || 0 })).sort((a, b) => importancia_(a.n) - importancia_(b.n) || a.tem / a.min - b.tem / b.min); // o mais importante antes; no mesmo grupo, o que está pior
+    const crit = abaixoMinimo_(ss).sort((a, b) => importancia_(a.n) - importancia_(b.n) || a.tem / a.min - b.tem / b.min); // o mais importante antes; no mesmo grupo, o que está pior
     if (crit.length) av.push({ itens: crit, tipo: 'critico', icone: '!', titulo: 'Estoque crítico: ' + crit.length + (crit.length === 1 ? ' item' : ' itens'), sub: crit.map(c => c.n).join(', ') });
   } catch (e) { /* aba pode não existir */ }
 
@@ -384,7 +383,7 @@ function avisosGerais_() {
         av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: Math.round(r.d / r.b) + ' discos por balde (normal ' + Math.round(ref) + ')', gestao: true, ciente: [ciChave_('massa', [r.data.getTime(), r.quem])] }));
     }
   } catch (e) { falhou = true; console.error(e); }
-  [avisosRotina_, avisosPedidos_, avisosContas_, avisosHorti_, avisosFechamento_, avisosEmbalagens_, avisosEnvelope_].forEach(fn => junta(fn));
+  [avisosRotina_, avisosGabriel_, avisosPedidos_, avisosContas_, avisosHorti_, avisosFechamento_, avisosEmbalagens_, avisosEnvelope_].forEach(fn => junta(fn));
   junta(avisosSemCaixa_, true);
   junta(feitoHoje_);
   junta(avisosContagem_, true);
