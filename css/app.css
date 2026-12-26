@@ -642,3 +642,12 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 #fiConf .cx-dia small { font-size: 14px; }
 /* v0.64.0: aviso do dinheiro guardado para depositar */
 .av-env { margin: 0; padding: 4px 0 8px; font-size: 15px; color: var(--creme); }
+/* v0.67.2: Pendências em lista compacta */
+.tela .cartao.pd-lista { padding: 2px 6px 2px 12px; } .pd-item + .pd-item { border-top: 1px solid rgba(255,255,255,.18); }
+.pd-linha { display: flex; align-items: center; gap: 6px; }
+.pd-nome { flex: 1; min-width: 0; min-height: 36px; padding: 3px 0; font: inherit; font-size: 17px; line-height: 1.15; color: var(--texto); background: none; border: 0; text-align: left; overflow-wrap: anywhere; }
+.pd-nome small { color: var(--creme); font-size: 14px; font-weight: 600; white-space: nowrap; } .pd-urg { padding: 0 6px; font-size: 13px; color: #000; background: var(--amarelo); border-radius: 6px; white-space: nowrap; }
+.pd-ok { flex: none; width: 48px; height: 36px; padding: 3px 5px; font: inherit; font-size: 18px; line-height: 1; color: #000; background: var(--amarelo); background-clip: content-box; border: 0; border-radius: 13px; }
+.pd-nome:focus-visible, .pd-ok:focus-visible { outline: 4px solid #fff; }
+.pd-det { padding: 0 6px 10px 0; } .pd-det small { display: block; color: var(--creme); font-size: 15px; font-weight: 600; }
+#tela-pendencias #pNovaBtn { min-height: 42px; margin: 0; padding: 4px; } #tela-pendencias #pInfo:empty { display: none; } #tela-pendencias #pTitAbertas { margin: 8px 0 4px; }

@@ -53,32 +53,53 @@
     return [...locais, ...lista.abertas].filter(p => !resolvidasAqui.includes(p.id))
       .sort((a, b) => (b.urgente - a.urgente) || String(a.aberta).localeCompare(String(b.aberta)));
   }
-  function cartao(p, aberta) {
-    const gestao = App.ehGestao();
-    return `<div class="cartao ${p.urgente && aberta ? 'destaque' : ''}" data-id="${esc(p.id)}">
-      ${p.urgente && aberta ? '<b class="selo">⚠ URGENTE</b>' : ''}${p.lembrete ? '<b class="selo">🔔 LEMBRETE</b>' : ''}
+  const verFoto = p => p.foto && /^https:\/\/(drive|docs)\.google\.com\//.test(p.foto) ? `<a class="btn-link" href="${esc(p.foto)}" target="_blank" rel="noopener">📷 ver foto</a>` : '';
+  function cartao(p) { // resolvida
+    return `<div class="cartao" data-id="${esc(p.id)}">${p.lembrete ? '<b class="selo">🔔 LEMBRETE</b>' : ''}
       <div class="cartao-topo"><b>${esc(p.oque)}</b>
-        <small>${p.lembrete ? esc(p.freq) + ' • era para ' + dm(p.aberta) : esc(p.tipo) + ' • ' + esc(p.quem)} • ${aberta ? dias(p.aberta) : 'resolvida ' + dias(p.resolvida) + (p.por ? ' por ' + esc(p.por) : '')}${p.local ? ' • ⏳ enviando' : ''}</small>
-        ${p.obs ? `<small>Obs.: ${esc(p.obs)}</small>` : ''}
-        ${p.foto && /^https:\/\/(drive|docs)\.google\.com\//.test(p.foto) ? `<a class="btn-link" href="${esc(p.foto)}" target="_blank" rel="noopener">📷 ver foto</a>` : ''}</div>
-      ${aberta && gestao && !p.local ? `<div class="resolver">
-        <input class="campo" placeholder="Obs. (opcional): o que foi feito" data-obs="${esc(p.id)}">
-        <button type="button" class="btn-acao forte" data-resolver="${esc(p.id)}">${p.lembrete ? '✓ Já foi feito' : '✓ Marcar resolvida'}</button></div>` : ''}
+        <small>${p.lembrete ? esc(p.freq) + ' • era para ' + dm(p.aberta) : esc(p.tipo) + ' • ' + esc(p.quem)} • resolvida ${dias(p.resolvida)}${p.por ? ' por ' + esc(p.por) : ''}</small>
+        ${p.obs ? `<small>Obs.: ${esc(p.obs)}</small>` : ''}${verFoto(p)}</div>
+    </div>`;
+  }
+  // Aberta: uma linha só (nome e ✓ ao lado). Tocar no nome abre detalhes, observação e o botão de concluir.
+  let expandida = '';
+  function linha(p) {
+    const id = esc(p.id), sim = p.id === expandida, marca = App.ehGestao() && !p.local, d = p.lembrete ? '' : dias(p.aberta);
+    return `<div class="pd-item" data-id="${id}">
+      <div class="pd-linha"><button type="button" class="pd-nome" data-abrir="${id}" aria-expanded="${sim}">
+        <span>${p.urgente ? '<b class="pd-urg">⚠ URGENTE</b> ' : ''}${p.lembrete ? '🔔 ' : ''}${esc(p.oque)}${d && d !== 'hoje' ? ` <small>${d}</small>` : ''}${p.local ? ' <small>⏳ enviando</small>' : ''}</span></button>
+        ${marca ? `<button type="button" class="pd-ok" data-resolver="${id}" aria-label="${p.lembrete ? 'Já foi feito' : 'Marcar resolvida'}: ${esc(p.oque)}">✓</button>` : ''}</div>
+      <div class="pd-det" ${sim ? '' : 'hidden'}>
+        <small>${p.lembrete ? 'Lembrete • ' + esc(p.freq) + ' • era para ' + dm(p.aberta) : esc(p.tipo) + ' • ' + esc(p.quem) + ' • ' + d}</small>
+        ${p.obs ? `<small>Obs.: ${esc(p.obs)}</small>` : ''}${verFoto(p)}
+        ${marca ? `<div class="resolver"><input class="campo" placeholder="Obs. (opcional): o que foi feito" data-obs="${id}">
+          <button type="button" class="btn-acao forte" data-resolver="${id}">${p.lembrete ? '✓ Já foi feito' : '✓ Marcar resolvida'}</button></div>` : ''}</div>
     </div>`;
   }
   function desenhar() {
-    const ab = abertas();
+    const ab = abertas(), obs = {}, foco = (document.activeElement || {}).dataset;
+    $('pAbertas').querySelectorAll('[data-obs]').forEach(x => { if (x.value) obs[x.dataset.obs] = x.value; }); // a lista se atualiza sozinha: não perder o que está sendo escrito
+    const focoObs = foco && foco.obs;
     $('pTitAbertas').textContent = `Abertas (${ab.length})`;
-    $('pAbertas').innerHTML = ab.length ? ab.map(p => cartao(p, true)).join('') : '<p class="info">✓ Nada pendente agora.</p>';
+    $('pAbertas').innerHTML = ab.length ? `<div class="cartao pd-lista">${ab.map(linha).join('')}</div>` : '<p class="info">✓ Nada pendente agora.</p>';
+    $('pAbertas').querySelectorAll('[data-obs]').forEach(x => { x.value = obs[x.dataset.obs] || ''; if (x.dataset.obs === focoObs) x.focus(); });
     lembretes();
-    $('pResolvidas').innerHTML = lista.resolvidas.length ? lista.resolvidas.map(p => cartao(p, false)).join('') : '<p class="info">Nenhuma ainda.</p>';
+    $('pResolvidas').innerHTML = lista.resolvidas.length ? lista.resolvidas.map(cartao).join('') : '<p class="info">Nenhuma ainda.</p>';
   }
   $('pAbertas').addEventListener('click', async e => {
+    const n = e.target.closest('[data-abrir]');
+    if (n) { // abre uma por vez
+      expandida = expandida === n.dataset.abrir ? '' : n.dataset.abrir;
+      $('pAbertas').querySelectorAll('.pd-item').forEach(x => {
+        const sim = x.dataset.id === expandida; x.querySelector('.pd-det').hidden = !sim; x.querySelector('.pd-nome').setAttribute('aria-expanded', String(sim));
+      });
+      return;
+    }
     const b = e.target.closest('[data-resolver]'); if (!b) return;
     const id = b.dataset.resolver;
     const obs = (document.querySelector(`[data-obs="${CSS.escape(id)}"]`) || {}).value || '';
-    const lb = lista.abertas.find(p => p.id === id && p.lembrete);
-    if (!await App.confirmar(lb ? 'Tem certeza que já foi feito?\n\n' + lb.oque + (lb.freq === 'Uma vez só' ? '' : '\n\nO app marca a próxima data sozinho (' + lb.freq.toLowerCase() + ').') : 'Tem certeza que esta pendência foi resolvida?', lb ? '✓ Já foi feito' : '✓ Resolvida', 'Voltar')) return;
+    const lb = lista.abertas.find(p => p.id === id && p.lembrete), pend = lista.abertas.find(p => p.id === id) || {};
+    if (!await App.confirmar(lb ? 'Tem certeza que já foi feito?\n\n' + lb.oque + (lb.freq === 'Uma vez só' ? '' : '\n\nO app marca a próxima data sozinho (' + lb.freq.toLowerCase() + ').') : 'Tem certeza que esta pendência foi resolvida?\n\n' + (pend.oque || ''), lb ? '✓ Já foi feito' : '✓ Resolvida', 'Voltar')) return;
     if (lb) await Fila.adicionar('lembreteFeito', { lembrete: lb.lembrete, prevista: lb.aberta.slice(0, 10), quem: App.usuario(), quando: new Date().toISOString(), obs: obs.trim() });
     else await Fila.adicionar('pendenciaResolvida', { idPend: id, quem: App.usuario(), obs: obs.trim() });
     const r = JSON.parse(localStorage.getItem('pendResolvidasAqui') || '[]'); r.push(id);
