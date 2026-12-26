@@ -138,7 +138,7 @@
   function umaLinha(x) {
     if (x.av.length === 1) return umAviso(x.av[0]);
     const ab = grupoAberto(x), u = temUrg(x);
-    return `<a class="av-linha av-grupo${u ? ' urgente' : ''}" role="button" tabindex="0" data-grupo="${x.k}" aria-expanded="${ab}"><span class="av-ico" aria-hidden="true">${u ? '⚠' : '•'}</span><span class="txt"><b>${ASSUNTOS[x.k]}: ${x.av.length}</b><small${ab ? ' hidden' : ''}>${esc(App.trocarNomes(x.av.map(curto).join(', ')))}</small></span><span class="av-ir" aria-hidden="true">${ab ? '▲' : '▼'}</span></a>` + (ab ? '<div class="av-dentro">' + x.av.map(umAviso).join('') + '</div>' : '');
+    return `<a class="av-linha av-grupo${u ? ' urgente' : ''}" role="button" tabindex="0" data-grupo="${x.k}" aria-expanded="${ab}"><span class="av-ico" aria-hidden="true">${u ? '⚠' : '•'}</span><span class="txt"><b>${ASSUNTOS[x.k]}: ${x.av.length} avisos</b><small${ab ? ' hidden' : ''}>${esc(App.trocarNomes(x.av.map(curto).join(', ')))}</small></span><span class="av-ir" aria-hidden="true">${ab ? '▲' : '▼'}</span></a>` + (ab ? '<div class="av-dentro">' + x.av.map(umAviso).join('') + '</div>' : '');
   }
   function pintar() {
     const l = linhas(), urg = lista.filter(a => a.tipo === 'critico').length, ver = todos ? l.length : Math.min(mostra, l.length), resto = l.length - ver, urgResto = l.slice(ver).filter(temUrg).length;
