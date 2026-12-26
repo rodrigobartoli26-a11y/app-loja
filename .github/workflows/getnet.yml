@@ -1,6 +1,6 @@
 name: Getnet
 
-# Só roda à mão, até haver acesso real. O registro é público: os robôs só imprimem contagens.
+# Todo dia perto das 9h, e à mão. No horário só guarda as cópias no Drive (simular), até a primeira gravação ser conferida. O registro é público: os robôs só imprimem contagens.
 # Secrets: GETNET_HOST, GETNET_PORTA, GETNET_USUARIO, GETNET_SENHA e, para simular ou gravar, ROBO_CHAVE.
 
 on:
@@ -11,9 +11,8 @@ on:
         type: choice
         default: testar conexão
         options: ["testar conexão", "simular", "gravar"]
-  # Ligar depois da primeira gravação conferida (UTC; 12:00 = 9h em São Luís):
-  # schedule:
-  #   - cron: "0 12 * * *"
+  schedule:
+    - cron: "7 12 * * *" # UTC: 9h07 em São Luís
 
 permissions:
   contents: read
@@ -34,7 +33,7 @@ jobs:
       - run: pip install --quiet paramiko==5.1.0 requests==2.34.2
       - name: Rodar
         env:
-          MODO: ${{ inputs.modo || 'gravar' }}
+          MODO: ${{ inputs.modo || 'simular' }}
           GETNET_HOST: ${{ secrets.GETNET_HOST }}
           GETNET_PORTA: ${{ secrets.GETNET_PORTA }}
           GETNET_USUARIO: ${{ secrets.GETNET_USUARIO }}
