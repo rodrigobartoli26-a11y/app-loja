@@ -5,7 +5,7 @@
  * O comprovante NÃO dá baixa: quem confirma que o dinheiro entrou é a linha "Depósito" da aba Extratos, lançada pelo extrato do C6 (envelopes_, em Envelope.gs).
  * "Depósito" sozinho, no app, é o estoque (Deposito.gs). Este é sempre "Depósito bancário".
  */
-const LB_ABA = 'Depósitos bancários', LB_CAB = ['ID', 'Criado em', 'Criado por', 'Quem leva (ID)', 'Quem leva', 'Envelopes (dia; lacre; valor)', 'Total', 'Situação', 'Comprovantes (valor; data; código; foto)', 'Depositado', 'Enviado em', 'A conferir', 'Conferência', 'Observação', 'Justificativa de quem depositou'];
+const LB_ABA = 'Depósitos bancários', LB_CAB = ['ID', 'Criado em', 'Criado por', 'Quem leva (ID)', 'Quem leva', 'Envelopes (dia; lacre; valor)', 'Total', 'Situação', 'Comprovantes (valor; data; código; foto)', 'Depositado', 'Enviado em', 'A conferir', 'Conferência', 'Observação', 'Justificativa de quem depositou', 'Diferença (aprovação)'];
 const LB_LEVAR = 'Aguardando comprovantes', LB_ESPERA = 'Aguardando extrato', LB_BAIXA = 'No extrato', LB_FORA = 'Cancelado';
 const lbReais_ = v => 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.'), lbDm_ = d => d.slice(8, 10) + '/' + d.slice(5, 7);
 
@@ -15,23 +15,28 @@ function lbLotes_(ss, todos) {
   return linhas_(sh, LB_CAB.length).map((r, i) => ({ lin: i + 2, id: String(r[0]), d: r[1] instanceof Date ? hoje_(ss, r[1]) : String(r[1]).slice(0, 10), por: String(r[2]), quemId: String(r[3]), quem: String(r[4]),
     env: String(r[5]).split('\n').filter(Boolean).map(l => { const x = l.split('; '); return { d: x[0], lacre: x[1] === 'sem número' ? '' : x[1], v: Number(x[2]) }; }), total: Number(r[6]) || 0, sit: String(r[7]),
     comps: String(r[8]).split('\n').filter(Boolean).map(l => { const x = l.split('; '); return { v: x[0] === '?' ? null : Number(x[0]), d: x[1] === '?' ? '' : x[1], h: x[2], url: x[3], rep: x[4] === 'repetido', duv: x[4] === 'dúvida', ids: x[5] || '' }; }),
-    dep: Number(r[9]) || 0, alerta: String(r[11]), conf: String(r[12]), obs: String(r[13]), just: String(r[14]) })).filter(l => l.id && (todos || l.sit !== LB_FORA));
+    dep: Number(r[9]) || 0, alerta: String(r[11]), conf: String(r[12]), obs: String(r[13]), just: String(r[14]), difTxt: String(r[15]) })).filter(l => l.id && (todos || l.sit !== LB_FORA));
 }
 // A pessoa ainda precisa mandar comprovante? Mandou menos que o total: continua, até completar ou a Gestão conferir.
 const lbFalta_ = l => l.sit === LB_LEVAR || l.sit === LB_ESPERA && !l.conf && l.dep < l.total - 0.004 && !l.comps.some(c => c.v === null);
-// O que o extrato precisa mostrar para dar baixa: o que foi depositado; sem comprovante, ou com valor não lido, o total.
+// Diferença (Rodrigo, 26/12): o que faltou em um depósito já conferido não tem como ser depositado, então sai do guardado e da lista na hora. Fica "a apurar" até a Gestão aprovar a falta ou o dinheiro ser achado; achado, volta para a lista.
+const LB_DIF = 'Diferença de depósito', lbDif_ = l => l.sit !== LB_FORA && l.conf && l.comps.length ? rsCent_(Math.max(0, l.total - l.dep)) : 0;
+const lbDifSit_ = l => /^Aprovada/.test(l.difTxt) ? 'aprovada' : /^Dinheiro achado/.test(l.difTxt) ? 'achada' : 'apurar', lbForaDaLista_ = l => lbDifSit_(l) === 'achada' ? 0 : lbDif_(l);
 // Desde quando o extrato vale para este depósito: a entrega dos envelopes ou, se a Gestão conferiu comprovantes de antes dela, a data deles.
 const lbDesde_ = l => l.conf ? l.comps.map(c => c.d).filter(Boolean).concat(l.d).sort()[0] : l.d;
+// O que o extrato precisa mostrar para dar baixa: o que foi depositado; sem comprovante, ou com valor não lido, o total.
 const lbAlvo_ = l => l.comps.length && (l.conf || !l.comps.some(c => c.v === null)) ? l.dep : l.total;
-const lbPublico_ = l => ({ id: l.id, d: l.d, quem: l.quem, env: l.env, total: l.total, sit: l.sit, dep: l.dep, alerta: l.conf ? '' : l.alerta, conf: l.conf, obs: l.obs, just: l.just, baixa: l.baixa || '', comps: l.comps.map(c => ({ v: c.v, d: c.d, url: c.url, rep: c.rep, duv: c.duv })) });
+const lbPublico_ = l => ({ id: l.id, d: l.d, quem: l.quem, env: l.env, total: l.total, sit: l.sit, dep: l.dep, alerta: l.conf ? '' : l.alerta, conf: l.conf, obs: l.obs, just: l.just, dif: lbDif_(l), difSit: lbDif_(l) ? lbDifSit_(l) : '', difTxt: l.difTxt, baixa: l.baixa || '', comps: l.comps.map(c => ({ v: c.v, d: c.d, url: c.url, rep: c.rep, duv: c.duv })) });
 
 // Avisos da Gestão: um por depósito que ainda não apareceu no extrato. lotes: de envelopes_.
 function lbAvisos_(lotes) {
-  return lotes.filter(l => !l.baixa).map(l => {
+  const apura = l => l.dif > 0 && l.difSit === 'apurar';
+  return lotes.filter(l => !l.baixa || apura(l)).map(l => {
     const n = l.env.length + (l.env.length === 1 ? ' envelope' : ' envelopes'), a = { icone: '$', gestao: true, dono: true, banco: l };
     if (l.alerta) return Object.assign(a, { tipo: 'critico', titulo: 'Depósito bancário de ' + lbReais_(l.total) + ': conferência pendente', sub: l.alerta });
+    if (l.baixa) return Object.assign(a, { titulo: 'Diferença a apurar: ' + lbReais_(l.dif), sub: 'depósito com ' + l.quem + ', caixas até ' + lbDm_(l.env[l.env.length - 1].d) + '. Aprove a diferença ou informe o dinheiro achado', ciente: [ciChave_('envelope', ['diferença', l.id])] });
     if (l.sit === LB_LEVAR) return Object.assign(a, { titulo: 'Depósito bancário com ' + l.quem + ': ' + lbReais_(l.total), sub: n + ' desde ' + lbDm_(l.d) + ', aguardando os comprovantes' });
-    return Object.assign(a, { titulo: 'Depósito bancário de ' + lbReais_(l.dep) + ' feito por ' + l.quem, sub: (l.total - l.dep > 0.004 ? 'faltaram ' + lbReais_(l.total - l.dep) + '; ' : '') + 'comprovantes recebidos, aguardando o extrato', ciente: [ciChave_('envelope', ['depósito', l.id])] });
+    return Object.assign(a, { titulo: 'Depósito bancário de ' + lbReais_(l.dep) + ' feito por ' + l.quem, sub: (l.dif > 0 ? 'diferença de ' + lbReais_(l.dif) + ({ aprovada: ' aprovada', achada: ' achada' }[l.difSit] || ' a apurar') + '; ' : '') + 'comprovantes recebidos, aguardando o extrato', ciente: [ciChave_('envelope', ['depósito', l.id])] });
   });
 }
 // Aviso só de quem vai levar. Fica fora do que é guardado para todos (avisosGerais_).
@@ -75,7 +80,7 @@ function bancoCancelar_(d) {
   if (l.sit === LB_BAIXA) return { ok: false, erro: 'Esse depósito já apareceu no extrato.' };
   ss.getSheetByName(LB_ABA).getRange(l.lin, 8).setValue(LB_FORA); ss.getSheetByName(LB_ABA).getRange(l.lin, 13).setValue('Cancelado por ' + eu.nome + ' em ' + lbAgora_(ss));
   const sh = ss.getSheetByName(CI_ABA); if (sh) linhas_(sh, CI_CAB.length).map((r, i) => String(r[2]) === 'Depósito bancário ' + l.id ? i + 2 : 0).filter(Boolean).reverse().forEach(n => sh.deleteRow(n));
-  return { ok: true };
+  lbExtratos_(ss); return { ok: true };
 }
 const lbAgora_ = ss => Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm');
 
@@ -204,14 +209,45 @@ function bancoObs_(d) {
   const ss = planilha_(), l = lbLotes_(ss).find(x => x.id === String(d.id)); if (!l) return { ok: false, erro: 'Não achei esse depósito na planilha.' };
   lbObs_(ss.getSheetByName(LB_ABA), l, d.obs); return { ok: true };
 }
-// d = { token, id, valor, obs }: valor só quando algum comprovante não foi lido ou pode ser o mesmo que outro; quem digita é a Gestão, olhando as fotos.
+// d = { token, id, valor, obs, aprovar }: aprovar = já aceita a diferença. valor só quando algum comprovante não foi lido ou pode ser o mesmo que outro; quem digita é a Gestão, olhando as fotos.
 function bancoOk_(d) {
   const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
   const ss = planilha_(), l = lbLotes_(ss).find(x => x.id === String(d.id)); if (!l) return { ok: false, erro: 'Não achei esse depósito na planilha.' };
   if (!l.alerta || l.conf) return { ok: true, repetido: true };
   const v = l.comps.some(c => c.v === null || c.duv && d.valor) ? Math.round(Number(d.valor) * 100) / 100 : l.dep; if (!(v > 0)) return { ok: false, erro: 'Digite o valor total dos comprovantes.' };
   const sh = ss.getSheetByName(LB_ABA); if (d.obs !== undefined) lbObs_(sh, l, d.obs); sh.getRange(l.lin, 10).setValue(v); sh.getRange(l.lin, 13).setValue('Conferido por ' + eu.nome + ' em ' + lbAgora_(ss));
-  return { ok: true };
+  if (d.aprovar && l.total - v > 0.004) lbColuna_(sh, l.lin, 16, 'Aprovada por ' + eu.nome + ' em ' + lbAgora_(ss));
+  lbExtratos_(ss); return { ok: true };
+}
+// d = { token, id, op: 'aprovar' | 'achado' | 'desfazer' }: o que fazer com a diferença de um depósito já conferido.
+function bancoDif_(d) {
+  const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
+  const ss = planilha_(), l = lbLotes_(ss).find(x => x.id === String(d.id)); if (!l || !lbDif_(l)) return { ok: false, mudou: true, erro: 'Esse depósito não tem diferença para resolver.' };
+  const era = lbDifSit_(l), vai = { aprovar: 'aprovada', achado: 'achada', desfazer: 'apurar' }[d.op]; if (!vai) return { ok: false, erro: 'Tente de novo.' };
+  if (era === vai) return { ok: true, repetido: true };
+  if (era !== 'apurar' && vai !== 'apurar') return { ok: false, mudou: true, erro: 'Essa diferença já foi resolvida. Desfaça antes de mudar.' };
+  if (era === 'achada' && envelopes_(ss).abertos.filter(x => !x.lote && l.env.some(e => e.d === x.d)).reduce((s, x) => s + x.v, 0) < lbDif_(l) - 0.004) return { ok: false, mudou: true, erro: 'Esse dinheiro já foi para outro depósito.' };
+  lbColuna_(ss.getSheetByName(LB_ABA), l.lin, 16, { aprovada: 'Aprovada por ', achada: 'Dinheiro achado, por ', apurar: 'A apurar, desfeito por ' }[vai] + eu.nome + ' em ' + lbAgora_(ss));
+  lbExtratos_(ss); return { ok: true };
+}
+// Copia as diferenças para a aba Extratos (Gestão do mês), de onde "Dinheiro guardado", que o widget lê, faz a mesma conta. Uma linha por depósito, achada pelo ID na observação; achada ou cancelada fica com valor 0.
+function lbExtratos_(ss) {
+  const lock = LockService.getUserLock();
+  try {
+    if (LIDAS) LIDAS = {}; // acabou de gravar: lê de novo
+    const todos = lbLotes_(ss, true).filter(l => l.difTxt || lbDif_(l)); if (!todos.length || !lock.tryLock(8000)) return;
+    const g = SpreadsheetApp.openById(GS_ID), ex = g.getSheetByName('Extratos'), le = gsLivre_(ex, 4), tem = le > 4 ? ex.getRange(4, 1, le - 4, CC_E_N).getValues() : []; let prox = le;
+    todos.forEach(l => {
+      const v = lbForaDaLista_(l), i = tem.findIndex(r => r[1] === LB_DIF && String(r[7]).indexOf(l.id) >= 0); if (i < 0 && !v) return;
+      const obs = (l.sit === LB_FORA ? 'Depósito cancelado' : l.difTxt || 'A apurar') + '. ' + (l.just ? 'Justificativa de ' + l.just.replace(/\n/g, '; ').replace(/\.$/, '') + '. ' : '') + '[' + l.id + ']', lin = i < 0 ? prox++ : i + 4;
+      if (i < 0) {
+        if (lin > ex.getMaxRows()) ex.insertRowsAfter(ex.getMaxRows(), 200);
+        ex.getRange(lin, 1, 1, 5).setValues([[dataLanc_(g, l.d), LB_DIF, 'Depósito com ' + l.quem, '', v]]); ex.getRange(lin, 8, 1, 2).setValues([[obs, GS_APP]]);
+        ex.getRange(4, 6, 1, 2).copyTo(ex.getRange(lin, 6, 1, 2), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false);
+      } else { if (ccMuda_(tem[i][4], v)) ex.getRange(lin, 5).setValue(v); if (tem[i][7] !== obs) ex.getRange(lin, 8).setValue(obs); }
+    });
+    SpreadsheetApp.flush();
+  } catch (e) { console.error(e); } finally { try { lock.releaseLock(); } catch (e) { /* não estava presa */ } } // falhou: a Conferência acerta quando for aberta
 }
 // Drive "02 - Entrada/Comprovantes de depósito" (cria a subpasta se não existir).
 function pastaComprovantes_() { return pastaEntrada_('Comprovantes de depósito'); }

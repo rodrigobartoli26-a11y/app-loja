@@ -46,7 +46,7 @@
     const E = dados.envelope; if (!E) return '';
     const soltos = (E.abertos || []).filter(x => !x.lote), lotes = E.lotes || [], ver = lotes.filter(l => l.alerta).length;
     const tit = t => '<p class="nota forte cc-sub">' + t + '</p>';
-    return dobra('guardado', 'Dinheiro e depósitos', ver ? '⚠ ' + ver + ' para conferir' : cent(E.guardado), lin('Guardado', cent(E.guardado), 'dos fechamentos desde ' + dm(E.desde) + ', menos os depósitos', 'grande') +
+    return dobra('guardado', 'Dinheiro e depósitos', ver ? '⚠ ' + ver + ' para conferir' : E.apurar > 0 ? '⚠ ' + cent(E.apurar) + ' a apurar' : cent(E.guardado), lin('Guardado', cent(E.guardado), 'dos fechamentos desde ' + dm(E.desde) + ', menos os depósitos' + (E.apurar > 0 || E.aprovada > 0 ? ' e as diferenças' : ''), 'grande') + (E.apurar > 0 ? lin('⚠ Diferença a apurar', cent(E.apurar), 'faltou em depósito já feito; resolva no quadro do depósito, abaixo') : '') + (E.aprovada > 0 ? lin('Diferenças aprovadas', cent(E.aprovada), 'faltas registradas') : '') +
       E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem))).join('') + '<p class="nota">O app avisa a cada R$ 1.000. O depósito entra aqui quando aparece no extrato do C6.</p>' +
       (soltos.length ? tit('Envelopes para depositar') + Guardado.html(E.abertos) : '') + (lotes.length ? tit('Depósitos e comprovantes') + lotes.map(l => Guardado.lote(l, true)).join('') : ''));
   }

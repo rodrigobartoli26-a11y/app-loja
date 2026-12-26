@@ -110,6 +110,7 @@ function doPost(e) {
     if (req.acao === 'bancoCancelar') return json_(bancoCancelar_(req.dados || {}));
     if (req.acao === 'bancoEnviar') return json_(bancoEnviar_(req.dados || {}));
     if (req.acao === 'bancoObs') return json_(bancoObs_(req.dados || {}));
+    if (req.acao === 'bancoDif') return json_(bancoDif_(req.dados || {}));
     if (req.acao === 'bancoOk') return json_(bancoOk_(req.dados || {}));
     if (req.acao === 'lojaNaoAbriu') return json_(lojaNaoAbriu_(req.dados || {}));
     return json_({ ok: false, erro: 'acao desconhecida' });
