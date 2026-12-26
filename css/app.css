@@ -653,3 +653,9 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 #tela-pendencias #pNovaBtn { min-height: 42px; margin: 0; padding: 4px; } #tela-pendencias #pInfo:empty { display: none; } #tela-pendencias #pTitAbertas { margin: 8px 0 4px; }
 /* v0.68.0: urgente, corrigir e excluir dentro da pendência */
 .pd-op { display: grid; grid-template-columns: auto 1fr 1fr; align-items: center; gap: 8px; margin-top: 8px; } .pd-op span { font-size: 16px; } .pd-mais { margin-top: 8px; }
+/* Envelopes para depositar (js/guardado.js) */
+.gd { padding: 0 0 8px; } .gd > .btn-acao { width: 100%; }
+.gd-lin { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 48px; padding: 5px 0; background: none; border: 0; border-top: 1px solid rgba(255,255,255,.12); color: var(--texto); font: inherit; font-size: 16px; font-weight: 700; line-height: 1.25; text-align: left; }
+.gd-lin i { width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid #8D9098; border-radius: 8px; font-style: normal; font-weight: 800; color: #000; } .gd-lin[aria-checked="true"] i { background: var(--amarelo); border-color: var(--amarelo); }
+.gd-lin small { display: block; font-size: 14px; font-weight: 600; color: var(--creme); } .gd-lin b, .gd-tot b { font-weight: 800; color: var(--amarelo); white-space: nowrap; } .gd-lin[aria-checked="false"] :is(span, b) { opacity: .6; text-decoration: line-through; }
+.gd-tot { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 8px 0 10px; border-top: 2px solid rgba(255,255,255,.35); font-size: 17px; font-weight: 700; } .gd-tot b { font-size: 22px; }

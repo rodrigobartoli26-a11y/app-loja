@@ -125,7 +125,7 @@ function rotinasFeitas_(ss, desde) {
     aba('Histórico', 1).concat([[b4]]).forEach(r => { if (serve(r[0])) por(hoje_(ss, r[0]), 'contagem', '', ''); });
     if (c && c.quando) por(hoje_(ss, new Date(c.quando)), 'contagem', c.quem, new Date(c.quando));
   }
-  aba(FECH_ABA, FECH_CAB.length).forEach(r => { if (r[0]) por(diaFech_(ss, r), 'caixa', r[1], new Date(Number(String(r[FECH_ID]).split('-')[0]))); });
+  const shF = abaFech_(ss); if (shF) linhas_(shF, FECH_CAB.length).forEach(r => { if (r[0]) por(diaFech_(ss, r), 'caixa', r[1], new Date(Number(String(r[FECH_ID]).split('-')[0]))); });
   return out;
 }
 // As rotinas de um dia: as que eram para fazer nele e as que foram feitas mesmo sem ser o dia.

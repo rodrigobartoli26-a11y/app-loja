@@ -41,7 +41,7 @@ const excHora_ = (ss, v) => Utilities.formatDate(v, ss.getSpreadsheetTimeZone(),
 // Lançamento sem ID: reconhecido por dia + hora + quem, como aparece no Histórico ("18:43|Thalia").
 const excMinuto_ = (ss, data, quem, dia, chave) => data instanceof Date && hoje_(ss, data) === dia && excHora_(ss, data) + '|' + quem === chave;
 
-function excCaixa_(ss, id) { return { n: excLinhas_(ss.getSheetByName(FECH_ABA), FECH_CAB.length, r => String(r[FECH_ID]) === id, [29, 30, FECH_ID + 1]).length }; }
+function excCaixa_(ss, id) { return { n: excLinhas_(abaFech_(ss), FECH_CAB.length, r => String(r[FECH_ID]) === id, [29, 30, FECH_ID + 1]).length }; }
 function excChecklist_(ss, id) { return { n: excLinhas_(ss.getSheetByName(CHECK_ABA), CHECK_CAB.length, r => String(r[0]) === id, [8]).length }; }
 function excDescarte_(ss, id) { return { n: excLinhas_(ss.getSheetByName('Descartes'), 7, r => String(r[6]) === id, [5]).length }; }
 function excPendencia_(ss, id) { return { n: excLinhas_(ss.getSheetByName(PEND_ABA), PEND_CAB.length, r => String(r[0]) === id, [6]).length }; }
