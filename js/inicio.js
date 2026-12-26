@@ -114,7 +114,7 @@
   }
   // Gestão: uma linha por assunto; o toque mostra os avisos dela. Assunto com um aviso só mostra o próprio aviso.
   const ASSUNTOS = { pagar: 'Pagar', compras: 'Compras e entregas', dinheiro: 'Dinheiro da loja', loja: 'Loja' };
-  const assunto = a => a.pin || a.rotina ? '' : a.contas || a.pix ? 'pagar' : a.banco || a.envelope || a.aprova || a.abertos ? 'dinheiro' : a.precos || ['entregas', 'pedido', 'embalagens', 'recebimento'].includes(a.ir) || /^Hortifruti aguardando/.test(a.titulo) ? 'compras' : 'loja';
+  const assunto = a => a.pin || a.rotina ? '' : a.contas || a.pix ? 'pagar' : a.banco || a.envelope || a.aprova || a.abertos || a.ligacao ? 'dinheiro' : a.precos || ['entregas', 'pedido', 'embalagens', 'recebimento'].includes(a.ir) || /^Hortifruti aguardando/.test(a.titulo) ? 'compras' : 'loja';
   const curto = a => a.pix ? a.pix.forn : a.contas ? a.titulo.replace(/^Contas a pagar: /, '') : a.titulo.replace(/^(.*?) – pedido de .* não chegou$/, '$1 atrasado').replace(/^Conferir recebimento: /, 'conferir ').replace(/^Preço subiu.*/, 'preço subiu');
   let grupoAb = '';
   function linhas() {

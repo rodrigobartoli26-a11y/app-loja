@@ -42,7 +42,7 @@ function roboArquivos_(a) {
   const nomes = l => Array.isArray(l) && l.length > 0 && l.length <= 10 && l.every(n => typeof n === 'string' && RB_NOME.test(n));
   try {
     const pasta = pastaEntrada_('Getnet arquivos');
-    if (a.fazer === 'listar') { const l = [], f = pasta.getFiles(); while (f.hasNext()) { const n = f.next().getName(); if (RB_NOME.test(n) && l.indexOf(n) < 0) l.push(n); } return { ok: true, nomes: l.sort() }; }
+    if (a.fazer === 'listar') { lgRobo_('Getnet'); const l = [], f = pasta.getFiles(); while (f.hasNext()) { const n = f.next().getName(); if (RB_NOME.test(n) && l.indexOf(n) < 0) l.push(n); } return { ok: true, nomes: l.sort() }; }
     if (a.fazer === 'guardar' && nomes([a.nome]) && typeof a.conteudo === 'string' && a.conteudo.length < 3e7) {
       if (!pasta.getFilesByName(a.nome).hasNext()) pasta.createFile(Utilities.newBlob(Utilities.base64Decode(a.conteudo), 'application/gzip', a.nome));
       return { ok: true };
