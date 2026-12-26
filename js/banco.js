@@ -8,15 +8,15 @@
   let lotes = null, dono = '', novos = {}, tent = {}, recusa = {}, lendo = '', enviando = false, vez = 0; // novos: { id do depósito: [{ dataUrl, valor, data, ass }] }
   const soma = l => l.reduce((s, c) => s + Math.round((c.valor || 0) * 100), 0) / 100, det = c => c.data ? 'pago em ' + dm(c.data) : 'data não lida';
 
-  // Dois boletos podem ter o mesmo valor no mesmo dia (500 + 500). Igual a lbIgual_ (DepositoBanco.gs): só é o mesmo papel se os números que dá para comparar forem iguais.
-  const mesmo = (a, b) => { const p = t => Object.fromEntries(String(t || '').split(',').filter(Boolean).map(x => [x[0], x.slice(2)])), x = p(a), y = p(b), c = Object.keys(x).filter(k => y[k]); return c.length > 0 && c.every(k => x[k] === y[k]); };
+  // Dois boletos podem ter o mesmo valor no mesmo dia (500 + 500). Igual a lbIgual_ (DepositoBanco.gs): só é o mesmo papel se os números que dá para comparar forem iguais, ou pelo menos dois deles.
+  const mesmo = (a, b) => { const p = t => Object.fromEntries(String(t || '').split(',').filter(Boolean).map(x => [x[0], x.slice(2)])), x = p(a), y = p(b), c = Object.keys(x).filter(k => y[k]); const ig = c.filter(k => x[k] === y[k]).length; return ig > 1 || ig > 0 && ig === c.length; };
 
   function cartao(l) {
     const n = novos[l.id] || [], total = Math.round((l.dep + soma(n)) * 100) / 100, falta = Math.round((l.total - total) * 100) / 100, sem = n.some(c => !c.valor);
     const linha = (a, b, v) => '<div><span>' + a + '<small>' + b + '</small></span><b>' + v + '</b></div>';
     return '<div class="cartao" data-lote="' + esc(l.id) + '"><div class="cartao-topo"><b>' + reais(l.total) + ' para depositar</b><small>' + (l.meu ? 'com você' : 'com ' + esc(l.quem)) + ' desde ' + dm(l.d) + '</small></div>' +
       '<h2 class="secao">1. Confira os lacres</h2><div class="av-contas">' + l.env.map(e => linha(e.lacre ? 'Lacre ' + esc(e.lacre) : 'Sem número', 'caixa de ' + dm(e.d), reais(e.v))).join('') + '</div>' +
-      '<h2 class="secao">2. Deposite e fotografe os comprovantes</h2><p class="nota">Uma foto para cada comprovante, com o valor e a data bem visíveis. Fotografe todos antes de enviar.</p><div class="av-contas">' +
+      '<h2 class="secao">2. Deposite e fotografe os comprovantes</h2>' + Guardado.htmlBoletos(l.total, 'Boletos para pagar', l.comps.concat(n.map(c => ({ v: c.valor }))).map(c => c.v)) + '<p class="nota">Pode pôr até 3 comprovantes na mesma foto, um ao lado do outro, sem dobrar nem cobrir. Fotografe todos antes de enviar.</p><div class="av-contas">' +
       l.comps.map(c => linha('✓ Já enviado', c.v === null ? 'valor não lido' : c.rep ? 'repetido, não somado' : c.d ? 'pago em ' + dm(c.d) : 'data não lida', c.v === null ? '?' : reais(c.v))).join('') +
       n.map((c, i) => '<div class="bc-foto"><img src="' + c.dataUrl + '" alt="Comprovante ' + (i + 1) + '"><span>' + (c.valor ? reais(c.valor) : '⚠ Valor não lido') + '<small>' + (c.valor ? det(c) : 'a Gestão vai conferir') + '</small></span><button type="button" class="btn-acao" data-tira="' + i + '" aria-label="Tirar o comprovante ' + (i + 1) + '">✕ Tirar</button></div>').join('') + '</div>' +
       (recusa[l.id] ? '<p class="aviso" role="alert">⛔ ' + esc(recusa[l.id]) + '</p>' : '') +
@@ -46,18 +46,21 @@
       if (!j.ok) { recusa[l.id] = j.erro || 'Não consegui ler agora. Tente de novo.'; break; }
       const n = novos[l.id] = novos[l.id] || [];
       if (j.trocada) { recusa[l.id] = 'Essa foto é ' + DE[j.trocada] + '. Aqui vai a foto do comprovante.'; continue; }
-      const igual = (v, d, ids) => j.valor && j.data && v === j.valor && d === j.data && mesmo(ids, j.ids);
-      if (n.some(c => c.dataUrl === dataUrl || igual(c.valor, c.data, c.ids)) || l.comps.some(c => igual(c.v, c.d, c.ids))) { recusa[l.id] = 'O comprovante de ' + (j.valor ? reais(j.valor) : 'mesma foto') + ' já está na lista.'; continue; }
-      if (!j.reconhecida || !j.valor) { tent[l.id] = (tent[l.id] || 0) + 1; if (tent[l.id] < 2) { recusa[l.id] = 'Não consegui ler ' + (j.reconhecida ? 'o valor' : 'o comprovante') + '. Tire outra foto, de perto e com luz.'; continue; } }
-      n.push({ dataUrl, valor: j.valor || null, data: j.data || '', ids: j.ids || '', ass: j.ass || '' });
+      if (n.some(c => c.dataUrl === dataUrl && !c.valor)) { recusa[l.id] = 'Essa foto já está na lista.'; continue; }
+      const lidos = j.lista || [], tem = c => (v, d, ids) => c.data && v === c.valor && d === c.data && mesmo(ids, c.ids), rep = lidos.filter(c => n.some(x => x.dataUrl === dataUrl && x.valor === c.valor && x.ids === (c.ids || '') || tem(c)(x.valor, x.data, x.ids)) || l.comps.some(x => tem(c)(x.v, x.d, x.ids)));
+      lidos.filter(c => !rep.includes(c)).forEach(c => n.push({ dataUrl, valor: c.valor, data: c.data || '', ids: c.ids || '', ass: c.ass || '' }));
+      const msg = rep.length ? ['O comprovante de ' + rep.map(c => reais(c.valor)).join(' e de ') + ' já estava na lista.'] : [];
+      if (lidos.length && j.faltou) msg.push('Não consegui ler ' + (j.faltou === 1 ? 'um comprovante' : j.faltou + ' comprovantes') + ' dessa foto. Fotografe de novo só o que faltou.');
+      if (!lidos.length) { tent[l.id] = (tent[l.id] || 0) + 1; if (tent[l.id] < 2) msg.push('Não consegui ler ' + (j.reconhecida ? 'o valor' : 'o comprovante') + '. Tire outra foto, de perto e com luz.'); else n.push({ dataUrl, valor: null, data: '', ids: '', ass: '' }); }
+      if (msg.length) recusa[l.id] = msg.join(' ');
     }
     lendo = ''; desenhar();
   }
   async function enviar(l) {
-    const n = novos[l.id] || []; if (n.length > 12) return App.toast('⚠ Envie até 12 comprovantes por vez.'); if (!n.length || lendo || enviando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para enviar.');
+    const n = novos[l.id] || []; const fs = [...new Set(n.map(c => c.dataUrl))]; if (fs.length > 12) return App.toast('⚠ Envie até 12 fotos por vez.'); if (!n.length || lendo || enviando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para enviar.');
     const total = Math.round((l.dep + soma(n)) * 100) / 100, certo = Math.abs(total - l.total) < 0.005 && n.every(c => c.valor);
     if (!await App.confirmar('Tem certeza que quer enviar ' + (n.length === 1 ? 'este comprovante' : 'estes ' + n.length + ' comprovantes') + '?\n\nComprovantes: ' + reais(total) + '\nEnvelopes: ' + reais(l.total) + (certo ? '' : '\n\nA Gestão vai ser avisada para conferir.'), '✓ Enviar', 'Voltar')) return;
-    enviando = true; desenhar(); let j; try { j = await App.comPin('bancoEnviar', { id: l.id, comps: n }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { enviando = false; desenhar(); }
+    enviando = true; desenhar(); let j; try { j = await App.comPin('bancoEnviar', { id: l.id, fotos: fs, comps: n.map(c => ({ foto: fs.indexOf(c.dataUrl), valor: c.valor, data: c.data, ids: c.ids, ass: c.ass })) }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { enviando = false; desenhar(); }
     if (!j.ok) { if (j.sessao) return; App.toast('⚠ ' + (j.erro || 'Não consegui enviar.')); if (j.mudou) carregar(); return; }
     delete novos[l.id]; delete tent[l.id]; delete recusa[l.id];
     App.toast(j.falta ? '✓ Enviado. A Gestão vai conferir.' : '✓ Comprovantes enviados.'); carregar();

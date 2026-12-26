@@ -5,6 +5,19 @@
   const reais = v => 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
   const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7), total = l => l.reduce((s, x) => s + Math.round(x.v * 100), 0) / 100;
   const n = q => q + (q === 1 ? ' envelope' : ' envelopes');
+  // Boletos para criar no C6: até R$ 500 cada, sem repetir valor, somando exatamente o total (regra do Rodrigo, 24/12): 2.730 = 500, 499, 498, 497, 496 e 240. Último abaixo de R$ 50: divide com o anterior.
+  const MAX = 50000, MIN = 5000;
+  function boletos(valor) {
+    let r = Math.round(valor * 100); const l = [];
+    while (r > 0) { const v = Math.min(r, MAX - l.length * 100); l.push(v); r -= v; }
+    if (l.length > 1 && l[l.length - 1] < MIN) { const s = l.pop() + l.pop(), a = Math.ceil(s * 0.6 / 1000) * 1000; l.push(a, s - a); }
+    return l.map(v => v / 100);
+  }
+  // pagos: valores dos comprovantes que já chegaram.
+  function htmlBoletos(valor, titulo, pagos) {
+    const l = boletos(valor), p = (pagos || []).slice(); if (!l.length) return '';
+    return '<div class="bol"><p class="nota forte">' + titulo + ': ' + l.length + '</p><ol>' + l.map(v => { const i = p.indexOf(v); if (i >= 0) p.splice(i, 1); return '<li>' + (i >= 0 ? '✓ ' : '') + reais(v) + '</li>'; }).join('') + '</ol></div>';
+  }
   let lista = [], lotes = {}, para = '', ocupado = false, fora = {}; // fora: dias que a pessoa tirou desta vez
   const vai = () => lista.filter(x => !fora[x.d] && !x.espera); // em dúvida: só depois de "Conferido" (aviso da tela inicial)
   const parte = x => x.de ? 'falta depositar, de ' + reais(x.de) : '';
@@ -13,7 +26,7 @@
     lista = (abertos || []).filter(x => !x.lote); const l = vai(); if (!lista.length) return '';
     return '<div class="gd"><p class="nota">Os marcados vão na lista. Toque em um para tirar.</p>' + lista.map(x => x.espera ? '<div class="gd-lin"><i aria-hidden="true">⚠</i><span>' + (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + ', confira antes: está nos avisos da tela inicial</small></span><b>' + reais(x.v) + '</b></div>' : '<button type="button" class="gd-lin" role="checkbox" aria-checked="' + !fora[x.d] + '" data-gd="' + x.d + '"><i aria-hidden="true">' + (fora[x.d] ? '' : '✓') + '</i><span>' +
       (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + (x.de ? ', ' + parte(x) : '') + '</small></span><b>' + reais(x.v) + '</b></button>').join('') +
-      '<p class="gd-tot"><span>' + n(l.length) + '</span><b>' + reais(total(l)) + '</b></p><label class="rot">Quem vai depositar?<select class="campo" data-gd-para><option value="">Escolha a pessoa</option>' + pessoas().map(p => '<option value="' + esc(p.id) + '"' + (p.id === para ? ' selected' : '') + '>' + esc(p.nome) + '</option>').join('') + '</select></label>' +
+      '<p class="gd-tot"><span>' + n(l.length) + '</span><b>' + reais(total(l)) + '</b></p>' + htmlBoletos(total(l), 'Boletos para criar no C6') + '<label class="rot">Quem vai depositar?<select class="campo" data-gd-para><option value="">Escolha a pessoa</option>' + pessoas().map(p => '<option value="' + esc(p.id) + '"' + (p.id === para ? ' selected' : '') + '>' + esc(p.nome) + '</option>').join('') + '</select></label>' +
       '<button type="button" class="btn-acao forte" data-gd-criar' + (l.length ? '' : ' disabled') + '>▶ Enviar para depósito</button></div>';
   }
   function pessoas() { try { return JSON.parse(localStorage.getItem('equipe')).pessoas.filter(p => p.ativo); } catch (e) { return []; } }
@@ -24,7 +37,7 @@
     return '<div class="gd" data-gd-lote="' + esc(l.id) + '">' + (titulo ? '<p class="gd-tot"><span>' + esc(l.quem) + ', ' + dm(l.d) + '</span><b>' + reais(l.total) + '</b></p><p class="nota forte">' + esc(st) + '</p>' : '') +
       '<div class="av-contas">' + l.env.map(e => lin(e.lacre ? 'Lacre ' + esc(e.lacre) : 'Sem número', 'caixa de ' + dm(e.d), reais(e.v))).join('') +
       l.comps.map((c, i) => lin('<a href="' + esc(c.url) + '" target="_blank" rel="noopener">📷 Comprovante ' + (i + 1) + '</a>', (c.d ? 'pago em ' + dm(c.d) : 'data não lida') + (c.rep ? ', repetido: não somado' : c.duv ? ', veja se não é igual a outro' : ''), c.v === null ? '⚠ não lido' : reais(c.v))).join('') +
-      (l.comps.length ? lin('Soma dos comprovantes', 'esperado ' + reais(l.total), reais(l.dep)) : '') + '</div>' +
+      (l.comps.length ? lin('Soma dos comprovantes', 'esperado ' + reais(l.total), reais(l.dep)) : '') + '</div>' + (l.baixa || l.conf ? '' : htmlBoletos(l.total, 'Boletos deste depósito', l.comps.map(c => c.v))) +
       (l.alerta && !l.baixa && sem ? '<label class="rot">Valor total dos comprovantes, como está nas fotos<input class="campo" inputmode="decimal" autocomplete="off" data-gd-valor' + (l.comps.some(c => c.v === null) ? '' : ' value="' + l.dep.toFixed(2).replace('.', ',') + '"') + '></label>' : '') +
       (l.baixa ? '' : '<div class="av-acoes"><button type="button" class="btn-acao" data-gd-cancela' + '>✕ Cancelar</button>' + (l.comps.length ? '' : '<button type="button" class="btn-acao forte" data-gd-img>📲 Enviar imagem…</button>') + (l.alerta ? '<button type="button" class="btn-acao forte" data-gd-ok>✓ Conferido</button>' : '') + '</div>') + '</div>';
   }
@@ -56,7 +69,7 @@
     if (await App.confirmar('Tem certeza que conferiu os comprovantes?\n\nComprovantes: ' + reais(v) + '\nEnvelopes: ' + reais(l.total) + (l.total - v > 0.004 ? '\n\nA diferença de ' + reais(l.total - v) + ' continua como dinheiro guardado.' : ''), '✓ Conferido', 'Voltar')) gravar('bancoOk', { id: l.id, valor: v }, '', '✓ Depósito conferido.');
   }
   function imagem(l, quem) {
-    const W = 1080, A = 76, H = 236 + l.length * A + 104 + Envio.RODAPE, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const bol = boletos(total(l)), BL = Math.ceil(bol.length / 4), W = 1080, A = 76, H = 236 + l.length * A + 104 + 74 + BL * 54 + Envio.RODAPE, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d'), t = (s, x, y, f, cor, al, larg) => { c.font = f + 'px "Baloo 2", system-ui, sans-serif'; c.fillStyle = cor || '#000'; c.textAlign = al || 'left'; c.fillText(s, x, y, larg); };
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
     Envio.cabecalho(c, W, 'DINHEIRO PARA DEPOSITAR', Envio.diaLongo());
@@ -71,6 +84,7 @@
     });
     c.fillStyle = '#000'; c.fillRect(40, y, W - 80, 92); t('VALOR TOTAL', 60, y + 60, '700 38', '#fff'); t(reais(total(l)), W - 60, y + 62, '800 50', '#FFB62C', 'right'); y += 92;
     c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeRect(40, 180, W - 80, y - 180);
+    t('Boletos para pagar: ' + bol.length, 60, y + 50, '700 32'); bol.forEach((v, k) => t(reais(v), 60 + (k % 4) * 245, y + 102 + Math.floor(k / 4) * 54, '800 34')); y += 74 + BL * 54;
     Envio.rodape(c, W, y, (quem ? 'Quem leva: ' + quem + ' · ' : '') + n(l.length) + (l.some(x => x.lacre) ? ' · Confira o número de cada lacre antes de abrir.' : ''));
     return cv.toDataURL('image/jpeg', 0.9);
   }
@@ -81,5 +95,5 @@
   });
   document.addEventListener('change', e => { if (e.target.matches('[data-gd-para]')) para = e.target.value; });
   document.addEventListener('tela', () => { fora = {}; para = ''; });
-  window.Guardado = { html, lote, imagem };
+  window.Guardado = { html, lote, imagem, boletos, htmlBoletos };
 })();

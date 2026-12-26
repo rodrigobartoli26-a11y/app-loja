@@ -672,3 +672,6 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .rt-data { flex: none; font-size: 14px; font-weight: 700; color: var(--amarelo); white-space: nowrap; } .rt-data.atraso { color: var(--vermelho); }
 .rt-ir { display: grid; place-items: center; margin-top: 8px; text-decoration: none; }
 #rtForm .dois { margin-top: 14px; } #tela-rotina .secao { margin: 10px 0 4px; } #tela-rotina .info { margin: 0; } #tela-rotina .info:empty { display: none; } #rtCorpo > .info { margin-bottom: 8px; }
+/* v0.79.0: valores dos boletos do depósito */
+.bol { margin: 0 0 10px; } .bol .nota { margin: 6px 0; } .bol ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bol li { padding: 6px 4px; border: 2px solid #8D9098; border-radius: 10px; font-size: 16px; font-weight: 800; text-align: center; white-space: nowrap; }
