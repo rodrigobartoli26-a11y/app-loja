@@ -46,6 +46,11 @@ const r1 = foto('WA DO BRASIL\n\nWA DO BRASIL\n\nPUBLICA\n\n10\n\n20\n\nDEUS SEJ
 const r9 = foto('0012345\nVA DO BR\nVA DO BRASIL\nDASIL\n20\n10\n10 20\n20\n10 20\n10\n40\n20'); assert.deepStrictEqual([r9.reconhecida, r9.lacre, r9.soma, r9.notas], [true, '0012345', 140, '5 de 20, 4 de 10']);
 assert.strictEqual(le('AB 123456789\nJA987654321\n10\n20'), '', 'série da nota não é lacre'); assert.strictEqual(le('123456789'), ''); assert.strictEqual(le('LACRE 123456789'), '123456789');
 assert.strictEqual(foto('uma foto qualquer 10477375').reconhecida, false);
+// Fotos do Rodrigo de 26/12 (0h54 a 1h00): texto das notas em pedaços e "1920" impresso no lugar do lacre
+for (const t of ['DO BRASIL\nBRASIL\n10\n20\nREPUBLICA\n1920', '10\n20\nDEUS SEJA LOUMAbo\nE02282\n1920\nX RX C']) { const x = foto(t); assert.deepStrictEqual([x.reconhecida, x.soma, x.lacre], [true, 30, '']); }
+assert.strictEqual(foto('10\n20\nLACRE 1920\nDO BRASIL').lacre, '1920'); assert.strictEqual(le('LACRE Nº 1920'), '1920'); assert.strictEqual(le('1920'), '');
+assert.strictEqual(foto('BRASIL\n1920').reconhecida, false, 'sem valor de nota não reconhece'); assert.strictEqual(foto('10\n20\n1920').reconhecida, false);
+assert(foto('GETNET\nBRASIL\nFECHAMENTO FINAL\n10').trocada, 'relatório continua recusado');
 g.t = 'GETNET\nRESUMO DE VENDAS\nCREDITO 100,00\nDEBITO 50,00'; assert.strictEqual(foto(g.t).trocada, roda("fechOrigem_('envelope', t)"));
 assert(foto(g.t).trocada, 'relatório da Getnet é recusado');
 assert(!foto('BANCO CENTRAL DO BRASIL\nC6 10477375').trocada, 'nota com um sinal solto não é recusada');

@@ -52,9 +52,11 @@ function lerFechamento_(d) {
 function lerEnvelope_(texto) {
   const de = fechOrigem_('envelope', texto), r = { ok: true, tipo: 'envelope', reconhecida: false, lacre: '', soma: null };
   r.reconhecida = /\bREAIS\b|BANCO\s*CENTRAL|REPUBLICA\s*FEDERATIVA|DEUS\s*SEJA\s*LOUVADO|[VW]A\s+DO\s+BRASIL/.test(fechSem_(texto));
+  // Com as notas em leque o texto sai em pedaços: um pedaço basta, junto com o valor de uma nota sozinho na linha.
+  const notas = notasDoTexto_(texto); if (!de && notas.soma && /\bBRASIL\b|\bREPUBLICA\b|\bFEDERATIVA\b|DEUS\s*SEJA|\bLOUVADO\b/.test(fechSem_(texto))) r.reconhecida = true;
   if (de && !r.reconhecida) return Object.assign(r, { trocada: de }); // com texto de nota na foto, um sinal solto de relatório não recusa
   r.lacre = lacreDoTexto_(texto);
-  return Object.assign(r, notasDoTexto_(texto));
+  return Object.assign(r, notas);
 }
 // Soma as notas: o leitor devolve o número grande de cada nota sozinho na linha ("20" ou "10 20"). Por isso só pode aparecer um número de cada nota.
 // Testado em 26/12 com foto real (10 + 20) e com montagem de 9 notas em leque. Linha com outra palavra ou número que não é valor de nota não conta.
@@ -110,6 +112,7 @@ function lacreDoTexto_(texto) {
   const votos = {}, soma = (n, v) => { n = n.replace(/\s/g, ''); votos[n] = (votos[n] || 0) + v; };
   (u.match(/(?<![A-Z0-9])[A-Z]{0,3}\d{6,14}(?![A-Z0-9])/g) || []).filter(n => !/^\d{9}$/.test(n)).forEach(n => soma(n, 1)); // 9 números sem "lacre" escrito: pode ser a série da nota sem as letras
   (u.match(/(?:LACRE|NUMERO|SERIE|CONTROLE|\bN[O.])[\s:.O]*\d{6,14}(?!\d)/g) || []).forEach(m => soma(m.match(/\d+$/)[0], 2));
+  (u.match(/LACRE[\s:.NO]*\d{4,5}(?!\d)/g) || []).forEach(m => soma(m.match(/\d+$/)[0], 2)); // número curto só vale com "lacre" escrito: sozinho pode ser valor ou ano
   const l = Object.keys(votos).sort((a, b) => votos[b] - votos[a]);
   return l.length && (l.length === 1 || votos[l[0]] > votos[l[1]]) ? l[0] : '';
 }

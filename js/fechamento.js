@@ -159,7 +159,7 @@
     if (!r.reconhecida) p.push('o app não reconheceu o envelope com as notas à vista');
     else if (!r.fechado) p.push('o envelope não parece fechado');
     const u = r.lacre && lacres.find(x => x.d !== st.data && semZero(x.n) === semZero(r.lacre));
-    if (!r.lacre) p.push('o app não achou o número do lacre'); else if (u) p.push('o lacre ' + r.lacre + ' já foi usado no caixa de ' + dm(u.d));
+    if (!r.lacre) p.push('o app não achou o número do lacre (6 números ou mais)'); else if (u) p.push('o lacre ' + r.lacre + ' já foi usado no caixa de ' + dm(u.d));
     if (r.reconhecida && r.soma !== null && Math.abs(r.soma - c.envNotas) > 0.004) p.push('o app somou ' + somaTxt(r) + ' em notas na foto e tem que ter ' + reais(c.envNotas));
     return p;
   }
