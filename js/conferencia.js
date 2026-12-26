@@ -11,7 +11,7 @@
   const soma = (l, f) => l.reduce((s, x) => s + f(x), 0), tem = v => v !== null && v !== undefined;
   const lin = (t, v, sub, cls) => '<div class="linha' + (cls ? ' ' + cls : '') + '"><span>' + t + (sub ? '<small class="nota">' + sub + '</small>' : '') + '</span><b>' + v + '</b></div>';
   const bloco = (titulo, corpo, nota) => corpo ? '<h2 class="secao">' + titulo + '</h2><div class="hi-fech">' + corpo + '</div>' + (nota ? '<p class="nota">' + nota + '</p>' : '') : '';
-  const EXTRATO = { Pix: 'C6', iFood: 'iFood' }, deQuem = r => EXTRATO[r.f] ? 'do ' + EXTRATO[r.f] : 'da Getnet', unicos = l => l.filter((d, i, a) => a.indexOf(d) === i);
+  const EXTRATO = { Pix: 'C6', iFood: 'iFood' }, unicos = l => l.filter((d, i, a) => a.indexOf(d) === i);
   const fora = t => t.replace(/Caixa: R\$ [\d.,]+ a (menos|mais) que no Degust\.\s*/, ''); // a diferença do caixa já aparece em outro lugar
   let dados = null, dono = '', abertos = new Set(), pedido = 0, buscando = false, imagem = false;
   // Parte que abre e fecha: na tela começa fechada, com o resumo à direita. Na imagem (relatório) sai sempre aberta.
@@ -45,10 +45,10 @@
   function guardado() {
     const E = dados.envelope; if (!E) return '';
     const soltos = (E.abertos || []).filter(x => !x.lote), lotes = E.lotes || [], ver = lotes.filter(l => l.alerta).length;
-    return dobra('guardado', 'Dinheiro guardado', cent(E.guardado), lin('Guardado', cent(E.guardado), 'dos fechamentos desde ' + dm(E.desde) + ', menos os depósitos', 'grande') +
-      E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem))).join('') + '<p class="nota">O app avisa a cada R$ 1.000. O depósito entra aqui quando aparece no extrato do C6.</p>') +
-      dobra('envelopes', 'Envelopes para depositar', String(soltos.length), soltos.length ? Guardado.html(E.abertos) : '') +
-      dobra('lotes', 'Depósitos e comprovantes', ver ? '⚠ ' + ver + ' para conferir' : String(lotes.length), lotes.map(l => Guardado.lote(l, true)).join(''));
+    const tit = t => '<p class="nota forte cc-sub">' + t + '</p>';
+    return dobra('guardado', 'Dinheiro e depósitos', ver ? '⚠ ' + ver + ' para conferir' : cent(E.guardado), lin('Guardado', cent(E.guardado), 'dos fechamentos desde ' + dm(E.desde) + ', menos os depósitos', 'grande') +
+      E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem))).join('') + '<p class="nota">O app avisa a cada R$ 1.000. O depósito entra aqui quando aparece no extrato do C6.</p>' +
+      (soltos.length ? tit('Envelopes para depositar') + Guardado.html(E.abertos) : '') + (lotes.length ? tit('Depósitos e comprovantes') + lotes.map(l => Guardado.lote(l, true)).join('') : ''));
   }
   function desenhar() {
     $('ccRel').hidden = !dados || !dados.linhas.length;
@@ -58,30 +58,33 @@
     const L = dados.linhas, X = dados.extratos;
     if (!L.length) return '<p class="info">Ainda não há vendas para conferir neste mês.</p>';
     const dias = unicos(L.map(r => r.d)), ult = dias[dias.length - 1];
-    const ifood = L.filter(r => r.f === 'iFood' && (r.eExt || !tem(r.fech) && r.ext)), cart = L.filter(r => r.f !== 'iFood' && (r.eExt || r.eBanco)), outros = X.filter(x => x.s === 'Diferença' && x.t !== 'Vale');
-    const vales = X.filter(x => x.t === 'Vale'), rep = X.filter(x => x.t === 'Repasse iFood');
-    const semCaixa = unicos(L.filter(r => r.f !== 'iFood' && (!tem(r.fech) || !tem(r.degust))).map(r => r.d)), semExt = L.filter(r => r.f !== 'Dinheiro' && tem(r.fech) && !tem(r.ext)), esperando = unicos(L.filter(r => ['Pix', 'Crédito', 'Débito'].indexOf(r.f) >= 0 && !tem(r.caiu)).map(r => r.d)), semBanco = X.filter(x => x.s === 'Falta dado');
-    const falta = (t, l) => l.length ? lin(t, l.length + (l.length === 1 ? ' dia' : ' dias'), l.map(dm).join(', ')) : '';
+    // Cada origem num lugar só: diferenças, o que ainda vai cair e o que falta (Rodrigo, 26/12).
+    const falta = (t, l) => l.length ? lin(t, cont(l, 'dia', 'dias'), l.map(dm).join(', ')) : '';
+    const sub = (t, corpo) => corpo ? '<p class="nota forte cc-sub">' + t + '</p>' + corpo : '';
     const estado = x => tem(x.real) && !(x.s === 'Diferença' && !x.real) ? (x.s === 'Certo' ? '✓ ' : '') + cent(x.real) : (x.s === 'Diferença' ? '✕ não achei' : x.s === 'Aguardando' ? 'a cair' : 'falta o extrato');
-    const difs = l => '⚠ ' + cont(l, 'diferença', 'diferenças'), ruins = dias.filter(d => { const m = L.find(r => r.d === d).motivo; return m && m.indexOf('Caixa certo') !== 0; });
-    const faltas = falta('Degust ou fechamento', semCaixa) + unicos(semExt.map(deQuem)).map(q => falta('Extrato ' + q, unicos(semExt.filter(r => deQuem(r) === q).map(r => r.d)))).join('') +
-        falta('Cartão ou Pix sem o valor do banco', esperando) +
-        semBanco.map((x, i) => item('s' + i, esc(x.t) + ' de ' + dm(x.d), tem(x.esp) ? cent(x.esp) : '?', esc(x.obs || x.det))).join('');
-    const achou = l => { const n = l.filter(x => x.s === 'Diferença').length; return n ? '⚠ ' + n + ' com diferença' : String(l.length); };
-    const nFaltas = [semCaixa, esperando].filter(l => l.length).length + unicos(semExt.map(deQuem)).length + semBanco.length;
-    return (dados.erroGravar ? '<p class="aviso">Não consegui levar os dados novos para a planilha agora. O que aparece é da última vez.</p>' : '') +
-      '<p class="nota">Vendas de ' + dm(dias[0]) + ' a ' + dm(ult) + ' de ' + dados.mes.slice(0, 4) + '. Sinal de menos (−) é falta e de mais (+) é sobra.' + (imagem ? '' : ' Toque em cada parte para abrir.') + '</p>' +
-      parte('caixa', 'No caixa: Degust x contado', dif(totais().tot), noCaixa()) +
-      parte('ifood', 'No iFood', difs(ifood), ifood.map(erro).join(''), ifood.length ? 'Fechamento comparado com o relatório do iFood (vendas sem a taxa de entrega).' : '') +
-      parte('cartoes', 'Cartões, Pix e banco', difs(cart.concat(outros)), cart.map(erro).join('') + outros.map((x, i) => item('o' + i, dm(x.d) + ' · ' + esc(x.t), dif(x.dif), esc(x.obs))).join('')) +
-      (ifood.length || cart.length || outros.length ? '' : '<p class="info">✓ Nenhuma diferença nos extratos que já temos.</p>') +
-      parte('falta', 'Falta dado (não é erro)', nFaltas + (nFaltas === 1 ? ' item' : ' itens'), faltas) +
-      (imagem ? '' : dobra('dias', 'Dia a dia no caixa', ruins.length ? '⚠ ' + cont(ruins, 'dia', 'dias') : '✓ certo', dias.map(d => {
+    const doTipo = t => X.filter(x => x.t === t), rep = doTipo('Repasse iFood'), vales = doTipo('Vale'), banco = X.filter(x => ['Repasse iFood', 'Vale'].indexOf(x.t) < 0 && (x.s === 'Diferença' || x.s === 'Falta dado'));
+    const aCair = (k, l, nome) => l.map((x, i) => item(k + i, nome + dm(x.d), estado(x), esc([x.det + (tem(x.esp) ? ', esperado ' + cent(x.esp) : '') + '.', x.obs].filter(Boolean).join(' ')))).join('');
+    const origem = (k, titulo, formas, extrato, lista, corpoLista, nota) => {
+      const l = L.filter(r => formas.indexOf(r.f) >= 0), ruins = l.filter(r => r.eExt || r.eBanco), dia1 = q => unicos(l.filter(q).map(r => r.d));
+      const semFech = k === 'ifood' ? dia1(r => !tem(r.fech) && r.ext) : [], semExt = dia1(r => tem(r.fech) && !tem(r.ext)), semBanco = k === 'ifood' ? [] : dia1(r => !tem(r.caiu));
+      const n = ruins.length + lista.filter(x => x.s === 'Diferença').length, faltam = semFech.length + semExt.length + semBanco.length + lista.filter(x => x.s === 'Falta dado').length;
+      return parte(k, titulo, n ? '⚠ ' + n + (n === 1 ? ' diferença' : ' diferenças') : faltam ? 'falta dado' : '✓ certo',
+        (ruins.length ? sub('Diferenças', ruins.map(erro).join('')) : '<p class="nota">✓ Nenhuma diferença nos dias que já têm extrato.</p>') + corpoLista +
+        sub('Falta dado (não é erro)', falta('Valor no fechamento', semFech) + falta('Extrato ' + extrato, semExt) + falta('Valor que caiu no banco', semBanco)), nota);
+    };
+    const semCaixa = unicos(L.filter(r => r.f !== 'iFood' && (!tem(r.fech) || !tem(r.degust))).map(r => r.d)), nBanco = banco.filter(x => x.s === 'Diferença').length;
+    const diaADia = () => sub('Dia a dia', dias.map(d => {
         const l = L.filter(r => r.d === d), ab = abertos.has(d), t = l[0].total, ok = l[0].motivo.indexOf('Caixa certo') === 0, semDado = !l[0].motivo;
         return '<button type="button" class="cx-dia" data-ab="' + d + '" aria-expanded="' + ab + '"><span><i aria-hidden="true">' + seta(d) + '</i>' + dia(d) + (l[0].motivo.indexOf('Provável') === 0 ? '<small>forma trocada</small>' : '') + '</span><b>' + (semDado ? 'falta dado' : (ok ? '✓ ' : '⚠ ') + dif(t || 0)) + '</b></button>' + '<div class="cx-det"' + (ab ? '' : ' hidden') + '>' + doDia(l) + '</div>';
-      }).join('') + '<p class="nota">Total do dia sem o iFood. Forma trocada: falta em uma forma de pagamento e sobra em outra. Toque no dia para ver.</p>') + guardado()) +
-      parte('repasses', 'Repasses do iFood', achou(rep), rep.map((x, i) => item('r' + i, 'Dia ' + dm(x.d), estado(x), esc(x.det) + (tem(x.esp) ? ', esperado ' + cent(x.esp) : ''))).join('')) +
-      parte('vales', 'Vales', achou(vales), vales.map((x, i) => item('v' + i, 'Previsto para ' + dm(x.d), estado(x), esc([x.det + '.', x.obs].filter(Boolean).join(' ')))).join('')) +
+      }).join('') + '<p class="nota">Total do dia sem o iFood. Forma trocada: falta em uma forma de pagamento e sobra em outra.</p>');
+    return (dados.erroGravar ? '<p class="aviso">Não consegui levar os dados novos para a planilha agora. O que aparece é da última vez.</p>' : '') +
+      '<p class="nota">Vendas de ' + dm(dias[0]) + ' a ' + dm(ult) + ' de ' + dados.mes.slice(0, 4) + '. Sinal de menos (−) é falta e de mais (+) é sobra.' + (imagem ? '' : ' Toque em cada parte para abrir.') + '</p>' +
+      parte('caixa', 'Caixa (Degust x contado)', dif(totais().tot), noCaixa() + sub('Falta dado (não é erro)', falta('Degust ou fechamento', semCaixa)) + (imagem ? '' : diaADia())) +
+      origem('ifood', 'iFood', ['iFood'], 'do iFood', rep, sub('Repasses que caem no C6', aCair('r', rep, 'Repasse de ')), 'Fechamento comparado com o relatório do iFood (vendas sem a taxa de entrega).') +
+      origem('cartoes', 'Cartões (Getnet)', ['Crédito', 'Débito'], 'da Getnet', vales, sub('Vales', aCair('v', vales, 'Previsto para '))) +
+      origem('pix', 'Pix (C6)', ['Pix'], 'do C6', [], '') +
+      parte('banco', 'Bancos', nBanco ? '⚠ ' + nBanco + (nBanco === 1 ? ' diferença' : ' diferenças') : 'falta dado', banco.map((x, i) => item('o' + i, dm(x.d) + ' · ' + esc(x.t), x.s === 'Diferença' ? dif(x.dif) : tem(x.esp) ? cent(x.esp) : '?', esc(x.obs || x.det))).join('')) +
+      (imagem ? '' : guardado()) + // depósitos ficam só na tela (Rodrigo, 26/12)
       '<p class="nota">Tudo vem da planilha Gestão do mês (abas Conferência, Conciliação e Extratos).</p>';
   }
   $('ccCorpo').addEventListener('click', e => { // só mostra ou esconde: o que está sendo preenchido dentro não se perde
@@ -89,7 +92,7 @@
     const k = b.dataset.ab, abre = !abertos.has(k); if (abre) abertos.add(k); else abertos.delete(k);
     b.setAttribute('aria-expanded', abre); b.querySelector('i').textContent = seta(k); (b.closest('h2') || b).nextElementSibling.hidden = !abre;
   });
-  // Na imagem vai o resumo; o dia a dia fica só na tela.
+  // Na imagem vai o resumo; o dia a dia e os depósitos ficam só na tela.
   $('ccRel').onclick = () => { const c = document.createElement('div'); imagem = true; try { c.innerHTML = montar(); } finally { imagem = false; } Relatorio.enviar('RELATÓRIO – CONFERÊNCIA', MES[+dados.mes.slice(5) - 1] + ' de ' + dados.mes.slice(0, 4), c); };
 
   function carregar() {

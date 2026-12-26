@@ -667,3 +667,4 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .cc-parte > h2 .cx-dia { min-height: 52px; padding: 8px 12px; font-size: 17px; font-weight: 700; line-height: 1.2; } .cc-parte .cx-dia i { font-style: normal; color: var(--amarelo); }
 .cc-corpo { margin: 0 12px; padding: 4px 0 10px; border-top: 1px solid rgba(255,255,255,.35); } .cc-corpo .linha { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 16px; } .cc-corpo .grande { font-size: 20px; }
 #tela-banco .dois { margin: 4px 0 10px; }
+.cc-sub { margin: 14px 0 4px !important; } .cc-corpo > .cc-sub:first-child { margin-top: 6px !important; }
