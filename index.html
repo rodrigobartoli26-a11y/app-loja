@@ -460,14 +460,14 @@
       <img id="pPrevia" class="previa" alt="Prévia da foto" hidden>
       <p id="pErro" class="aviso" role="alert" hidden></p>
       <button id="pSalvar" class="btn-principal" type="submit">Registrar</button>
-      <button id="pCancelar" class="btn-link" type="button">Cancelar</button>
+      <button id="pCancelar" class="btn-link" type="button">Voltar</button>
     </form>
     <p id="pInfo" class="info"></p>
     <h2 class="secao" id="pTitAbertas">Abertas</h2>
     <div id="pAbertas"></div>
     <div id="pLembretes" hidden>
       <h2 class="secao">Lembretes automáticos</h2>
-      <p class="dica">Lembretes que a equipe também vê. No dia marcado, aparecem sozinhos em Abertas. Os que são só seus ficam em Minha rotina.</p>
+      <p class="dica">Lembretes que a equipe também vê. No dia marcado, aparecem sozinhos em Abertas. O que é só seu: use "+ Novo item" em Minha rotina.</p>
       <div id="pLembLista"></div>
       <button id="pLembNovo" class="btn-acao" type="button" style="width:100%">+ Novo lembrete</button>
       <form id="formLemb" class="cartao" novalidate hidden>
@@ -476,10 +476,9 @@
         <fieldset><legend>2. De quanto em quanto tempo?</legend><div class="opcoes" id="lFreq"></div></fieldset>
         <label for="lProxima">3. Próxima data</label>
         <input id="lProxima" class="campo" type="date">
-        <fieldset><legend>4. Quem vê?</legend><div class="opcoes" id="lQuem"><button type="button" class="opcao" data-v="0" aria-pressed="true">Toda a equipe</button><button type="button" class="opcao" data-v="1" aria-pressed="false">Só a Gestão (Minha rotina)</button></div></fieldset>
         <p id="lErro" class="aviso" role="alert" hidden></p>
         <button class="btn-principal" type="submit">Salvar lembrete</button>
-        <button id="lCancelar" class="btn-link" type="button">Cancelar</button>
+        <button id="lCancelar" class="btn-link" type="button">Voltar</button>
       </form>
     </div>
     <details class="resolvidas"><summary class="secao">Resolvidas recentes</summary><div id="pResolvidas"></div></details>

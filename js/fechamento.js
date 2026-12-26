@@ -543,7 +543,7 @@
     lista.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1e4); }, i * 400));
   }
   function telaEnviado() {
-    const falta1 = enviado.data < alvo() && !fechados.some(x => x.d === alvo()); // fechou um atrasado: já mostra o próximo
+    const falta1 = enviado.data !== alvo() && !fechados.some(x => x.d === alvo()); // ainda tem caixa aberto: já mostra o próximo
     const pac = arquivos(), nf = pac.length - 1, oque = nf ? 'o relatório e ' + (nf === 1 ? 'a foto' : 'as ' + nf + ' fotos') : 'a imagem';
     $('fcCorpo').innerHTML = '<div class="cartao destaque"><p class="fc-grande">' + (enviado.corr ? '✓ Correção enviada' : '✓ Caixa fechado') + '</p><p class="nota">Registrado na planilha (vai sozinho quando tiver internet). Agora mande ' + oque + ' no grupo Financeiro: vai tudo junto.' + (enviado.corr && ['degust', 'getnet', 'c6'].some(k => !enviado.fotos[k]) ? ' As fotos do primeiro envio não estão mais neste celular; elas já foram para o grupo.' : '') + '</p></div>' +
       '<img class="previa fc-img" src="' + enviado.imagem + '" alt="Imagem do fechamento de caixa">' +
@@ -551,17 +551,16 @@
       '<button id="fcEnviar" class="btn-principal" type="button">📲 Enviar ' + (nf ? 'relatório + ' + nf + (nf === 1 ? ' foto' : ' fotos') : 'imagem') + '…</button>' +
       '<button id="fcBaixar" class="btn-acao fc-baixar" type="button" style="width:100%">⬇ Salvar no celular</button>' +
       '<button id="fcCorrigir2" class="btn-acao fc-baixar" type="button" style="width:100%">✏️ Errou? Corrigir este fechamento</button>' +
-      (enviado.corr || !falta1 ? '<button id="fcNovo" class="btn-link btn-limpar" type="button">Novo fechamento</button>' :
-        '<button id="fcNovo" class="btn-acao forte fc-baixar" type="button" style="width:100%">▶ Agora feche o caixa de ' + dm(alvo()) + '</button>');
+      (falta1 ? '<button id="fcNovo" class="btn-acao fc-baixar' + (enviado.corr ? '' : ' forte') + '" type="button" style="width:100%">▶ ' + (enviado.corr ? 'Ir para o caixa de ' : 'Agora feche o caixa de ') + dm(alvo()) + '</button>' : '');
     $('fcEnviar').onclick = async () => {
       try {
-        if (navigator.canShare && navigator.canShare({ files: pac })) await navigator.share({ files: pac, text: 'Fechamento de caixa – ' + enviado.total });
-        else { baixar(pac); App.toast('Imagens salvas. Envie pela galeria.'); }
+        if (navigator.canShare && navigator.canShare({ files: pac })) await navigator.share({ files: pac, text: 'Fechamento de caixa – ' + enviado.total }), enviado && (enviado.mandou = true);
+        else { baixar(pac); enviado.mandou = true; App.toast('Imagens salvas. Envie pela galeria.'); }
       } catch (e) { if (e.name !== 'AbortError') App.toast('⚠ Não deu para compartilhar. Use "Salvar no celular".'); }
     };
-    $('fcBaixar').onclick = () => { baixar(pac); App.toast('✓ Salvando ' + pac.length + (pac.length === 1 ? ' imagem.' : ' imagens.')); };
+    $('fcBaixar').onclick = () => { baixar(pac); enviado.mandou = true; App.toast('✓ Salvando ' + pac.length + (pac.length === 1 ? ' imagem.' : ' imagens.')); };
     $('fcCorrigir2').onclick = () => corrigir(mandado || ultimo);
-    $('fcNovo').onclick = () => { enviado = null; tela(); };
+    if (falta1) $('fcNovo').onclick = () => { enviado = null; tela(); };
   }
 
   // ---------- Imagem no layout do CAIXA DIÁRIO (alto contraste: preto no branco, amarelo só de fundo) ----------
@@ -652,7 +651,8 @@
     [st.hoje, st.sis, st.real].some(o => Object.keys(o).some(k => num(o[k]) > 0));
   function dataDeHoje() {
     const h = hojeISO(), a = alvo();
-    if (enviado && enviado.dia !== h) enviado = null;
+    // Gestão: já mandou para o grupo e saiu da tela; ao voltar, pode escolher outra data (a imagem fica no Histórico do dia).
+    if (enviado && (enviado.dia !== h || enviado.mandou && App.ehGestao())) enviado = null;
     if (st.corrige) { if (st.dia !== h) st = novo(); return; }
     if (!preenchido()) { st = novo(); return; }
     if (st.dia === h) return;

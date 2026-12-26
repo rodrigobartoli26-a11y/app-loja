@@ -144,14 +144,12 @@
   });
 
   // ---------- Lembretes automáticos (só o Rodrigo) ----------
-  let freq = '', so = false, editandoL = '';
-  $('lQuem').addEventListener('click', e => { const b = e.target.closest('.opcao'); if (b) { marcar('lQuem', b); so = b.dataset.v === '1'; } });
+  let freq = '', editandoL = '';
   $('lFreq').innerHTML = FREQ.map(t => `<button type="button" class="opcao" aria-pressed="false">${t}</button>`).join('');
   $('lFreq').addEventListener('click', e => { const b = e.target.closest('.opcao'); if (b) { marcar('lFreq', b); freq = b.textContent; } });
   function erroL(m) { $('lErro').textContent = m; $('lErro').hidden = !m; }
   function abrirL(l) {
-    editandoL = l ? l.id : ''; freq = l ? l.freq : ''; so = !!(l && l.soGestao); erroL('');
-    marcar('lQuem', $('lQuem').querySelector('[data-v="' + (so ? 1 : 0) + '"]'));
+    editandoL = l ? l.id : ''; freq = l ? l.freq : ''; erroL('');
     $('lOque').value = l ? l.oque : ''; $('lProxima').value = l ? l.proxima : '';
     $('lFreq').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x.textContent === freq)));
     $('formLemb').hidden = false; $('pLembNovo').hidden = true; $('formLemb').scrollIntoView({ block: 'start' });
@@ -162,7 +160,7 @@
   function lembretes() {
     $('pLembretes').hidden = !App.ehDono();
     const l = lista.lembretes || [];
-    $('pLembLista').innerHTML = l.length ? l.map(x => `<div class="cartao" data-lemb="${esc(x.id)}"><div class="cartao-topo"><b>${esc(x.oque)}</b><small>${x.soGestao ? '🔒 Só Gestão • ' : ''}${esc(x.freq)} • próxima: ${dm(x.proxima)}${x.ultima ? ' • última: ' + dm(x.ultima) : ''}</small></div>
+    $('pLembLista').innerHTML = l.length ? l.map(x => `<div class="cartao" data-lemb="${esc(x.id)}"><div class="cartao-topo"><b>${esc(x.oque)}</b><small>${esc(x.freq)} • próxima: ${dm(x.proxima)}${x.ultima ? ' • última: ' + dm(x.ultima) : ''}</small></div>
       <div class="dois"><button type="button" class="btn-acao" data-l="editar">✏️ Mudar</button><button type="button" class="btn-acao" data-l="apagar">🗑 Apagar</button></div></div>`).join('') : '<p class="info">Nenhum lembrete ainda.</p>';
   }
   async function admL(d, msg) {
@@ -182,8 +180,8 @@
     if (!freq) return erroL('Escolha de quanto em quanto tempo.');
     if (!proxima) return erroL('Escolha a próxima data.');
     erroL('');
-    if (!await App.confirmar('Tem certeza que quer salvar este lembrete?\n\n' + oque + '\n' + freq + ', próxima em ' + dm(proxima) + '\n' + (so ? 'Só a Gestão vê' : 'Toda a equipe vê'), '✓ Salvar', 'Voltar')) return;
-    if (await admL({ op: 'salvar', id: editandoL, oque, freq, proxima, soGestao: so }, 'Lembrete salvo.')) fecharL();
+    if (!await App.confirmar('Tem certeza que quer salvar este lembrete?\n\n' + oque + '\n' + freq + ', próxima em ' + dm(proxima) + '\n' + 'Toda a equipe vê', '✓ Salvar', 'Voltar')) return;
+    if (await admL({ op: 'salvar', id: editandoL, oque, freq, proxima, soGestao: false }, 'Lembrete salvo.')) fecharL();
   });
   $('pLembLista').addEventListener('click', async e => {
     const b = e.target.closest('[data-l]'); if (!b) return;

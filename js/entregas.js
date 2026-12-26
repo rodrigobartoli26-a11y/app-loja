@@ -43,13 +43,13 @@
       ${x.jaContada ? `<p class="nota forte">A nota é de antes da contagem de ${ddmm(x.contagem)}: a mercadoria já deve estar contada. Nesse caso, toque em "Só guardar a nota".</p>` : ''}
       ${x.itens.length ? `<ul class="ent-itens">${x.itens.map(i => `<li>${esc(App.nome(i.item))} <small>${esc(App.detalhe(i.item))}</small>: <b>${fmt(i.qtd)}</b></li>`).join('')}</ul>` : '<p class="nota">Nenhum item para somar no estoque.</p>'}
       ${x.arquivos.length ? `<div class="hi-links">${x.arquivos.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">📷 Foto${x.arquivos.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}</div>` : ''}
-      <div class="acoes">${x.itens.length ? `<button type="button" class="btn-acao forte" data-cf="somar" data-r="${esc(x.id)}">✓ Somar no estoque</button>` : ''}<button type="button" class="btn-acao" data-cf="guardar" data-r="${esc(x.id)}">${x.tipo === 'Sem nota' ? '📄 Só guardar o registro' : '📄 Só guardar a nota'}</button><button type="button" class="btn-acao" data-cf="excluir" data-r="${esc(x.id)}">🗑 Excluir</button></div></div>`).join('') + '<h2 class="secao">Pedidos</h2>';
+      <div class="acoes">${x.itens.length ? `<button type="button" class="btn-acao forte" data-cf="somar" data-r="${esc(x.id)}">✓ Somar no estoque</button>` : ''}<button type="button" class="btn-acao" data-cf="guardar" data-r="${esc(x.id)}">${x.tipo === 'Sem nota' ? '📄 Só guardar o registro' : '📄 Só guardar a nota'}</button><button type="button" class="btn-acao" data-cf="excluir" data-r="${esc(x.id)}">↩ Desfazer</button></div></div>`).join('') + '<h2 class="secao">Pedidos</h2>';
   }
   async function decidir(b) {
     const x = dados.conferir.find(z => z.id === b.dataset.r), a = b.dataset.cf; if (!x) return;
-    const txt = { somar: 'Tem certeza que quer somar no estoque o que veio de ' + x.forn + '?', guardar: 'Tem certeza que quer guardar sem somar no estoque? Use quando a mercadoria já estava na contagem.', excluir: 'Tem certeza que quer excluir este recebimento de ' + x.forn + '? Ele fica no histórico como desfeito.' }[a];
-    if (!await App.confirmar(txt, { somar: '✓ Somar', guardar: '✓ Só guardar', excluir: '🗑 Excluir' }[a], 'Voltar')) return;
-    if (a === 'excluir') await Fila.adicionar('recebimentoExcluir', { rec: x.id, motivo: 'Excluído na conferência', quem: App.usuario() });
+    const txt = { somar: 'Tem certeza que quer somar no estoque o que veio de ' + x.forn + '?', guardar: 'Tem certeza que quer guardar sem somar no estoque? Use quando a mercadoria já estava na contagem.', excluir: 'Tem certeza que quer desfazer este recebimento de ' + x.forn + '? Ele fica no histórico como desfeito.' }[a];
+    if (!await App.confirmar(txt, { somar: '✓ Somar', guardar: '✓ Só guardar', excluir: '↩ Desfazer' }[a], 'Voltar')) return;
+    if (a === 'excluir') await Fila.adicionar('recebimentoExcluir', { rec: x.id, motivo: 'Desfeito na conferência', quem: App.usuario() });
     else await Fila.adicionar('recebimentoConferir', { rec: x.id, decisao: a, quem: App.usuario() });
     dados.conferir = dados.conferir.filter(z => z !== x); localStorage.setItem('entDados', JSON.stringify(dados)); desenhar();
     App.toast(navigator.onLine ? '✓ Registrado.' : '✓ Guardado. Vai sozinho quando voltar a internet.');

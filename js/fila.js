@@ -3,7 +3,7 @@
 (function () {
   const DEMAIS = 5; // tentativas respondidas com erro antes de deixar os outros passarem
   const NOMES = { checklist: 'Checklist', contagem: 'Contagem de estoque', contagemImagem: 'Imagem da contagem', deposito: 'Retirada do depósito', descarte: 'Descarte', pedidoFeito: 'Pedido feito', embalagens: 'Contagem de embalagens',
-    recebimento: 'Recebimento', recebimentoExcluir: 'Exclusão de recebimento', recebimentoConferir: 'Conferência de recebimento', entrega: 'Entrega', fechamento: 'Fechamento de caixa', horti: 'Hortifruti', hortiEnviado: 'Pedido de hortifruti enviado',
+    recebimento: 'Recebimento', recebimentoExcluir: 'Recebimento desfeito', recebimentoConferir: 'Conferência de recebimento', entrega: 'Entrega', fechamento: 'Fechamento de caixa', horti: 'Hortifruti', hortiEnviado: 'Pedido de hortifruti enviado',
     hortiCancelar: 'Pedido de hortifruti cancelado', massas: 'Massas', pendencia: 'Pendência', lembreteFeito: 'Lembrete feito', pendenciaResolvida: 'Pendência resolvida' };
   const preso = r => r.recusado || r.tentativas >= DEMAIS;
   const DB = 'meucrepe', STORE = 'fila';
