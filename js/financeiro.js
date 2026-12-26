@@ -59,7 +59,7 @@
     $('fiLista').innerHTML = vistas.length ? g.filter(x => x[1].length).map(([t, l]) => '<h2 class="secao fi-cab"><span>' + t + ' (' + l.length + ')</span><b>' + total(l) + '</b></h2><div class="fi-grupo">' + l.map(c => cartao(c, 'ab')).join('') + '</div>').join('')
       : '<p class="info">' + (per ? '✓ Nenhuma conta em aberto nesse período.' : '✓ Nenhuma conta em aberto.') + '</p>';
     // Hortifruti pago por Pix: fecha e abre; as mesmas notas continuam na lista, em "Sem vencimento".
-    $('fiPix').innerHTML = (dados.horti || []).map(x => { const id = 'px' + x.forn; return '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + esc(id) + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + esc(x.forn) + ' por Pix' + (x.notas.length ? ': ' + reais(x.total) : '') + '</b><small>' + (x.semValor.length ? '⚠ ' + x.semValor.length + ' sem valor' : x.faltam ? x.notas.length + ' de ' + (x.notas.length + x.faltam) + ' notas' : '⚠ pagar, ' + x.notas.length + ' notas') + '</small></button>' + (grupos[id] ? HortiPix.html(x, dados.hoje) : ''); }).join('');
+    $('fiPix').innerHTML = (dados.horti || []).map(x => { const id = 'px' + x.forn; return '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + esc(id) + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + esc(x.forn) + ' por Pix' + (x.notas.length ? ': ' + reais(x.total) : '') + '</b><small>' + (x.semValor.length ? '⚠ ' + x.semValor.length + ' sem valor' : x.livre ? x.notas.length + ' em aberto' : x.faltam ? x.notas.length + ' de ' + (x.notas.length + x.faltam) + ' notas' : '⚠ pagar, ' + x.notas.length + ' notas') + '</small></button>' + (grupos[id] ? HortiPix.html(x, dados.hoje) : ''); }).join('');
     $('fiConferir').hidden = !dados.conferir;
     $('fiConferir').innerHTML = '<span class="ico">→</span><span class="txt"><b>' + dados.conferir + (dados.conferir === 1 ? ' nota' : ' notas') + ' com vencimento para conferir</b><small>toque para ver em Entregas</small></span>';
     const sanfona = (id, t, l, tipo) => l.length ? '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + id + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + t + '</b><small>' + l.length + '</small></button>' + (grupos[id] ? '<div style="margin-top:10px">' + l.map(c => cartao(c, tipo)).join('') + '</div>' : '') : '';
@@ -81,15 +81,23 @@
   $('fiRel').onclick = () => Relatorio.enviar('RELATÓRIO – CONTAS A PAGAR', 'em aberto em ' + dma(dados.hoje) + (periodo() ? ' · ' + periodo()[2] : ''), $('fiLista'), [{ t: 'lin', grande: true, forte: true, a: periodo() ? 'Total do período' : 'Total em aberto', v: reais(mostradas().reduce((s, c) => s + c.valor, 0)), cor: '#000' }]);
 
   // ---------- Pago: pede o dia ----------
-  let pagando = null, comValor = false; // comValor: a caixa está pedindo o valor, não o dia
-  function fecharDlg() { $('fiDlg').hidden = true; pagando = null; }
+  let pagando = null, comValor = false, juntas = []; // comValor: a caixa está pedindo o valor, não o dia
+  function fecharDlg() { $('fiDlg').hidden = true; pagando = null; juntas = []; $('fiJuntas').innerHTML = $('fiComp').innerHTML = ''; Comprovante.limpar('conta'); }
   $('fiVoltar').onclick = fecharDlg;
   function abrirDlg(c, valor) {
     pagando = c; comValor = valor; $('fiDlgDia').hidden = valor; $('fiDlgValor').hidden = !valor; $('fiOk').textContent = valor ? '✓ Salvar valor' : '✓ Foi pago';
     $('fiDlgTxt').textContent = (valor ? 'Qual é o valor certo?\n\n' : 'Essa conta foi paga?\n\n') + textoDe(c) + (valor ? '\n\nMuda na cópia da franquia e vale também para os próximos meses, até você mudar de novo.' : '');
-    if (valor) $('fiNovoValor').value = c.valor ? c.valor.toFixed(2).replace('.', ',') : ''; else $('fiData').value = $('fiData').max = dados.hoje;
+    if (valor) $('fiNovoValor').value = c.valor ? c.valor.toFixed(2).replace('.', ',') : ''; else { $('fiData').value = $('fiData').max = dados.hoje; juntas = []; desenharJuntas(); $('fiComp').innerHTML = Comprovante.html('conta', c.valor); }
     $('fiDlg').hidden = false;
   }
+  // Outras contas em aberto do mesmo fornecedor (mesma primeira palavra), para quando um Pix só paga duas ou mais.
+  const primeira = c => c.oque.trim().split(/\s+/)[0].toLowerCase(), irmas = c => c.fixa ? [] : dados.abertas.filter(x => !x.fixa && x.chave !== c.chave && primeira(x) === primeira(c));
+  const pagas = () => [pagando].concat(irmas(pagando).filter(x => juntas.includes(x.chave))), somaPagas = () => Math.round(pagas().reduce((s, x) => s + x.valor * 100, 0)) / 100;
+  function desenharJuntas() {
+    const l = irmas(pagando); $('fiJuntas').innerHTML = !l.length ? '' : '<p class="rot">Pagou outra junto, no mesmo pagamento?</p><div class="fi-juntas">' + l.map(x => '<button type="button" class="btn-acao" data-junta="' + esc(x.chave) + '" aria-pressed="' + juntas.includes(x.chave) + '"><span>' + (juntas.includes(x.chave) ? '☑' : '☐') + ' ' + esc(x.oque.slice(0, 60)) + '</span><b>' + reais(x.valor) + '</b></button>').join('') + '</div>' + (juntas.length ? '<p class="nota forte">Total das ' + (juntas.length + 1) + ' contas: ' + reais(somaPagas()) + '</p>' : '');
+  }
+  $('fiJuntas').addEventListener('click', e => { const b = e.target.closest('[data-junta]'); if (!b) return; const k = b.dataset.junta; juntas = juntas.includes(k) ? juntas.filter(x => x !== k) : juntas.concat(k); desenharJuntas(); Comprovante.total('conta', somaPagas()); });
+  document.addEventListener('comprovante', e => { if (e.detail.k === 'conta' && pagando && e.detail.data && e.detail.data <= dados.hoje) $('fiData').value = e.detail.data; });
   const textoDe = c => (c.fixa ? nomeDe(c)[0] + ' (' + nomeDe(c)[1].replace('fixa, ', '') + ')' : c.oque) + '\n' + reais(c.valor);
   $('fiOk').onclick = async () => {
     const c = pagando, data = $('fiData').value; if (!c) return;
@@ -98,7 +106,10 @@
       fecharDlg(); return gravar({ op: 'valor', chave: c.chave, valor: v }, 'Valor salvo: ' + reais(v) + '.');
     }
     if (!data || data > dados.hoje) return App.toast('⚠ Escolha o dia do pagamento (até hoje).');
-    fecharDlg(); gravar({ op: 'pago', chave: c.chave, data }, 'Marcada como paga em ' + dm(data) + '.');
+    if (Comprovante.lendo()) return App.toast('⚠ Espere terminar de ler o comprovante.');
+    const d = { op: 'pago', chave: c.chave, data, juntas, comp: Comprovante.dados('conta') }, n = juntas.length + 1, dif = Comprovante.aviso('conta', somaPagas(), data);
+    if ((n > 1 || dif) && !await App.confirmar('Tem certeza que foi pago?\n\n' + pagas().map(textoDe).join('\n\n') + (n > 1 ? '\n\nTotal: ' + reais(somaPagas()) : '') + '\nPago em ' + dm(data) + (dif ? '\n\n' + dif : ''), '✓ Foi pago', 'Voltar')) return;
+    if (await gravar(d, (n > 1 ? n + ' contas marcadas como pagas' : 'Marcada como paga') + ' em ' + dm(data) + '.')) fecharDlg();
   };
   async function clique(e) {
     const gr = e.target.closest('[data-g]'); if (gr) { grupos[gr.dataset.g] = !grupos[gr.dataset.g]; return desenhar(); }

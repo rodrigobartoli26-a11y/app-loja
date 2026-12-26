@@ -64,6 +64,7 @@ function fixaAcao_(d, eu, lanc, hoje, agora) {
   if (!ISO_.test(d.data || '') || d.data > hoje) return { ok: false, erro: 'A data do pagamento não pode ser depois de hoje.' };
   if (reg || c.pgto.slice(0, 7) === mes) return null; // já marcada (reenvio)
   if (!(c.valor > 0)) return { ok: false, erro: 'Coloque o valor antes de marcar como paga.' };
+  const comp = guardarComprovante_(d, nome); if (comp.erro) return comp;
   const aba = aba_(lanc, FX_ABA, FX_CAB), anota = (m, pago, como) => {
     const lin = aba.getLastRow() + 1; aba.getRange(lin, 1).setNumberFormat('@');
     aba.getRange(lin, 1, 1, 6).setValues([[m, nome, dataLanc_(lanc, fxVenc_(m, c.dia)), c.valor, dataLanc_(lanc, pago), como]]);
@@ -73,7 +74,7 @@ function fixaAcao_(d, eu, lanc, hoje, agora) {
     const m0 = c.pgto.slice(0, 7); if (m0 >= FX_INICIO && !fxPagos_(lanc).some(x => x.mes === m0 && x.nome === nome)) anota(m0, c.pgto, 'Já estava paga na cópia da franquia');
     grava(9, Utilities.parseDate(d.data, f.getSpreadsheetTimeZone(), 'yyyy-MM-dd'), 'dd/mm/yyyy');
   }
-  anota(mes, d.data, 'Marcado no app por ' + eu.nome + ' em ' + agora);
+  anota(mes, d.data, 'Marcado no app por ' + eu.nome + ' em ' + agora + comp.txt);
   return null;
 }
 

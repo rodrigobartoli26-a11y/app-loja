@@ -6,12 +6,12 @@
  * Entrega sem nota (Irineu): fica em semValor até a Gestão pôr o valor (hxValor_). O valor vai para a linha do recebimento, de onde o CMV lê, e daí para as contas: uma vez em cada lugar.
  * Comprovante do Pix: opcional, só a Gestão. O app lê valor e data para comparar com a soma; a foto fica no Drive e o link vai em "COMO FOI PAGO" de cada nota paga.
  */
-const HX_NOTAS = 5, HX_CAT = 'HORTIFRUTI';
+const HX_NOTAS = 5, HX_CAT = 'HORTIFRUTI', HX_LIVRE = ['Irineu Citrus']; // HX_LIVRE: ele paga na semana seguinte e às vezes junta duas (Rodrigo, 26/12); a regra das 5 não vale
 
 function hxForn_(t) { const n = rsForn_(t); return HORTI_FORN.find(f => n.indexOf(rsForn_(f)) === 0) || ''; }
 // "Eco Frutas nota de 16/12 (morango, banana)" → "morango, banana": o nome e o dia já aparecem ao lado.
 function hxDet_(oque, forn) { return oque.slice(forn.length).replace(/^\s*[–-]?\s*(?:nota|entrega) (de|recebida em) \d{2}\/\d{2}\s*/i, '').replace(/^\(total ([^()]*)\) – saldo$/, 'saldo da nota de $1').replace(/^\(([^()]*)\)$/, '$1').trim(); }
-// Um grupo por fornecedor: { forn, notas: [{ chave, d, det, valor }], total, faltam, semValor: [{ rec, d, itens }] }. faltam = quantas notas até o aviso.
+// Um grupo por fornecedor: { forn, notas: [{ chave, d, det, valor }], total, faltam, livre, semValor: [{ rec, d, itens }] }. faltam = quantas notas até o aviso.
 function hxGrupos_(contas, semValor) {
   const g = {}, sv = semValor || [];
   sv.forEach(s => { g[s.forn] = g[s.forn] || []; });
@@ -19,7 +19,7 @@ function hxGrupos_(contas, semValor) {
     if (c.temPgto || c.venc || !(c.valor > 0)) return;
     const f = hxForn_(c.oque); if (f) (g[f] = g[f] || []).push({ chave: c.chave, d: c.receb, det: hxDet_(c.oque, f), valor: c.valor });
   });
-  return Object.keys(g).sort().map(f => ({ forn: f, notas: g[f].sort((a, b) => a.d.localeCompare(b.d)), total: rsCent_(g[f].reduce((s, n) => s + n.valor, 0)), faltam: Math.max(0, HX_NOTAS - g[f].length),
+  return Object.keys(g).sort().map(f => ({ forn: f, notas: g[f].sort((a, b) => a.d.localeCompare(b.d)), total: rsCent_(g[f].reduce((s, n) => s + n.valor, 0)), faltam: Math.max(0, HX_NOTAS - g[f].length), livre: HX_LIVRE.indexOf(f) >= 0,
     semValor: sv.filter(s => s.forn === f).map(s => ({ rec: s.rec, d: s.d, itens: s.itens })) }));
 }
 const hxItens_ = t => itensDoTexto_(t).map(i => String(i.qtd).replace('.', ',') + ' x ' + i.item).join(', ');
@@ -61,7 +61,7 @@ function hxLancar_(ss, sh, r, lin) {
 }
 // Um e-mail só, quando completa as 5.
 function hxEmail_(g) {
-  if (!g || g.notas.length !== HX_NOTAS) return;
+  if (!g || g.livre || g.notas.length !== HX_NOTAS) return;
   const seguro = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), dm = d => d.slice(8, 10) + '/' + d.slice(5, 7), td = 'padding:8px 12px;border-bottom:1px solid #999;';
   const titulo = 'Pagar ' + g.forn + ' por Pix: ' + g.notas.length + ' notas, ' + lbReais_(g.total);
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(), titulo, titulo + '\n\n' + g.notas.map(n => dm(n.d) + ': ' + lbReais_(n.valor)).join('\n') + '\n\nTotal: ' + lbReais_(g.total),
@@ -77,7 +77,7 @@ function hxTirar_(rec) {
 // Tela inicial, só Gestão.
 function avisosHorti_() {
   const x = abaContas_(), ss = planilha_(), falta = g => g.semValor.length + (g.semValor.length === 1 ? ' entrega sem valor' : ' entregas sem valor');
-  return hxGrupos_(contas_(x.lanc, x.cp), hxSemValor_(ss)).filter(g => !g.faltam || g.semValor.length).map(g => Object.assign(g.faltam
+  return hxGrupos_(contas_(x.lanc, x.cp), hxSemValor_(ss)).filter(g => !g.faltam && !g.livre || g.semValor.length).map(g => Object.assign(g.faltam || g.livre
     ? { titulo: g.forn + ': colocar o valor da entrega', sub: falta(g) }
     : { tipo: 'critico', titulo: 'Pagar ' + g.forn + ' por Pix', sub: g.notas.length + ' notas, total ' + lbReais_(g.total) + (g.semValor.length ? '; mais ' + falta(g) : '') },
     { icone: '$', ir: 'financeiro', gestao: true, dono: true, pix: g, hoje: hoje_(ss) }));
@@ -88,20 +88,27 @@ function hxPagar_(x, d, eu, hoje, agora) {
   if (!ISO_.test(d.data || '') || d.data > hoje) return { ok: false, erro: 'A data do pagamento não pode ser depois de hoje.' };
   const todas = contas_(x.lanc, x.cp), l = (d.chaves || []).map(k => todas.find(c => c.chave === k));
   if (!l.length || l.some(c => !c || !hxForn_(c.oque))) return { ok: false, mudou: true, erro: 'As notas mudaram na planilha. Atualizei a lista: confira o total de novo.' };
-  const abertas = l.filter(c => !c.temPgto); let comp = '';
-  if (d.comp && d.comp.dataUrl && abertas.length) { // a foto primeiro: se não salvar, nada fica marcado
-    const b = lbFoto_(d.comp.dataUrl), v = Number(d.comp.valor) > 0 ? lbReais_(d.comp.valor) : 'valor não lido'; if (!b) return { ok: false, erro: 'O comprovante não abriu. Escolha a foto de novo.' };
-    comp = '; comprovante (' + v + (ISO_.test(String(d.comp.data)) ? ', ' + lbDm_(d.comp.data) : '') + '): ' + pastaEntrada_('Comprovantes de Pix').createFile(b.setName(d.data + ' Pix ' + hxForn_(abertas[0].oque) + ' ' + v + '.jpg')).getUrl();
-  }
+  return pagarContas_(x, l, d, hxForn_(l[0].oque), 'Pix de ' + l.length + (l.length === 1 ? ' nota' : ' notas') + ' marcado no app por ' + eu.nome + ' em ' + agora);
+}
+// Marca como pagas as contas de l que ainda estão em aberto, com o mesmo comprovante (opcional). Devolve null se deu certo.
+function pagarContas_(x, l, d, nome, como) {
+  const abertas = l.filter(c => !c.temPgto); if (!abertas.length) return null; // reenvio
+  const comp = guardarComprovante_(d, nome); if (comp.erro) return comp; // a foto primeiro: se não salvar, nada fica marcado
   if (!x.cp.getRange(1, CP_COLS).getValue()) x.cp.getRange(1, CP_COLS).setValue('COMO FOI PAGO');
   abertas.forEach(c => {
     x.cp.getRange(c.lin, 7).setValue(dataLanc_(x.lanc, d.data)).setNumberFormat('dd/mm/yyyy');
-    x.cp.getRange(c.lin, CP_COLS).setValue('Pix de ' + l.length + (l.length === 1 ? ' nota' : ' notas') + ' marcado no app por ' + eu.nome + ' em ' + agora + comp);
+    x.cp.getRange(c.lin, CP_COLS).setValue(como + comp.txt);
   });
   return null;
 }
 
-// ---------- Leitura do comprovante do Pix ----------
+// ---------- Comprovante do Pix: vale para qualquer conta ----------
+// d = { data, comp: { dataUrl, valor, data } }. Devolve { txt } para o "COMO FOI PAGO" (vazio sem comprovante) ou { ok: false, erro }.
+function guardarComprovante_(d, nome) {
+  if (!d.comp || !d.comp.dataUrl) return { txt: '' };
+  const b = lbFoto_(d.comp.dataUrl), v = Number(d.comp.valor) > 0 ? lbReais_(d.comp.valor) : 'valor não lido'; if (!b) return { ok: false, erro: 'O comprovante não abriu. Escolha a foto de novo.' };
+  return { txt: '; comprovante (' + v + (ISO_.test(String(d.comp.data)) ? ', ' + lbDm_(d.comp.data) : '') + '): ' + pastaEntrada_('Comprovantes de Pix').createFile(b.setName(d.data + ' Pix ' + String(nome).replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 50).trim() + ' ' + v + '.jpg')).getUrl() };
+}
 // Só lê; não grava. O que não der para ler não impede de guardar a foto.
 function lerPix_(d) {
   if (!ehDonoToken_(d.token)) return semPin_();
