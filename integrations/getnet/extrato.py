@@ -102,13 +102,16 @@ def por_dia(arquivos):
 
     refs = {a.referencia for a in arquivos}
     total, pendentes, parcelas = defaultdict(lambda: {"credito": 0, "debito": 0, "vale": 0}), {}, defaultdict(set)
+    estranhos = defaultdict(set)
     for v in vendas.values():
         if not v.aprovada:
             total[v.dia]  # noqa: B018 (dia com venda, mesmo que só cancelada)
             continue
         tipo = PRODUTOS.get(v.produto)
         if not tipo:
-            pendentes[v.dia] = "produto desconhecido"
+            total[v.dia]  # noqa: B018
+            # O código (Tabela I) é público; qualquer outra coisa não vai para o registro.
+            estranhos[v.dia].add(v.produto if v.produto.isascii() and v.produto.isalnum() else "sem código")
             continue
         total[v.dia][tipo] += v.valor
         if v.parcelas > 1:
@@ -116,8 +119,13 @@ def por_dia(arquivos):
     for (dia, _, quantas), vistas in parcelas.items():
         if len(vistas) != quantas:
             pendentes[dia] = "faltam parcelas"
+    for dia, codigos in estranhos.items():
+        pendentes[dia] = "produto desconhecido: " + ", ".join(sorted(codigos))
+    # A Getnet repete a venda antiga no dia do pagamento: sem o arquivo do próprio dia, o resto não importa.
     for dia in total:
-        if dia not in refs or dia + timedelta(days=1) not in refs:
-            pendentes.setdefault(dia, "falta arquivo")
+        if refs and dia < min(refs):
+            pendentes[dia] = "venda anterior ao primeiro arquivo"
+        elif dia not in refs or dia + timedelta(days=1) not in refs:
+            pendentes[dia] = "falta arquivo"
     dias = [{"d": d.isoformat(), **total[d]} for d in sorted(total) if d not in pendentes]
     return dias, {d.isoformat(): m for d, m in sorted(pendentes.items())}
