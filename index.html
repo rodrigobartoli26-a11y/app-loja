@@ -467,7 +467,7 @@
     <div id="pAbertas"></div>
     <div id="pLembretes" hidden>
       <h2 class="secao">Lembretes automáticos</h2>
-      <p class="dica">Só você vê e muda esta parte. No dia marcado, o lembrete aparece sozinho em Abertas. Você escolhe se a equipe também vê.</p>
+      <p class="dica">Lembretes que a equipe também vê. No dia marcado, aparecem sozinhos em Abertas. Os que são só seus ficam em Minha rotina.</p>
       <div id="pLembLista"></div>
       <button id="pLembNovo" class="btn-acao" type="button" style="width:100%">+ Novo lembrete</button>
       <form id="formLemb" class="cartao" novalidate hidden>
@@ -476,13 +476,33 @@
         <fieldset><legend>2. De quanto em quanto tempo?</legend><div class="opcoes" id="lFreq"></div></fieldset>
         <label for="lProxima">3. Próxima data</label>
         <input id="lProxima" class="campo" type="date">
-        <fieldset><legend>4. Quem vê?</legend><div class="opcoes" id="lQuem"><button type="button" class="opcao" data-v="0" aria-pressed="true">Toda a equipe</button><button type="button" class="opcao" data-v="1" aria-pressed="false">Só a Gestão</button></div></fieldset>
+        <fieldset><legend>4. Quem vê?</legend><div class="opcoes" id="lQuem"><button type="button" class="opcao" data-v="0" aria-pressed="true">Toda a equipe</button><button type="button" class="opcao" data-v="1" aria-pressed="false">Só a Gestão (Minha rotina)</button></div></fieldset>
         <p id="lErro" class="aviso" role="alert" hidden></p>
         <button class="btn-principal" type="submit">Salvar lembrete</button>
         <button id="lCancelar" class="btn-link" type="button">Cancelar</button>
       </form>
     </div>
     <details class="resolvidas"><summary class="secao">Resolvidas recentes</summary><div id="pResolvidas"></div></details>
+  </section>
+  <!-- Tela: Minha rotina (só Gestão, js/rotina.js) -->
+  <section id="tela-rotina" class="tela" hidden>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Minha rotina</h1>
+    </div>
+    <p id="rtInfo" class="info" role="status"></p>
+    <div id="rtCorpo"></div>
+    <button id="rtNovo" class="btn-acao btn-largo" type="button" hidden>+ Novo item</button>
+    <form id="rtForm" class="cartao" novalidate hidden>
+      <label for="rtOque">O que é para fazer?</label>
+      <input id="rtOque" class="campo" maxlength="120" autocomplete="off" placeholder="Ex.: renovar o alvará">
+      <label for="rtFreq">De quanto em quanto tempo?</label>
+      <select id="rtFreq" class="campo"></select>
+      <label for="rtProxima">Data (ou próxima data)</label>
+      <input id="rtProxima" class="campo" type="date" data-vazio>
+      <p id="rtErro" class="aviso" role="alert" hidden></p>
+      <div class="dois"><button id="rtCancelar" class="btn-acao" type="button">Voltar</button><button class="btn-acao forte" type="submit">✓ Salvar</button></div>
+    </form>
   </section>
   <!-- Tela: Recebimento (chegou mercadoria ou nota) -->
   <section id="tela-recebimento" class="tela" hidden>
@@ -570,6 +590,7 @@
 <script src="js/hortifruti.js"></script>
 <script src="js/checklists.js"></script>
 <script src="js/pendencias.js"></script>
+<script src="js/rotina.js"></script>
 <script src="js/contagem.js"></script>
 <script src="js/deposito.js"></script>
 <script src="js/escolher.js"></script>

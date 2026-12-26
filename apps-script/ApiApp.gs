@@ -197,7 +197,7 @@ function linhas_(sh, n) {
 let LIDAS = null;
 function umaLeitura_(fn) { LIDAS = {}; try { return fn(); } finally { LIDAS = null; } }
 // Abas que várias partes leem com larguras diferentes: já na primeira vez lê a maior.
-function larguraAba_(nome) { return { [MASSAS_ABA]: 7, [CHECK_ABA]: 7, [FECH_ABA]: FECH_CAB.length, [REC_ABA]: REC_CAB.length, [PF_ABA]: 9, [LEMB_ABA]: 8, [PEND_ABA]: 11 }[nome] || 0; }
+function larguraAba_(nome) { return { [MASSAS_ABA]: 7, [CHECK_ABA]: 7, [FECH_ABA]: FECH_CAB.length, [REC_ABA]: REC_CAB.length, [PF_ABA]: 9, [LEMB_ABA]: LEMB_CAB.length, [PEND_ABA]: 11 }[nome] || 0; }
 // planilha_() vem do Código.gs e abre a Planilha de Compras a cada chamada: aqui passa a abrir uma vez por pedido.
 function abrirUmaVez_() { try { const abrir = planilha_; let ss = null; planilha_ = () => ss || (ss = abrir()); } catch (e) { console.error(e); } }
 
@@ -382,7 +382,7 @@ function avisosGerais_() {
         av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: Math.round(r.d / r.b) + ' discos por balde (normal ' + Math.round(ref) + ')', gestao: true, ciente: [ciChave_('massa', [r.data.getTime(), r.quem])] }));
     }
   } catch (e) { falhou = true; console.error(e); }
-  [avisosPedidos_, avisosLembretes_, avisosContas_, avisosFechamento_, avisosEmbalagens_, avisosEnvelope_].forEach(fn => junta(fn));
+  [avisosRotina_, avisosPedidos_, avisosContas_, avisosFechamento_, avisosEmbalagens_, avisosEnvelope_].forEach(fn => junta(fn));
   junta(avisosSemCaixa_, true);
   junta(feitoHoje_);
   junta(avisosContagem_, true);

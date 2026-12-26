@@ -16,7 +16,7 @@ function lerComPin_(d) {
   if (d.que === 'avisos') {
     return { ok: true, semPin: !p, avisos: !p ? [] : avisosPara_(p) };
   }
-  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], caixa: ['Gestão'], conciliacao: ['Gestão'], ajustes: ['Gestão'], equipe: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
+  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], caixa: ['Gestão'], conciliacao: ['Gestão'], ajustes: ['Gestão'], equipe: ['Gestão'], boletos: ['Gestão'], rotina: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
     fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS, limite: EQ_PAPEIS, banco: EQ_PAPEIS }[d.que];
   if (!quem) return { ok: false, erro: 'acao desconhecida' };
   if (quem.indexOf(papel) < 0) return semPin_();
@@ -25,6 +25,7 @@ function lerComPin_(d) {
   if (d.que === 'conciliacao') return dadosConciliacao_(); // só abre quando a pessoa toca; grava na planilha, então não fica guardada
   if (d.que === 'boletos') return { ok: true, itens: conferirBoletos_(bolLimpos_(d.itens)) };
   if (d.que === 'pendencias') return listaPendencias_(p);
+  if (d.que === 'rotina') return dadosRotina_(p);
   if (d.que === 'vendas') return guardado_('vendas' + mesPedido_(d.mes, hoje_(planilha_())), () => dadosVendas_(d.mes), r => r.franquia);
   if (d.que === 'ajustes') return lerAjustes_();
   if (d.que === 'equipe') return dadosEquipe_(true);
