@@ -14,7 +14,7 @@
     return '<div class="gd"><p class="nota">Os marcados vão na lista. Toque em um para tirar.</p>' + lista.map(x => x.espera ? '<div class="gd-lin"><i aria-hidden="true">⚠</i><span>' + (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + ', confira antes: está nos avisos da tela inicial</small></span><b>' + reais(x.v) + '</b></div>' : '<button type="button" class="gd-lin" role="checkbox" aria-checked="' + !fora[x.d] + '" data-gd="' + x.d + '"><i aria-hidden="true">' + (fora[x.d] ? '' : '✓') + '</i><span>' +
       (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + (x.de ? ', ' + parte(x) : '') + '</small></span><b>' + reais(x.v) + '</b></button>').join('') +
       '<p class="gd-tot"><span>' + n(l.length) + '</span><b>' + reais(total(l)) + '</b></p><label class="rot">Quem vai depositar?<select class="campo" data-gd-para><option value="">Escolha a pessoa</option>' + pessoas().map(p => '<option value="' + esc(p.id) + '"' + (p.id === para ? ' selected' : '') + '>' + esc(p.nome) + '</option>').join('') + '</select></label>' +
-      '<button type="button" class="btn-acao forte" data-gd-criar' + (l.length ? '' : ' disabled') + '>▶ Enviar para depósito</button><button type="button" class="btn-acao" data-gd-enviar' + (l.length ? '' : ' disabled') + '>📲 Só a lista em imagem…</button></div>';
+      '<button type="button" class="btn-acao forte" data-gd-criar' + (l.length ? '' : ' disabled') + '>▶ Enviar para depósito</button></div>';
   }
   function pessoas() { try { return JSON.parse(localStorage.getItem('equipe')).pessoas.filter(p => p.ativo); } catch (e) { return []; } }
   // Quadro de um depósito já entregue a alguém. titulo: na Conferência; no aviso, o próprio aviso já diz.
@@ -78,7 +78,6 @@
     const b = e.target.closest('[data-gd]'), caixa = e.target.closest('.gd');
     const x = e.target.closest('[data-gd-lote] button'); if (x) return noLote(lotes[caixa.dataset.gdLote], x, caixa); if (e.target.closest('[data-gd-criar]')) return criar();
     if (b) { const d = b.dataset.gd; if (fora[d]) delete fora[d]; else fora[d] = true; caixa.outerHTML = html(lista); const x = document.querySelector('[data-gd="' + d + '"]'); if (x) x.focus({ preventScroll: true }); }
-    else if (e.target.closest('[data-gd-enviar]') && vai().length) Envio.compartilhar(imagem(vai()), 'Dinheiro para depositar ' + new Date().toLocaleDateString('sv-SE'));
   });
   document.addEventListener('change', e => { if (e.target.matches('[data-gd-para]')) para = e.target.value; });
   document.addEventListener('tela', () => { fora = {}; para = ''; });

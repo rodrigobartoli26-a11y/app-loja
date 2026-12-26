@@ -437,16 +437,16 @@
     miniaturas(); formulario(); erro('');
   }
 
-  // ---------- Já lançados (excluir em caso de erro) ----------
+  // ---------- Já lançados (desfazer em caso de erro) ----------
   let verRec = false, excluindo = '';
   function recentes() {
     const eu = App.ehGestao(), lista = ((dados && dados.recentes) || []).filter(x => eu || x.dia === isoHoje()); // equipe: só os de hoje
-    $('rRecentes').innerHTML = !lista.length ? '' : `<button type="button" class="btn-acao" id="rVerRec" aria-expanded="${verRec}">${verRec ? '▴ Esconder' : '▾ Já lançados: ver ou excluir'} (${lista.length})</button>` +
+    $('rRecentes').innerHTML = !lista.length ? '' : `<button type="button" class="btn-acao" id="rVerRec" aria-expanded="${verRec}">${verRec ? '▴ Esconder' : '▾ Já lançados: ver ou desfazer'} (${lista.length})</button>` +
       (!verRec ? '' : lista.map(x => `<div class="cartao" data-rec="${esc(x.id)}"><div class="cartao-topo"><b>${esc(x.forn || 'Sem fornecedor')}${x.valor ? ' – ' + reais(x.valor) : ''}</b><small>${dm(x.dia)} ${esc(x.hora)} • ${esc(x.quem)} • ${esc(x.tipo)}</small></div>
         ${x.espera ? '<p class="nota forte">⏳ Esperando a Gestão conferir</p>' : ''}<ul class="ent-itens">${x.itens.map(i => `<li>${esc(App.nome(i.item))} <small>${esc(App.detalhe(i.item))}</small>: <b>${String(i.qtd).replace('.', ',')}</b></li>`).join('')}</ul>
-        ${excluindo === x.id ? `<label for="rExMotivo">Por que vai excluir?</label><textarea id="rExMotivo" class="campo" rows="2" placeholder="Ex.: nota lançada errada"></textarea>
-          <div class="dois"><button type="button" class="btn-acao" data-ex="nao">Voltar</button><button type="button" class="btn-acao forte" data-ex="sim">🗑 Excluir</button></div>`
-        : '<button type="button" class="btn-acao" data-ex="abrir">🗑 Excluir</button>'}</div>`).join(''));
+        ${excluindo === x.id ? `<label for="rExMotivo">Por que vai desfazer?</label><textarea id="rExMotivo" class="campo" rows="2" placeholder="Ex.: nota lançada errada"></textarea>
+          <div class="dois"><button type="button" class="btn-acao" data-ex="nao">Voltar</button><button type="button" class="btn-acao forte" data-ex="sim">↩ Desfazer</button></div>`
+        : '<button type="button" class="btn-acao" data-ex="abrir">↩ Desfazer</button>'}</div>`).join(''));
   }
   $('rRecentes').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -455,12 +455,12 @@
     if (b.dataset.ex === 'abrir') { excluindo = id; recentes(); $('rExMotivo').focus(); return; }
     if (b.dataset.ex === 'nao') { excluindo = ''; return recentes(); }
     const motivo = $('rExMotivo').value.trim();
-    if (!motivo) return App.toast('⚠ Escreva por que vai excluir.');
-    if (!await App.confirmar('Tem certeza que quer excluir o recebimento de ' + (x.forn || 'sem fornecedor') + '? O que entrou no estoque sai, e o pedido volta a esperar a entrega.' +
-      (x.conta ? '\n\n⚠ O vencimento dessa nota já está em Contas a pagar e NÃO é apagado: tire lá se precisar.' : ''), '🗑 Excluir')) return;
+    if (!motivo) return App.toast('⚠ Escreva por que vai desfazer.');
+    if (!await App.confirmar('Tem certeza que quer desfazer o recebimento de ' + (x.forn || 'sem fornecedor') + '? O que entrou no estoque sai, e o pedido volta a esperar a entrega.' +
+      (x.conta ? '\n\n⚠ O vencimento dessa nota já está em Contas a pagar e NÃO é apagado: tire lá se precisar.' : ''), '↩ Desfazer')) return;
     await Fila.adicionar('recebimentoExcluir', { rec: id, motivo, quem: App.usuario() });
     dados.recentes = dados.recentes.filter(z => z.id !== id); localStorage.setItem('recebimento', JSON.stringify(dados)); excluindo = '';
-    recentes(); App.toast(navigator.onLine ? '✓ Recebimento excluído.' : '✓ Guardado. Exclui quando voltar a internet.');
+    recentes(); App.toast(navigator.onLine ? '✓ Recebimento desfeito.' : '✓ Guardado. Desfaz quando voltar a internet.');
   });
 
   async function abrir() {

@@ -179,7 +179,7 @@
           <button type="button" class="btn-passo" data-p="${n}" data-k="${k}" data-d="1" aria-label="Mais">+</button></span></div>`).join('')}
         <div class="acoes dupla">
           <button type="button" class="btn-acao forte" data-whats="${n}">📲 Enviar imagem…</button>
-          <button type="button" class="btn-acao" data-feito="${n}">✓ Já enviei</button>
+          <button type="button" class="btn-acao" data-feito="${n}">✓ Feito</button>
           <button type="button" class="btn-acao" data-copiar="${n}">Copiar</button>
           <button type="button" class="btn-acao" data-cancelar="${n}">✕ Cancelar</button>
         </div></div>`).join('');
@@ -207,7 +207,7 @@
       if (!await Envio.enviarImagem(nomeForn(p.forn), itens)) return; // cancelou: continua aguardando
       marcarEnviado(p); App.toast('✓ ' + nomeForn(p.forn) + ' marcado como enviado.');
     } else if (b.dataset.copiar !== undefined) {
-      try { await navigator.clipboard.writeText(mensagem(ps[b.dataset.copiar])); App.toast('Copiado ✓. Depois de mandar, toque em "✓ Já enviei".'); }
+      try { await navigator.clipboard.writeText(mensagem(ps[b.dataset.copiar])); App.toast('Copiado ✓. Depois de mandar, toque em "✓ Feito".'); }
       catch (err) { App.toast('⚠ Não deu para copiar neste celular.'); }
     } else if (b.dataset.cancelar !== undefined) {
       const p = ps[b.dataset.cancelar];
@@ -215,7 +215,7 @@
       marcarEnviado(p, true); App.toast('✓ Pedido de ' + nomeForn(p.forn) + ' cancelado.');
     } else if (b.dataset.feito !== undefined) {
       const p = ps[b.dataset.feito];
-      if (!await App.confirmar('Tem certeza que o pedido já foi enviado para ' + nomeForn(p.forn) + '?', '✓ Já enviei', 'Voltar')) return;
+      if (!await App.confirmar('Tem certeza que o pedido já foi enviado para ' + nomeForn(p.forn) + '?', '✓ Feito', 'Voltar')) return;
       marcarEnviado(p); App.toast('✓ ' + nomeForn(p.forn) + ' marcado como enviado.');
     }
   });
