@@ -40,7 +40,45 @@
     return { venc: ['', dia(h, -1), 'vencidas'], hoje: [h, h, 'vencem hoje'], 7: [h, dia(h, 7), 'próximos 7 dias'], mes: [h.slice(0, 8) + '01', fimMes(h), 'mês de ' + MES[+h.slice(5, 7) - 1]], prox: [prox, fimMes(prox), 'mês de ' + MES[+prox.slice(5, 7) - 1]] }[p] || null;
   }
   const dentro = (data, p) => !p || (!!data && (!p[0] || data >= p[0]) && (!p[1] || data <= p[1]));
-  const mostradas = () => { const p = periodo(); return dados.abertas.filter(c => dentro(c.venc, p)); };
+  // ---------- As partes da tela: cada conta aparece em uma só ----------
+  // 1) Pix a fornecedores: sempre os cinco, mesmo sem nada em aberto, e fora do filtro de datas. 2) Boletos e outras contas, com o filtro. 3) Fixas sem valor.
+  const RR = 'RR', PIX = [
+    ['Eco Frutas', 'Lance a nota em Recebimento, com o valor. Ela entra aqui e soma. Com 5 notas, vem o aviso para pagar.'],
+    ['Irineu Citrus', 'Quando a entrega é lançada em Recebimento, ela aparece aqui para você colocar o valor.'],
+    ['Gabriel', 'Quando a entrega é lançada em Recebimento, ela aparece aqui com o valor da produção já preenchido. Você só soma os temperos.'],
+    [RR, 'Lance a nota em Recebimento, com o valor. Ela entra aqui para pagar em 7 dias.'],
+    ['Mar Doce', 'Quando a entrega é lançada em Recebimento, ela aparece aqui para você colocar o valor.']];
+  function fornecedores() {
+    const h = dados.horti || [], vazio = f => ({ forn: f, notas: [], semValor: [], total: 0, livre: true });
+    return PIX.map(([f, dica]) => Object.assign({ dica }, f === RR ? Object.assign(vazio(RR), { contas: dados.abertas.filter(c => !c.fixa && primeira(c) === 'rr') }) : h.find(x => x.forn === f) || vazio(f)))
+      .concat(h.filter(x => !PIX.some(p => p[0] === x.forn)));
+  }
+  const totalDe = l => l.reduce((s, c) => s + c.valor, 0), totalPix = () => fornecedores().reduce((s, x) => s + (x.contas ? totalDe(x.contas) : x.total), 0);
+  // Contas que não são desses fornecedores: aqui vale o filtro de datas.
+  const outras = () => { const la = {}; fornecedores().forEach(x => (x.contas || x.notas).forEach(c => { la[c.chave] = 1; })); return dados.abertas.filter(c => !la[c.chave]); };
+  const mostradas = () => { const p = periodo(); return outras().filter(c => dentro(c.venc, p)); };
+  const cab = (t, v) => '<h2 class="secao fi-cab"><span>' + t + '</span><b>' + v + '</b></h2>';
+  const grupo = l => '<div class="fi-grupo">' + l.map(c => cartao(c, 'ab')).join('') + '</div>';
+  const abre = (id, ab, t, dir, alerta) => '<button type="button" class="grupo-cab' + (ab ? ' aberto' : '') + '" data-g="' + esc(id) + '" aria-expanded="' + ab + '"><span class="seta">' + (ab ? '▲' : '▼') + '</span><b>' + t + '</b><small' + (alerta ? ' class="alerta"' : '') + '>' + dir + '</small></button>';
+  // Resumo à direita do nome: o que falta fazer e o total.
+  function resumoPix(x) {
+    if (x.contas) {
+      if (!x.contas.length) return ['nada em aberto', false];
+      const v = x.contas.filter(c => c.venc && c.venc < dados.hoje).length, p = x.contas.map(c => c.venc).filter(Boolean).sort()[0];
+      return [(v ? '⚠ ' + v + (v === 1 ? ' vencida' : ' vencidas') : p === dados.hoje ? '⚠ vence hoje' : p ? 'vence ' + dm(p) : x.contas.length + ' em aberto') + '<br>' + reais(totalDe(x.contas)), !!v || p === dados.hoje];
+    }
+    if (!x.notas.length && !x.semValor.length) return ['nada em aberto', false];
+    const n = x.notas.length, s = x.semValor.length, pagar = !x.livre && !x.faltam;
+    return [(s ? '⚠ ' + s + ' sem valor' : x.livre ? n + ' em aberto' : pagar ? '⚠ pagar, ' + n + ' notas' : n + ' de ' + (n + x.faltam) + ' notas') + (n ? '<br>' + reais(x.total) : ''), !!s || pagar];
+  }
+  function desenharPix() {
+    return cab('Pix a fornecedores', reais(totalPix())) + fornecedores().map(x => {
+      const id = 'px' + x.forn, r = resumoPix(x), tem = x.contas ? x.contas.length : x.notas.length || x.semValor.length;
+      return abre(id, !!grupos[id], esc(x.forn) + (x.forn === 'Eco Frutas' ? ' (hortifruti)' : ''), r[0], r[1]) + (!grupos[id] ? '' : !tem ? '<p class="nota fi-dica">' + x.dica + '</p>' : x.contas ? grupo(x.contas) : HortiPix.html(x, dados.hoje));
+    }).join('');
+  }
+  // Vencidas e próximos 7 dias começam abertas; as outras, fechadas, menos quando há filtro.
+  const faixas = l => { const g = [['Vencidas', []], ['Hoje e próximos 7 dias', []], ['Depois', []], ['Sem vencimento', []]]; l.forEach(c => { const n = c.venc ? dias(dados.hoje, c.venc) : null; g[n === null ? 3 : n < 0 ? 0 : n <= 7 ? 1 : 2][1].push(c); }); return g.filter(x => x[1].length); };
   $('fiPer').addEventListener('change', () => { aberta = ''; document.querySelectorAll('.fiDatas').forEach(x => { x.hidden = $('fiPer').value !== 'datas'; }); if (dados) desenhar(); });
   ['fiDe', 'fiAte'].forEach(id => $(id).addEventListener('change', () => {
     const a = $('fiDe').value, b = $('fiAte').value;
@@ -49,17 +87,16 @@
   }));
 
   function desenhar() {
-    const tem = !!dados; const vistas = tem ? mostradas() : [], per = tem ? periodo() : null; $('fiFiltro').hidden = !tem; $('fiRel').hidden = !vistas.length; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;
-    if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = $('fiPix').innerHTML = ''; $('fiConferir').hidden = true; return; }
-    const g = [['Vencidas', []], ['Hoje e próximos 7 dias', []], ['Depois', []], ['Sem vencimento', []]];
-    $('fiSoma').hidden = !per; if (per) $('fiSoma').innerHTML = '<span>' + vistas.length + (vistas.length === 1 ? ' conta' : ' contas') + ', ' + per[2] + '</span><b>' + reais(vistas.reduce((s, c) => s + c.valor, 0)) + '</b>';
+    const tem = !!dados; const vistas = tem ? mostradas() : [], per = tem ? periodo() : null; $('fiFiltro').hidden = $('fiGeral').hidden = !tem; $('fiRel').hidden = !tem || !dados.abertas.length; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;
+    if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = $('fiPix').innerHTML = $('fiOutras').innerHTML = ''; $('fiConferir').hidden = true; return; }
+    $('fiGeral').innerHTML = '<span>Total em aberto</span><b>' + reais(totalDe(dados.abertas)) + '</b>';
+    $('fiPix').innerHTML = desenharPix();
+    $('fiOutras').innerHTML = cab('Boletos e outras contas', reais(totalDe(outras())));
+    $('fiSoma').hidden = !per; if (per) $('fiSoma').innerHTML = '<span>' + vistas.length + (vistas.length === 1 ? ' conta' : ' contas') + ', ' + per[2] + '</span><b>' + reais(totalDe(vistas)) + '</b>';
+    const rr = per ? dados.abertas.filter(c => !c.fixa && primeira(c) === 'rr' && dentro(c.venc, per)) : []; $('fiSomaRR').hidden = !rr.length; $('fiSomaRR').textContent = 'Nessas datas tem também ' + rr.length + (rr.length === 1 ? ' conta' : ' contas') + ' do RR, ' + reais(totalDe(rr)) + ', na parte Pix a fornecedores.';
     $('fiAvisoFx').hidden = !(per && per[1] > dia(dados.hoje, 10) && per[1].slice(0, 7) > dados.hoje.slice(0, 7));
-    vistas.forEach(c => { const n = c.venc ? dias(dados.hoje, c.venc) : null; g[n === null ? 3 : n < 0 ? 0 : n <= 7 ? 1 : 2][1].push(c); });
-    const total = l => reais(l.reduce((s, c) => s + c.valor, 0));
-    $('fiLista').innerHTML = vistas.length ? g.filter(x => x[1].length).map(([t, l]) => '<h2 class="secao fi-cab"><span>' + t + ' (' + l.length + ')</span><b>' + total(l) + '</b></h2><div class="fi-grupo">' + l.map(c => cartao(c, 'ab')).join('') + '</div>').join('')
-      : '<p class="info">' + (per ? '✓ Nenhuma conta em aberto nesse período.' : '✓ Nenhuma conta em aberto.') + '</p>';
-    // Hortifruti pago por Pix: fecha e abre; as mesmas notas continuam na lista, em "Sem vencimento".
-    $('fiPix').innerHTML = (dados.horti || []).map(x => { const id = 'px' + x.forn; return '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + esc(id) + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + esc(x.forn) + ' por Pix' + (x.notas.length ? ': ' + reais(x.total) : '') + '</b><small>' + (x.semValor.length ? '⚠ ' + x.semValor.length + ' sem valor' : x.livre ? x.notas.length + ' em aberto' : x.faltam ? x.notas.length + ' de ' + (x.notas.length + x.faltam) + ' notas' : '⚠ pagar, ' + x.notas.length + ' notas') + '</small></button>' + (grupos[id] ? HortiPix.html(x, dados.hoje) : ''); }).join('');
+    $('fiLista').innerHTML = vistas.length ? faixas(vistas).map(([t, l]) => { const id = 'fx' + t, ab = grupos[id] === undefined ? !!per || /^(Venc|Hoje)/.test(t) : grupos[id]; return abre(id, ab, t + ' (' + l.length + ')', reais(totalDe(l)), t === 'Vencidas') + (ab ? grupo(l) : ''); }).join('')
+      : '<p class="info">' + (per ? '✓ Nenhum boleto ou outra conta nessas datas.' : '✓ Nenhuma outra conta em aberto.') + '</p>';
     $('fiConferir').hidden = !dados.conferir;
     $('fiConferir').innerHTML = '<span class="ico">→</span><span class="txt"><b>' + dados.conferir + (dados.conferir === 1 ? ' nota' : ' notas') + ' com vencimento para conferir</b><small>toque para ver em Entregas</small></span>';
     const sanfona = (id, t, l, tipo) => l.length ? '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + id + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + t + '</b><small>' + l.length + '</small></button>' + (grupos[id] ? '<div style="margin-top:10px">' + l.map(c => cartao(c, tipo)).join('') + '</div>' : '') : '';
@@ -77,8 +114,15 @@
     dados = j; aberta = ''; desenhar(); App.toast('✓ ' + msg); return true;
   }
 
-  // Relatório em imagem: as contas em aberto, como estão na tela.
-  $('fiRel').onclick = () => Relatorio.enviar('RELATÓRIO – CONTAS A PAGAR', 'em aberto em ' + dma(dados.hoje) + (periodo() ? ' · ' + periodo()[2] : ''), $('fiLista'), [{ t: 'lin', grande: true, forte: true, a: periodo() ? 'Total do período' : 'Total em aberto', v: reais(mostradas().reduce((s, c) => s + c.valor, 0)), cor: '#000' }]);
+  // Relatório em imagem: as mesmas partes da tela, com tudo aberto. Com o filtro de datas, só as contas dessas datas (as do RR também, porque têm vencimento).
+  $('fiRel').onclick = () => {
+    const per = periodo(), raiz = document.createElement('div'), l = per ? dados.abertas.filter(c => dentro(c.venc, per)) : outras(), lin = (a, v) => ({ t: 'lin', a, v, cor: '#000' });
+    if (per && !l.length) return App.toast('⚠ Nenhuma conta nessas datas.');
+    raiz.innerHTML = faixas(l).map(([t, x]) => cab(t + ' (' + x.length + ')', reais(totalDe(x))) + grupo(x)).join('');
+    const antes = [Object.assign(lin(per ? 'Total do período' : 'Total em aberto', reais(totalDe(per ? l : dados.abertas))), { grande: true, forte: true })];
+    if (!per) antes.push({ t: 'sec', a: 'Pix a fornecedores', v: reais(totalPix()) }, ...fornecedores().map(x => { const r = resumoPix(x)[0].split('<br>'); return r[1] ? Object.assign(lin(x.forn, r[1]), { sub: r[0] }) : lin(x.forn, r[0]); }));
+    Relatorio.enviar('RELATÓRIO – CONTAS A PAGAR', 'em aberto em ' + dma(dados.hoje) + (per ? ' · ' + per[2] : ''), raiz, antes);
+  };
 
   // ---------- Pago: pede o dia ----------
   let pagando = null, comValor = false, vencendo = false, juntas = []; // comValor: a caixa está pedindo o valor, não o dia
@@ -117,7 +161,7 @@
     if (await gravar(d, (n > 1 ? n + ' contas marcadas como pagas' : 'Marcada como paga') + ' em ' + dm(data) + '.')) fecharDlg();
   };
   async function clique(e) {
-    const gr = e.target.closest('[data-g]'); if (gr) { grupos[gr.dataset.g] = !grupos[gr.dataset.g]; return desenhar(); }
+    const gr = e.target.closest('[data-g]'); if (gr) { grupos[gr.dataset.g] = gr.getAttribute('aria-expanded') !== 'true'; return desenhar(); }
     const cx = e.target.closest('[data-k]'); if (!cx || ocupado) return;
     const tipo = cx.dataset.t, c = { ab: dados.abertas, pg: dados.pagas, na: dados.naoAut, sv: dados.semValor }[tipo].find(x => x.chave === cx.dataset.k); if (!c) return;
     const b = e.target.closest('[data-op]');
