@@ -50,10 +50,24 @@ class Venda:
 
 
 @dataclass
+class Resumo:
+    """Registro 1: um lote de vendas do mesmo produto. É nele que a Getnet informa a taxa cobrada."""
+    chave: tuple
+    dia: date
+    produto: str
+    situacao: str     # PF = venda lançada; AC = antecipada; PG = paga (repetem a mesma venda)
+    bruto: int
+    liquido: int
+    taxa: int
+    custo: int        # da antecipação
+
+
+@dataclass
 class Arquivo:
     referencia: date
     sequencia: int
     vendas: list = field(default_factory=list)
+    resumos: list = field(default_factory=list)
 
 
 def eh_extrato(conteudo):
@@ -74,6 +88,14 @@ def ler(conteudo):
         raise ArquivoInvalido("arquivo incompleto (o total de linhas não bate)")
 
     arq = Arquivo(_data(linhas[0], 16, 23), _num(linhas[0], 81, 89))
+    for l in linhas:
+        if l[0] != "1":
+            continue
+        try:
+            arq.resumos.append(Resumo((_campo(l, 2, 16), _campo(l, 22, 30), _campo(l, 31, 38), _campo(l, 171, 172)), _data(l, 31, 38), _campo(l, 17, 18).strip(),
+                                      _campo(l, 169, 170), _num(l, 85, 96), _num(l, 97, 108), _num(l, 121, 132), _num(l, 213, 224)))
+        except ArquivoInvalido:  # a taxa é à parte: um resumo diferente não pode parar a conferência das vendas
+            continue
     produtos = {(_campo(l, 2, 16), _campo(l, 22, 30)): _campo(l, 17, 18).strip() for l in linhas if l[0] == "1"}
     for l in linhas:
         if l[0] != "2":
@@ -85,6 +107,11 @@ def ler(conteudo):
         arq.vendas.append(Venda(chave, dia, produtos.get((loja, rv), ""), _num(l, 71, 82), max(1, _num(l, 107, 108)),
                                 _campo(l, 144, 144) == "C" and _campo(l, 172, 172) != "-"))
     return arq
+
+
+def lotes(arquivos, situacao="PF"):
+    """Os resumos dessa situação, sem repetir. Vale o arquivo mais novo."""
+    return list({r.chave: r for a in sorted(arquivos, key=lambda a: (a.referencia, a.sequencia)) for r in a.resumos if r.situacao == situacao and r.bruto}.values())
 
 
 def desconhecidos(arquivos):

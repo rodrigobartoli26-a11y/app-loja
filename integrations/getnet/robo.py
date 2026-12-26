@@ -76,6 +76,15 @@ def testar_tipos(arquivos):
                 print("Teste: produto %s como %s: %d batem, %d diferentes" % (codigo, tipo, r.get("iguais", 0), r.get("manuais", 0)))
 
 
+def conferir_taxas(arquivos):
+    """Só contagens: mostra se o arquivo traz a taxa de cada lote e se a conta dele fecha."""
+    for situacao, nome in (("PF", "vendidos"), ("AC", "antecipados"), ("PG", "pagos")):
+        l = extrato.lotes(arquivos, situacao)
+        if l:
+            print("Lotes %s: %d | com taxa: %d | bruto menos taxa = líquido: %d | com custo de antecipação: %d" % (
+                nome, len(l), sum(r.taxa > 0 for r in l), sum(abs(r.bruto - r.taxa - r.liquido) <= 1 for r in l), sum(r.custo > 0 for r in l)))
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--gravar", action="store_true")
@@ -104,6 +113,7 @@ def main():
     if dias:
         envio.enviar("getnet", dias, gravar=a.gravar)
     if not a.gravar:
+        conferir_taxas(arquivos)
         testar_tipos(arquivos)
     return 1 if ruins else 0
 
