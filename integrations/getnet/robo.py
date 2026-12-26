@@ -5,7 +5,9 @@ Uso: python integrations/getnet/robo.py [--gravar] [--pasta PASTA]   (--pasta l�
 """
 import argparse
 import base64
+import contextlib
 import hashlib
+import io
 import logging
 import socket
 import stat
@@ -63,6 +65,17 @@ def baixar():
             transporte.close()
 
 
+def testar_tipos(arquivos):
+    """Produto sem classificação: simula cada tipo e conta quantos valores batem com a planilha. Não grava nada."""
+    for codigo in extrato.desconhecidos(arquivos)[:3]:
+        for tipo in ("credito", "debito", "vale", "fora"):
+            dias, _ = extrato.por_dia(arquivos, {codigo: tipo})
+            if dias:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    r = envio.enviar("getnet", dias, gravar=False)
+                print("Teste: produto %s como %s: %d batem, %d diferentes" % (codigo, tipo, r.get("iguais", 0), r.get("manuais", 0)))
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--gravar", action="store_true")
@@ -90,6 +103,8 @@ def main():
         print("Pendente por %s: %d" % (motivo, n))
     if dias:
         envio.enviar("getnet", dias, gravar=a.gravar)
+    if not a.gravar:
+        testar_tipos(arquivos)
     return 1 if ruins else 0
 
 
