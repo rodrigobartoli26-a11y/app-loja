@@ -38,6 +38,10 @@ assert.deepStrictEqual(JSON.parse(roda('JSON.stringify(dadosFechamento_().lacres
 // A foto é mesmo do envelope?
 const foto = t => { g.t = t; return JSON.parse(roda('JSON.stringify(lerEnvelope_(t))')); };
 assert.deepStrictEqual(foto('LACRE 0012345\nBANCO CENTRAL DO BRASIL\n50 REAIS'), { ok: true, tipo: 'envelope', reconhecida: true, lacre: '0012345', soma: null });
+// Textos que o leitor do Google devolveu em 26/12: foto real (10 e 20) com lacre simulado e montagem de 9 notas em leque
+const r1 = foto('WA DO BRASIL\n\nWA DO BRASIL\n\nPUBLICA\n\n10\n\n20\n\nDEUS SEJA LOUVADO\n\nE02282\n\n0012345'); assert.deepStrictEqual([r1.reconhecida, r1.lacre, r1.soma], [true, '0012345', 30]);
+const r9 = foto('0012345\nVA DO BR\nVA DO BRASIL\nDASIL\n20\n10\n10 20\n20\n10 20\n10\n40\n20'); assert.deepStrictEqual([r9.reconhecida, r9.lacre, r9.soma, r9.notas], [true, '0012345', 140, '5 de 20, 4 de 10']);
+assert.strictEqual(le('AB 123456789\nJA987654321\n10\n20'), '', 'série da nota não é lacre'); assert.strictEqual(le('123456789'), ''); assert.strictEqual(le('LACRE 123456789'), '123456789');
 assert.strictEqual(foto('uma foto qualquer 10477375').reconhecida, false);
 g.t = 'GETNET\nRESUMO DE VENDAS\nCREDITO 100,00\nDEBITO 50,00'; assert.strictEqual(foto(g.t).trocada, roda("fechOrigem_('envelope', t)"));
 assert(foto(g.t).trocada, 'relatório da Getnet é recusado');
