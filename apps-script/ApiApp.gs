@@ -79,6 +79,7 @@ function doPost(e) {
     if (req.acao === 'checklist') return json_(gravarChecklist_(req.id, req.dados));
     if (req.acao === 'pendencia') return json_(gravarPendencia_(req.id, req.dados));
     if (req.acao === 'pendenciaResolvida') return json_(resolverPendencia_(req.id, req.dados));
+    if (req.acao === 'pendenciaMudar') return json_(pendenciaMudar_(req.dados || {}));
     if (req.acao === 'lembreteAdm') return json_(lembreteAdm_(req.dados || {}));
     if (req.acao === 'lembreteFeito') return json_(lembreteFeito_(req.id, req.dados || {}));
     if (req.acao === 'recebimento') return json_(gravarRecebimento_(req.id, req.dados));
