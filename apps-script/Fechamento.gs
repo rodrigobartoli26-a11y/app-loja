@@ -39,7 +39,7 @@ function lerFechamento_(d) {
   let texto = '';
   try { texto = DocumentApp.openById(doc.id).getBody().getText(); }
   finally { try { DriveApp.getFileById(doc.id).setTrashed(true); } catch (e) { /* fica na pasta */ } }
-  if (d.tipo === 'envelope') return lerEnvelope_(texto);
+  if (d.tipo === 'envelope') return lerEnvelope_(texto, d.valor);
   // Primeiro confirma de onde é o relatório; só depois lê os valores.
   const de = fechOrigem_(d.tipo, texto);
   if (de !== d.tipo) return de ? { ok: true, tipo: d.tipo, lido: false, valores: {}, trocada: de } : { ok: true, tipo: d.tipo, lido: false, valores: {}, naoReconhecida: true };
@@ -49,13 +49,13 @@ function lerFechamento_(d) {
 // ---------- Envelope do dinheiro ----------
 // Envelope transparente, fechado, com o lacre numerado e as notas à vista (Rodrigo, 25/12). A pessoa não digita nada: o que o app não conferir não trava o caixa: vira aviso e e-mail, e a Gestão confere no dia seguinte (Rodrigo, 26/12).
 // trocada: é a foto de um relatório. reconhecida: aparece texto de nota de real. soma: null = não achou o valor de nenhuma nota; quem confere é a Gestão.
-function lerEnvelope_(texto) {
+function lerEnvelope_(texto, valor) {
   const de = fechOrigem_('envelope', texto), r = { ok: true, tipo: 'envelope', reconhecida: false, lacre: '', soma: null };
   r.reconhecida = /\bREAIS\b|BANCO\s*CENTRAL|REPUBLICA\s*FEDERATIVA|DEUS\s*SEJA\s*LOUVADO|[VW]A\s+DO\s+BRASIL/.test(fechSem_(texto));
   // Com as notas em leque o texto sai em pedaços: um pedaço basta, junto com o valor de uma nota sozinho na linha.
   const notas = notasDoTexto_(texto); if (!de && notas.soma && /\bBRASIL\b|\bREPUBLICA\b|\bFEDERATIVA\b|DEUS\s*SEJA|\bLOUVADO\b/.test(fechSem_(texto))) r.reconhecida = true;
   if (de && !r.reconhecida) return Object.assign(r, { trocada: de }); // com texto de nota na foto, um sinal solto de relatório não recusa
-  r.lacre = lacreDoTexto_(texto);
+  r.lacre = lacreDoTexto_(texto, valor);
   return Object.assign(r, notas);
 }
 // Soma as notas: o leitor devolve o número grande de cada nota sozinho na linha ("20" ou "10 20"). Por isso só pode aparecer um número de cada nota.
@@ -103,8 +103,9 @@ function envelopeOk_(d) {
 // Igual a lacreLimpo e lacreIgual em js/fechamento.js. Os zeros da frente ficam guardados, mas não contam na comparação.
 const lacreLimpo_ = t => String(t === undefined || t === null ? '' : t).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
 const lacreIgual_ = (a, b) => !!a && lacreLimpo_(a).replace(/^0+/, '') === lacreLimpo_(b).replace(/^0+/, '');
-// Número impresso no envelope (6 ou mais dígitos; costuma sair duas vezes, no envelope e no canhoto). Dois candidatos empatados = '' (a pessoa digita).
-function lacreDoTexto_(texto) {
+// Número do lacre. Dois tipos: o selo que o Rodrigo vai comprar ("SELO DE SEGURANÇA / 0025 / Não Remover", 4 números sozinhos na linha) e o envelope já numerado (6 ou mais).
+// Dois candidatos empatados = '' (a Gestão confere). valor: o do envelope; escrito à mão ("1350"), não pode virar lacre.
+function lacreDoTexto_(texto, valor) {
   const u = fechSem_(texto).replace(/[º°]/g, 'O')
     .replace(/(?<![A-Z0-9])[A-Z]{1,2}\s?\d{9}(?!\d)/g, ' ') // série das notas de real (2 letras e 9 números)
     .replace(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\(\d{2}\)\s*9?\s?\d{4}[-\s]?\d{4}|\d{4,5}-\d{4}|\d{5}-\d{3}(?!\d)/g, ' ') // CNPJ, telefone e CEP
@@ -112,7 +113,9 @@ function lacreDoTexto_(texto) {
   const votos = {}, soma = (n, v) => { n = n.replace(/\s/g, ''); votos[n] = (votos[n] || 0) + v; };
   (u.match(/(?<![A-Z0-9])[A-Z]{0,3}\d{6,14}(?![A-Z0-9])/g) || []).filter(n => !/^\d{9}$/.test(n)).forEach(n => soma(n, 1)); // 9 números sem "lacre" escrito: pode ser a série da nota sem as letras
   (u.match(/(?:LACRE|NUMERO|SERIE|CONTROLE|\bN[O.])[\s:.O]*\d{6,14}(?!\d)/g) || []).forEach(m => soma(m.match(/\d+$/)[0], 2));
-  (u.match(/LACRE[\s:.NO]*\d{4,5}(?!\d)/g) || []).forEach(m => soma(m.match(/\d+$/)[0], 2)); // número curto só vale com "lacre" escrito: sozinho pode ser valor ou ano
+  (u.match(/LACRE[\s:.NO]*\d{4,5}(?!\d)/g) || []).forEach(m => soma(m.match(/\d+$/)[0], 2)); // na mesma linha: "LACRE 1920"
+  const selo = /\bSELO\b|SEGURANCA|REMOVER|LACRE/.test(u); // com as palavras do selo na foto, o de 4 números ganha de qualquer outro
+  [...new Set(u.split(/\n/).map(x => x.trim()).filter(x => /^\d{4}$/.test(x)))].filter(n => selo || Number(n) !== Number(valor)).forEach(n => soma(n, selo ? 5 : 1));
   const l = Object.keys(votos).sort((a, b) => votos[b] - votos[a]);
   return l.length && (l.length === 1 || votos[l[0]] > votos[l[1]]) ? l[0] : '';
 }

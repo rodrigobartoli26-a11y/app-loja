@@ -47,8 +47,13 @@ const r9 = foto('0012345\nVA DO BR\nVA DO BRASIL\nDASIL\n20\n10\n10 20\n20\n10 2
 assert.strictEqual(le('AB 123456789\nJA987654321\n10\n20'), '', 'série da nota não é lacre'); assert.strictEqual(le('123456789'), ''); assert.strictEqual(le('LACRE 123456789'), '123456789');
 assert.strictEqual(foto('uma foto qualquer 10477375').reconhecida, false);
 // Fotos do Rodrigo de 26/12 (0h54 a 1h00): texto das notas em pedaços e "1920" impresso no lugar do lacre
-for (const t of ['DO BRASIL\nBRASIL\n10\n20\nREPUBLICA\n1920', '10\n20\nDEUS SEJA LOUMAbo\nE02282\n1920\nX RX C']) { const x = foto(t); assert.deepStrictEqual([x.reconhecida, x.soma, x.lacre], [true, 30, '']); }
-assert.strictEqual(foto('10\n20\nLACRE 1920\nDO BRASIL').lacre, '1920'); assert.strictEqual(le('LACRE Nº 1920'), '1920'); assert.strictEqual(le('1920'), '');
+for (const t of ['DO BRASIL\nBRASIL\n10\n20\nREPUBLICA\n1920', '10\n20\nDEUS SEJA LOUMAbo\nE02282\n1920\nX RX C']) { const x = foto(t); assert.deepStrictEqual([x.reconhecida, x.soma, x.lacre], [true, 30, '1920']); }
+assert.strictEqual(foto('10\n20\nLACRE 1920\nDO BRASIL').lacre, '1920'); assert.strictEqual(le('LACRE Nº 1920'), '1920');
+// Selo do anúncio colado na foto real (o leitor devolveu assim, deitado e em pé)
+for (const t of ['WA DO BRASIL\n10\n20\nDEUS SEJA LOUVADO\nE02282\nSELO DE SEGURANÇA\nNão Remover\n0017\nRIGINAL', 'WA DO BRASIL\nPUBLICA\nDEUS SEJA LOUVADO\nE02282\n10\n20\nSELO DE SEGURANÇA\n11911\nEN\n0017\nNão Remover']) { const x = foto(t); assert.deepStrictEqual([x.reconhecida, x.soma, x.lacre], [true, 30, '0017']); }
+assert.strictEqual(le('SELO DE SEGURANÇA\n0017\nNão Remover\n1234567'), '0017', 'pedaço de série não ganha do selo');
+assert.strictEqual(le('SELO DE SEGURANÇA\n0017\nSELO DE SEGURANÇA\n0018'), '', 'dois selos: dúvida'); assert.strictEqual(le('0017\n1920'), '', 'dois números soltos: dúvida');
+assert.strictEqual(roda("lacreDoTexto_('1350', 1350)"), '', 'valor escrito à mão não é lacre'); assert.strictEqual(le('Caixa 1920 22/12/2026'), '', 'no meio de outro texto não conta');
 assert.strictEqual(foto('BRASIL\n1920').reconhecida, false, 'sem valor de nota não reconhece'); assert.strictEqual(foto('10\n20\n1920').reconhecida, false);
 assert(foto('GETNET\nBRASIL\nFECHAMENTO FINAL\n10').trocada, 'relatório continua recusado');
 g.t = 'GETNET\nRESUMO DE VENDAS\nCREDITO 100,00\nDEBITO 50,00'; assert.strictEqual(foto(g.t).trocada, roda("fechOrigem_('envelope', t)"));

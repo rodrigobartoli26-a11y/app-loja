@@ -142,7 +142,7 @@
     let j = null;
     try {
       const r = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ acao: 'lerFechamento', token: App.token(), dados: { tipo: 'envelope', dataUrl: fo.dataUrl } }) });
+        body: JSON.stringify({ acao: 'lerFechamento', token: App.token(), dados: { tipo: 'envelope', dataUrl: fo.dataUrl, valor: fo.res.envelope } }) });
       j = await r.json(); if (!j.ok) j = null;
     } catch (e) { /* fica como não lida */ }
     if (st.fotos.dinheiro !== fo) return; // trocou a foto enquanto lia
@@ -159,7 +159,7 @@
     if (!r.reconhecida) p.push('o app não reconheceu o envelope com as notas à vista');
     else if (!r.fechado) p.push('o envelope não parece fechado');
     const u = r.lacre && lacres.find(x => x.d !== st.data && semZero(x.n) === semZero(r.lacre));
-    if (!r.lacre) p.push('o app não achou o número do lacre (6 números ou mais)'); else if (u) p.push('o lacre ' + r.lacre + ' já foi usado no caixa de ' + dm(u.d));
+    if (!r.lacre) p.push('o app não achou o número do lacre (4 números ou mais)'); else if (u) p.push('o lacre ' + r.lacre + ' já foi usado no caixa de ' + dm(u.d));
     if (r.reconhecida && r.soma !== null && Math.abs(r.soma - c.envNotas) > 0.004) p.push('o app somou ' + somaTxt(r) + ' em notas na foto e tem que ter ' + reais(c.envNotas));
     return p;
   }
