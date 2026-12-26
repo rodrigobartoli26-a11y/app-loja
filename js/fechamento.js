@@ -127,8 +127,8 @@
     tela(); ler(k);
   }
   // ---------- Envelope ----------
-  // Só pede quando vai dinheiro nele. A pessoa não digita nada: o app lê o lacre e soma as notas. O que ele não conferir segue só com o OK da Gestão,
-  // e o botão para pedir esse OK só aparece na segunda foto (ou sem internet). Foto de relatório é recusada sempre.
+  // Só pede quando vai dinheiro nele. A pessoa não digita nada: o app lê o lacre e soma as notas. O que ele não conferir não trava o caixa: vira aviso e e-mail para a Gestão.
+  // O botão para enviar assim só aparece na segunda foto (ou sem internet). Foto de relatório é recusada sempre.
   // res: { envelope: valor na hora da foto, lido, reconhecida, lacre, soma (null = não sabe contar), notas }
   const semZero = t => String(t || '').replace(/^0+/, ''), somaTxt = r => reais(r.soma) + (r.notas ? ' (' + r.notas + ')' : '');
   const temEnvelope = c => c.envelope > 0.004;
@@ -163,7 +163,7 @@
     if (r.reconhecida && r.soma !== null && Math.abs(r.soma - c.envNotas) > 0.004) p.push('o app somou ' + somaTxt(r) + ' em notas na foto e tem que ter ' + reais(c.envNotas));
     return p;
   }
-  // O que vai para a planilha esperar o OK. undefined = correção que não mexeu no envelope.
+  // O que vai para a planilha esperar a conferência. undefined = correção que não mexeu no envelope.
   function envFalta(c) {
     if (!temEnvelope(c)) return [];
     const r = (st.fotos.dinheiro || {}).res;
@@ -296,7 +296,7 @@
     '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
     (f.k === 'ifood' && !st.fotos.ifood ? '<button type="button" class="opcao fc-sem" id="fcSemIfood" aria-pressed="' + st.semIfood + '">Sem iFood hoje</button>' : '') +
     '<p class="nota forte" aria-live="polite"' + (f.k === 'dinheiro' ? ' id="fcDinEst"' : '') + '>' + (f.k === 'dinheiro' ? '' : esc(lido(f.k))) + '</p>' +
-    (f.k === 'dinheiro' ? '<button type="button" class="opcao fc-sem" id="fcPedeOk" aria-pressed="' + !!st.pedeOk + '" hidden>Enviar assim e esperar o OK do Rodrigo</button>' : '') + '</div>';
+    (f.k === 'dinheiro' ? '<button type="button" class="opcao fc-sem" id="fcPedeOk" aria-pressed="' + !!st.pedeOk + '" hidden>Enviar assim, o Rodrigo confere depois</button>' : '') + '</div>';
   // Foto do envelope: o cartão só aparece com dinheiro para depositar, e o texto acompanha o valor enquanto a pessoa conta.
   const envMudou = c => { const e = ((st.fotos.dinheiro || {}).res || {}).envelope; return e > 0.004 && Math.abs(e - c.envelope) > 0.004; };
   function textosDinheiro(c, t) {
@@ -305,7 +305,7 @@
     t('fcDinDica', 'Coloque ' + v + ' no envelope transparente e feche com o lacre. Na foto têm que aparecer o número do lacre e as notas em leque, com só um número de cada nota à vista.');
     t('fcDinEst', !fo ? (st.corrige ? '✓ Foto já enviada. Se o envelope mudou, tire outra.' : '') : fo.estado === 'lendo' ? '⏳ Conferindo o envelope…' :
       envMudou(c) ? '⚠ O envelope era ' + reais(r.envelope) + ' na foto e agora é ' + reais(c.envelope) + '. Tire outra foto.' :
-      p.length ? '⛔ Problema na foto: ' + p.join('; ') + '.' + (st.pedeOk ? '' : ' Tire outra foto.') :
+      p.length ? '⛔ Problema na foto: ' + p.join('; ') + '.' + (st.pedeOk ? ' O Rodrigo vai ser avisado.' : ' Tire outra foto.') :
       '✓ Lacre ' + r.lacre + (r.soma === null ? '. As notas serão conferidas pela Gestão.' : ' · ✓ notas somam ' + somaTxt(r)));
     const b = $('fcPedeOk'); b.hidden = !p.length || envMudou(c) || !(st.pedeOk || st.envTent >= 2 || fo.estado === 'offline'); b.setAttribute('aria-pressed', st.pedeOk);
   }
@@ -604,7 +604,7 @@
     y += 24; y = titulo('CONFERÊNCIA DO DINHEIRO EM ESPÉCIE', y);
     y = par('Dinheiro total do dia', reais(c.contado), y);
     y = par('Valor do envelope para depósito', reais(c.envelope), y, true);
-    if (c.envelope > 0.004) y = par('Lacre do envelope', (lacreVai(c) || 'não lido') + (st.pedeOk && envProblemas(c).length ? ' (espera OK)' : ''), y, true);
+    if (c.envelope > 0.004) y = par('Lacre do envelope', (lacreVai(c) || 'não lido') + (st.pedeOk && envProblemas(c).length ? ' (em dúvida)' : ''), y, true);
     y = par('Caixa pro dia seguinte', reais(c.seguinte), y);
     y = par('Valor total em dinheiro', reais(c.envelope + c.seguinte), y);
     const ok = Math.abs(c.envelope + c.seguinte - c.contado) < 0.005;

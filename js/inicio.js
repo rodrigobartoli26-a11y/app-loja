@@ -144,21 +144,21 @@
     return '<div class="av-contas">' + a.precos.map(p => '<div><span>' + esc(p.n) + '<small>' + esc(p.forn) + ', ' + p.d.slice(8, 10) + '/' + p.d.slice(5, 7) + '</small><small>Antes: ' + reais(p.de) + (p.antes ? ' (' + esc(p.antes) + ')' : '') + '</small></span><b>' +
       reais(p.para) + '<small>' + (p.un ? 'por ' + esc(p.un) : '') + '</small><small>▲ ' + p.sobe + '%</small></b></div>').join('') + '</div>';
   }
-  // Envelope que o app não conferiu sozinho: a Gestão olha a foto, completa o lacre se faltar e aprova.
+  // Envelope em dúvida: a Gestão compara com a foto, completa o lacre se faltar e marca "Conferido".
   function aprovar(a) {
     const x = a.aprova;
-    return '<div class="av-contas"><div><span>Tem que ter no envelope<small>fechado por ' + esc(x.quem) + '</small></span><b>' + reais(x.v) + '</b></div>' + (x.lacre ? '<div><span>Lacre lido</span><b>' + esc(x.lacre) + '</b></div>' : '') + '</div>' +
+    return '<p class="nota">Com o envelope na mão: o lacre é o da foto? A emenda está bem fechada? O dinheiro está certo?</p><div class="av-contas"><div><span>Tem que ter no envelope<small>fechado por ' + esc(x.quem) + '</small></span><b>' + reais(x.v) + '</b></div>' + (x.lacre ? '<div><span>Lacre lido</span><b>' + esc(x.lacre) + '</b></div>' : '') + '</div>' +
       (x.lacre ? '' : '<label for="avLacre" class="rot">Número do lacre, como está na foto</label><input id="avLacre" class="campo" autocomplete="off" autocapitalize="characters" maxlength="20">') +
-      '<div class="av-acoes">' + (x.foto ? '<a class="btn-acao" href="' + esc(x.foto) + '" target="_blank" rel="noopener">📷 Ver a foto</a>' : '') + '<button type="button" class="btn-acao forte" data-aprova="' + esc(x.id) + '">✓ Aprovar</button></div>';
+      '<div class="av-acoes">' + (x.foto ? '<a class="btn-acao" href="' + esc(x.foto) + '" target="_blank" rel="noopener">📷 Ver a foto</a>' : '') + '<button type="button" class="btn-acao forte" data-aprova="' + esc(x.id) + '">✓ Conferido</button></div>';
   }
   async function aprovarEnvelope(a) {
-    if (marcando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para aprovar.');
+    if (marcando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para marcar.');
     const x = a.aprova, lacre = x.lacre || ($('avLacre').value || '').trim(); if (lacre.length < 4) { App.toast('⚠ Digite o número do lacre que está na foto.'); return $('avLacre').focus(); }
-    if (!await App.confirmar('Tem certeza que quer aprovar este envelope?\n\nLacre ' + lacre + ', com ' + reais(x.v) + '.', '✓ Aprovar', 'Voltar')) return;
+    if (!await App.confirmar('Tem certeza que conferiu este envelope?\n\nLacre ' + lacre + ', com ' + reais(x.v) + '. Ele entra na lista para depositar.', '✓ Conferido', 'Voltar')) return;
     marcando = true; let j; try { j = await App.comPin('envelopeOk', { id: x.id, lacre }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { marcando = false; }
-    if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui aprovar.'));
+    if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui marcar.'));
     aberto = ''; const fora = l => l.filter(y => chaveDe(y) !== chaveDe(a)); lista = fora(lista); if (memoria) memoria.av = fora(memoria.av);
-    App.toast('✓ Envelope aprovado.'); carregarAvisos();
+    App.toast('✓ Envelope conferido.'); carregarAvisos();
   }
   function informa(a, i) {
     const ab = aberto === chaveDe(a);

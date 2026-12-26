@@ -6,13 +6,13 @@
   const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7), total = l => l.reduce((s, x) => s + Math.round(x.v * 100), 0) / 100;
   const n = q => q + (q === 1 ? ' envelope' : ' envelopes');
   let lista = [], fora = {}; // fora: dias que a pessoa tirou desta vez
-  const vai = () => lista.filter(x => !fora[x.d]);
+  const vai = () => lista.filter(x => !fora[x.d] && !x.espera); // em dúvida: só depois de "Conferido" (aviso da tela inicial)
   const parte = x => x.de ? 'falta depositar, de ' + reais(x.de) : '';
 
   function html(abertos) {
     lista = abertos || []; const l = vai(); if (!lista.length) return '';
-    return '<div class="gd"><p class="nota">Todos vão na lista. Toque em um para tirar.</p>' + lista.map(x => '<button type="button" class="gd-lin" role="checkbox" aria-checked="' + !fora[x.d] + '" data-gd="' + x.d + '"><i aria-hidden="true">' + (fora[x.d] ? '' : '✓') + '</i><span>' +
-      (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + (x.de ? ', ' + parte(x) : '') + (x.espera ? ', ⚠ espera o seu OK' : '') + '</small></span><b>' + reais(x.v) + '</b></button>').join('') +
+    return '<div class="gd"><p class="nota">Os marcados vão na lista. Toque em um para tirar.</p>' + lista.map(x => x.espera ? '<div class="gd-lin"><i aria-hidden="true">⚠</i><span>' + (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + ', confira antes: está nos avisos da tela inicial</small></span><b>' + reais(x.v) + '</b></div>' : '<button type="button" class="gd-lin" role="checkbox" aria-checked="' + !fora[x.d] + '" data-gd="' + x.d + '"><i aria-hidden="true">' + (fora[x.d] ? '' : '✓') + '</i><span>' +
+      (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + (x.de ? ', ' + parte(x) : '') + '</small></span><b>' + reais(x.v) + '</b></button>').join('') +
       '<p class="gd-tot"><span>' + n(l.length) + '</span><b>' + reais(total(l)) + '</b></p><button type="button" class="btn-acao forte" data-gd-enviar' + (l.length ? '' : ' disabled') + '>📲 Enviar lista em imagem…</button></div>';
   }
   function imagem(l) {

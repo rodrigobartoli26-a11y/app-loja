@@ -47,7 +47,7 @@ function lerFechamento_(d) {
 }
 
 // ---------- Envelope do dinheiro ----------
-// Envelope transparente, fechado, com o lacre numerado e as notas à vista (Rodrigo, 25/12). A pessoa não digita nada: o que o app não conferir espera o OK da Gestão.
+// Envelope transparente, fechado, com o lacre numerado e as notas à vista (Rodrigo, 25/12). A pessoa não digita nada: o que o app não conferir não trava o caixa: vira aviso e e-mail, e a Gestão confere no dia seguinte (Rodrigo, 26/12).
 // trocada: é a foto de um relatório. reconhecida: aparece texto de nota de real. soma: null = não achou o valor de nenhuma nota; quem confere é a Gestão.
 function lerEnvelope_(texto) {
   const de = fechOrigem_('envelope', texto), r = { ok: true, tipo: 'envelope', reconhecida: false, lacre: '', soma: null };
@@ -67,13 +67,23 @@ function notasDoTexto_(texto) {
   return soma ? { soma: soma, notas: Object.keys(q).map(Number).sort((a, b) => b - a).map(n => q[n] + ' de ' + n).join(', ') } : { soma: null };
 }
 const ENV_ESPERA = 'Esperando OK: ', envEspera_ = r => String(r[FECH_CONF]).indexOf(ENV_ESPERA) === 0 ? String(r[FECH_CONF]).slice(ENV_ESPERA.length) : '';
-// Só Gestão: envelopes que o app não conferiu sozinho. Fica até aprovar; não tem "Estou ciente".
+// Foto mais nova do envelope na coluna Fotos.
+const envFoto_ = t => { const f = String(t).match(/dinheiro: (https:\/\/\S+)/g); return f ? f[f.length - 1].slice(10) : ''; };
+function emailEnvelope_(d, r) {
+  const br = String(d.data).slice(8, 10) + '/' + String(d.data).slice(5, 7), v = 'R$ ' + (Number(r[23]) || 0).toFixed(2).replace('.', ',');
+  try {
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Conferir o envelope do caixa de ' + br + ' (' + v + ')',
+      'O app ficou em dúvida no envelope do caixa de ' + br + ', fechado por ' + r[1] + ':\n\n' + envEspera_(r) + '\n\nTem que ter no envelope: ' + v + '\nLacre: ' + (lacreLimpo_(r[FECH_LACRE]) || 'não lido') + '\nFoto: ' + (envFoto_(r[29]) || 'sem foto') +
+      '\n\nCom o envelope na mão, veja se o lacre é o mesmo da foto, se a emenda está bem fechada e se o dinheiro está certo. Depois abra o app e toque em Conferido: só então ele entra na lista de depósito.');
+  } catch (e) { console.error(e); } // sem e-mail, o aviso no app continua
+}
+// Só Gestão: envelopes que o app não conferiu sozinho. Fica até marcar "Conferido"; não tem "Estou ciente".
 function avisosEnvelopeOk_(ss) {
   const sh = abaFech_(ss); if (!sh) return [];
   return linhas_(sh, FECH_CAB.length).filter(envEspera_).map(r => {
-    const d = diaFech_(ss, r), f = String(r[29]).match(/dinheiro: (https:\/\/\S+)/g);
-    return { tipo: 'critico', icone: '$', titulo: 'Envelope de ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ' espera o seu OK', sub: envEspera_(r), gestao: true, dono: true,
-      aprova: { id: String(r[FECH_ID]), d: d, v: Number(r[23]) || 0, lacre: lacreLimpo_(r[FECH_LACRE]), quem: String(r[1]), foto: f ? f[f.length - 1].slice(10) : '' } };
+    const d = diaFech_(ss, r);
+    return { tipo: 'critico', icone: '$', titulo: 'Envelope de ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ': confira', sub: envEspera_(r), gestao: true, dono: true,
+      aprova: { id: String(r[FECH_ID]), d: d, v: Number(r[23]) || 0, lacre: lacreLimpo_(r[FECH_LACRE]), quem: String(r[1]), foto: envFoto_(r[29]) } };
   });
 }
 // d = { token, id, lacre }: lacre só quando o app não leu; quem digita é a Gestão, olhando a foto.
@@ -85,7 +95,7 @@ function envelopeOk_(d) {
   const n = lacreLimpo_(l[i][FECH_LACRE]) || lacreLimpo_(d.lacre); if (n.length < 4) return { ok: false, erro: 'Digite o número do lacre que está na foto.' };
   const rep = !lacreLimpo_(l[i][FECH_LACRE]) && lacresUsados_(ss, l).find(x => lacreIgual_(x.n, n));
   if (rep) return { ok: false, erro: 'Esse lacre já está no caixa de ' + rep.d.slice(8, 10) + '/' + rep.d.slice(5, 7) + '.' };
-  sh.getRange(i + 2, FECH_LACRE + 1, 1, 2).setValues([["'" + n, 'OK de ' + p.nome + ' em ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm') + ' (' + envEspera_(l[i]) + ')']]);
+  sh.getRange(i + 2, FECH_LACRE + 1, 1, 2).setValues([["'" + n, 'Conferido por ' + p.nome + ' em ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm') + ' (' + envEspera_(l[i]) + ')']]);
   return { ok: true };
 }
 // Igual a lacreLimpo e lacreIgual em js/fechamento.js. Os zeros da frente ficam guardados, mas não contam na comparação.
@@ -340,7 +350,7 @@ function gravarFechamento_(id, d) {
   // O app já barra o lacre repetido; aqui chega o que foi fechado sem internet. Entra, com aviso para a Gestão. Correção de versão antiga do app não manda o lacre: fica o que estava.
   const lacre = d.lacre === undefined && pos >= 0 ? lacreLimpo_(linhas[pos][FECH_LACRE]) : lacreLimpo_(d.lacre);
   const rep = lacresUsados_(ss, linhas.filter((r, i) => i !== pos)).find(x => lacreIgual_(x.n, lacre));
-  // O que o app não conferiu (envFalta) espera o OK da Gestão. Correção sem mexer no envelope não manda envFalta: fica como estava.
+  // O que o app não conferiu (envFalta) espera a conferência da Gestão, sem travar o caixa. Correção sem mexer no envelope não manda envFalta: fica como estava.
   const falta = (d.envFalta || []).concat(rep ? 'o lacre ' + lacre + ' já estava no caixa de ' + rep.d.slice(8, 10) + '/' + rep.d.slice(5, 7) : []).map(x => String(x).slice(0, 160));
   const conf = !(Number(d.envelope) > 0) ? '' : falta.length ? ENV_ESPERA + falta.join('; ') : d.envFalta || pos < 0 ? '' : String(linhas[pos][FECH_CONF]);
   const nova = [d.data, d.quem, n(d.abertura), n(d.contado), n(d.acrescimos), n(d.saidas), d.justificativa || '',
@@ -364,6 +374,7 @@ function gravarFechamento_(id, d) {
       '. Mudou: ' + (mudou.join('; ') || 'nenhum valor') + (v[30] ? '. Imagem antiga: ' + v[30] : '') + ' [' + id + ']'].filter(Boolean).join('\n');
     sh.getRange(pos + 2, 1, 1, nova.length).setValues([nova]);
   } else sh.appendRow(nova);
+  if (falta.length) emailEnvelope_(d, nova);
   return { ok: true, imagem: imagem };
 }
 
