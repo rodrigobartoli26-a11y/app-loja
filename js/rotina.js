@@ -1,5 +1,5 @@
-// Minha rotina (só Gestão): tudo o que a Gestão precisa fazer, separado em Hoje, Semana, Mês e De vez em quando. Uma linha por item, com ✓ ao lado.
-// Os itens são os lembretes "Só Gestão"; as linhas com ▶ vêm dos avisos do app e somem sozinhas quando resolvidas (Rotina.gs). Nada fica guardado no celular.
+// Minha rotina (só Gestão): o que a Gestão precisa fazer fora do que os avisos já mostram, separado em Hoje, Semana, Mês e De vez em quando. Uma linha por item, com ✓ ao lado.
+// Os itens são os lembretes "Só Gestão" (Rotina.gs). Nada fica guardado no celular.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -27,11 +27,9 @@
       ${x.abrir ? `<a class="btn-acao rt-ir" href="${esc(x.abrir)}"${fora ? ' target="_blank" rel="noopener"' : ''}>▶ Abrir${fora ? '' : ' ' + (TELA[x.abrir.slice(1)] || 'no app')}</a>` : ''}
       <div class="dois pd-mais"><button type="button" class="btn-acao" data-mudar>${x.proxima ? '✏️ Mudar' : '📅 Pôr a data'}</button><button type="button" class="btn-acao" data-apagar>🗑 Apagar</button></div></div>` : '') + '</div>';
   }
-  const auto = a => `<a class="pd-item rt-auto" href="#${esc(a.ir)}"><span>${a.urgente ? '<b class="rt-al">⚠</b> ' : ''}${esc(App.trocarNomes(a.t))}${a.sub ? `<small>${esc(App.trocarNomes(a.sub))}</small>` : ''}</span><span class="av-ir" aria-hidden="true">▶</span></a>`;
   function desenhar() {
     if (!dados) { $('rtCorpo').innerHTML = ''; return; }
     const g = BLOCOS.map(() => []);
-    (dados.auto || []).forEach(a => g[a.hoje ? 0 : 1].push(auto(a)));
     dados.itens.filter(x => feitos[x.id] !== x.proxima).sort((a, b) => (a.proxima || '9').localeCompare(b.proxima || '9')).forEach(x => g[bloco(x)].push(linha(x)));
     $('rtCorpo').innerHTML = BLOCOS.map((t, i) => `<h2 class="secao">${t}${g[i].length ? ` (${g[i].length})` : ''}</h2>` + (g[i].length ? `<div class="cartao pd-lista">${g[i].join('')}</div>` : `<p class="info">${i ? 'Nada aqui.' : '✓ Nada para hoje.'}</p>`)).join('');
   }
@@ -51,7 +49,7 @@
     let j; try { j = await App.comPin('lembreteAdm', Object.assign({ rotina: true, soGestao: true }, d)); } catch (e) { App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); return false; } finally { ocupado = false; }
     if (!j.ok) { if (!j.sessao) App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
     if (quem !== dono || !dados) return true;
-    vez++; dados = Object.assign(j, { auto: j.auto || dados.auto }); desenhar(); App.toast('✓ ' + msg); return true;
+    vez++; dados = j; desenhar(); App.toast('✓ ' + msg); return true;
   }
   $('rtForm').addEventListener('submit', async e => {
     e.preventDefault(); const oque = $('rtOque').value.trim(), freq = $('rtFreq').value, proxima = $('rtProxima').value, id = editando ? editando.id : '';
@@ -77,7 +75,7 @@
     if (minha !== vez || dono !== (App.sessao() || {}).id) return;
     if (!j.ok) { if (!j.sessao) $('rtInfo').textContent = '⚠ Não atualizou: ' + (j.erro || 'erro na planilha') + '.'; return; }
     dados = j; const fila = await Fila.pendente(['lembreteFeito']).catch(() => false); if (!fila) feitos = {}; // o que foi marcado já está na planilha
-    $('rtInfo').textContent = j.falhou ? '⚠ Não consegui ler as contas dos próximos dias.' : ''; $('rtNovo').hidden = !$('rtForm').hidden; desenhar();
+    $('rtInfo').textContent = ''; $('rtNovo').hidden = !$('rtForm').hidden; desenhar();
   }
   document.addEventListener('tela', e => { if (e.detail === 'rotina') carregar(); else if (e.detail === 'quem') { dados = null; dono = ''; desenhar(); } });
   document.addEventListener('filaEnviada', () => { if (!$('tela-rotina').hidden) carregar(); });
