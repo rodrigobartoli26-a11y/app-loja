@@ -5,6 +5,7 @@
  *   Getnet "Fechamento final"     → REAL crédito e débito (soma dos SUB TOTAL de cada bandeira)
  *   C6 Pay "Relatório totais"     → REAL pix (Total VENDA)
  *   iFood Gestor de Pedidos       → DELIVERY (Total faturado)
+ *   Envelope do dinheiro      → número do lacre (só o número; valor, data e nome não são lidos)
  * Só a contagem do dinheiro é manual. O app só PRÉ-PREENCHE: a pessoa confere.
  * Grava na aba "Fechamentos de caixa" e guarda fotos + imagem no Drive (02 - Entrada/Fechamentos de caixa).
  */
@@ -13,21 +14,21 @@ const FECH_CAB = ['Data', 'Registrado por', 'Abertura (fundo)', 'Dinheiro contad
   'Dinheiro ref. vendas', 'Sistema crédito', 'Sistema débito', 'Sistema dinheiro', 'Sistema pix', 'Sistema vale',
   'Real crédito', 'Real débito', 'Real dinheiro', 'Real pix', 'Real vale', 'Total balcão sistema', 'Total balcão real',
   'Diferença', 'Delivery iFood', 'Total vendas do dia', 'Envelope depósito', 'Caixa dia seguinte',
-  'Cédulas do dia', 'Cédulas dia seguinte', 'Alertas', 'Obs', 'Fotos', 'Imagem', 'ID', 'Correções'];
-const FECH_ID = 31; // posição da coluna ID (a partir de 0)
+  'Cédulas do dia', 'Cédulas dia seguinte', 'Alertas', 'Obs', 'Fotos', 'Imagem', 'ID', 'Correções', 'Lacre do envelope'];
+const FECH_ID = 31, FECH_LACRE = 33; // posição das colunas ID e Lacre (a partir de 0)
 
-// Aba do fechamento já com a coluna "Correções" (criada depois). criar = false: devolve null se a aba não existe.
+// Aba do fechamento já com as colunas criadas depois (Correções e Lacre). criar = false: devolve null se a aba não existe.
 function abaFech_(ss, criar) {
   const sh = criar ? aba_(ss, FECH_ABA, FECH_CAB) : ss.getSheetByName(FECH_ABA);
   if (!sh) return null;
   if (sh.getMaxColumns() < FECH_CAB.length) sh.insertColumnsAfter(sh.getMaxColumns(), FECH_CAB.length - sh.getMaxColumns());
   const cab = sh.getRange(1, FECH_CAB.length);
-  if (cab.getValue() === '') cab.setValue('Correções').setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF');
+  if (cab.getValue() === '') sh.getRange(1, FECH_ID + 2, 1, FECH_CAB.length - FECH_ID - 1).setValues([FECH_CAB.slice(FECH_ID + 1)]).setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF');
   return sh;
 }
 
 // ---------- Leitura (OCR) ----------
-// d = { tipo: 'degust'|'getnet'|'c6'|'ifood', dataUrl }
+// d = { tipo: 'degust'|'getnet'|'c6'|'ifood'|'envelope', dataUrl }
 function lerFechamento_(d) {
   if (typeof Drive === 'undefined') return { ok: false, erro: 'Leitura de foto ainda não ligada no Apps Script.' };
   const partes = String(d.dataUrl || '').split(',');
@@ -38,11 +39,30 @@ function lerFechamento_(d) {
   let texto = '';
   try { texto = DocumentApp.openById(doc.id).getBody().getText(); }
   finally { try { DriveApp.getFileById(doc.id).setTrashed(true); } catch (e) { /* fica na pasta */ } }
+  if (d.tipo === 'envelope') return { ok: true, tipo: d.tipo, lacre: lacreDoTexto_(texto) };
   // Primeiro confirma de onde é o relatório; só depois lê os valores.
   const de = fechOrigem_(d.tipo, texto);
   if (de !== d.tipo) return de ? { ok: true, tipo: d.tipo, lido: false, valores: {}, trocada: de } : { ok: true, tipo: d.tipo, lido: false, valores: {}, naoReconhecida: true };
   return Object.assign({ ok: true, tipo: d.tipo }, analisarFechamento_(d.tipo, texto));
 }
+
+// ---------- Lacre do envelope ----------
+// Igual a lacreLimpo e lacreIgual em js/fechamento.js. Os zeros da frente ficam guardados, mas não contam na comparação.
+const lacreLimpo_ = t => String(t === undefined || t === null ? '' : t).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
+const lacreIgual_ = (a, b) => !!a && lacreLimpo_(a).replace(/^0+/, '') === lacreLimpo_(b).replace(/^0+/, '');
+// Número impresso no envelope (6 ou mais dígitos; costuma sair duas vezes, no envelope e no canhoto). Dois candidatos empatados = '' (a pessoa digita).
+function lacreDoTexto_(texto) {
+  const u = fechSem_(texto).replace(/[º°]/g, 'O')
+    .replace(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\(\d{2}\)\s*9?\s?\d{4}[-\s]?\d{4}|\d{4,5}-\d{4}|\d{5}-\d{3}(?!\d)/g, ' ') // CNPJ, telefone e CEP
+    .replace(/\b\d{1,2}\s*[\/.-]\s*\d{1,2}\s*[\/.-]\s*\d{2,4}\b|R\$\s*[\d.,]+|\d[\d.]*,\d{2}(?!\d)/g, ' '); // datas e valores
+  const votos = {}, soma = (n, v) => { n = n.replace(/\s/g, ''); votos[n] = (votos[n] || 0) + v; };
+  (u.match(/(?<![A-Z0-9])[A-Z]{0,3}\d{6,14}(?![A-Z0-9])/g) || []).forEach(n => soma(n, 1));
+  (u.match(/(?:LACRE|NUMERO|SERIE|CONTROLE|\bN[O.])[\s:.O]*\d{6,14}(?!\d)/g) || []).forEach(m => soma(m.match(/\d+$/)[0], 2));
+  const l = Object.keys(votos).sort((a, b) => votos[b] - votos[a]);
+  return l.length && (l.length === 1 || votos[l[0]] > votos[l[1]]) ? l[0] : '';
+}
+// Lacres já usados: [{ d: dia, n: número }].
+function lacresUsados_(ss, vals) { return vals.filter(r => lacreLimpo_(r[FECH_LACRE])).map(r => ({ d: diaFech_(ss, r), n: lacreLimpo_(r[FECH_LACRE]) })); }
 
 // De onde é o relatório, pelas palavras que só ele tem. Ganha quem tiver mais sinais; empate fica com o esperado. '' = não reconheceu.
 // O Degust também escreve "IFOOD" na lista de pagamentos, por isso só "iFood" não basta.
@@ -176,20 +196,21 @@ function analisarFechamento_(tipo, texto) {
 // ultimo: o do dia mais novo, ou o do dia pedido (dia). fechados: dias que já têm caixa fechado (só pode um por dia).
 function dadosFechamento_(dia) {
   const ss = planilha_(), sh = abaFech_(ss), semCaixa = semCaixa_(ss).map(x => x.d);
-  if (!sh || sh.getLastRow() < 2) return { ok: true, ultimo: null, fechados: [], semCaixa: semCaixa };
+  if (!sh || sh.getLastRow() < 2) return { ok: true, ultimo: null, fechados: [], lacres: [], semCaixa: semCaixa };
   const vals = linhas_(sh, FECH_CAB.length), n = v => Number(v) || 0, de = x => diaFech_(ss, x);
   const quem = {}; vals.forEach(x => { quem[de(x)] = String(x[1]); });
   const fechados = Object.keys(quem).sort().slice(-90).map(d => ({ d: d, q: quem[d] }));
+  const lacres = lacresUsados_(ss, vals).slice(-400);
   const maisNovo = antesDe => vals.reduce((a, x) => (!antesDe || de(x) < antesDe) && (!a || de(x) >= de(a)) ? x : a, null);
   const r = dia ? vals.filter(x => de(x) === dia).pop() : maisNovo();
-  if (!r) return { ok: true, ultimo: null, fechados: fechados, semCaixa: semCaixa };
+  if (!r) return { ok: true, ultimo: null, fechados: fechados, lacres: lacres, semCaixa: semCaixa };
   const data = de(r), ant = maisNovo(data);
   // dados: tudo o que a tela precisa para corrigir o último fechamento (menos as fotos).
-  return { ok: true, fechados: fechados, semCaixa: semCaixa, ultimo: { data: data, seguinte: n(r[24]), quem: r[1], id: String(r[FECH_ID]), antes: ant ? n(ant[24]) : 0,
+  return { ok: true, fechados: fechados, lacres: lacres, semCaixa: semCaixa, ultimo: { data: data, seguinte: n(r[24]), quem: r[1], id: String(r[FECH_ID]), antes: ant ? n(ant[24]) : 0,
     dados: { abertura: n(r[2]), contado: n(r[3]), acrescimos: n(r[4]), saidas: n(r[5]), justificativa: String(r[6]),
       sistema: { credito: n(r[8]), debito: n(r[9]), dinheiro: n(r[10]), pix: n(r[11]), vale: n(r[12]) },
       real: { credito: n(r[13]), debito: n(r[14]), dinheiro: n(r[15]), pix: n(r[16]), vale: n(r[17]) },
-      delivery: n(r[21]), totalDia: n(r[22]), cedulasHoje: lerCedulas_(r[25]), cedulasAmanha: lerCedulas_(r[26]), obs: String(r[28]) } } };
+      delivery: n(r[21]), totalDia: n(r[22]), cedulasHoje: lerCedulas_(r[25]), cedulasAmanha: lerCedulas_(r[26]), obs: String(r[28]), lacre: lacreLimpo_(r[FECH_LACRE]) } } };
 }
 const diaFech_ = (ss, r) => r[0] instanceof Date ? hoje_(ss, r[0]) : String(r[0]);
 // "3× R$50, moedas R$ 4,50" → { 50: 3, moedas: '4,50' }
@@ -274,15 +295,20 @@ function gravarFechamento_(id, d) {
   const imagem = d.imagem ? salvar(d.imagem, d.data + ' Fechamento de caixa - ' + d.totalTexto + (d.corrige ? ' (corrigido)' : '') + '.jpg') : '';
   const s = d.sistema || {}, re = d.real || {}, n = v => Number(v) || 0;
   const ced = c => Object.keys(c || {}).filter(k => k === 'moedas' || n(c[k])).map(k => (k === 'moedas' ? 'moedas R$ ' + c[k] : c[k] + '× R$' + k)).join(', ');
+  // O app já barra o lacre repetido; aqui chega o que foi fechado sem internet. Entra, com aviso para a Gestão. Correção de versão antiga do app não manda o lacre: fica o que estava.
+  const lacre = d.lacre === undefined && pos >= 0 ? lacreLimpo_(linhas[pos][FECH_LACRE]) : lacreLimpo_(d.lacre);
+  const rep = lacresUsados_(ss, linhas.filter((r, i) => i !== pos)).find(x => lacreIgual_(x.n, lacre));
+  if (rep) d.alertas = (d.alertas || []).concat('o lacre ' + lacre + ' já estava no caixa de ' + rep.d.slice(8, 10) + '/' + rep.d.slice(5, 7));
   const nova = [d.data, d.quem, n(d.abertura), n(d.contado), n(d.acrescimos), n(d.saidas), d.justificativa || '',
     n(d.refVendas), n(s.credito), n(s.debito), n(s.dinheiro), n(s.pix), n(s.vale),
     n(re.credito), n(re.debito), n(re.dinheiro), n(re.pix), n(re.vale), n(d.totalSistema), n(d.totalReal),
     n(d.diferenca), n(d.delivery), n(d.totalDia), n(d.envelope), n(d.seguinte),
-    ced(d.cedulasHoje), ced(d.cedulasAmanha), (d.alertas || []).join(' | '), d.obs || '', fotos, imagem, id, ''];
+    ced(d.cedulasHoje), ced(d.cedulasAmanha), (d.alertas || []).join(' | '), d.obs || '', fotos, imagem, id, '', lacre && "'" + lacre]; // o ' guarda como texto: não perde os zeros da frente
   // Correção: atualiza a mesma linha e deixa escrito quem corrigiu, o motivo e o que mudou (antes → depois).
   if (pos >= 0) {
     const v = linhas[pos], br = x => n(x).toFixed(2).replace('.', ','), mudou = [];
     for (let k = 2; k <= 24; k++) if (k !== 6 && Math.abs(n(v[k]) - n(nova[k])) > 0.004) mudou.push(FECH_CAB[k] + ' ' + br(v[k]) + ' → ' + br(nova[k]));
+    if (lacreLimpo_(v[FECH_LACRE]) !== lacre) mudou.push('Lacre ' + (lacreLimpo_(v[FECH_LACRE]) || 'sem número') + ' → ' + (lacre || 'sem número'));
     nova[1] = v[1]; nova[FECH_ID] = v[FECH_ID];
     // Os alertas são refeitos com os valores corrigidos. Correção do próprio Rodrigo não vira aviso para ele (fica na coluna Correções).
     // A abertura diferente do primeiro envio continua registrada, mesmo se a correção for feita em outro celular.

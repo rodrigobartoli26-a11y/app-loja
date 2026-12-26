@@ -24,10 +24,10 @@ function historico_(dataTxt) {
 
   // Fechamento de caixa (o último do dia, se lançaram mais de um)
   let fechamento = null;
-  if (typeof FECH_ABA !== 'undefined') aba(FECH_ABA, 32).forEach(r => {
+  if (typeof FECH_ABA !== 'undefined') (sh => sh ? linhas_(sh, FECH_CAB.length) : [])(abaFech_(ss)).forEach(r => {
     if (!ehDia(r[0])) return;
     fechamento = { del: ['caixa', String(r[FECH_ID])], quem: r[1], totalDia: r[22], balcaoSistema: r[18], balcaoReal: r[19], diferenca: r[20], delivery: r[21],
-      envelope: r[23], seguinte: r[24], alertas: String(r[27] || ''), obs: String(r[28] || ''),
+      envelope: r[23], lacre: lacreLimpo_(r[FECH_LACRE]), seguinte: r[24], alertas: String(r[27] || ''), obs: String(r[28] || ''),
       imagem: String(r[30] || '').match(/https:\/\/\S+/) ? String(r[30]).match(/https:\/\/\S+/)[0] : '', fotos: links(r[29]) };
   });
 

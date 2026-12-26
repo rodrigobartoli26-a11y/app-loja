@@ -152,7 +152,7 @@
       (ab && a.contas ? listaContas(a) : '') +
       (ab && a.precos ? listaPrecos(a) : '') +
       (ab && a.marca ? '<div class="av-acoes"><button type="button" class="btn-acao forte" data-marca="' + esc(a.marca) + '" data-nome="' + esc(a.titulo) + '">✓ Marcar como feito</button></div>' : '') +
-      (ab && a.envelope ? '<p class="av-env">O aviso sai sozinho quando o depósito aparecer no extrato do C6. Se depositar só uma parte, a soma diminui. Em "Estou ciente", ele volta quando completar mais R$ 1.000.</p>' : '') +
+      (ab && a.abertos ? Guardado.html(a.abertos) : '') + (ab && a.envelope ? '<p class="av-env">O aviso sai sozinho quando o depósito aparecer no extrato do C6. Se depositar só uma parte, a soma diminui. Em "Estou ciente", ele volta quando completar mais R$ 1.000.</p>' : '') +
       (ab && a.ciente ? '<div class="av-acoes">' + (a.ir ? '<a class="btn-acao" href="#' + esc(a.ir) + '">▶ Ver</a>' : '') + '<button type="button" class="btn-acao forte" data-ciente="' + i + '">✓ Estou ciente</button></div>' : '');
   }
   // Alerta antigo, sem tarefa: qualquer pessoa marca, e some para todos até o próximo dia.

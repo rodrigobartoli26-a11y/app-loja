@@ -35,7 +35,7 @@
   function guardado() {
     const E = dados.envelope; if (!E) return '';
     return bloco('Dinheiro guardado para depositar', lin('Guardado', cent(E.guardado), 'dos fechamentos desde ' + dm(E.desde) + ', menos os depósitos', 'grande') +
-      E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem))).join(''), 'O app avisa a cada R$ 1.000. O depósito entra aqui quando aparece no extrato do C6.');
+      E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem))).join(''), 'O app avisa a cada R$ 1.000. O depósito entra aqui quando aparece no extrato do C6.') + (E.abertos && E.abertos.length ? '<h2 class="secao">Envelopes para depositar</h2>' + Guardado.html(E.abertos) : '');
   }
   function desenhar() {
     $('ccRel').hidden = !dados || !dados.linhas.length;

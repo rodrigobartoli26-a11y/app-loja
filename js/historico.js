@@ -19,6 +19,7 @@
       ${linha('Diferença no balcão', ok ? `<span class="hi-status ok">✓ OK ${brl(dif)}</span>` : `<span class="hi-status aviso">${brl(dif)}</span>`)}
       ${linha('iFood', brl(f.delivery))}
       ${linha('Envelope', brl(f.envelope))}
+      ${f.lacre ? linha('Lacre do envelope', esc(f.lacre)) : ''}
       ${linha('Fica para amanhã', brl(f.seguinte))}
       ${linha('Quem fechou', esc(f.quem))}
       ${f.alertas ? `<p class="aviso">${esc(f.alertas).replace(/ \| /g, '<br>')}</p>` : ''}

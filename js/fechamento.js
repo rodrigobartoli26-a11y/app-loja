@@ -1,6 +1,6 @@
 // Tela Fechamento de caixa (fim do dia).
 // Fotos: Degust = SISTEMA; Getnet (crédito/débito) + C6 (pix) = REAL; iFood = delivery. O Google lê e pré-preenche.
-// Só o dinheiro é contado à mão (cédulas); a foto do envelope não é lida, vai no pacote para conferir. Gera a imagem no layout do CAIXA DIÁRIO para o grupo Financeiro.
+// Só o dinheiro é contado à mão (cédulas); da foto do envelope o app lê o número do lacre. Gera a imagem no layout do CAIXA DIÁRIO para o grupo Financeiro.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,12 +16,12 @@
     { k: 'c6', t: 'C6 Pay – Relatório totais', s: 'Pix' },
     { k: 'ifood', t: 'iFood – Total faturado', s: 'delivery' }
   ];
-  const DIN = { k: 'dinheiro', t: 'Foto do envelope', s: 'dinheiro do dia' }; // pedida depois da contagem, sem leitura
+  const DIN = { k: 'dinheiro', t: 'Foto do envelope', s: 'dinheiro do dia' }; // pedida depois da contagem; dela só se lê o número do lacre
   const FORMAS = [['credito', 'Cartão de crédito'], ['debito', 'Cartão de débito'], ['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['vale', 'Vale refeição/alimentação']];
   const RASCUNHO = 'fechamentoRascunho';
   // Dias com caixa fechado e dias em que a loja não abriu, como estão na planilha (cópia no celular para abrir sem internet).
   const lista = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
-  let fechados = lista('fechDias'), semCaixa = lista('fechSemCaixa');
+  let fechados = lista('fechDias'), semCaixa = lista('fechSemCaixa'), lacres = lista('fechLacres'); // lacres: [{ d, n }], os já usados
   // Dias anteriores a hoje que ficaram sem fechar, do mais antigo para o mais novo. Conta a partir do primeiro caixa fechado no app.
   const NAO_ABRE = ['12-25', '01-01']; // a loja nunca abre: não pede caixa. Igual a LOJA_FECHA em Rotinas.gs
   function abertos() {
@@ -33,7 +33,7 @@
   }
   const alvo = () => abertos()[0] || hojeISO(); // o caixa que tem que ser fechado agora
   const novo = () => ({ data: alvo(), dia: hojeISO(), veio: '', fotos: {}, semIfood: false, hoje: {}, amanha: {}, mov: '', saidas: '', acrescimos: '', just: '',
-    sis: {}, real: {}, abertura: '', abDegust: '', abJust: '', trocas: {}, delivery: '', ver: false, obs: '', separei: false, manual: {}, recusa: {}, recusas: {} });
+    sis: {}, real: {}, abertura: '', abDegust: '', abJust: '', trocas: {}, delivery: '', ver: false, obs: '', separei: false, manual: {}, recusa: {}, recusas: {}, lacre: '', lacreLido: '', semLacre: false });
   let st = novo(), ultimo = null, enviado = null, fotosEnviadas = null; // { id, fotos } do último fechamento, para o pacote da correção
   try { const r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); if (r && r.fotos) { st = Object.assign(novo(), r); if (!r.dia) st.dia = st.data; if (!r.manual) st.separei = false; if (r.abDegust === undefined) st.abDegust = r.abertura || ''; } } catch (e) {}
   function guardar() {
@@ -116,8 +116,9 @@
   async function foto(k, f) {
     if (!f) return;
     if (k === 'dinheiro') { // guarda quanto era o envelope na hora da foto, para avisar se a contagem mudar depois
-      try { const dataUrl = await lerArquivo(f, 1400); st.fotos[k] = { dataUrl, estado: 'ok', res: { envelope: contas().envelope } }; } catch (e) { return App.toast('⚠ ' + e.message); }
-      return tela();
+      try { const dataUrl = await lerArquivo(f, 1600); st.fotos[k] = { dataUrl, estado: 'ok', res: { envelope: contas().envelope } }; } catch (e) { return App.toast('⚠ ' + e.message); }
+      if (st.lacre === st.lacreLido) st.lacre = ''; // era o da foto antiga; o digitado fica
+      st.lacreLido = ''; st.semLacre = false; tela(); return lerLacre();
     }
     const antes = st.fotos[k];
     try { st.fotos[k] = { dataUrl: await lerArquivo(f), estado: 'lendo' }; } catch (e) { return App.toast('⚠ ' + e.message); }
@@ -127,6 +128,23 @@
     if (antes) st.trocas[k] = (st.trocas[k] || 0) + 1;
     if (k === 'ifood') st.semIfood = false;
     tela(); ler(k);
+  }
+  // Número do lacre: o app lê da foto e a pessoa confere. Não segura o fechamento: sem leitura, digita.
+  const lacreLimpo = t => String(t || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20), semZero = t => lacreLimpo(t).replace(/^0+/, '');
+  const lacreUsado = () => semZero(st.lacre) && lacres.find(x => x.d !== st.data && semZero(x.n) === semZero(st.lacre));
+  let lacreLendo = null;
+  async function lerLacre() {
+    const fo = st.fotos.dinheiro; if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
+    lacreLendo = fo; calcular(); let n = '';
+    try {
+      const r = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ acao: 'lerFechamento', token: App.token(), dados: { tipo: 'envelope', dataUrl: fo.dataUrl } }) });
+      n = lacreLimpo((await r.json()).lacre);
+    } catch (e) { /* digita */ }
+    if (lacreLendo !== fo) return; // já há outra foto sendo lida
+    lacreLendo = null; if (st.fotos.dinheiro !== fo || enviado) return;
+    st.lacreLido = n; if (n && !lacreLimpo(st.lacre) && !st.semLacre) { st.lacre = n; const e = $('fcLacre'); if (e) e.value = n; }
+    calcular();
   }
   function limparLidos(k, v) {
     if (k === 'degust') { FORMAS.forEach(([f]) => { if (typeof v[f] === 'number') st.sis[f] = ''; }); if (typeof v.abertura === 'number') st.abDegust = ''; }
@@ -234,7 +252,7 @@
     st = novo(); enviado = null;
     Object.assign(st, { corrige: u.id, fechouQuem: u.quem || '', antes: u.antes || 0, data: u.data, hoje: Object.assign({}, d.cedulasHoje),
       mov: d.saidas || d.acrescimos ? 'Sim' : '', saidas: d.saidas ? v(d.saidas) : '', acrescimos: d.acrescimos ? v(d.acrescimos) : '', just: d.justificativa || '',
-      abertura: v(d.abertura), abDegust: d.abDegust ? v(d.abDegust) : '', abJust: d.abJust || '', delivery: d.delivery ? v(d.delivery) : '', semIfood: !d.delivery, obs: d.obs || '' });
+      abertura: v(d.abertura), abDegust: d.abDegust ? v(d.abDegust) : '', abJust: d.abJust || '', delivery: d.delivery ? v(d.delivery) : '', semIfood: !d.delivery, obs: d.obs || '', lacre: d.lacre || '', semLacre: d.envelope > 0.004 && !d.lacre });
     FORMAS.forEach(([k]) => { const zero = k === 'vale' && !d.sistema.vale && !d.real.vale; st.sis[k] = zero ? '' : v(d.sistema[k]); if (k !== 'dinheiro') st.real[k] = zero ? '' : v(d.real[k]); });
     st.real.pixC6 = st.real.pix;
     // O que foi separado diferente da regra continua como estava; o resto o app recalcula se a contagem mudar.
@@ -252,12 +270,19 @@
     '<div class="dois"><label class="btn-foto" for="fcCam' + f.k + '">📷 ' + (st.fotos[f.k] ? 'Trocar' : 'Tirar foto') + '</label><label class="btn-foto" for="fcArq' + f.k + '">🖼️ ' + (st.fotos[f.k] ? 'Trocar pela galeria' : 'Galeria') + '</label></div>' +
     '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
     (f.k === 'ifood' && !st.fotos.ifood ? '<button type="button" class="opcao fc-sem" id="fcSemIfood" aria-pressed="' + st.semIfood + '">Sem iFood hoje</button>' : '') +
-    '<p class="nota forte" aria-live="polite"' + (f.k === 'dinheiro' ? ' id="fcDinEst"' : '') + '>' + (f.k === 'dinheiro' ? '' : esc(lido(f.k))) + '</p></div>';
+    '<p class="nota forte" aria-live="polite"' + (f.k === 'dinheiro' ? ' id="fcDinEst"' : '') + '>' + (f.k === 'dinheiro' ? '' : esc(lido(f.k))) + '</p>' +
+    (f.k === 'dinheiro' ? '<div id="fcLacreBox"><label for="fcLacre" class="rot">Número do lacre do envelope</label><input id="fcLacre" class="campo" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="Igual ao impresso no envelope" value="' + esc(st.lacre) + '"><p class="nota" id="fcLacreEst" aria-live="polite"></p>' +
+      '<button type="button" class="opcao fc-sem" id="fcSemLacre" aria-pressed="' + st.semLacre + '">Envelope sem número</button></div>' : '') + '</div>';
   // Foto do envelope: o texto acompanha o valor do envelope enquanto a pessoa conta.
   const envMudou = c => { const e = ((st.fotos.dinheiro || {}).res || {}).envelope; return e > 0.004 && Math.abs(e - c.envelope) > 0.004; };
   function textosDinheiro(c, t) {
-    t('fcDinDica', c.contado && c.envelope < 0.005 ? 'Hoje não vai dinheiro no envelope: não precisa de foto.' : 'Feche o envelope' + (c.envelope > 0.004 ? ' com ' + reais(c.envelope).replace(' ', '\u00a0') : '') + ' e fotografe a frente, com o valor, a data e o seu nome aparecendo.');
+    t('fcDinDica', c.contado && c.envelope < 0.005 ? 'Hoje não vai dinheiro no envelope: não precisa de foto.' : 'Feche o envelope' + (c.envelope > 0.004 ? ' com ' + reais(c.envelope).replace(' ', '\u00a0') : '') + ' e fotografe a frente, com o número do lacre, o valor, a data e o seu nome aparecendo.');
     t('fcDinEst', !st.fotos.dinheiro ? (st.corrige ? '✓ Foto já enviada. Se o envelope mudou, tire outra.' : '') : envMudou(c) ? '⚠ O envelope era ' + reais(st.fotos.dinheiro.res.envelope) + ' na foto e agora é ' + reais(c.envelope) + '. Tire outra foto.' : '✓ Foto do envelope pronta');
+    if ($('fcLacreBox')) $('fcLacreBox').hidden = !!c.contado && c.envelope < 0.005;
+    if ($('fcSemLacre')) $('fcSemLacre').setAttribute('aria-pressed', st.semLacre);
+    const u = lacreUsado(), n = lacreLimpo(st.lacre), l = st.lacreLido;
+    t('fcLacreEst', st.semLacre ? '' : u ? '⛔ Esse lacre já foi usado no caixa de ' + dm(u.d) + '. Confira o número.' : lacreLendo && lacreLendo === st.fotos.dinheiro ? '⏳ Lendo o número na foto…' :
+      n && l ? (n === l ? '✓ Lido da foto. Confira com o envelope.' : '⚠ Na foto o app leu ' + l + '. Confira com o envelope.') : st.fotos.dinheiro && !n ? 'Não consegui ler o número na foto. Digite o que está impresso no envelope.' : '');
   }
   function tela() {
     if (enviado) return telaEnviado();
@@ -347,6 +372,7 @@
     else if (el.id === 'fcAbJust') st.abJust = el.value;
     else if (el.id === 'fcMotivo') st.motivo = el.value;
     else if (el.id === 'fcObs') st.obs = el.value;
+    else if (el.id === 'fcLacre') { st.lacre = el.value; if (el.value.trim()) st.semLacre = false; }
     else if (el.id === 'fcData') { st.data = el.value || hojeISO(); st.veio = ''; }
     if (el.classList.contains('fc-errado')) {
       el.classList.remove('fc-errado');
@@ -361,6 +387,7 @@
     if (b.id === 'fcMov') { st.mov = st.mov === 'Sim' ? '' : 'Sim'; tela(); }
     else if (['fcUsarData', 'fcVeio', 'fcAberto'].includes(b.id)) { st.data = b.dataset.dia; st.veio = ''; tela(); window.scrollTo(0, 0); }
     else if (b.id === 'fcSemIfood') { st.semIfood = !st.semIfood; tela(); }
+    else if (b.id === 'fcSemLacre') { st.semLacre = !st.semLacre; if (st.semLacre) { st.lacre = ''; $('fcLacre').value = ''; } calcular(); }
     else if (b.id === 'fcSepara') { st.separei = !st.separei; st.manual = {}; tela(); $('fcSepara').scrollIntoView({ block: 'center' }); }
     else if (b.id === 'fcVer') { st.ver = !st.ver; tela(); }
     else if (b.id === 'fcCorrigir') corrigir(ultimo);
@@ -390,6 +417,10 @@
     if (!c.contado) erro('contar o dinheiro da gaveta', '[data-cedq="hoje"]');
     if (!st.corrige && c.envelope > 0.004 && !st.fotos.dinheiro) erro('a foto do envelope', cartaoFoto('dinheiro'));
     if (envMudou(c) && c.envelope > 0.004) erro('outra foto do envelope, porque o valor mudou', cartaoFoto('dinheiro'));
+    if (c.envelope > 0.004 && !st.semLacre) {
+      const u = lacreUsado(); if (lacreLimpo(st.lacre).length < 4) erro('o número do lacre do envelope (ou toque em "Envelope sem número")', '#fcLacre');
+      else if (u) erro('o número certo do lacre: ' + lacreLimpo(st.lacre) + ' já foi usado no caixa de ' + dm(u.d), '#fcLacre');
+    }
     if (poucoTroco(c)) erro('deixar no caixa pelo menos ' + reais(Math.min(PISO(), c.contado)) + ' (está ficando só ' + reais(c.seguinte) + ')',
       Object.keys(st.manual).filter(n => (n === 'moedas' ? num(st.amanha[n]) < num(st.hoje[n]) : st.amanha[n] < (Number(st.hoje[n]) || 0))).map(n => n === 'moedas' ? '[data-moedas="amanha"]' : '[data-cedq="amanha"][data-n="' + n + '"]'));
     // Foto que ainda não foi tirada já está na lista: não pede de novo os números dela.
@@ -427,6 +458,7 @@
     el.value = tem ? st.manual[n] : '';
     App.toast('⚠ ' + (m ? 'Só tem ' + reais(tem) + ' em moedas' : tem ? 'Só tem ' + tem + (tem === 1 ? ' nota' : ' notas') + ' de R$ ' + n : 'Não tem nota de R$ ' + n) + ' na gaveta. Não pode ficar mais que isso.');
   }
+  const lacreVai = c => c.envelope > 0.004 && !st.semLacre ? lacreLimpo(st.lacre) : '';
   async function fechar() {
     const f = falta();
     if (f.some(x => x.n) && !st.ver) { st.ver = true; tela(); } // falta número: já abre onde digita
@@ -434,7 +466,7 @@
     limparErros();
     $('fcErro').hidden = true;
     const c = contas();
-    const dia = st.data.split('-').reverse().join('/'), resumo = 'Total do dia ' + reais(c.totalDia) + ', envelope ' + reais(c.envelope) + '.', sim = st.corrige ? 'Enviar correção' : 'Fechar caixa';
+    const dia = st.data.split('-').reverse().join('/'), resumo = 'Total do dia ' + reais(c.totalDia) + ', envelope ' + reais(c.envelope) + (lacreVai(c) ? ', lacre ' + lacreVai(c) : '') + '.', sim = st.corrige ? 'Enviar correção' : 'Fechar caixa';
     const od = outraData();
     if (od.length && !await App.confirmar('A foto ' + NOMES[od[0]] + ' parece ser do dia ' + dm(dataFoto(od[0])) + ', e este caixa é do dia ' + dm(st.data) + '.\n\nTem certeza que é a foto certa? O Rodrigo vai ser avisado.', '✓ É a certa', 'Voltar', '⚠ FOTO DE OUTRA DATA')) return;
     if (retro() && !doAberto() && !await App.confirmar('Hoje é ' + hojeISO().split('-').reverse().join('/') + ', e este caixa é de ' + dia + '.\n\nDeseja realmente fazer o fechamento com data retroativa?', '✓ É de ' + dm(st.data), 'Voltar', '⚠ DATA DIFERENTE DO DIA')) return;
@@ -450,13 +482,14 @@
     if (FOTOS.some(f => st.fotos[f.k]) && !Object.keys(st.fotos).some(dataFoto)) alertas.push('data das fotos não conferida (o app não conseguiu ler)');
     const semLer = Object.keys(st.fotos).filter(k => (st.fotos[k].res || {}).naoReconhecida);
     if (semLer.length) alertas.push('o app não confirmou a foto ' + semLer.map(k => DE[k]).join(', ') + ': confira os valores');
+    if (c.envelope > 0.004 && !lacreVai(c) && lacres.length) alertas.push('envelope sem número de lacre'); // só depois que a loja começou a usar envelope numerado
     if (c.saidas) alertas.push('saída de ' + reais(c.saidas) + ': ' + st.just.trim());
     const imagem = desenhar(c);
     const totalTexto = reais(c.totalDia);
     const ced = x => { const o = {}; NOTAS.forEach(n => { if (x[n]) o[n] = x[n]; }); if (num(x.moedas)) o.moedas = virgula(num(x.moedas)); return o; };
     const dados = { quem: App.usuario(), data: st.data, abertura: c.abertura, contado: c.contado, acrescimos: c.acrescimos, saidas: c.saidas, justificativa: st.mov === 'Sim' ? st.just.trim() : '',
       refVendas: c.refVendas, sistema: c.sis, real: c.real, totalSistema: c.totalSistema, totalReal: c.totalReal, diferenca: c.diferenca, delivery: c.delivery,
-      totalDia: c.totalDia, envelope: c.envelope, seguinte: c.seguinte, cedulasHoje: ced(st.hoje), cedulasAmanha: ced(st.amanha), alertas, obs: st.obs.trim(),
+      totalDia: c.totalDia, envelope: c.envelope, lacre: lacreVai(c), seguinte: c.seguinte, cedulasHoje: ced(st.hoje), cedulasAmanha: ced(st.amanha), alertas, obs: st.obs.trim(),
       fotos: Object.keys(st.fotos).map(k => ({ tipo: k, dataUrl: st.fotos[k].dataUrl })), imagem, totalTexto };
     const r2 = o => { Object.keys(o).forEach(k => { if (typeof o[k] === 'number') o[k] = Math.round(o[k] * 100) / 100; else if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) r2(o[k]); }); return o; };
     r2(dados);
@@ -471,6 +504,7 @@
     mandado = { id: corr || id, data: st.data, seguinte: c.seguinte, quem: quemFechou, antes, dados: leve };
     if (!ultimo || ultimo.data <= mandado.data) { ultimo = mandado; localStorage.setItem('fechUltimo', JSON.stringify(ultimo)); }
     if (!fechados.some(x => x.d === st.data)) { fechados.push({ d: st.data, q: quemFechou }); localStorage.setItem('fechDias', JSON.stringify(fechados)); }
+    lacres = lacres.filter(x => x.d !== st.data).concat(dados.lacre ? { d: st.data, n: dados.lacre } : []); localStorage.setItem('fechLacres', JSON.stringify(lacres));
     st = novo(); localStorage.removeItem(RASCUNHO);
     telaEnviado(); window.scrollTo(0, 0);
   }
@@ -549,6 +583,7 @@
     y += 24; y = titulo('CONFERÊNCIA DO DINHEIRO EM ESPÉCIE', y);
     y = par('Dinheiro total do dia', reais(c.contado), y);
     y = par('Valor do envelope para depósito', reais(c.envelope), y, true);
+    if (c.envelope > 0.004) y = par('Lacre do envelope', lacreVai(c) || 'sem número', y, true);
     y = par('Caixa pro dia seguinte', reais(c.seguinte), y);
     y = par('Valor total em dinheiro', reais(c.envelope + c.seguinte), y);
     const ok = Math.abs(c.envelope + c.seguinte - c.contado) < 0.005;
@@ -600,7 +635,7 @@
   }
   async function abrir() {
     try { ultimo = JSON.parse(localStorage.getItem('fechUltimo') || 'null'); } catch (err) {}
-    fechados = lista('fechDias'); semCaixa = lista('fechSemCaixa'); naoAbriu = false;
+    fechados = lista('fechDias'); semCaixa = lista('fechSemCaixa'); lacres = lista('fechLacres'); naoAbriu = false;
     dataDeHoje(); tela();
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
     try {
@@ -611,6 +646,7 @@
       ultimo = j.ultimo; localStorage.setItem('fechUltimo', JSON.stringify(ultimo));
       if (Array.isArray(j.fechados)) { fechados = j.fechados; localStorage.setItem('fechDias', JSON.stringify(fechados)); }
       if (Array.isArray(j.semCaixa)) { semCaixa = j.semCaixa; localStorage.setItem('fechSemCaixa', JSON.stringify(semCaixa)); }
+      if (Array.isArray(j.lacres)) { lacres = j.lacres; localStorage.setItem('fechLacres', JSON.stringify(lacres)); }
       localStorage.setItem('fechVisto', hojeISO());
       // A planilha mudou o caixa da vez e a pessoa ainda não mexeu em nada: troca a data.
       if (!enviado && !st.corrige && st.data === era && alvo() !== era && !preenchido()) { st = novo(); return tela(); }
