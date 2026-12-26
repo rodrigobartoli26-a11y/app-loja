@@ -50,6 +50,12 @@
       E.depositos.map(x => lin('Depósito de ' + dm(x.d), cent(x.v), esc(x.quem))).join('') + '<p class="nota">O app avisa a cada R$ 1.000. O depósito entra aqui quando aparece no extrato do C6.</p>' +
       (soltos.length ? tit('Envelopes para depositar') + Guardado.html(E.abertos) : '') + (lotes.length ? tit('Depósitos e comprovantes') + lotes.map(l => Guardado.lote(l, true)).join('') : ''));
   }
+  // Até que dia cada ponta tem dados, e o que está para vencer (Ligacoes.gs). Só na tela.
+  function ligacoes() {
+    const G = dados.ligacoes || [], ruins = G.filter(x => !x.ok).length;
+    const linha = x => lin((x.ok ? '✓ ' : '⚠ ') + esc(x.n), x.d ? (x.val ? 'vence ' + dm(x.d) + '/' + x.d.slice(0, 4) : 'até ' + dm(x.d)) : 'sem dado', (x.ok ? '' : '<b>' + esc(x.s) + '.</b> ') + esc(x.como) + (x.robo ? '. Robô rodou em ' + dm(x.robo) : ''));
+    return dobra('ligacoes', 'Ligações', ruins ? '⚠ ' + ruins + ' para ver' : '✓ em dia', G.map(linha).join(''));
+  }
   function desenhar() {
     $('ccRel').hidden = !dados || !dados.linhas.length;
     $('ccCorpo').innerHTML = !dados ? '' : montar();
@@ -79,6 +85,7 @@
       }).join('') + '<p class="nota">Total do dia sem o iFood. Forma trocada: falta em uma forma de pagamento e sobra em outra.</p>');
     return (dados.erroGravar ? '<p class="aviso">Não consegui levar os dados novos para a planilha agora. O que aparece é da última vez.</p>' : '') +
       '<p class="nota">Vendas de ' + dm(dias[0]) + ' a ' + dm(ult) + ' de ' + dados.mes.slice(0, 4) + '. Sinal de menos (−) é falta e de mais (+) é sobra.' + (imagem ? '' : ' Toque em cada parte para abrir.') + '</p>' +
+      (imagem ? '' : ligacoes()) +
       parte('caixa', 'Caixa (Degust x contado)', dif(totais().tot), noCaixa() + sub('Falta dado (não é erro)', falta('Degust ou fechamento', semCaixa)) + (imagem ? '' : diaADia())) +
       origem('ifood', 'iFood', ['iFood'], 'do iFood', rep, sub('Repasses que caem no C6', aCair('r', rep, 'Repasse de ')), 'Fechamento comparado com o relatório do iFood (vendas sem a taxa de entrega).') +
       origem('cartoes', 'Cartões (Getnet)', ['Crédito', 'Débito'], 'da Getnet', vales, sub('Vales', aCair('v', vales, 'Previsto para '))) +

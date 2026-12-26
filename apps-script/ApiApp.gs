@@ -384,7 +384,7 @@ function avisosGerais_() {
         av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: Math.round(r.d / r.b) + ' discos por balde (normal ' + Math.round(ref) + ')', gestao: true, ciente: [ciChave_('massa', [r.data.getTime(), r.quem])] }));
     }
   } catch (e) { falhou = true; console.error(e); }
-  [avisosRotina_, avisosGabriel_, avisosPedidos_, avisosContas_, avisosHorti_, avisosFechamento_, avisosEmbalagens_, avisosEnvelope_].forEach(fn => junta(fn));
+  [avisosRotina_, avisosGabriel_, avisosPedidos_, avisosContas_, avisosHorti_, avisosFechamento_, avisosEmbalagens_, avisosEnvelope_, avisosLigacoes_].forEach(fn => junta(fn));
   junta(avisosSemCaixa_, true);
   junta(feitoHoje_);
   junta(avisosContagem_, true);
