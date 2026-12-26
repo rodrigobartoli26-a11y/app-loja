@@ -8,6 +8,9 @@
   let lotes = null, dono = '', novos = {}, tent = {}, recusa = {}, lendo = '', enviando = false, vez = 0; // novos: { id do depósito: [{ dataUrl, valor, data, ass }] }
   const soma = l => l.reduce((s, c) => s + Math.round((c.valor || 0) * 100), 0) / 100, det = c => c.data ? 'pago em ' + dm(c.data) : 'data não lida';
 
+  // Dois boletos podem ter o mesmo valor no mesmo dia (500 + 500). Igual a lbIgual_ (DepositoBanco.gs): só é o mesmo papel se os números que dá para comparar forem iguais.
+  const mesmo = (a, b) => { const p = t => Object.fromEntries(String(t || '').split(',').filter(Boolean).map(x => [x[0], x.slice(2)])), x = p(a), y = p(b), c = Object.keys(x).filter(k => y[k]); return c.length > 0 && c.every(k => x[k] === y[k]); };
+
   function cartao(l) {
     const n = novos[l.id] || [], total = Math.round((l.dep + soma(n)) * 100) / 100, falta = Math.round((l.total - total) * 100) / 100, sem = n.some(c => !c.valor);
     const linha = (a, b, v) => '<div><span>' + a + '<small>' + b + '</small></span><b>' + v + '</b></div>';
@@ -43,14 +46,15 @@
       if (!j.ok) { recusa[l.id] = j.erro || 'Não consegui ler agora. Tente de novo.'; break; }
       const n = novos[l.id] = novos[l.id] || [];
       if (j.trocada) { recusa[l.id] = 'Essa foto é ' + DE[j.trocada] + '. Aqui vai a foto do comprovante.'; continue; }
-      if (n.some(c => c.dataUrl === dataUrl || j.valor && j.data && c.valor === j.valor && c.data === j.data) || j.valor && j.data && l.comps.some(c => c.v === j.valor && c.d === j.data)) { recusa[l.id] = 'O comprovante de ' + (j.valor ? reais(j.valor) : 'mesma foto') + ' já está na lista.'; continue; }
+      const igual = (v, d, ids) => j.valor && j.data && v === j.valor && d === j.data && mesmo(ids, j.ids);
+      if (n.some(c => c.dataUrl === dataUrl || igual(c.valor, c.data, c.ids)) || l.comps.some(c => igual(c.v, c.d, c.ids))) { recusa[l.id] = 'O comprovante de ' + (j.valor ? reais(j.valor) : 'mesma foto') + ' já está na lista.'; continue; }
       if (!j.reconhecida || !j.valor) { tent[l.id] = (tent[l.id] || 0) + 1; if (tent[l.id] < 2) { recusa[l.id] = 'Não consegui ler ' + (j.reconhecida ? 'o valor' : 'o comprovante') + '. Tire outra foto, de perto e com luz.'; continue; } }
-      n.push({ dataUrl, valor: j.valor || null, data: j.data || '', ass: j.ass || '' });
+      n.push({ dataUrl, valor: j.valor || null, data: j.data || '', ids: j.ids || '', ass: j.ass || '' });
     }
     lendo = ''; desenhar();
   }
   async function enviar(l) {
-    const n = novos[l.id] || []; if (!n.length || lendo || enviando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para enviar.');
+    const n = novos[l.id] || []; if (n.length > 12) return App.toast('⚠ Envie até 12 comprovantes por vez.'); if (!n.length || lendo || enviando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para enviar.');
     const total = Math.round((l.dep + soma(n)) * 100) / 100, certo = Math.abs(total - l.total) < 0.005 && n.every(c => c.valor);
     if (!await App.confirmar('Tem certeza que quer enviar ' + (n.length === 1 ? 'este comprovante' : 'estes ' + n.length + ' comprovantes') + '?\n\nComprovantes: ' + reais(total) + '\nEnvelopes: ' + reais(l.total) + (certo ? '' : '\n\nA Gestão vai ser avisada para conferir.'), '✓ Enviar', 'Voltar')) return;
     enviando = true; desenhar(); let j; try { j = await App.comPin('bancoEnviar', { id: l.id, comps: n }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { enviando = false; desenhar(); }
