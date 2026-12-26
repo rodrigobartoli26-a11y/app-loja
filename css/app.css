@@ -410,8 +410,6 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .vd-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 10px 14px; margin-bottom: 8px; font: inherit; font-size: 18px; color: var(--texto); background: var(--bloco); border: 0; border-radius: var(--raio); text-align: left; }
 .vd-item b { white-space: nowrap; } .vd-item:focus-visible { outline: 4px solid #fff; }
 /* Financeiro › Boletos do C6 */
-.bo-item { margin-bottom: 8px; background: var(--fundo); } .bo-item b, .bo-item small { display: block; } .bo-item small { font-size: 15px; font-weight: 700; margin-top: 2px; }
-#boLista .cartao { background: var(--fundo); }
 /* Financeiro: abas numa faixa só, blocos sem borda e listas com linhas finas */
 .abas.quatro { grid-template-columns: repeat(4, 1fr); }
 :is(#tela-financeiro, #tela-equipe) .abas { gap: 4px; padding: 4px; background: var(--bloco); border-radius: var(--raio); margin-bottom: 12px; }
@@ -678,7 +676,7 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 #fiDlg .confirma-caixa { max-height: 92vh; overflow-y: auto; } #fiDlg #fiDlgTxt { max-height: none; } .fi-juntas { display: grid; gap: 6px; margin: 6px 0; } .fi-juntas .btn-acao { display: flex; justify-content: space-between; gap: 8px; text-align: left; font-size: 15px; } .fi-juntas b { white-space: nowrap; } .fi-juntas [aria-pressed="true"] { border-color: var(--amarelo); }
 #fiDlg #fiComp p, #fiDlg #fiJuntas p { font-size: 16px; }
 /* Financeiro › Contas em partes: total geral, Pix a fornecedores, boletos e outras contas, fixas sem valor */
-.fi-geral { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 8px 0 4px; font-size: 18px; font-weight: 800; } .fi-geral b { font-size: 22px; color: var(--amarelo); white-space: nowrap; } .fi-geral[hidden] { display: none; }
+.fi-geral { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; margin: 0 0 6px; padding: 10px 12px; border: 2px solid var(--amarelo); border-radius: var(--raio); font-size: 18px; font-weight: 800; } .fi-geral b { font-size: 22px; color: var(--amarelo); white-space: nowrap; } .fi-geral small { grid-column: 1 / -1; font-size: 15px; font-weight: 600; } .fi-geral[hidden] { display: none; } .fi-fim { margin-top: 14px; }
 #fiContas .grupo-cab { margin-top: 6px; } #fiContas .grupo-cab small { text-align: right; line-height: 1.2; white-space: nowrap; } #fiContas .grupo-cab + .fi-grupo { margin-top: 6px; } #fiContas .fi-dica { margin: 6px 4px 10px; }
 #fiOutras { margin-top: 18px; } #fiGuardadas { margin-top: 14px; }
 /* Gestão: avisos por assunto e entregas em uma linha */

@@ -201,19 +201,18 @@
     <div id="fiContas" hidden>
     <p id="fiInfo" class="info" role="status"></p>
     <div id="fiVenc"></div>
+    <div id="fiFiltro" class="fi-filtro" hidden>
+      <select id="fiPer" class="campo" aria-label="Quais contas mostrar?"><option value="todas">Todas as datas</option><option value="venc">Vencidas</option><option value="hoje">Vencem hoje</option><option value="sem">Esta semana</option><option value="sem2">Semana que vem</option><option value="mes">Este mês</option><option value="prox">Mês que vem</option><option value="datas">Escolher as datas</option></select>
+      <div class="fiDatas" hidden><label for="fiDe">De</label><input id="fiDe" class="campo" type="date" data-vazio></div>
+      <div class="fiDatas" hidden><label for="fiAte">Até</label><input id="fiAte" class="campo" type="date" data-vazio></div>
+      <p id="fiAvisoFx" class="nota toda" hidden>As contas fixas do mês que vem só entram na lista 10 dias antes de vencer.</p>
+    </div>
     <p id="fiGeral" class="fi-geral" hidden></p>
     <div id="fiPix"></div>
     <div id="fiOutras"></div>
-    <div id="fiFiltro" class="fi-filtro" hidden>
-      <select id="fiPer" class="campo" aria-label="Quais contas mostrar?"><option value="todas">Todas as datas</option><option value="venc">Vencidas</option><option value="hoje">Vencem hoje</option><option value="7">Próximos 7 dias</option><option value="mes">Este mês</option><option value="prox">Mês que vem</option><option value="datas">Escolher as datas</option></select>
-      <div class="fiDatas" hidden><label for="fiDe">De</label><input id="fiDe" class="campo" type="date" data-vazio></div>
-      <div class="fiDatas" hidden><label for="fiAte">Até</label><input id="fiAte" class="campo" type="date" data-vazio></div>
-      <p id="fiSoma" class="soma toda" hidden></p>
-      <p id="fiSomaRR" class="nota toda" hidden></p>
-      <p id="fiAvisoFx" class="nota toda" hidden>As contas fixas do mês que vem só entram na lista 10 dias antes de vencer.</p>
-    </div>
     <div id="fiLista"></div>
-    <button type="button" class="btn-principal" id="fiNova" hidden>+ Incluir conta</button>
+    <div id="fiGuardadas"></div>
+    <div class="dois fi-fim"><button type="button" class="btn-acao" id="fiNova" hidden>+ Incluir conta</button><button type="button" class="btn-acao" id="fiRel" hidden>📲 Enviar relatório…</button></div>
     <form id="fiForm" class="cartao destaque" hidden novalidate>
       <label for="fiOque">O que é</label><input id="fiOque" class="campo" maxlength="120" autocomplete="off" placeholder="Ex.: Aluguel de janeiro">
       <label for="fiValor">Valor (R$)</label><input id="fiValor" class="campo num" inputmode="decimal" autocomplete="off" placeholder="0,00">
@@ -222,20 +221,6 @@
       <p id="fiErro" class="aviso" role="alert" hidden></p>
       <div class="dois"><button type="button" class="btn-acao" id="fiCancelar">Voltar</button><button type="submit" class="btn-acao forte">✓ Incluir</button></div>
     </form>
-    <div id="fiBolArea" hidden>
-      <button type="button" class="btn-acao" id="fiBolBtn" style="width:100%;margin:10px 0">📷 Importar boletos do C6</button>
-      <div id="fiBol" class="cartao destaque" hidden>
-        <b>Importar boletos do C6</b>
-        <p class="nota">No app do C6: Central de Boletos, aba "A pagar". Tire quantos prints precisar, rolando a lista, e escolha todos de uma vez.</p>
-        <label class="btn-foto" for="boPrints" style="margin:10px 0">🖼️ Escolher os prints</label><input id="boPrints" type="file" accept="image/*" multiple hidden>
-        <p id="boInfo" class="info" role="status"></p>
-        <div id="boLista"></div>
-        <button type="button" class="btn-principal" id="boIncluir" hidden></button>
-        <button type="button" class="btn-link" id="boCancelar">Fechar</button>
-      </div>
-    </div>
-    <div id="fiGuardadas"></div>
-    <button type="button" class="btn-acao btn-rel" id="fiRel" hidden>📲 Enviar relatório em imagem…</button>
     </div>
     <div id="fiVendas" hidden>
       <p id="vdInfo" class="info" role="status"></p>
@@ -612,7 +597,6 @@
 <script src="js/entregas.js"></script>
 <script src="js/historico.js"></script>
 <script src="js/financeiro.js"></script>
-<script src="js/boletos.js"></script>
 <script src="js/vencimentos.js"></script>
 <script src="js/vendas.js"></script>
 <script src="js/caixa.js"></script>
