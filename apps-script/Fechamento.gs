@@ -5,7 +5,7 @@
  *   Getnet "Fechamento final"     → REAL crédito e débito (soma dos SUB TOTAL de cada bandeira)
  *   C6 Pay "Relatório totais"     → REAL pix (Total VENDA)
  *   iFood Gestor de Pedidos       → DELIVERY (Total faturado)
- *   Envelope do dinheiro      → número do lacre (só o número; valor, data e nome não são lidos)
+ *   Envelope do dinheiro      → é mesmo o envelope? Qual é o número do lacre? Quanto somam as notas? (lerEnvelope_)
  * Só a contagem do dinheiro é manual. O app só PRÉ-PREENCHE: a pessoa confere.
  * Grava na aba "Fechamentos de caixa" e guarda fotos + imagem no Drive (02 - Entrada/Fechamentos de caixa).
  */
@@ -14,8 +14,8 @@ const FECH_CAB = ['Data', 'Registrado por', 'Abertura (fundo)', 'Dinheiro contad
   'Dinheiro ref. vendas', 'Sistema crédito', 'Sistema débito', 'Sistema dinheiro', 'Sistema pix', 'Sistema vale',
   'Real crédito', 'Real débito', 'Real dinheiro', 'Real pix', 'Real vale', 'Total balcão sistema', 'Total balcão real',
   'Diferença', 'Delivery iFood', 'Total vendas do dia', 'Envelope depósito', 'Caixa dia seguinte',
-  'Cédulas do dia', 'Cédulas dia seguinte', 'Alertas', 'Obs', 'Fotos', 'Imagem', 'ID', 'Correções', 'Lacre do envelope'];
-const FECH_ID = 31, FECH_LACRE = 33; // posição das colunas ID e Lacre (a partir de 0)
+  'Cédulas do dia', 'Cédulas dia seguinte', 'Alertas', 'Obs', 'Fotos', 'Imagem', 'ID', 'Correções', 'Lacre do envelope', 'Conferência do envelope'];
+const FECH_ID = 31, FECH_LACRE = 33, FECH_CONF = 34; // posição das colunas ID, Lacre e Conferência do envelope (a partir de 0)
 
 // Aba do fechamento já com as colunas criadas depois (Correções e Lacre). criar = false: devolve null se a aba não existe.
 function abaFech_(ss, criar) {
@@ -39,14 +39,45 @@ function lerFechamento_(d) {
   let texto = '';
   try { texto = DocumentApp.openById(doc.id).getBody().getText(); }
   finally { try { DriveApp.getFileById(doc.id).setTrashed(true); } catch (e) { /* fica na pasta */ } }
-  if (d.tipo === 'envelope') return { ok: true, tipo: d.tipo, lacre: lacreDoTexto_(texto) };
+  if (d.tipo === 'envelope') return lerEnvelope_(texto);
   // Primeiro confirma de onde é o relatório; só depois lê os valores.
   const de = fechOrigem_(d.tipo, texto);
   if (de !== d.tipo) return de ? { ok: true, tipo: d.tipo, lido: false, valores: {}, trocada: de } : { ok: true, tipo: d.tipo, lido: false, valores: {}, naoReconhecida: true };
   return Object.assign({ ok: true, tipo: d.tipo }, analisarFechamento_(d.tipo, texto));
 }
 
-// ---------- Lacre do envelope ----------
+// ---------- Envelope do dinheiro ----------
+// Envelope transparente, fechado, com o lacre numerado e as notas à vista (Rodrigo, 25/12). A pessoa não digita nada: o que o app não conferir espera o OK da Gestão.
+// trocada: é a foto de um relatório. reconhecida: aparecem dinheiro (texto das notas) e lacre. soma: null = o leitor de texto não sabe contar notas; quem confere é a Gestão.
+function lerEnvelope_(texto) {
+  const de = fechOrigem_('envelope', texto), r = { ok: true, tipo: 'envelope', reconhecida: false, lacre: '', soma: null };
+  r.reconhecida = /\bREAIS\b|BANCO\s*CENTRAL|REPUBLICA\s*FEDERATIVA|DEUS\s*SEJA\s*LOUVADO/.test(fechSem_(texto));
+  if (de && !r.reconhecida) return Object.assign(r, { trocada: de }); // com texto de nota na foto, um sinal solto de relatório não recusa
+  r.lacre = lacreDoTexto_(texto);
+  return r;
+}
+const ENV_ESPERA = 'Esperando OK: ', envEspera_ = r => String(r[FECH_CONF]).indexOf(ENV_ESPERA) === 0 ? String(r[FECH_CONF]).slice(ENV_ESPERA.length) : '';
+// Só Gestão: envelopes que o app não conferiu sozinho. Fica até aprovar; não tem "Estou ciente".
+function avisosEnvelopeOk_(ss) {
+  const sh = abaFech_(ss); if (!sh) return [];
+  return linhas_(sh, FECH_CAB.length).filter(envEspera_).map(r => {
+    const d = diaFech_(ss, r), f = String(r[29]).match(/dinheiro: (https:\/\/\S+)/g);
+    return { tipo: 'critico', icone: '$', titulo: 'Envelope de ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ' espera o seu OK', sub: envEspera_(r), gestao: true, dono: true,
+      aprova: { id: String(r[FECH_ID]), d: d, v: Number(r[23]) || 0, lacre: lacreLimpo_(r[FECH_LACRE]), quem: String(r[1]), foto: f ? f[f.length - 1].slice(10) : '' } };
+  });
+}
+// d = { token, id, lacre }: lacre só quando o app não leu; quem digita é a Gestão, olhando a foto.
+function envelopeOk_(d) {
+  const p = ehDonoToken_(d.token); if (!p) return semPin_();
+  const ss = planilha_(), sh = abaFech_(ss), l = sh ? linhas_(sh, FECH_CAB.length) : [], i = l.findIndex(r => String(r[FECH_ID]) === String(d.id));
+  if (i < 0) return { ok: false, erro: 'Não achei esse fechamento na planilha.' };
+  if (!envEspera_(l[i])) return { ok: true, repetido: true };
+  const n = lacreLimpo_(l[i][FECH_LACRE]) || lacreLimpo_(d.lacre); if (n.length < 4) return { ok: false, erro: 'Digite o número do lacre que está na foto.' };
+  const rep = !lacreLimpo_(l[i][FECH_LACRE]) && lacresUsados_(ss, l).find(x => lacreIgual_(x.n, n));
+  if (rep) return { ok: false, erro: 'Esse lacre já está no caixa de ' + rep.d.slice(8, 10) + '/' + rep.d.slice(5, 7) + '.' };
+  sh.getRange(i + 2, FECH_LACRE + 1, 1, 2).setValues([["'" + n, 'OK de ' + p.nome + ' em ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm') + ' (' + envEspera_(l[i]) + ')']]);
+  return { ok: true };
+}
 // Igual a lacreLimpo e lacreIgual em js/fechamento.js. Os zeros da frente ficam guardados, mas não contam na comparação.
 const lacreLimpo_ = t => String(t === undefined || t === null ? '' : t).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
 const lacreIgual_ = (a, b) => !!a && lacreLimpo_(a).replace(/^0+/, '') === lacreLimpo_(b).replace(/^0+/, '');
@@ -298,12 +329,14 @@ function gravarFechamento_(id, d) {
   // O app já barra o lacre repetido; aqui chega o que foi fechado sem internet. Entra, com aviso para a Gestão. Correção de versão antiga do app não manda o lacre: fica o que estava.
   const lacre = d.lacre === undefined && pos >= 0 ? lacreLimpo_(linhas[pos][FECH_LACRE]) : lacreLimpo_(d.lacre);
   const rep = lacresUsados_(ss, linhas.filter((r, i) => i !== pos)).find(x => lacreIgual_(x.n, lacre));
-  if (rep) d.alertas = (d.alertas || []).concat('o lacre ' + lacre + ' já estava no caixa de ' + rep.d.slice(8, 10) + '/' + rep.d.slice(5, 7));
+  // O que o app não conferiu (envFalta) espera o OK da Gestão. Correção sem mexer no envelope não manda envFalta: fica como estava.
+  const falta = (d.envFalta || []).concat(rep ? 'o lacre ' + lacre + ' já estava no caixa de ' + rep.d.slice(8, 10) + '/' + rep.d.slice(5, 7) : []).map(x => String(x).slice(0, 160));
+  const conf = !(Number(d.envelope) > 0) ? '' : falta.length ? ENV_ESPERA + falta.join('; ') : d.envFalta || pos < 0 ? '' : String(linhas[pos][FECH_CONF]);
   const nova = [d.data, d.quem, n(d.abertura), n(d.contado), n(d.acrescimos), n(d.saidas), d.justificativa || '',
     n(d.refVendas), n(s.credito), n(s.debito), n(s.dinheiro), n(s.pix), n(s.vale),
     n(re.credito), n(re.debito), n(re.dinheiro), n(re.pix), n(re.vale), n(d.totalSistema), n(d.totalReal),
     n(d.diferenca), n(d.delivery), n(d.totalDia), n(d.envelope), n(d.seguinte),
-    ced(d.cedulasHoje), ced(d.cedulasAmanha), (d.alertas || []).join(' | '), d.obs || '', fotos, imagem, id, '', lacre && "'" + lacre]; // o ' guarda como texto: não perde os zeros da frente
+    ced(d.cedulasHoje), ced(d.cedulasAmanha), (d.alertas || []).join(' | '), d.obs || '', fotos, imagem, id, '', lacre && "'" + lacre, conf]; // o ' guarda como texto: não perde os zeros da frente
   // Correção: atualiza a mesma linha e deixa escrito quem corrigiu, o motivo e o que mudou (antes → depois).
   if (pos >= 0) {
     const v = linhas[pos], br = x => n(x).toFixed(2).replace('.', ','), mudou = [];

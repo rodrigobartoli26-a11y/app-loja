@@ -9,20 +9,20 @@ const ENV_CADA = 1000;
 const ENV_INICIO = '2026-12-01'; // o último depósito foi em 01/12, com o dinheiro de novembro; o que entrou desde então está guardado (Rodrigo, 24/12)
 
 // { guardado, depositado, desde, depositos: os últimos 5, do mais novo para o mais antigo, abertos: envelopes ainda guardados }
-// abertos: do mais antigo para o mais novo, { d, v, lacre, de }. Cada depósito cobre primeiro os mais antigos; de = valor inteiro do que só foi coberto em parte. A soma dá sempre o guardado.
+// abertos: do mais antigo para o mais novo, { d, v, lacre, de, espera }. espera: ainda sem o OK da Gestão. Cada depósito cobre primeiro os mais antigos; de = valor inteiro do que só foi coberto em parte. A soma dá sempre o guardado.
 function envelopes_(ss) {
-  const hoje = hoje_(ss), fech = ccFechamentos_(ss, ENV_INICIO, hoje), por = {}, lac = {}, dep = [], g = SpreadsheetApp.openById(GS_ID), ex = g.getSheetByName('Extratos'), n = gsLivre_(ex, 4) - 4;
+  const hoje = hoje_(ss), fech = ccFechamentos_(ss, ENV_INICIO, hoje), por = {}, lac = {}, esp = {}, dep = [], g = SpreadsheetApp.openById(GS_ID), ex = g.getSheetByName('Extratos'), n = gsLivre_(ex, 4) - 4;
   if (n > 0) ex.getRange(4, 1, n, CC_E_N).getValues().forEach(r => {
     const d = gsIso_(g, r[0]), v = Number(r[4]) || 0; if (!d || d < ENV_INICIO || d > hoje) return;
     if (r[1] === 'Envelope' && r[8] !== GS_APP) { por[d] = v; lac[d] = lacreLimpo_((String(r[2]).match(/lacre[\s:nº°.]*([\w-]{4,20})/i) || [])[1]); } // a linha do app é cópia do fechamento, que é lido abaixo
     if (r[1] === 'Depósito' && v > 0) dep.push({ d: d, v: rsCent_(v), quem: String(r[2]) });
   });
-  Object.keys(fech).forEach(d => { por[d] = Number(fech[d][23]) || 0; lac[d] = lacreLimpo_(fech[d][FECH_LACRE]); });
+  Object.keys(fech).forEach(d => { por[d] = Number(fech[d][23]) || 0; lac[d] = lacreLimpo_(fech[d][FECH_LACRE]); esp[d] = !!envEspera_(fech[d]); });
   const soma = l => l.reduce((s, v) => s + v, 0), depositado = rsCent_(soma(dep.map(x => x.v)));
   let resta = Math.round(depositado * 100); const abertos = [];
   Object.keys(por).sort().forEach(d => {
     const c = Math.round(por[d] * 100), usa = Math.min(resta, c); if (c <= 0) return; resta -= usa;
-    if (c > usa) abertos.push({ d: d, v: (c - usa) / 100, lacre: lac[d] || '', de: usa ? c / 100 : 0 });
+    if (c > usa) abertos.push({ d: d, v: (c - usa) / 100, lacre: lac[d] || '', de: usa ? c / 100 : 0, espera: !!esp[d] });
   });
   return { abertos: abertos, guardado: rsCent_(Math.max(0, soma(Object.keys(por).map(d => por[d])) - depositado)), depositado: depositado, desde: ENV_INICIO,
     depositos: dep.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5) };
