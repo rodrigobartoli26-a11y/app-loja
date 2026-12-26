@@ -48,13 +48,23 @@ function lerFechamento_(d) {
 
 // ---------- Envelope do dinheiro ----------
 // Envelope transparente, fechado, com o lacre numerado e as notas à vista (Rodrigo, 25/12). A pessoa não digita nada: o que o app não conferir espera o OK da Gestão.
-// trocada: é a foto de um relatório. reconhecida: aparecem dinheiro (texto das notas) e lacre. soma: null = o leitor de texto não sabe contar notas; quem confere é a Gestão.
+// trocada: é a foto de um relatório. reconhecida: aparece texto de nota de real. soma: null = não achou o valor de nenhuma nota; quem confere é a Gestão.
 function lerEnvelope_(texto) {
   const de = fechOrigem_('envelope', texto), r = { ok: true, tipo: 'envelope', reconhecida: false, lacre: '', soma: null };
-  r.reconhecida = /\bREAIS\b|BANCO\s*CENTRAL|REPUBLICA\s*FEDERATIVA|DEUS\s*SEJA\s*LOUVADO/.test(fechSem_(texto));
+  r.reconhecida = /\bREAIS\b|BANCO\s*CENTRAL|REPUBLICA\s*FEDERATIVA|DEUS\s*SEJA\s*LOUVADO|[VW]A\s+DO\s+BRASIL/.test(fechSem_(texto));
   if (de && !r.reconhecida) return Object.assign(r, { trocada: de }); // com texto de nota na foto, um sinal solto de relatório não recusa
   r.lacre = lacreDoTexto_(texto);
-  return r;
+  return Object.assign(r, notasDoTexto_(texto));
+}
+// Soma as notas: o leitor devolve o número grande de cada nota sozinho na linha ("20" ou "10 20"). Por isso só pode aparecer um número de cada nota.
+// Testado em 26/12 com foto real (10 + 20) e com montagem de 9 notas em leque. Linha com outra palavra ou número que não é valor de nota não conta.
+function notasDoTexto_(texto) {
+  const q = {}; let soma = 0;
+  fechSem_(texto).split(/\n/).forEach(l => {
+    const t = l.trim().split(/\s+/); if (!t.every(x => /^\d{1,3}$/.test(x))) return;
+    t.map(Number).filter(n => [2, 5, 10, 20, 50, 100, 200].includes(n)).forEach(n => { q[n] = (q[n] || 0) + 1; soma += n; });
+  });
+  return soma ? { soma: soma, notas: Object.keys(q).map(Number).sort((a, b) => b - a).map(n => q[n] + ' de ' + n).join(', ') } : { soma: null };
 }
 const ENV_ESPERA = 'Esperando OK: ', envEspera_ = r => String(r[FECH_CONF]).indexOf(ENV_ESPERA) === 0 ? String(r[FECH_CONF]).slice(ENV_ESPERA.length) : '';
 // Só Gestão: envelopes que o app não conferiu sozinho. Fica até aprovar; não tem "Estou ciente".
@@ -84,10 +94,11 @@ const lacreIgual_ = (a, b) => !!a && lacreLimpo_(a).replace(/^0+/, '') === lacre
 // Número impresso no envelope (6 ou mais dígitos; costuma sair duas vezes, no envelope e no canhoto). Dois candidatos empatados = '' (a pessoa digita).
 function lacreDoTexto_(texto) {
   const u = fechSem_(texto).replace(/[º°]/g, 'O')
+    .replace(/(?<![A-Z0-9])[A-Z]{1,2}\s?\d{9}(?!\d)/g, ' ') // série das notas de real (2 letras e 9 números)
     .replace(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\(\d{2}\)\s*9?\s?\d{4}[-\s]?\d{4}|\d{4,5}-\d{4}|\d{5}-\d{3}(?!\d)/g, ' ') // CNPJ, telefone e CEP
     .replace(/\b\d{1,2}\s*[\/.-]\s*\d{1,2}\s*[\/.-]\s*\d{2,4}\b|R\$\s*[\d.,]+|\d[\d.]*,\d{2}(?!\d)/g, ' '); // datas e valores
   const votos = {}, soma = (n, v) => { n = n.replace(/\s/g, ''); votos[n] = (votos[n] || 0) + v; };
-  (u.match(/(?<![A-Z0-9])[A-Z]{0,3}\d{6,14}(?![A-Z0-9])/g) || []).forEach(n => soma(n, 1));
+  (u.match(/(?<![A-Z0-9])[A-Z]{0,3}\d{6,14}(?![A-Z0-9])/g) || []).filter(n => !/^\d{9}$/.test(n)).forEach(n => soma(n, 1)); // 9 números sem "lacre" escrito: pode ser a série da nota sem as letras
   (u.match(/(?:LACRE|NUMERO|SERIE|CONTROLE|\bN[O.])[\s:.O]*\d{6,14}(?!\d)/g) || []).forEach(m => soma(m.match(/\d+$/)[0], 2));
   const l = Object.keys(votos).sort((a, b) => votos[b] - votos[a]);
   return l.length && (l.length === 1 || votos[l[0]] > votos[l[1]]) ? l[0] : '';

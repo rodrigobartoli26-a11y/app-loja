@@ -70,6 +70,7 @@
     c.delivery = st.semIfood ? 0 : num(st.delivery);
     c.totalDia = c.totalReal + c.delivery;
     c.envelope = c.contado - c.seguinte;
+    c.envNotas = c.envelope - num(st.hoje.moedas) + num(st.amanha.moedas); // a foto só mostra as notas
     return c;
   }
   // Quanto ficou no caixa no fechamento anterior (corrigindo o último, compara com o de antes dele).
@@ -159,7 +160,7 @@
     else if (!r.fechado) p.push('o envelope não parece fechado');
     const u = r.lacre && lacres.find(x => x.d !== st.data && semZero(x.n) === semZero(r.lacre));
     if (!r.lacre) p.push('o app não achou o número do lacre'); else if (u) p.push('o lacre ' + r.lacre + ' já foi usado no caixa de ' + dm(u.d));
-    if (r.reconhecida && r.soma !== null && Math.abs(r.soma - c.envelope) > 0.004) p.push('as notas na foto somam ' + somaTxt(r) + ' e o envelope tem que ter ' + reais(c.envelope));
+    if (r.reconhecida && r.soma !== null && Math.abs(r.soma - c.envNotas) > 0.004) p.push('o app somou ' + somaTxt(r) + ' em notas na foto e tem que ter ' + reais(c.envNotas));
     return p;
   }
   // O que vai para a planilha esperar o OK. undefined = correção que não mexeu no envelope.
@@ -167,7 +168,7 @@
     if (!temEnvelope(c)) return [];
     const r = (st.fotos.dinheiro || {}).res;
     if (!r) return Math.abs(c.envelope - st.envAntes) > 0.004 ? ['o valor mudou na correção e não teve foto nova'] : undefined;
-    const p = envProblemas(c); return r.lido && r.soma === null ? p.concat('confira as notas da foto: têm que somar ' + reais(c.envelope)) : p;
+    const p = envProblemas(c); return r.lido && r.soma === null ? p.concat('confira as notas da foto: têm que somar ' + reais(c.envNotas)) : p;
   }
   const lacreVai = c => !temEnvelope(c) ? '' : st.fotos.dinheiro ? st.fotos.dinheiro.res.lacre || '' : st.lacre;
   function limparLidos(k, v) {
@@ -301,7 +302,7 @@
   function textosDinheiro(c, t) {
     const fo = st.fotos.dinheiro, r = (fo || {}).res || {}, p = envProblemas(c), v = reais(c.envelope).replace(' ', '\u00a0');
     $('fcDinCartao').hidden = !temEnvelope(c);
-    t('fcDinDica', 'Coloque ' + v + ' no envelope transparente e feche com o lacre. Na foto têm que aparecer o número do lacre e o valor de cada nota, sem uma cobrir a outra.');
+    t('fcDinDica', 'Coloque ' + v + ' no envelope transparente e feche com o lacre. Na foto têm que aparecer o número do lacre e as notas em leque, com só um número de cada nota à vista.');
     t('fcDinEst', !fo ? (st.corrige ? '✓ Foto já enviada. Se o envelope mudou, tire outra.' : '') : fo.estado === 'lendo' ? '⏳ Conferindo o envelope…' :
       envMudou(c) ? '⚠ O envelope era ' + reais(r.envelope) + ' na foto e agora é ' + reais(c.envelope) + '. Tire outra foto.' :
       p.length ? '⛔ Problema na foto: ' + p.join('; ') + '.' + (st.pedeOk ? '' : ' Tire outra foto.') :
