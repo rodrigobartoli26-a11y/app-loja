@@ -677,3 +677,7 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .gd-just { white-space: pre-line; } .bol li { padding: 6px 4px; border: 2px solid #8D9098; border-radius: 10px; font-size: 16px; font-weight: 800; text-align: center; white-space: nowrap; }
 #fiDlg .confirma-caixa { max-height: 92vh; overflow-y: auto; } #fiDlg #fiDlgTxt { max-height: none; } .fi-juntas { display: grid; gap: 6px; margin: 6px 0; } .fi-juntas .btn-acao { display: flex; justify-content: space-between; gap: 8px; text-align: left; font-size: 15px; } .fi-juntas b { white-space: nowrap; } .fi-juntas [aria-pressed="true"] { border-color: var(--amarelo); }
 #fiDlg #fiComp p, #fiDlg #fiJuntas p { font-size: 16px; }
+/* Financeiro › Contas em partes: total geral, Pix a fornecedores, boletos e outras contas, fixas sem valor */
+.fi-geral { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 8px 0 4px; font-size: 18px; font-weight: 800; } .fi-geral b { font-size: 22px; color: var(--amarelo); white-space: nowrap; } .fi-geral[hidden] { display: none; }
+#fiContas .grupo-cab { margin-top: 6px; } #fiContas .grupo-cab small { text-align: right; line-height: 1.2; white-space: nowrap; } #fiContas .grupo-cab + .fi-grupo { margin-top: 6px; } #fiContas .fi-dica { margin: 6px 4px 10px; }
+#fiOutras { margin-top: 18px; } #fiGuardadas { margin-top: 14px; }
