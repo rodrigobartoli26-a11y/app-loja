@@ -2,6 +2,7 @@
 import contextlib
 import gzip
 import io
+import json
 import os
 import sys
 import unittest
@@ -83,6 +84,34 @@ class Getnet(unittest.TestCase):
         with contextlib.redirect_stdout(saida):
             robo.conferir_taxas([a, b])
         self.assertIn("Lotes vendidos: 2 | com taxa: 2 | bruto menos taxa = líquido: 2", saida.getvalue())
+
+    def test_guarda_cada_arquivo_antes_de_baixar_o_proximo(self):
+        a, b = arquivo("10012030"), arquivo("11012030")
+        ordem, drive = [], {}
+
+        def baixar():
+            for c in (a, b, a):
+                ordem.append("baixou")
+                yield c
+
+        def post(url, data, **k):
+            q = json.loads(data)["arquivos"]
+            ordem.append(q["fazer"])
+            if q["fazer"] == "guardar":
+                drive[q["nome"]] = q["conteudo"]
+            return resp(200, {"ok": True, "nomes": [], "conteudos": [drive[n] for n in q.get("nomes", [])]})
+        with mock.patch.dict(os.environ, {"ROBO_CHAVE": "x" * 40}), mock.patch.object(envio.requests, "post", side_effect=post), \
+                mock.patch.object(robo, "baixar", baixar), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(robo.buscar(), [a, b])
+        self.assertEqual(ordem, ["listar"] + ["baixou", "guardar"] * 3 + ["ler"])
+        self.assertEqual(sorted(n[:9] for n in drive), ["20300110-", "20300111-"])
+
+    def test_sem_lugar_para_a_copia_nao_baixa(self):
+        with mock.patch.dict(os.environ, {"ROBO_CHAVE": "x" * 40}), mock.patch.object(envio.time, "sleep"), \
+                mock.patch.object(envio.requests, "post", return_value=resp(200, {"ok": False, "motivo": "erro"})), \
+                mock.patch.object(robo, "baixar") as b, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            robo.buscar()
+        b.assert_not_called()
 
     def test_venda_antiga_repetida_no_pagamento(self):
         a = arquivo("10012030", rv(1, "ZZ"), cv(1, 1, "09012030", 100))

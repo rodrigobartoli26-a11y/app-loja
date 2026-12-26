@@ -1,6 +1,8 @@
 """Robô da Getnet: busca os arquivos na caixa postal (SFTP), soma as vendas por dia e manda para a Conferência.
 
-Não apaga nem muda nada na Getnet. O registro é público: só contagens. Sem --gravar, só simula.
+A caixa postal da Getnet esvazia depois que o arquivo é baixado (visto em 26/12/2026). Por isso cada arquivo é guardado no Drive da
+loja assim que chega, um por um, e a conta é feita sempre com as cópias. Sem --gravar, a planilha não muda (as cópias são guardadas).
+O registro é público: só contagens.
 Uso: python integrations/getnet/robo.py [--gravar] [--pasta PASTA]   (--pasta lê arquivos do computador, sem SFTP)
 """
 import argparse
@@ -14,6 +16,7 @@ import stat
 import sys
 import time
 from collections import Counter
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -65,6 +68,22 @@ def baixar():
             transporte.close()
 
 
+def dia_do_arquivo(conteudo):
+    t = conteudo[15:23].decode("latin-1")  # DDMMAAAA no cabeçalho
+    return t[4:] + t[2:4] + t[:2] if extrato.eh_extrato(conteudo) and t.isascii() and t.isdigit() else date.today().strftime("%Y%m%d")
+
+
+def buscar():
+    """Guarda o que chegou e devolve todas as cópias dos últimos dias."""
+    guardados = set(envio.listar_guardados())  # antes de baixar: sem lugar para a cópia, não baixa
+    antes = len(guardados)
+    for conteudo in baixar():
+        guardados.add(envio.guardar(dia_do_arquivo(conteudo), conteudo))
+    print("Arquivos novos guardados: %d" % (len(guardados) - antes))
+    desde = (date.today() - timedelta(days=DIAS_ATRAS)).strftime("%Y%m%d")
+    return envio.ler_guardados([n for n in guardados if n[:8] >= desde])
+
+
 def testar_tipos(arquivos):
     """Produto sem classificação: simula cada tipo e conta quantos valores batem com a planilha. Não grava nada."""
     for codigo in extrato.desconhecidos(arquivos)[:3]:
@@ -90,7 +109,7 @@ def main():
     p.add_argument("--gravar", action="store_true")
     p.add_argument("--pasta")
     a = p.parse_args()
-    conteudos = (f.read_bytes() for f in sorted(Path(a.pasta).iterdir()) if f.is_file()) if a.pasta else baixar()
+    conteudos = (f.read_bytes() for f in sorted(Path(a.pasta).iterdir()) if f.is_file()) if a.pasta else buscar()
     arquivos, outros, ruins = [], 0, Counter()
     for c in conteudos:
         if not extrato.eh_extrato(c):

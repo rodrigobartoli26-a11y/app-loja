@@ -12,8 +12,9 @@ from datetime import date, timedelta
 TAM = 400
 # Tabela I do manual. Crédito, débito e vale; o que não estiver aqui deixa o dia pendente.
 # PN não está no manual de 2020: entrou no débito porque assim 24 de 26 valores bateram com a planilha (26/12/2026; como crédito, 3 de 26).
+# VE e VM também não estão: vale Elo e vale Mastercard (extrato em PDF do site: as duas vendas em vale de 03/12/2026).
 PRODUTOS = {**dict.fromkeys(("SM", "SV", "EC", "AC", "HC"), "credito"), **dict.fromkeys(("SR", "SE", "ED", "PN"), "debito"),
-            **dict.fromkeys(("CE", "CP"), "vale")}
+            **dict.fromkeys(("CE", "CP", "VE", "VM"), "vale")}
 
 
 class ArquivoInvalido(Exception):
