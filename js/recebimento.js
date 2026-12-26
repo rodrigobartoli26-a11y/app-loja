@@ -337,7 +337,7 @@
   function mostrarPedido() {
     const pronto = tipo && !direto(tipo) && $('rForn').value && (tipo === 'Sem nota' || $('rData').value), pq = pronto ? precisaConferir() : '', p = pronto && acharPedido();
     $('rPedido').hidden = !pronto;
-    $('rPedido').textContent = !pronto ? '' : pq ? '⏳ ' + pq + '. Pode registrar: ' + (App.ehGestao() ? 'o app pergunta se soma no estoque.' : 'o Rodrigo confere antes de entrar no estoque.') : '✓ Pedido de ' + dm(p.data) + ' encontrado.';
+    $('rPedido').textContent = !pronto ? '' : pq ? '⏳ ' + pq + '. Pode registrar: ' + (App.ehGestao() ? 'o app pergunta se soma no estoque.' : 'a Gestão confere antes de entrar no estoque.') : '✓ Pedido de ' + dm(p.data) + ' encontrado.';
   }
   $('rData').addEventListener('change', mostrarPedido);
   function todosItens() {
@@ -426,7 +426,7 @@
       cnpj: tipo === 'Com nota' && leitura ? leitura.cnpj || '' : '', vencimentos: tipo === 'Com nota' && leitura ? leitura.vencimentos || [] : [],
       aprender: tipo === 'Com nota' ? aprender() : []
     });
-    App.toast((espera || duvida.length) && !decisao ? '✓ Enviado. O Rodrigo vai conferir antes de entrar no estoque.' : navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
+    App.toast((espera || duvida.length) && !decisao ? '✓ Enviado. A Gestão vai conferir antes de entrar no estoque.' : navigator.onLine ? '✓ Recebimento registrado.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     limpar(); location.hash = '#inicio';
   };
   $('rLimpar').onclick = async () => { if (await App.confirmar('Tem certeza que quer apagar as fotos e tudo o que foi preenchido?')) { limpar(); window.scrollTo(0, 0); } };
@@ -443,7 +443,7 @@
     const eu = App.ehGestao(), lista = ((dados && dados.recentes) || []).filter(x => eu || x.dia === isoHoje()); // equipe: só os de hoje
     $('rRecentes').innerHTML = !lista.length ? '' : `<button type="button" class="btn-acao" id="rVerRec" aria-expanded="${verRec}">${verRec ? '▴ Esconder' : '▾ Já lançados: ver ou excluir'} (${lista.length})</button>` +
       (!verRec ? '' : lista.map(x => `<div class="cartao" data-rec="${esc(x.id)}"><div class="cartao-topo"><b>${esc(x.forn || 'Sem fornecedor')}${x.valor ? ' – ' + reais(x.valor) : ''}</b><small>${dm(x.dia)} ${esc(x.hora)} • ${esc(x.quem)} • ${esc(x.tipo)}</small></div>
-        ${x.espera ? '<p class="nota forte">⏳ Esperando o Rodrigo conferir</p>' : ''}<ul class="ent-itens">${x.itens.map(i => `<li>${esc(App.nome(i.item))} <small>${esc(App.detalhe(i.item))}</small>: <b>${String(i.qtd).replace('.', ',')}</b></li>`).join('')}</ul>
+        ${x.espera ? '<p class="nota forte">⏳ Esperando a Gestão conferir</p>' : ''}<ul class="ent-itens">${x.itens.map(i => `<li>${esc(App.nome(i.item))} <small>${esc(App.detalhe(i.item))}</small>: <b>${String(i.qtd).replace('.', ',')}</b></li>`).join('')}</ul>
         ${excluindo === x.id ? `<label for="rExMotivo">Por que vai excluir?</label><textarea id="rExMotivo" class="campo" rows="2" placeholder="Ex.: nota lançada errada"></textarea>
           <div class="dois"><button type="button" class="btn-acao" data-ex="nao">Voltar</button><button type="button" class="btn-acao forte" data-ex="sim">🗑 Excluir</button></div>`
         : '<button type="button" class="btn-acao" data-ex="abrir">🗑 Excluir</button>'}</div>`).join(''));

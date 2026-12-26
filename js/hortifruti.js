@@ -1,6 +1,6 @@
 // Tela Hortifruti e Massas (contagem diária).
 // Hortifruti: conta "Tem agora" → app sugere "Pedir" (≤ mín: sobe até o alvo, no múltiplo) → Enviar.
-//   Funcionária: vai para o Rodrigo aprovar (e-mail). Gestão: vê "Aguardando envio" e manda por fornecedor no WhatsApp.
+//   Funcionária: vai para a Gestão aprovar (e-mail). Gestão: vê "Aguardando envio" e manda por fornecedor no WhatsApp.
 // Massas: "Rodei hoje" + "Tem agora" → consumo do dia = última + rodei − tem, com alerta se fugir da média.
 (function () {
   const $ = id => document.getElementById(id);
@@ -142,7 +142,7 @@
     tem = {}; pedir = {}; ajustado = {};
     App.toast(!Object.keys(ped).length ? '✓ Contagem registrada. Nada para pedir hoje.'
       : gestao ? '✓ Contagem registrada. Agora envie aos fornecedores abaixo.'
-      : '✓ Enviado para o Rodrigo aprovar.');
+      : '✓ Enviado para a Gestão aprovar.');
     desenharH();
     if (gestao) $('hPendentes').scrollIntoView({ block: 'start' }); else location.hash = '#inicio';
   };

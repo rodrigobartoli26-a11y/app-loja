@@ -52,7 +52,7 @@
     const locais = JSON.parse(localStorage.getItem('pendLocal') || '[]');
     locais.push({ id, aberta: dados.quando, quem: dados.quem, oque, tipo, urgente, status: 'Aberta', local: true });
     localStorage.setItem('pendLocal', JSON.stringify(locais.slice(-50)));
-    App.toast(urgente ? '✓ Registrada. Urgente: o Rodrigo recebe e-mail agora.' : '✓ Pendência registrada.');
+    App.toast(urgente ? '✓ Registrada. Urgente: a Gestão recebe e-mail agora.' : '✓ Pendência registrada.');
     limpar(); desenhar();
   });
 

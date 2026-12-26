@@ -29,9 +29,9 @@ const mails = []; g.MailApp = { sendEmail: (...a) => mails.push(a) }; g.Session 
 const fecha = (id, data, envelope, lacre, mais) => { g.id = id; g.d = { data, quem: 'Ana', envelope, lacre, alertas: [], ...mais }; return roda('gravarFechamento_(id, d)'); };
 assert(fecha('1-a', '2026-12-22', 200, '0012345').ok);
 assert.deepStrictEqual([F.l[0][33], F.l[1][33]], ['Lacre do envelope', '0012345'], 'cria a coluna e guarda os zeros');
-fecha('2-a', '2026-12-23', 150.5, '12345'); assert(/o lacre 12345 já estava no caixa de 22\/12/.test(F.l[2][34]) && /^Esperando OK/.test(F.l[2][34]), 'repetido espera o OK');
+fecha('2-a', '2026-12-23', 150.5, '12345'); assert(/lacre 12345 já registrado no caixa de 22\/12/.test(F.l[2][34]) && /^Esperando OK/.test(F.l[2][34]), 'repetido espera o OK');
 fecha('3-a', '2026-12-23', 150.5, '0012346', { corrige: '2-a', motivo: 'número errado', envFalta: [] });
-assert(F.l[2][33] === '0012346' && /Lacre 12345 → 0012346/.test(F.l[2][32]) && !/já estava/.test(F.l[2][34]));
+assert(F.l[2][33] === '0012346' && /Lacre 12345 → 0012346/.test(F.l[2][32]) && !/já registrado/.test(F.l[2][34]));
 fecha('4-a', '2026-12-23', 150.5, undefined, { corrige: '2-a', motivo: 'app antigo' }); assert.strictEqual(F.l[2][33], '0012346', 'versão antiga não apaga o lacre');
 assert.strictEqual(F.l[0][35], 'Tickets'); fecha('4-b', '2026-12-23', 150.5, undefined, { corrige: '2-a', motivo: 'tickets', tickets: 40 }); fecha('4-c', '2026-12-23', 150.5, undefined, { corrige: '2-a', motivo: 'app antigo' });
 assert(F.l[2][35] === 40 && /Tickets 0 → 40/.test(F.l[2][32]) && JSON.parse(roda('JSON.stringify(dadosFechamento_().ultimo.dados.tickets)')) === 40, 'guarda os tickets e a versão antiga não apaga');
@@ -64,7 +64,7 @@ assert(!foto('BANCO CENTRAL DO BRASIL\nC6 10477375').trocada, 'nota com um sinal
 const avisos = () => JSON.parse(roda('JSON.stringify(avisosEnvelopeOk_(ss))')), ok = d => { g.d = d; return roda('envelopeOk_(d)'); };
 roda("ehDonoToken_ = t => t === 'dono' ? { nome: 'Rodrigo' } : null; semPin_ = () => ({ ok: false, sessao: true });");
 const n0 = F.l.length; mails.length = 0; fecha('6-a', '2026-12-25', 80, '', { envFalta: ['o app não achou o número do lacre'] });
-assert(mails.length === 1 && /envelope do caixa de 25\/12/.test(mails[0][1]) && /não achou o número do lacre/.test(mails[0][2]) && /emenda/.test(mails[0][2]), 'e-mail na dúvida');
+assert(mails.length === 1 && /^Conferência de envelope: caixa de 25\/12 \(R\$ 80,00\)$/.test(mails[0][1]) && /não achou o número do lacre/.test(mails[0][2]) && /emenda/.test(mails[0][2]), 'e-mail na dúvida');
 assert(JSON.parse(roda('JSON.stringify(envelopes_(ss))')).abertos.find(x => x.d === '2026-12-25').espera, 'em dúvida não vai para a lista');
 let av = avisos(); assert(av.length === 1 && av[0].tipo === 'critico' && av[0].gestao && av[0].aprova.id === '6-a' && av[0].aprova.v === 80, JSON.stringify(av));
 fecha('7-a', '2026-12-25', 80, undefined, { corrige: '6-a', motivo: 'obs' }); assert.strictEqual(avisos().length, 1, 'corrigir outra coisa não tira a espera'); assert.strictEqual(mails.length, 1, 'nem manda outro e-mail');
