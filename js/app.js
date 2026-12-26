@@ -67,7 +67,7 @@
     CONFIG.USUARIOS = q ? q.pessoas.filter(p => p.ativo).map(p => p.nome) : [];
     CONFIG.AJUSTES = (q && q.ajustes) || {};
     const a = CONFIG.AJUSTES, por = (k, onde) => { if (a[k] != null) CONFIG[onde] = a[k]; };
-    por('tolerancia', 'FECH_TOLERANCIA'); por('trocoMinimo', 'TROCO_MINIMO'); por('trocoPiso', 'TROCO_PISO'); por('justifica', 'FECH_JUSTIFICA'); por('prazos', 'PRAZO_ENTREGA');
+    por('tolerancia', 'FECH_TOLERANCIA'); por('trocoMinimo', 'TROCO_MINIMO'); por('trocoPiso', 'TROCO_PISO'); por('justifica', 'FECH_JUSTIFICA'); por('prazos', 'PRAZO_ENTREGA'); por('entregaDias', 'ENTREGA_DIAS');
     if (a.checklists) { const C = CONFIG.CHECKLISTS; C.abertura.itens = a.checklists.abertura; C.fechamento.itens = a.checklists.fechamento; C.limpezas = a.checklists.limpezas || {}; }
   }
   usarEquipe();

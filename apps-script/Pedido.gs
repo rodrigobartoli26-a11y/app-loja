@@ -146,6 +146,15 @@ function baixarPedidos_(forn, itens, recId, dataNota, simular, lido) {
   return { achou: true, sobra: sobra, lido: { vals: vals, peso: peso } };
 }
 
+// Quando o pedido deve chegar: o prazo do fornecedor e, se ele só entrega em alguns dias da semana, o primeiro desses dias (Ajustes › Fornecedores).
+// Pedido de madrugada (antes das 5h) conta como o da noite anterior. Mesma conta em js/envio.js (previsao).
+function previsaoEntrega_(ss, forn, quando) {
+  const a = ajustes_(), p = a.prazos[forn], dias = a.entregaDias[forn] || [];
+  let d = vdDia_(hoje_(ss, new Date(quando.getTime() - 5 * 36e5)), p === undefined ? 1 : p);
+  for (let i = 0; i < 6 && dias.length && dias.indexOf(new Date(d + 'T12:00:00Z').getUTCDay()) < 0; i++) d = vdDia_(d, 1);
+  return new Date(d + 'T12:00:00');
+}
+
 // Avisos: entrega prevista hoje (equipe) e pedido atrasado (Gestão).
 function avisosPedidos_(ss) {
   const pf = ss.getSheetByName(PF_ABA), av = []; if (!pf) return av;

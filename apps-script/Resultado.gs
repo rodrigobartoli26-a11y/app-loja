@@ -99,7 +99,9 @@ function rsCompras_(ss, cad, lim) {
   });
   const sh = ss.getSheetByName(REC_ABA);
   if (sh) linhas_(sh, REC_CAB.length).forEach(r => {
-    if (!(r[1] instanceof Date) || r[3] === GABRIEL || r[8] === 'Desfeito' || /^Nota repetida/.test(String(r[16]))) return;
+    // Gabriel: a carne já contou pela nota do fornecedor; aqui só o serviço dele com os temperos, em Proteínas, como ele sempre foi lançado.
+    if (r[3] === GABRIEL) { const g = r[1] instanceof Date ? hoje_(ss, r[1]) : ''; if (g && g >= lim && r[8] !== 'Desfeito' && Number(r[5]) > 0) out.push({ d: g, c: 'PROTEÍNAS', v: Number(r[5]), nota: false, forn: HX_GAB, nf: 'sem nota', item: 'Produção do Gabriel' }); return; }
+    if (!(r[1] instanceof Date) || r[8] === 'Desfeito' || /^Nota repetida/.test(String(r[16]))) return;
     if (r[3] === 'Com nota' && r[8] !== 'Nota a lançar') return; // já lançada na aba Preços
     if (soNum_(r[17]) && nums[rsForn_(r[4]) + '|' + rsNota_(r[17])]) return;
     const d = r[13] instanceof Date ? hoje_(ss, r[13]) : hoje_(ss, r[1]); if (d < lim) return;

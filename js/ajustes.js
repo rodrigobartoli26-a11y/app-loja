@@ -26,8 +26,8 @@
   const texto = (id, rot, v, dica) => '<label for="' + id + '">' + rot + '</label><input id="' + id + '" class="campo" maxlength="80" autocomplete="off" placeholder="' + dica + '" value="' + esc(v) + '">';
   const escolha = (id, rot, l, v, vazio) => '<label for="' + id + '">' + rot + '</label><select id="' + id + '" class="campo">' + (vazio ? '<option value="">' + vazio + '</option>' : '') + l.map(x => '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
   // Dias da semana: toca para ligar e desligar (dentro de um formulário).
-  const escolheDias = (rot, l) => '<fieldset class="aj-semana"><legend>' + rot + '</legend><div class="aj-dias">' + DIAS.map((n, i) => '<button type="button" class="aba" data-liga="' + i + '" aria-pressed="' + l.includes(i) + '">' + n + '</button>').join('') + '</div></fieldset>';
-  const diasLidos = () => [...$('ajCorpo').querySelectorAll('[data-liga][aria-pressed="true"]')].map(b => +b.dataset.liga);
+  const escolheDias = (rot, l, id) => '<fieldset class="aj-semana"' + (id ? ' id="' + id + '"' : '') + '><legend>' + rot + '</legend><div class="aj-dias">' + DIAS.map((n, i) => '<button type="button" class="aba" data-liga="' + i + '" aria-pressed="' + l.includes(i) + '">' + n + '</button>').join('') + '</div></fieldset>';
+  const diasLidos = id => [...$(id || 'ajCorpo').querySelectorAll('[data-liga][aria-pressed="true"]')].map(b => +b.dataset.liga);
   const aj = () => ((App.equipe.dados() || {}).ajustes) || {};
 
   function desenhar() {
@@ -62,16 +62,17 @@
   const FIXOS = ['Eco Frutas', 'Irineu Citrus', 'Ricco']; // hortifruti: tem tela própria, sem "quem conta" nem local
   /* ---------- Fornecedores ---------- */
   const prazo = n => { const p = (aj().prazos || {})[n]; return p == null ? 1 : p; };
+  const entrega = n => (aj().entregaDias || {})[n] || [], diasT = l => l.map(i => DIAS[i]).join(', ');
   const dd = n => n + (n === 1 ? ' dia' : ' dias');
   const diasForn = f => String(f.dias || '').split(/,\s*/).map(x => DIAS.indexOf(x)).filter(x => x >= 0);
   function fornecedores() {
-    if (!item) return '<button type="button" class="btn-acao forte" data-novo style="width:100%;margin-bottom:12px">+ Novo fornecedor</button><div class="fi-grupo">' + dados.fornecedores.filter(f => f.nome !== 'Interno').map(f => '<button type="button" class="aj-item sem-ico" data-item="' + esc(f.nome) + '"><span><b>' + esc(f.nome) + '</b><small>' + [f.zap ? esc(f.zap) : '⚠ sem WhatsApp', f.contato && esc(f.contato), f.pede || f.propria ? '' : '✕ fora do pedido'].filter(Boolean).join(' · ') + '</small></span><span class="num2">' + dd(prazo(f.nome)) + '<small>de entrega</small></span></button>').join('') + '</div>';
+    if (!item) return '<button type="button" class="btn-acao forte" data-novo style="width:100%;margin-bottom:12px">+ Novo fornecedor</button><div class="fi-grupo">' + dados.fornecedores.filter(f => f.nome !== 'Interno').map(f => '<button type="button" class="aj-item sem-ico" data-item="' + esc(f.nome) + '"><span><b>' + esc(f.nome) + '</b><small>' + [f.zap ? esc(f.zap) : '⚠ sem WhatsApp', f.contato && esc(f.contato), f.pede || f.propria ? '' : '✕ fora do pedido'].filter(Boolean).join(' · ') + '</small></span><span class="num2">' + (entrega(f.nome).length ? diasT(entrega(f.nome)) : dd(prazo(f.nome))) + '<small>de entrega</small></span></button>').join('') + '</div>';
     const n = item.novo;
     return form((n ? texto('ajNome', 'Nome', '', 'como você chama') : '') + texto('ajCurto', 'Nome curto', n ? '' : item.curto, 'aparece nas listas do app') +
       '<label for="ajZap">WhatsApp (DDD e número)</label><input id="ajZap" class="campo" inputmode="tel" autocomplete="off" value="' + esc(item.zap) + '">' + texto('ajContato', 'Falar com', item.contato, 'nome do vendedor') +
       (item.propria ? '<p class="nota">O pedido deste fornecedor é feito na tela ' + (item.nome === 'Caixamix' ? 'Embalagens' : 'Hortifruti e Massas') + '.</p>' : escolha('ajPede', 'Aparece no Pedido?', ['Sim', 'Não'], item.pede ? 'Sim' : 'Não')) +
-      escolheDias('Dias de fazer pedido', diasForn(item)) +
-      campo('ajPrazo', 'Prazo de entrega', n ? 1 : prazo(item.nome), 'em dias', 'numeric') + campo('ajMinimo', 'Pedido mínimo', item.minimo ? txt(item.minimo) : '', 'R$, se tiver') +
+      escolheDias('Dias de fazer pedido', diasForn(item), 'ajDiasPed') +
+      campo('ajPrazo', 'Prazo de entrega', n ? 1 : prazo(item.nome), 'em dias', 'numeric') + escolheDias('Só entrega em (vazio = qualquer dia)', n ? [] : entrega(item.nome), 'ajDiasEnt') + campo('ajMinimo', 'Pedido mínimo', item.minimo ? txt(item.minimo) : '', 'R$, se tiver') +
       texto('ajPaga', 'Como paga', item.paga, 'boleto 28 dias, Pix…') + '<label for="ajObs">Observação</label><textarea id="ajObs" class="campo" rows="2" maxlength="200">' + esc(item.obs) + '</textarea>', n ? '✓ Cadastrar' : '') +
       (n ? '' : '<div class="eq-acoes">' + (item.itens ? '<button type="button" class="btn-acao" data-verprod>Ver ' + (item.itens === 1 ? '1 produto' : 'os ' + item.itens + ' produtos') + '</button>' : item.propria ? '' : '<button type="button" class="btn-acao" data-excforn>🗑 Excluir fornecedor</button>') + '</div>');
   }
@@ -194,14 +195,14 @@
         ['Lista do depósito', NAO_LISTA, d.lista || NAO_LISTA], ['Mínimo no quiosque', txt(item.quiosque), d.quiosque === undefined ? txt(item.quiosque) : txt(d.quiosque)], ['Quem conta', item.conta, d.conta || item.conta], ['Onde fica', item.local, d.local || item.local]])) naPlanilha(d);
     }
     if (painel === 'fornecedores') {
-      const lido = id => $(id).value.replace(/\s+/g, ' ').trim(), n = item.novo, so = t => String(t || '').replace(/\D/g, ''), dias = diasLidos(), diasT = l => l.map(i => DIAS[i]).join(', ');
-      const d = { op: n ? 'fornecedorNovo' : 'fornecedor', nome: n ? lido('ajNome') : item.nome, curto: lido('ajCurto'), zap: $('ajZap').value.trim(), prazo: v('ajPrazo'), contato: lido('ajContato'), minimo: lido('ajMinimo') ? v('ajMinimo') : '', dias, paga: lido('ajPaga'), obs: lido('ajObs'), pede: item.propria ? undefined : $('ajPede').value === 'Sim' }, z = so(d.zap);
+      const lido = id => $(id).value.replace(/\s+/g, ' ').trim(), n = item.novo, so = t => String(t || '').replace(/\D/g, ''), dias = diasLidos('ajDiasPed'), ent = diasLidos('ajDiasEnt');
+      const d = { op: n ? 'fornecedorNovo' : 'fornecedor', nome: n ? lido('ajNome') : item.nome, curto: lido('ajCurto'), zap: $('ajZap').value.trim(), prazo: v('ajPrazo'), contato: lido('ajContato'), minimo: lido('ajMinimo') ? v('ajMinimo') : '', dias, entrega: ent, paga: lido('ajPaga'), obs: lido('ajObs'), pede: item.propria ? undefined : $('ajPede').value === 'Sim' }, z = so(d.zap);
       if (!d.nome) return ruim('Escreva o nome.'); if (!n && !d.curto) d.curto = item.nome;
       if (z !== so(item.zap) && z && (z.length < 10 || z.length > 11)) return ruim('O WhatsApp precisa do DDD e do número.'); if (!(d.prazo >= 0 && d.prazo <= 120) || d.prazo % 1) return ruim('Prazo de 0 a 120 dias.');
       if (d.minimo !== '' && !(d.minimo >= 0)) return ruim('Confira o pedido mínimo.');
       const sn = x => x ? 'Sim' : 'Não', rs = x => x ? 'R$ ' + txt(x) : '';
-      if (n ? await App.confirmar('Tem certeza que quer cadastrar este fornecedor?\n\n' + d.nome + '\n• ' + [z ? 'WhatsApp: ' + d.zap : 'Sem WhatsApp', 'Entrega em ' + dd(d.prazo), 'Aparece no Pedido: ' + sn(d.pede)].join('\n• '), '✓ Cadastrar', 'Voltar') :
-        await confirmar(item.nome, [['Nome curto', item.curto, d.curto], ['WhatsApp', so(item.zap), z], ['Falar com', item.contato, d.contato], ['Aparece no Pedido', sn(item.pede), item.propria ? sn(item.pede) : sn(d.pede)], ['Dias de pedido', diasT(diasForn(item)), diasT(dias)], ['Prazo', dd(prazo(item.nome)), dd(d.prazo)], ['Pedido mínimo', rs(item.minimo), rs(d.minimo)], ['Como paga', item.paga, d.paga], ['Observação', item.obs, d.obs]])) naPlanilha(d);
+      if (n ? await App.confirmar('Tem certeza que quer cadastrar este fornecedor?\n\n' + d.nome + '\n• ' + [z ? 'WhatsApp: ' + d.zap : 'Sem WhatsApp', 'Entrega em ' + dd(d.prazo) + (ent.length ? ', só ' + diasT(ent) : ''), 'Aparece no Pedido: ' + sn(d.pede)].join('\n• '), '✓ Cadastrar', 'Voltar') :
+        await confirmar(item.nome, [['Nome curto', item.curto, d.curto], ['WhatsApp', so(item.zap), z], ['Falar com', item.contato, d.contato], ['Aparece no Pedido', sn(item.pede), item.propria ? sn(item.pede) : sn(d.pede)], ['Dias de pedido', diasT(diasForn(item)), diasT(dias)], ['Prazo', dd(prazo(item.nome)), dd(d.prazo)], ['Dias de entrega', diasT(entrega(item.nome)) || 'qualquer dia', diasT(ent) || 'qualquer dia'], ['Pedido mínimo', rs(item.minimo), rs(d.minimo)], ['Como paga', item.paga, d.paga], ['Observação', item.obs, d.obs]])) naPlanilha(d);
     }
     if (painel === 'metas' || painel === 'taxas') {
       const l = dados[painel].map((x, i) => ({ nome: x.c || x.nome, rot: nomeP(x), antes: x.p, p: v('ajP' + i) / 100 })); if (l.some(x => !(x.p >= 0 && x.p < 1))) return ruim('Confira as porcentagens.');

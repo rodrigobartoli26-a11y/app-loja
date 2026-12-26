@@ -25,7 +25,7 @@
   function cartao(c, tipo) {
     const ab = aberta === tipo + c.chave, [txt, alerta] = tipo === 'sv' ? ['dia ' + dm(c.venc), false] : tipo === 'ab' ? quando(c) : tipo === 'pg' ? ['✓ Pago em ' + dm(c.pago), false] : ['✕ Não autorizada' + (c.venc ? ', vencia ' + dm(c.venc) : ''), false];
     const link = ((c.como || '').match(/comprovante .*?(https:\/\/\S+)/) || [])[1];
-    const acoes = tipo === 'ab' ? botao('pago', '✓ Pago', 'forte') + (c.fixa ? botao('valor', '✏️ Mudar valor') : botao('naoAutorizada', '✕ Não autorizada')) + (c.manual ? botao('apagar', '🗑 Apagar') : '')
+    const acoes = tipo === 'ab' ? botao('pago', '✓ Pago', 'forte') + (c.fixa ? botao('valor', '✏️ Mudar valor') : (c.venc ? botao('vencer', '📅 Mudar vencimento') : '') + botao('naoAutorizada', '✕ Não autorizada')) + (c.manual ? botao('apagar', '🗑 Apagar') : '')
       : tipo === 'sv' ? botao('valor', '✏️ Colocar o valor', 'forte') : tipo === 'pg' ? (link ? '<a class="btn-acao" href="' + esc(link) + '" target="_blank" rel="noopener">📎 Ver comprovante</a>' : '') + botao('desfazer', '↩ Desfazer: não foi pago') : botao('voltar', '↩ Voltar para a lista');
     return '<div class="cartao fi-conta' + (alerta ? ' vencida' : '') + '" data-t="' + tipo + '" data-k="' + esc(c.chave) + '"><button type="button" class="fi-linha" aria-expanded="' + ab + '"><b>' + esc(nomeDe(c)[0]) + '</b><b class="v">' + (tipo === 'sv' ? 'sem valor' : reais(c.valor)) + '</b>' +
       '<small class="det">' + esc(nomeDe(c)[1]) + '</small><small class="qd' + (alerta ? ' alerta' : '') + '">' + txt + '</small></button>' + (ab ? '<div class="eq-acoes">' + acoes + '</div>' : '') + '</div>';
@@ -81,13 +81,13 @@
   $('fiRel').onclick = () => Relatorio.enviar('RELATÓRIO – CONTAS A PAGAR', 'em aberto em ' + dma(dados.hoje) + (periodo() ? ' · ' + periodo()[2] : ''), $('fiLista'), [{ t: 'lin', grande: true, forte: true, a: periodo() ? 'Total do período' : 'Total em aberto', v: reais(mostradas().reduce((s, c) => s + c.valor, 0)), cor: '#000' }]);
 
   // ---------- Pago: pede o dia ----------
-  let pagando = null, comValor = false, juntas = []; // comValor: a caixa está pedindo o valor, não o dia
+  let pagando = null, comValor = false, vencendo = false, juntas = []; // comValor: a caixa está pedindo o valor, não o dia
   function fecharDlg() { $('fiDlg').hidden = true; pagando = null; juntas = []; $('fiJuntas').innerHTML = $('fiComp').innerHTML = ''; Comprovante.limpar('conta'); }
   $('fiVoltar').onclick = fecharDlg;
-  function abrirDlg(c, valor) {
-    pagando = c; comValor = valor; $('fiDlgDia').hidden = valor; $('fiDlgValor').hidden = !valor; $('fiOk').textContent = valor ? '✓ Salvar valor' : '✓ Foi pago';
-    $('fiDlgTxt').textContent = (valor ? 'Qual é o valor certo?\n\n' : 'Essa conta foi paga?\n\n') + textoDe(c) + (valor ? '\n\nMuda na cópia da franquia e vale também para os próximos meses, até você mudar de novo.' : '');
-    if (valor) $('fiNovoValor').value = c.valor ? c.valor.toFixed(2).replace('.', ',') : ''; else { $('fiData').value = $('fiData').max = dados.hoje; juntas = []; desenharJuntas(); $('fiComp').innerHTML = Comprovante.html('conta', c.valor); }
+  function abrirDlg(c, valor, vence) {
+    pagando = c; comValor = valor; vencendo = !!vence; $('fiDlgDia').querySelector('label').textContent = vence ? 'Novo vencimento' : 'Dia do pagamento'; $('fiDlgDia').hidden = valor; $('fiDlgValor').hidden = !valor; $('fiOk').textContent = valor ? '✓ Salvar valor' : vence ? '✓ Mudar vencimento' : '✓ Foi pago';
+    $('fiDlgTxt').textContent = (valor ? 'Qual é o valor certo?\n\n' : vence ? 'Quando essa conta vence?\n\n' : 'Essa conta foi paga?\n\n') + textoDe(c) + (valor ? '\n\nMuda na cópia da franquia e vale também para os próximos meses, até você mudar de novo.' : '');
+    if (valor) $('fiNovoValor').value = c.valor ? c.valor.toFixed(2).replace('.', ',') : ''; else if (vence) { $('fiData').max = ''; $('fiData').value = c.venc; } else { $('fiData').value = $('fiData').max = dados.hoje; juntas = []; desenharJuntas(); $('fiComp').innerHTML = Comprovante.html('conta', c.valor); }
     $('fiDlg').hidden = false;
   }
   // Outras contas em aberto do mesmo fornecedor (mesma primeira palavra), para quando um Pix só paga duas ou mais.
@@ -97,13 +97,18 @@
     const l = irmas(pagando); $('fiJuntas').innerHTML = !l.length ? '' : '<p class="rot">Pagou outra junto, no mesmo pagamento?</p><div class="fi-juntas">' + l.map(x => '<button type="button" class="btn-acao" data-junta="' + esc(x.chave) + '" aria-pressed="' + juntas.includes(x.chave) + '"><span>' + (juntas.includes(x.chave) ? '☑' : '☐') + ' ' + esc(x.oque.slice(0, 60)) + '</span><b>' + reais(x.valor) + '</b></button>').join('') + '</div>' + (juntas.length ? '<p class="nota forte">Total das ' + (juntas.length + 1) + ' contas: ' + reais(somaPagas()) + '</p>' : '');
   }
   $('fiJuntas').addEventListener('click', e => { const b = e.target.closest('[data-junta]'); if (!b) return; const k = b.dataset.junta; juntas = juntas.includes(k) ? juntas.filter(x => x !== k) : juntas.concat(k); desenharJuntas(); Comprovante.total('conta', somaPagas()); });
-  document.addEventListener('comprovante', e => { if (e.detail.k === 'conta' && pagando && e.detail.data && e.detail.data <= dados.hoje) $('fiData').value = e.detail.data; });
+  document.addEventListener('comprovante', e => { if (e.detail.k === 'conta' && pagando && !vencendo && e.detail.data && e.detail.data <= dados.hoje) $('fiData').value = e.detail.data; });
   const textoDe = c => (c.fixa ? nomeDe(c)[0] + ' (' + nomeDe(c)[1].replace('fixa, ', '') + ')' : c.oque) + '\n' + reais(c.valor);
   $('fiOk').onclick = async () => {
     const c = pagando, data = $('fiData').value; if (!c) return;
     if (comValor) {
       const v = num($('fiNovoValor').value); if (!(v > 0)) return App.toast('⚠ Coloque o valor.');
       fecharDlg(); return gravar({ op: 'valor', chave: c.chave, valor: v }, 'Valor salvo: ' + reais(v) + '.');
+    }
+    if (vencendo) {
+      if (!data) return App.toast('⚠ Escolha o novo vencimento.'); if (data === c.venc) return fecharDlg();
+      if (!await App.confirmar('Tem certeza que quer mudar o vencimento?\n\n' + textoDe(c) + '\n\nDe ' + dma(c.venc) + ' para ' + dma(data), '✓ Mudar', 'Voltar')) return;
+      if (await gravar({ op: 'vencer', chave: c.chave, venc: data }, 'Vence em ' + dm(data) + '.')) fecharDlg(); return;
     }
     if (!data || data > dados.hoje) return App.toast('⚠ Escolha o dia do pagamento (até hoje).');
     if (Comprovante.lendo()) return App.toast('⚠ Espere terminar de ler o comprovante.');
@@ -118,7 +123,7 @@
     const b = e.target.closest('[data-op]');
     if (!b) { if (e.target.closest('.fi-linha')) { aberta = aberta === tipo + c.chave ? '' : tipo + c.chave; desenhar(); } return; }
     const op = b.dataset.op, txt = textoDe(c);
-    if (op === 'pago' || op === 'valor') abrirDlg(c, op === 'valor');
+    if (op === 'pago' || op === 'valor' || op === 'vencer') abrirDlg(c, op === 'valor', op === 'vencer');
     if (op === 'naoAutorizada' && await App.confirmar('Tem certeza que essa cobrança NÃO é autorizada?\n\n' + txt + '\n\nEla sai da lista e fica em "Não autorizadas". Isso não cancela o boleto no banco.', '✕ Não autorizada', 'Voltar')) gravar({ op, chave: c.chave }, 'Saiu da lista.');
     if (op === 'desfazer' && await App.confirmar('Tem certeza que quer desfazer o pagamento? A conta volta para a lista em aberto.\n\n' + txt, '↩ Desfazer', 'Voltar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');
     if (op === 'voltar' && await App.confirmar('Tem certeza que quer voltar essa conta para a lista a pagar?\n\n' + txt, '↩ Pôr na lista', 'Voltar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');

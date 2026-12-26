@@ -5,7 +5,9 @@ window.CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyHOTsVpwnB407xRNBbvOQob1DrZDnt0VKkJ5_3icWq4SAIfDkKiLAjpFwpDjKaXf-B/exec',
   // Nomes, PIN e ajustes: aba "Equipe" da planilha (tela Ajustes).
   // Dias até a entrega (sugestão no Feito do Pedido; o resto = 1 dia).
-  PRAZO_ENTREGA: { 'Mateus': 1, 'Caixamix': 40 },
+  PRAZO_ENTREGA: { 'Mateus': 1, 'Caixamix': 40, 'RR': 2 },
+  // Quem só entrega em alguns dias da semana (0 = domingo). Muda em Ajustes › Fornecedores.
+  ENTREGA_DIAS: { 'Mar Doce': [2, 5] },
   // Fechamento de caixa: diferença (sistema × real) a partir da qual a Gestão recebe aviso.
   FECH_TOLERANCIA: 20,
   // Passo do + / − na contagem (resto = 1).
@@ -67,5 +69,5 @@ window.CONFIG = {
   TROCO_MINIMO: 350,    // meta: quanto deve ficar no caixa para o dia seguinte (R$)
   TROCO_PISO: 250,      // menos que isso o app não deixa fechar (a não ser que não tenha isso na gaveta)
   FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
-  VERSAO: '0.84.0'
+  VERSAO: '0.85.0'
 };

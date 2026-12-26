@@ -1,6 +1,6 @@
 // Hortifruti pago por Pix (HortiPix.gs) com planilhas de mentira e valores inventados. Uso: node testes/horti-pix.js
 const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
-const aba = l => ({ l, getLastRow: () => l.length, getName: () => 'x', getSheetId: () => 1, appendRow: r => l.push(r), deleteRow: n => l.splice(n - 1, 1), getRange: (a, b, n = 1, m = 1) => { const c = {
+const aba = l => ({ l, getLastRow: () => l.length, getName: () => 'x', getSheetId: () => 1, appendRow: r => l.push(r), deleteRow: n => l.splice(n - 1, 1), getRange: (a, b, n = 1, m = 1) => { const t = /^([A-Z])(\d+)(?::([A-Z])(\d+))?$/.exec(a); if (t) { const col = x => x.charCodeAt(0) - 64; a = +t[2]; b = col(t[1]); if (t[3]) { n = +t[4] - a + 1; m = col(t[3]) - b + 1; } } const c = {
   getValue: () => (l[a - 1] || [])[b - 1] ?? '', getValues: () => [...Array(n)].map((_, i) => [...Array(m)].map((_, j) => (l[a - 1 + i] || [])[b - 1 + j] ?? '')), getFormulaR1C1: () => '', copyTo() {}, setNumberFormat: () => c, setFontWeight: () => c, setBackground: () => c, setFontColor: () => c,
   setValue: v => c.setValues([[v]]), setValues: v => { v.forEach((r, i) => r.forEach((x, j) => { (l[a - 1 + i] = l[a - 1 + i] || [])[b - 1 + j] = x; })); return c; } }; return c; } });
 const g = vm.createContext({ console: { error: e => { throw e; }, log: console.log }, Date, Utilities: { formatDate: (d, f, m) => m === 'yyyy-MM-dd' ? d.toISOString().slice(0, 10) : d.toISOString(), parseDate: s => new Date(s + 'T00:00:00Z') } }), pasta = path.join(__dirname, '..', 'apps-script');
@@ -9,7 +9,7 @@ const roda = c => vm.runInContext(c, g), js = c => JSON.parse(roda('JSON.stringi
 const conta = (dia, oque, v, mais = {}) => ['SDI', D(dia), mais.venc || '', oque, 'HORTIFRUTI', v, mais.pago || '', '', mais.origem || '', '', ''];
 const CP = [['UNID'], conta('2026-12-09', 'Eco Frutas nota de 09/12 (total R$ 20,00) – saldo', 10.1), conta('2026-12-12', 'Eco Frutas nota de 12/12', 20.2), conta('2026-12-16', 'Eco Frutas nota de 16/12 (morango, banana)', 30.3),
   conta('2026-12-10', 'Eco Frutas nota de 10/12', 99, { pago: D('2026-12-11') }), conta('2026-12-10', 'Eco Frutas boleto', 77, { venc: D('2026-12-30') }), conta('2026-12-17', 'Ricco nota de 17/12', 5), conta('2026-12-17', 'RR nota de 17/12', 500)];
-const REC = [['ID']], abas = { Recebimentos: aba(REC), Baixas: aba([['Data']]), Consumo: aba([['', '']]) }, mails = [];
+const REC = [['ID']], abas = { Recebimentos: aba(REC), Baixas: aba([['Data']]), Consumo: aba([[], [], [], [], [], [], [], [], [], [], [], ['Produção', 400]]) }, mails = [];
 g.ss = { getSheetByName: n => abas[n] || null, getSpreadsheetTimeZone: fuso }; g.lanc = { getSheetByName: n => n === 'Contas à Pagar' ? g.cp : null, getSpreadsheetTimeZone: fuso }; g.cp = aba(CP);
 g.SpreadsheetApp = { openById: () => g.lanc, flush() {}, CopyPasteType: {} }; g.MailApp = { sendEmail: (...a) => mails.push(a) }; g.Session = { getEffectiveUser: () => ({ getEmail: () => 'x' }) };
 roda("planilha_ = () => ss; pessoaDoToken_ = t => ({ rod: { nome: 'Rodrigo', papel: 'Gestão' }, sup: { nome: 'Sup', papel: 'Supervisora' } })[t] || null; pastaNotas_ = () => null; carnesCruas_ = () => ({}); baixarPedidos_ = () => ({ achou: true, sobra: {} }); triturados_ = () => []; dadosFinanceiro_ = () => ({ ok: true, horti: hxGrupos_(contas_(lanc, cp), hxSemValor_(ss)) });");
@@ -22,7 +22,7 @@ assert.deepStrictEqual(eco().notas.map(n => [n.d, n.det]), [['2026-12-09', 'sald
 assert.deepStrictEqual(js('avisosHorti_()'), []);
 // Nota recebida pela equipe entra; reenvio, nota que já estava lançada, boleto, outro fornecedor e nota sem valor não.
 receber('r1', { valor: 40.4, numero: '77' }); assert.strictEqual(eco().total, 101); assert(CP[8][8] === 'App Recebimento r1 p1' && CP[8][2] === '' && CP[8][3] === 'Eco Frutas nota de 26/12 (Alface)' && REC[1][11] === 'Vencimento lançado');
-receber('r1', { valor: 40.4 }); receber('r2', { valor: 20.2, dataNota: '2026-12-12' }); receber('r3', { valor: 9, vencimentos: [{ data: '10/01/2027', valor: 9 }] }); receber('r4', { forn: 'RR', valor: 9 }); receber('r5', { forn: 'RR' });
+receber('r1', { valor: 40.4 }); receber('r2', { valor: 20.2, dataNota: '2026-12-12' }); receber('r3', { valor: 9, vencimentos: [{ data: '10/01/2027', valor: 9 }] }); receber('r4', { forn: 'Mateus', valor: 9 }); receber('r5', { forn: 'RR' });
 assert(eco().notas.length === 4 && REC[2][11] === 'Vencimento lançado' && !REC[3][11] && !REC[4][11] && !REC[5][11] && !mails.length);
 // Nota repetida espera: só entra se a Gestão somar.
 receber('r6', { valor: 41, numero: '77' }); assert(eco().notas.length === 4 && REC[6][14] === 'Esperando');
@@ -60,7 +60,7 @@ const comp = { dataUrl: 'foto', valor: 150, data: '2026-12-25' }; assert(pagar({
 assert.deepStrictEqual(salvos, ['Comprovantes de Pix/2026-12-25 Pix Irineu Citrus R$ 150,00.jpg']); assert.strictEqual(CP.filter(c => /^Pix de 2 notas .*; comprovante \(R\$ 150,00, 25\/12\): https:\/\/drive\/x$/.test(c[10])).length, 2);
 // O Irineu não segue a regra das 5: nem aviso de pagar, nem e-mail.
 const mailsAntes = mails.length; for (let i = 1; i <= 5; i++) { entrega('j' + i, '2026-12-0' + i); porValor({ rec: 'j' + i, valor: 10 + i }); }
-assert(iri().notas.length === 5 && iri().livre && !js('avisosHorti_()').length && mails.length === mailsAntes);
+a = js('avisosHorti_()'); assert(iri().notas.length === 5 && iri().livre && a.length === 1 && !a[0].tipo && a[0].titulo === 'Irineu Citrus: pagamento pendente' && a[0].sub === '5 em aberto, total R$ 65,00' && mails.length === mailsAntes, JSON.stringify(a));
 // "Pago" de qualquer conta: duas do mesmo fornecedor no mesmo Pix, com um comprovante só; sem comprovante continua valendo.
 CP.push(conta('2026-12-16', 'RR NF 1 (mussarela)', 70, { venc: D('2026-12-17') }), conta('2026-12-18', 'RR NF 2', 30, { venc: D('2026-12-24') }), conta('2026-12-20', 'Limpeza da caixa d’água', 200));
 const chaveDe = t => js('contas_(lanc, cp)').find(c => c.oque.indexOf(t) === 0).chave, pago = d => pagar(Object.assign({ op: 'pago' }, d)), cr = [chaveDe('RR NF 1'), chaveDe('RR NF 2')], de = t => CP.find(c => String(c[3]).indexOf(t) === 0);
@@ -76,6 +76,43 @@ receber('c2', { tipo: 'Carnes do Gabriel', forn: 'Gabriel', dataNota: '', itens:
 assert.deepStrictEqual(BX.slice(bx0 + 1).map(b => [b[2], b[3]]), [['Carne Desfiada 1kg', 25], ['Presunto Ralado', 10]]);
 const cmv = js("rsCompras_({ getSheetByName: n => n === 'Preços' ? null : ss.getSheetByName(n), getSpreadsheetTimeZone: () => 'UTC' }, { cat: () => 'X', item: { 'Carne Desfiada 1kg': { custo: 10 }, 'Presunto Ralado': { custo: 10 }, 'Calabresa Fatiada': { custo: 10 } } }, '')").filter(c => /RR|Gabriel/.test(c.forn) && c.item !== 'Recebimento sem itens');
 assert(Math.abs(cmv.reduce((s, c) => s + c.v, 0) - 900) < 0.01, 'a carne conta uma vez no CMV');
+// Nota do RR: entra sozinha nas contas, vence 7 dias depois da nota (ou no dia escrito nela), uma vez só; desfazer tira a não paga.
+const RR = t => CP.filter(c => String(c[3]).indexOf(t) === 0), iso = d => d && d.toISOString().slice(0, 10), rr = (id, d) => receber(id, Object.assign({ forn: 'RR', dataNota: '2026-12-20', itens: [{ item: 'Calabresa Fatiada', qtd: 5 }], decisao: 'somar' }, d));
+rr('q1', { valor: 700, numero: '4001' }); let c1 = RR('RR NF 4001'); assert(c1.length === 1 && iso(c1[0][2]) === '2026-12-27' && c1[0][5] === 700 && c1[0][3] === 'RR NF 4001, nota de 20/12 (Calabresa Fatiada)' && REC.find(x => x[0] === 'q1')[11] === 'Vencimento lançado');
+rr('q2', { valor: 100, numero: '4002', vencimentos: [{ data: '30/12/2026', valor: 60 }, { data: '05/01/2027', valor: 40 }] }); assert.deepStrictEqual(RR('RR NF 4002').map(c => [iso(c[2]), c[5]]), [['2026-12-30', 60], ['2027-01-05', 40]]);
+rr('q3', { valor: 100, numero: '4003', vencimentos: [{ data: '01/02/2020', valor: 100 }] }); assert.strictEqual(iso(RR('RR NF 4003')[0][2]), '2026-12-27', 'data lida errada não vale');
+CP.push(conta('2026-12-18', 'RR NF 4004 (entrega 1, 18/12): lagarto', 55, { venc: D('2026-12-24') })); rr('q4', { valor: 55, numero: '4004' }); assert(RR('RR NF 4004').length === 1, 'já lançada pelo chat não entra de novo');
+const venceu = pago({ op: 'vencer', chave: chaveDe('RR NF 4003'), venc: '2027-01-10' }); assert(venceu.ok && iso(RR('RR NF 4003')[0][2]) === '2027-01-10' && !pago({ op: 'vencer', chave: chaveDe('RR NF 4003'), venc: '' }).ok && !pago({ op: 'vencer', token: 'sup', chave: chaveDe('RR NF 4003'), venc: '2027-01-11' }).ok);
+js("tirarEntradas_(ss, { q2: 1 }, '')"); assert(!RR('RR NF 4002').length && RR('RR NF 4001').length === 1);
+// Mar Doce: pendente, sem vencimento, sem a regra das 5.
+receber('m1', { forn: 'Mar Doce', valor: 30, itens: [{ item: 'Agua', qtd: 2 }], decisao: 'somar' }); const mar = grupos().find(x => x.forn === 'Mar Doce'); assert(mar.livre && mar.total === 30 && !RR('Mar Doce')[0][2] && RR('Mar Doce')[0][4] === 'BEBIDAS');
+// Gabriel: a entrega (c2, acima) espera o valor; o valor vira uma conta e entra uma vez no CMV (a carne já contou pela nota), sem mexer no estoque.
+const gab = () => grupos().find(x => x.forn === 'Gabriel'), nBx = BX.length, compras = () => js("rsCompras_({ getSheetByName: n => n === 'Preços' ? null : ss.getSheetByName(n), getSpreadsheetTimeZone: () => 'UTC' }, { cat: () => 'X', item: {} }, '')").reduce((s, c) => s + c.v, 0), cmvAntes = compras();
+assert(gab().semValor.length === 1 && !gab().notas.length && porValor({ rec: 'c2', valor: 250 }).ok && porValor({ rec: 'c2', valor: 250 }).ok && gab().total === 250 && gab().livre && RR('Gabriel').length === 1 && !RR('Gabriel')[0][2] && BX.length === nBx && Math.abs(compras() - cmvAntes - 250) < 0.01);
+assert.deepStrictEqual(RR('Gabriel')[0].slice(3, 5), ['Gabriel entrega de 26/12 (25 x Carne Desfiada 1kg, 10 x Presunto Ralado)', 'PROTEÍNAS']);
+assert.strictEqual(js("hxForn_('Gabriela Silva diária')"), ''); assert.strictEqual(js("hxForn_('Gabriel Fulano (cozinheiro)')"), '');
+// Com o Gabriel: abre com a nota, fecha com a entrega (nota c1: 50 de carne e 10 de presunto; c2 trouxe 25 e 10).
+const com = () => js('comGabriel_(ss)').map(n => [n.rec, n.itens.map(i => [i.item, i.falta])]);
+assert.deepStrictEqual(com(), [['c1', [['Carne Desfiada 1kg', 25]]]]);
+receber('c3', { forn: 'Mateus', valor: 10, dataNota: '2026-12-26', itens: [{ item: 'Frango Desfiado 1kg', qtd: 40 }, { item: 'Presunto Ralado', qtd: 3 }], decisao: 'somar' }); assert.deepStrictEqual(com()[1], ['c3', [['Frango Desfiado 1kg', 40]]]);
+abas['Estoque agora'] = aba([[], [], [], [], ['Frango Desfiado 1kg', '', '', '', 17, 35, 'ABAIXO DO MÍNIMO'], ['Carne Desfiada 1kg', '', '', '', 20, 15, 'OK']]);
+a = js('avisosGabriel_(ss)'); assert(a.length === 1 && a[0].gestao && a[0].sub === 'Frango Desfiado 1kg: tem 17, mínimo 35; com ele cerca de 40 desde 26/12', JSON.stringify(a));
+receber('c4', { tipo: 'Carnes do Gabriel', forn: 'Gabriel', dataNota: '', itens: [{ item: 'Carne Desfiada 1kg', qtd: 22 }] }); assert.deepStrictEqual(com().map(x => x[0]), ['c3'], 'até 15% a menos fecha');
+assert.deepStrictEqual(gab().semValor[0].gab, { prod: 0, resto: '2026-12-26' }, 'mesma produção em duas entregas paga uma vez');
+js("tirarEntradas_(ss, { c4: 1 }, '')"); assert.strictEqual(com().length, 2); g.d = { acao: 'gabrielOk', rec: 'c3', quem: 'Rodrigo' }; js("acaoEntrega_('x1', d)"); js("acaoEntrega_('x2', d)"); assert(com().length === 1 && !js('avisosGabriel_(ss)').length);
+// Produção nova: valor fixo sugerido, mais temperos com foto; temperos que chegam depois somam uma vez; entrega sem nada a pagar só sai da lista.
+receber('c5', { tipo: 'Carnes do Gabriel', forn: 'Gabriel', dataNota: '', itens: [{ item: 'Frango Desfiado 1kg', qtd: 38 }] }); receber('c6', { tipo: 'Carnes do Gabriel', forn: 'Gabriel', dataNota: '', itens: [{ item: 'Presunto Ralado', qtd: 3 }] });
+assert.deepStrictEqual(gab().semValor.map(x => x.gab), [{ prod: 400, resto: '' }, { prod: '', resto: '' }]);
+const fotosT = []; g.pastaNotas_ = () => ({ createFile: b => { fotosT.push(b.nome); return { getUrl: () => 'https://drive/t' }; } });
+assert(!porValor({ rec: 'c5', valor: 430, temperos: 30, foto: 'ruim' }).ok && porValor({ rec: 'c5', valor: 430, temperos: 30, foto: 'f' }).ok && fotosT[0] === '2026-12-26 Gabriel temperos.jpg' && REC.find(x => x[0] === 'c5')[7] === 'https://drive/t');
+const g5 = () => gab().notas.find(n => n.rec === 'c5'), kt = g5().chave, somaT = d => pagar(Object.assign({ op: 'temperos', rec: 'c5', chave: kt }, d)); assert.strictEqual(g5().det, '38 x Frango Desfiado 1kg, temperos R$ 30,00');
+assert(!somaT({ temperos: 0 }).ok && somaT({ temperos: 12.5 }).ok && somaT({ temperos: 12.5 }).mudou && g5().valor === 442.5 && REC.find(x => x[0] === 'c5')[5] === 442.5 && /temperos R\$ 30,00, temperos R\$ 12,50\)$/.test(RR('Gabriel').pop()[3]));
+const nG = RR('Gabriel').length; assert(!porValor({ rec: 'c6', valor: 0 }).ok && porValor({ rec: 'c6', valor: 0, zero: true }).ok && !gab().semValor.length && RR('Gabriel').length === nG);
+// Previsão de entrega: RR 2 dias; Mar Doce só terça e sexta; de madrugada vale a noite anterior. Ajuste antigo salvo não apaga os prazos novos.
+g.PropertiesService = { getScriptProperties: () => ({ getProperty: k => k === 'AJUSTES' ? JSON.stringify({ completo: true, prazos: { Mateus: 3 } }) : null }) }; g.hojeReal = null; roda('hoje_ = (s, d) => (d || new Date()).toISOString().slice(0, 10)');
+const prev = (f, q) => { g.f = f; g.q = q; return js('previsaoEntrega_(ss, f, new Date(q))').slice(0, 10); };
+assert.deepStrictEqual([prev('RR', '2026-12-21T14:00:00Z'), prev('Mateus', '2026-12-21T14:00:00Z'), prev('Eco Frutas', '2026-12-21T23:30:00Z'), prev('Eco Frutas', '2026-12-22T00:40:00Z')], ['2026-12-23', '2026-12-24', '2026-12-22', '2026-12-22']);
+assert.deepStrictEqual(['2026-12-21', '2026-12-22', '2026-12-25', '2026-12-26'].map(d => prev('Mar Doce', d + 'T14:00:00Z')), ['2026-12-22', '2026-12-25', '2026-12-29', '2026-12-29']);
 // Leitura do comprovante (textos inventados, no jeito de C6, Santander e Nubank).
 const ler = t => { g.t = t; const x = js("analisarPix_(t, '2026-12-26')"); return [x.reconhecida, x.valor, x.data, x.agendado]; };
 assert.deepStrictEqual(ler('Comprovante de transferência\nPix enviado\nValor\nR$ 1.320,00\nData e hora da transação\n11/12/2026 às 10:22\nEmitido em 26/12/2026'), [true, 1320, '2026-12-11', false]);

@@ -54,10 +54,24 @@
     dados.conferir = dados.conferir.filter(z => z !== x); localStorage.setItem('entDados', JSON.stringify(dados)); desenhar();
     App.toast(navigator.onLine ? '✓ Registrado.' : '✓ Guardado. Vai sozinho quando voltar a internet.');
   }
+  // Carne crua e o que foi triturar: a nota já entrou, falta o Gabriel entregar. Só entra no estoque quando ele entrega.
+  function comGabriel() {
+    const l = dados.gabriel || []; if (!l.length) return '';
+    return '<h2 class="secao">Aguardando o Gabriel entregar</h2><p class="dica">Sai daqui quando a entrega dele é lançada em Recebimento › Gabriel.</p>' + l.map(x => `<div class="cartao"><div class="cartao-topo"><b>${esc(x.forn)} – nota de ${ddmm(x.d)}</b><small>${(n => n > 0 ? 'com o Gabriel há ' + n + (n === 1 ? ' dia' : ' dias') : 'foi para ele hoje')(dias(x.d, dados.hoje || new Date().toLocaleDateString('sv-SE')))}</small></div>
+      <ul class="ent-itens">${x.itens.map(i => `<li>${esc(App.nome(i.item))}: <b>cerca de ${fmt(i.falta)}</b> <small>${esc(App.detalhe(i.item))}${i.falta < i.qtd ? ', faltam de ' + fmt(i.qtd) : ''}</small></li>`).join('')}</ul>
+      ${App.ehGestao() ? `<button type="button" class="btn-link" data-gok="${esc(x.rec)}">✓ Ele já entregou tudo</button>` : ''}</div>`).join('');
+  }
+  async function gabrielOk(rec) {
+    const x = dados.gabriel.find(z => z.rec === rec); if (!x) return;
+    if (!await App.confirmar('Tem certeza que o Gabriel já entregou tudo?\n\n' + x.forn + ', nota de ' + ddmm(x.d) + '\n' + x.itens.map(i => '• ' + App.nome(i.item) + ': cerca de ' + fmt(i.falta)).join('\n') + '\n\nSó tira da lista. O estoque não muda.', '✓ Já entregou', 'Voltar')) return;
+    await Fila.adicionar('entrega', { acao: 'gabrielOk', rec, quem: App.usuario() });
+    dados.gabriel = dados.gabriel.filter(z => z !== x); localStorage.setItem('entDados', JSON.stringify(dados)); desenhar();
+    App.toast(navigator.onLine ? '✓ Registrado.' : '✓ Guardado. Vai sozinho quando voltar a internet.');
+  }
   function desenhar() {
     if (!dados) return;
     const ativos = dados.pedidos.filter(g => g.itens.some(i => i.status !== 'Recebido')), rec = dados.pedidos.filter(g => !ativos.includes(g));
-    $('enLista').innerHTML = conferir() + (ativos.length ? ativos.map(cartao).join('') : '<p class="info">✓ Nenhuma entrega pendente.</p>') +
+    $('enLista').innerHTML = conferir() + (ativos.length ? ativos.map(cartao).join('') : '<p class="info">✓ Nenhum pedido a chegar.</p>') + comGabriel() +
       (rec.length ? `<button type="button" class="btn-link" id="enVerRec">${verRecebidos ? '▴ Esconder' : '▾ Ver'} recebidos (últimos 10 dias): ${rec.length}</button>` + (verRecebidos ? rec.map(cartao).join('') : '') : '');
   }
   function aplicar(d) {
@@ -82,6 +96,7 @@
   $('enLista').addEventListener('click', async e => {
     if (e.target.id === 'enVerRec') { verRecebidos = !verRecebidos; desenhar(); return; }
     if (!App.ehGestao()) return;
+    const gk = e.target.closest('[data-gok]'); if (gk) return gabrielOk(gk.dataset.gok);
     const cf = e.target.closest('[data-cf]'); if (cf) return decidir(cf);
     const b = e.target.closest('[data-a]'); if (!b) return;
     const d = { pedido: b.dataset.p, acao: b.dataset.a, item: b.dataset.i || '' }, g = dados.pedidos.find(x => x.id === d.pedido);
@@ -110,7 +125,7 @@
       venc.itens.map(v => {
         const parc = v.parc || (v.parc = v.venc.length ? v.venc.map(p => ({ data: p.data, valor: virg(p.valor !== '' ? p.valor : (v.venc.length === 1 ? v.valor : '')) })) : [{ data: '', valor: virg(v.valor) }]);
         return `<div class="cartao destaque" data-rec="${esc(v.id)}"><div class="cartao-topo"><b>${esc(v.forn)} – nota de ${ddmm(v.data)}</b>
-          <small>${v.valor ? 'total ' + reais(v.valor) + ' · ' : ''}${v.venc.length ? '✓ vencimento lido da nota' : '⚠ a nota não trouxe vencimento: preencha'}${v.arquivos ? ` · <a href="${esc(v.arquivos)}" target="_blank" rel="noopener" class="btn-link">ver nota</a>` : ''}</small></div>
+          <small>${v.valor ? 'total ' + reais(v.valor) + ' · ' : ''}${v.prazo ? 'vencimento sugerido: ' + v.prazo + ' dias depois da nota' : v.venc.length ? '✓ vencimento lido da nota' : '⚠ a nota não trouxe vencimento: preencha'}${v.arquivos ? ` · <a href="${esc(v.arquivos)}" target="_blank" rel="noopener" class="btn-link">ver nota</a>` : ''}</small></div>
           ${parc.map((p, i) => `<div class="ven-linha"><input class="campo" type="date" data-vazio data-vd="${i}" value="${esc(p.data)}" aria-label="Vencimento ${i + 1}"><input class="campo num" inputmode="decimal" data-vv="${i}" value="${esc(p.valor)}" placeholder="0,00" aria-label="Valor ${i + 1}"></div>`).join('')}
           <button type="button" class="btn-link" data-vmais="1">+ parcela</button>
           <button type="button" class="btn-principal" data-vok="1">✓ Confirmar → Contas a pagar</button>

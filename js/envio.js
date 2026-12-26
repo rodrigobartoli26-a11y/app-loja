@@ -100,8 +100,11 @@
   // Pergunta a previsão de entrega. Devolve 'aaaa-mm-dd', ou null se cancelar.
   function previsao(forn, curto) {
     const dias = (CONFIG.PRAZO_ENTREGA || {})[forn] != null ? CONFIG.PRAZO_ENTREGA[forn] : 1;
+    // Pedido de madrugada (antes das 5h) conta como o da noite anterior; quem só entrega em alguns dias: o primeiro deles. Mesma conta em Pedido.gs (previsaoEntrega_).
+    const so = (CONFIG.ENTREGA_DIAS || {})[forn] || [], d = new Date(Date.now() - 5 * 36e5); d.setHours(12); d.setDate(d.getDate() + dias);
+    for (let i = 0; i < 6 && so.length && !so.includes(d.getDay()); i++) d.setDate(d.getDate() + 1);
     $('pdPrevForn').textContent = curto || forn;
-    $('pdPrevData').value = new Date(Date.now() + dias * 864e5).toLocaleDateString('sv-SE');
+    $('pdPrevData').value = d.toLocaleDateString('sv-SE');
     $('pdPrevisao').hidden = false;
     return new Promise(ok => {
       const fim = v => { $('pdPrevisao').hidden = true; ok(v); };

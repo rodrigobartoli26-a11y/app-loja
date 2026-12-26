@@ -118,7 +118,7 @@ function dadosFinanceiro_() {
     naoAut: na ? contas_(x.lanc, na).reverse().slice(0, 30).map(pub) : [] };
 }
 
-// d = { token, op: 'pago'|'desfazer'|'naoAutorizada'|'voltar'|'incluir'|'boletos'|'pixHorti'|'valorHorti'|'apagar', chave, data, oque, valor, venc, itens }. Devolve a lista já atualizada.
+// d = { token, op: 'pago'|'desfazer'|'naoAutorizada'|'voltar'|'incluir'|'boletos'|'pixHorti'|'valorHorti'|'temperos'|'vencer'|'apagar', chave, data, oque, valor, venc, itens }. Devolve a lista já atualizada.
 function contaPagar_(id, d) {
   const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
   const x = abaContas_(), ss = planilha_(), hoje = hoje_(ss);
@@ -140,7 +140,8 @@ function contaPagar_(id, d) {
     return pronto();
   }
   if (d.op === 'pixHorti') return hxPagar_(x, d, eu, hoje, agora) || pronto(); // várias notas num Pix só (HortiPix.gs)
-  if (d.op === 'valorHorti') return hxValor_(ss, d) || pronto(); // valor da entrega que veio sem nota
+  if (d.op === 'temperos') return hxTemperos_(ss, x, Object.assign({ dia: hoje }, d)) || pronto(); // nota de temperos do Gabriel que chegou depois
+  if (d.op === 'valorHorti') return hxValor_(ss, Object.assign({ dia: hoje }, d)) || pronto(); // valor da entrega que veio sem nota
   if (d.op === 'voltar') {
     const na = abaNaoAut_(x.lanc), c = contas_(x.lanc, na).find(k => k.chave === d.chave); if (!c) return sumiu;
     const r = na.getRange(c.lin, 1, 1, CP_COLS).getValues()[0];
@@ -160,6 +161,11 @@ function contaPagar_(id, d) {
     return pronto();
   }
   if (c.temPgto) return sumiu;
+  if (d.op === 'vencer') { // mudar o vencimento de uma conta em aberto
+    if (!ISO_.test(d.venc || '')) return { ok: false, erro: 'Escolha o novo vencimento.' };
+    x.cp.getRange(c.lin, 3).setValue(dataLanc_(x.lanc, d.venc)).setNumberFormat('dd/mm/yyyy');
+    return pronto();
+  }
   if (d.op === 'naoAutorizada') {
     const na = abaNaoAut_(x.lanc), r = x.cp.getRange(c.lin, 1, 1, CP_COLS).getValues()[0];
     na.appendRow(r.slice(0, 7).concat([eu.nome, r[8], r[9], agora]));
