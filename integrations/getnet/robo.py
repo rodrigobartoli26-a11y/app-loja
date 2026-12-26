@@ -82,6 +82,9 @@ def main():
     print("Arquivos lidos: %d | de outro tipo: %d | com erro: %d" % (len(arquivos), outros, sum(ruins.values())))
     for motivo, n in ruins.items():
         print("Arquivo com erro: %s (%d)" % (motivo, n))
+    refs = {a.referencia for a in arquivos}
+    if refs:
+        print("Arquivos de %s a %s (%d dias)" % (min(refs).strftime("%d/%m"), max(refs).strftime("%d/%m"), len(refs)))
     print("Dias completos: %d | pendentes: %d" % (len(dias), len(pendentes)))
     for motivo, n in Counter(pendentes.values()).items():
         print("Pendente por %s: %d" % (motivo, n))

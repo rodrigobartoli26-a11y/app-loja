@@ -62,8 +62,12 @@ class Getnet(unittest.TestCase):
         self.assertEqual(dias(a, arquivo("11012030"))[0], [{"d": "2030-01-10", "credito": 100, "debito": 50, "vale": 0}])
 
     def test_produto_desconhecido_ou_sem_resumo_nao_vira_valor(self):
-        for meio in ([rv(1, "ZZ"), cv(1, 1, "10012030", 100)], [cv(1, 1, "10012030", 100)]):
-            self.assertEqual(dias(arquivo("10012030", *meio), arquivo("11012030")), ([], {"2030-01-10": "produto desconhecido"}))
+        for codigo, meio in (("ZZ", [rv(1, "ZZ"), cv(1, 1, "10012030", 100)]), ("sem código", [cv(1, 1, "10012030", 100)])):
+            self.assertEqual(dias(arquivo("10012030", *meio), arquivo("11012030")), ([], {"2030-01-10": "produto desconhecido: " + codigo}))
+
+    def test_venda_antiga_repetida_no_pagamento(self):
+        a = arquivo("10012030", rv(1, "ZZ"), cv(1, 1, "09012030", 100))
+        self.assertEqual(dias(a, arquivo("11012030")), ([], {"2030-01-09": "venda anterior ao primeiro arquivo"}))
 
     def test_parcelado(self):
         todas = [cv(1, 1, "10012030", 100, parcelas=3, parcela=p) for p in (1, 2, 3)]

@@ -28,8 +28,10 @@ const rbDele_ = (nota, atual) => { const m = /^Robô (?:Getnet|iFood): (\d+\.\d\
 
 // Devolve 'gravados', 'iguais' ou 'manuais'.
 function rbCelula_(cel, atual, nota, novo, fonte, gravar) {
-  if (atual !== '' && !ccMuda_(atual, novo)) return 'iguais';
-  if (atual !== '' && !rbDele_(nota, atual)) return 'manuais';
+  const aviso = /^Conferir: (Getnet|iFood) diz /.test(nota);
+  if (atual !== '' && !ccMuda_(atual, novo)) { if (gravar && aviso) cel.setNote(''); return 'iguais'; }
+  // Escrito à mão e diferente: o valor fica. Só a nota (se não houver outra) diz quanto veio no arquivo.
+  if (atual !== '' && !rbDele_(nota, atual)) { if (gravar && (!nota || aviso)) cel.setNote('Conferir: ' + (fonte === 'getnet' ? 'Getnet' : 'iFood') + ' diz ' + novo.toFixed(2)); return 'manuais'; }
   if (gravar) cel.setValue(novo).setNote(rbNota_(fonte, novo));
   return 'gravados';
 }
