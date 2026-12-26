@@ -68,7 +68,8 @@ const textoItens_ = l => l.map(it => it.item + ': ' + it.qtd).join('; ');
 function recebimentosRecentes_(ss, linhas) {
   const lim = Date.now() - 7 * 864e5, tz = ss.getSpreadsheetTimeZone();
   return linhas.filter(r => r[1] instanceof Date && r[1].getTime() >= lim && r[8] !== 'Desfeito').slice(-15).reverse()
-    .map(r => ({ id: String(r[0]), dia: hoje_(ss, r[1]), hora: Utilities.formatDate(r[1], tz, 'HH:mm'), quem: r[2], tipo: r[3], forn: r[4], valor: Number(r[5]) || 0, itens: itensDoTexto_(r[6]), conta: r[11] === 'Vencimento lançado',
+    .map(r => ({ id: String(r[0]), dia: hoje_(ss, r[1]), hora: Utilities.formatDate(r[1], tz, 'HH:mm'), quem: r[2], tipo: r[3], forn: r[4], valor: Number(r[5]) || 0, itens: itensDoTexto_(r[6]), conta: r[11] === 'Vencimento lançado' && HORTI_FORN.indexOf(String(r[4])) < 0, // a do hortifruti sai sozinha ao desfazer
+     
       espera: r[14] === 'Esperando', numero: soNum_(r[17]), dataNota: r[13] instanceof Date ? hoje_(ss, r[13]) : '' }));
 }
 // Excluir um recebimento lançado errado: o estoque volta, o pedido volta a esperar. A linha fica, marcada "Desfeito", com quem e por quê.
@@ -174,6 +175,8 @@ function gravarRecebimento_(id, d) {
     (d.vencimentos || []).map(v => v.data + (v.valor ? ' R$ ' + Number(v.valor).toFixed(2).replace('.', ',') : '')).join('; '),
     d.cnpj ? "'" + String(d.cnpj).replace(/\D/g, '') : '', '', [d.semNotaMotivo ? 'Sem nota: ' + d.semNotaMotivo : '', foi.length ? GAB_FOI + foi.join('; ') : ''].filter(Boolean).join(' | '),
     d.dataNota ? new Date(d.dataNota + 'T12:00:00') : '', conf, textoItens_(esperam), porque, d.numero ? "'" + d.numero : '']);
+  // Hortifruti é pago por Pix: a nota já entra em Contas a pagar. Repetida só entra se a Gestão disser que vale.
+  if (!rep || d.decisao === 'somar') try { const u = sh.getLastRow(); hxLancar_(ss, sh, sh.getRange(u, 1, 1, REC_CAB.length).getValues()[0], u); } catch (e) { console.error(e); } // se falhar, a nota fica em "Vencimentos para conferir"
   if (d.tipo === 'Com nota' && d.cnpj) aprenderCnpj_(d.cnpj, d.forn);
   if (d.tipo === 'Com nota') aprenderItens_(d.forn, d.aprender);
   if (d.forn && d.tipo !== GABRIEL && !tudo && (!plano || plano.achou)) try { baixarPedidos_(d.forn, itens, id, dia, false, plano && plano.lido); } catch (e) {}
@@ -206,6 +209,7 @@ function conferirRecebimento_(id, d) {
   sh.getRange(k + 2, 15).setValue(somar ? 'Somado no estoque' : 'Só guardado');
   sh.getRange(k + 2, 13).setValue([r[12], (somar ? 'Somado' : 'Só guardado') + ' por ' + (d.quem || '')].filter(Boolean).join(' | '));
   if (!somar) return { ok: true };
+  try { hxLancar_(ss, sh, r, k + 2); } catch (e) { console.error(e); } // nota de hortifruti que parecia repetida e vale
   // Entra com a data em que chegou: se já houve contagem depois, a mercadoria estava na prateleira e não soma duas vezes.
   if (itens.length) entradaBaixas_(ss, r[1], r[2], itens);
   if (r[16].indexOf('Veio fora') !== 0 && r[16].indexOf('Nota repetida') !== 0) baixarPedidos_(r[4], itensDoTexto_(r[6]), r[0], r[13] instanceof Date ? hoje_(ss, r[13]) : hoje_(ss, r[1]));
