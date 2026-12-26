@@ -5,7 +5,7 @@
  * O comprovante NÃO dá baixa: quem confirma que o dinheiro entrou é a linha "Depósito" da aba Extratos, lançada pelo extrato do C6 (envelopes_, em Envelope.gs).
  * "Depósito" sozinho, no app, é o estoque (Deposito.gs). Este é sempre "Depósito bancário".
  */
-const LB_ABA = 'Depósitos bancários', LB_CAB = ['ID', 'Criado em', 'Criado por', 'Quem leva (ID)', 'Quem leva', 'Envelopes (dia; lacre; valor)', 'Total', 'Situação', 'Comprovantes (valor; data; código; foto)', 'Depositado', 'Enviado em', 'A conferir', 'Conferência', 'Observação'];
+const LB_ABA = 'Depósitos bancários', LB_CAB = ['ID', 'Criado em', 'Criado por', 'Quem leva (ID)', 'Quem leva', 'Envelopes (dia; lacre; valor)', 'Total', 'Situação', 'Comprovantes (valor; data; código; foto)', 'Depositado', 'Enviado em', 'A conferir', 'Conferência', 'Observação', 'Justificativa de quem depositou'];
 const LB_LEVAR = 'Aguardando comprovantes', LB_ESPERA = 'Aguardando extrato', LB_BAIXA = 'No extrato', LB_FORA = 'Cancelado';
 const lbReais_ = v => 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.'), lbDm_ = d => d.slice(8, 10) + '/' + d.slice(5, 7);
 
@@ -15,7 +15,7 @@ function lbLotes_(ss, todos) {
   return linhas_(sh, LB_CAB.length).map((r, i) => ({ lin: i + 2, id: String(r[0]), d: r[1] instanceof Date ? hoje_(ss, r[1]) : String(r[1]).slice(0, 10), por: String(r[2]), quemId: String(r[3]), quem: String(r[4]),
     env: String(r[5]).split('\n').filter(Boolean).map(l => { const x = l.split('; '); return { d: x[0], lacre: x[1] === 'sem número' ? '' : x[1], v: Number(x[2]) }; }), total: Number(r[6]) || 0, sit: String(r[7]),
     comps: String(r[8]).split('\n').filter(Boolean).map(l => { const x = l.split('; '); return { v: x[0] === '?' ? null : Number(x[0]), d: x[1] === '?' ? '' : x[1], h: x[2], url: x[3], rep: x[4] === 'repetido', duv: x[4] === 'dúvida', ids: x[5] || '' }; }),
-    dep: Number(r[9]) || 0, alerta: String(r[11]), conf: String(r[12]), obs: String(r[13]) })).filter(l => l.id && (todos || l.sit !== LB_FORA));
+    dep: Number(r[9]) || 0, alerta: String(r[11]), conf: String(r[12]), obs: String(r[13]), just: String(r[14]) })).filter(l => l.id && (todos || l.sit !== LB_FORA));
 }
 // A pessoa ainda precisa mandar comprovante? Mandou menos que o total: continua, até completar ou a Gestão conferir.
 const lbFalta_ = l => l.sit === LB_LEVAR || l.sit === LB_ESPERA && !l.conf && l.dep < l.total - 0.004 && !l.comps.some(c => c.v === null);
@@ -23,7 +23,7 @@ const lbFalta_ = l => l.sit === LB_LEVAR || l.sit === LB_ESPERA && !l.conf && l.
 // Desde quando o extrato vale para este depósito: a entrega dos envelopes ou, se a Gestão conferiu comprovantes de antes dela, a data deles.
 const lbDesde_ = l => l.conf ? l.comps.map(c => c.d).filter(Boolean).concat(l.d).sort()[0] : l.d;
 const lbAlvo_ = l => l.comps.length && (l.conf || !l.comps.some(c => c.v === null)) ? l.dep : l.total;
-const lbPublico_ = l => ({ id: l.id, d: l.d, quem: l.quem, env: l.env, total: l.total, sit: l.sit, dep: l.dep, alerta: l.conf ? '' : l.alerta, conf: l.conf, obs: l.obs, baixa: l.baixa || '', comps: l.comps.map(c => ({ v: c.v, d: c.d, url: c.url, rep: c.rep, duv: c.duv })) });
+const lbPublico_ = l => ({ id: l.id, d: l.d, quem: l.quem, env: l.env, total: l.total, sit: l.sit, dep: l.dep, alerta: l.conf ? '' : l.alerta, conf: l.conf, obs: l.obs, just: l.just, baixa: l.baixa || '', comps: l.comps.map(c => ({ v: c.v, d: c.d, url: c.url, rep: c.rep, duv: c.duv })) });
 
 // Avisos da Gestão: um por depósito que ainda não apareceu no extrato. lotes: de envelopes_.
 function lbAvisos_(lotes) {
@@ -146,7 +146,8 @@ function lbBoleto_(u) {
   return m ? Number(m[1]) / 100 : 0;
 }
 
-// d = { token, id: do depósito, fotos: [dataUrl], comps: [{ foto: posição em fotos, valor, data, ids, ass }] }. A mesma foto pode ter vários comprovantes. Sem assinatura válida, o valor fica para a Gestão conferir.
+// just: por que o valor não bateu, escrito por quem depositou (Rodrigo, 26/12). O app exige; sem ela, a Gestão fica sabendo.
+// d = { token, id: do depósito, just, fotos: [dataUrl], comps: [{ foto: posição em fotos, valor, data, ids, ass }] }. A mesma foto pode ter vários comprovantes. Sem assinatura válida, o valor fica para a Gestão conferir.
 function bancoEnviar_(d) {
   const p = pessoaDoToken_(d.token); if (!p) return semPin_();
   const ss = planilha_(), todos = lbLotes_(ss, true), l = todos.find(x => x.id === String(d.id) && (x.quemId === p.id || p.papel === 'Gestão'));
@@ -171,7 +172,8 @@ function bancoEnviar_(d) {
   const q = f => l.comps.filter(f).length, txt = (n, um, mais) => n ? [n === 1 ? um : n + mais] : [], dataRuim = l.comps.filter(c => c.d && c.d < l.d);
   const falta = [].concat(txt(q(c => c.v === null), 'um comprovante com valor não identificado', ' comprovantes com valor não identificado'), txt(q(c => c.rep), 'um comprovante repetido, que não foi somado', ' comprovantes repetidos, que não foram somados'),
     txt(q(c => c.duv), 'um comprovante com o mesmo valor e a mesma data de outro', ' comprovantes com o mesmo valor e a mesma data de outro'), txt(q(c => c.v !== null && !c.d), 'um comprovante sem data identificada', ' comprovantes sem data identificada'), dataRuim.length ? ['comprovante com data de ' + lbDm_(dataRuim[0].d) + ', anterior à entrega dos envelopes'] : [],
-    Math.abs(l.dep - l.total) > 0.004 ? ['os comprovantes somam ' + lbReais_(l.dep) + ' e o valor esperado é ' + lbReais_(l.total)] : []).join('; ');
+    Math.abs(l.dep - l.total) > 0.004 ? ['os comprovantes somam ' + lbReais_(l.dep) + ' e o valor esperado é ' + lbReais_(l.total)].concat(lbTexto_(d.just) ? [] : ['sem justificativa']) : []).join('; ');
+  const just = Math.abs(l.dep - l.total) > 0.004 && lbTexto_(d.just); if (just) { l.just = (l.just ? l.just + '\n' : '') + p.nome + ': ' + just; lbColuna_(ss.getSheetByName(LB_ABA), l.lin, 15, l.just); }
   ss.getSheetByName(LB_ABA).getRange(l.lin, 8, 1, 6).setValues([[LB_ESPERA, l.comps.map(c => [c.v === null ? '?' : c.v.toFixed(2), c.d || '?', c.h, c.url, c.rep ? 'repetido' : c.duv ? 'dúvida' : '', c.ids].join('; ')).join('\n'), l.dep, new Date(), falta, '']]);
   if (falta) lbEmail_(l, p, falta);
   return { ok: true, dep: l.dep, total: l.total, falta: falta };
@@ -180,17 +182,18 @@ function lbEmail_(l, p, falta) {
   try {
     MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Conferência de depósito bancário: ' + lbReais_(l.total), [
       'O depósito bancário entregue em ' + l.d.split('-').reverse().join('/') + ' precisa ser conferido pela Gestão.', '',
-      'Valor esperado: ' + lbReais_(l.total), 'Valor dos comprovantes: ' + lbReais_(l.dep), 'Responsável pelo depósito: ' + l.quem, 'Comprovantes enviados por: ' + p.nome, 'Motivo da conferência: ' + falta, '',
-      'Envelopes:'].concat(l.env.map(e => '- caixa de ' + lbDm_(e.d) + ', lacre ' + (e.lacre || 'sem número') + ': ' + lbReais_(e.v)), '', 'Comprovantes:', l.comps.map((c, i) => (i + 1) + '. ' + (c.v === null ? 'valor não identificado' : lbReais_(c.v)) + (c.d ? ', ' + lbDm_(c.d) : '') + ': ' + c.url), '',
+      'Valor esperado: ' + lbReais_(l.total), 'Valor dos comprovantes: ' + lbReais_(l.dep), 'Responsável pelo depósito: ' + l.quem, 'Comprovantes enviados por: ' + p.nome, 'Motivo da conferência: ' + falta].concat(l.just ? ['Justificativa: ' + l.just.replace(/\n/g, '; ')] : [], '',
+      'Envelopes:', l.env.map(e => '- caixa de ' + lbDm_(e.d) + ', lacre ' + (e.lacre || 'sem número') + ': ' + lbReais_(e.v)), '', 'Comprovantes:', l.comps.map((c, i) => (i + 1) + '. ' + (c.v === null ? 'valor não identificado' : lbReais_(c.v)) + (c.d ? ', ' + lbDm_(c.d) : '') + ': ' + c.url), '',
       'Procedimento:', '1. Comparar o valor de cada comprovante com a foto.', '2. Em caso de diferença, falar com o responsável pelo depósito.', '3. Registrar a conferência no app, no aviso da tela inicial, pelo botão "Conferido".', '',
       'A baixa ocorre somente quando o depósito aparece no extrato do banco.', '', 'Mensagem automática do app da loja Meu Crepe.').join('\n'));
   } catch (e) { console.error(e); } // sem e-mail, o aviso no app continua
 }
 // Observação da Gestão, como o motivo da falta de dinheiro (Rodrigo, 26/12). Pode ser salva antes ou depois de conferir, e mudada.
-function lbObs_(sh, l, t) {
-  const o = String(t || '').replace(/^[=+\-@\s]+/, '').trim().slice(0, 300); if (o === l.obs) return;
-  if (!sh.getRange(1, 14).getValue()) sh.getRange(1, 14).setValue(LB_CAB[13]).setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF'); // aba criada antes desta coluna
-  sh.getRange(l.lin, 14).setValue(o);
+const lbTexto_ = t => String(t || '').replace(/^[=+\-@\s]+/, '').trim().slice(0, 300);
+function lbObs_(sh, l, t) { const o = lbTexto_(t); if (o !== l.obs) lbColuna_(sh, l.lin, 14, o); }
+function lbColuna_(sh, lin, c, v) {
+  if (!sh.getRange(1, c).getValue()) sh.getRange(1, c).setValue(LB_CAB[c - 1]).setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF'); // aba criada antes desta coluna
+  sh.getRange(lin, c).setValue(v);
 }
 function bancoObs_(d) {
   const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
