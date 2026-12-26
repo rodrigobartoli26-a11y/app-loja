@@ -671,4 +671,4 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 /* v0.77.0: Minha rotina (linhas iguais às de Pendências) */
 .rt-data { flex: none; font-size: 14px; font-weight: 700; color: var(--amarelo); white-space: nowrap; } .rt-data.atraso { color: var(--vermelho); }
 .rt-ir { display: grid; place-items: center; margin-top: 8px; text-decoration: none; }
-#rtForm .dois { margin-top: 14px; } #tela-rotina .secao { margin: 10px 0 4px; } #tela-rotina .info { margin: 0; } #tela-rotina .info:empty { display: none; }
+#rtForm .dois { margin-top: 14px; } #tela-rotina .secao { margin: 10px 0 4px; } #tela-rotina .info { margin: 0; } #tela-rotina .info:empty { display: none; } #rtCorpo > .info { margin-bottom: 8px; }
