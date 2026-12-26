@@ -49,7 +49,7 @@
 
   function desenhar() {
     const tem = !!dados; const vistas = tem ? mostradas() : [], per = tem ? periodo() : null; $('fiFiltro').hidden = !tem; $('fiRel').hidden = !vistas.length; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;
-    if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = ''; $('fiConferir').hidden = true; return; }
+    if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = $('fiPix').innerHTML = ''; $('fiConferir').hidden = true; return; }
     const g = [['Vencidas', []], ['Hoje e próximos 7 dias', []], ['Depois', []], ['Sem vencimento', []]];
     $('fiSoma').hidden = !per; if (per) $('fiSoma').innerHTML = '<span>' + vistas.length + (vistas.length === 1 ? ' conta' : ' contas') + ', ' + per[2] + '</span><b>' + reais(vistas.reduce((s, c) => s + c.valor, 0)) + '</b>';
     $('fiAvisoFx').hidden = !(per && per[1] > dia(dados.hoje, 10) && per[1].slice(0, 7) > dados.hoje.slice(0, 7));
@@ -57,6 +57,8 @@
     const total = l => reais(l.reduce((s, c) => s + c.valor, 0));
     $('fiLista').innerHTML = vistas.length ? g.filter(x => x[1].length).map(([t, l]) => '<h2 class="secao fi-cab"><span>' + t + ' (' + l.length + ')</span><b>' + total(l) + '</b></h2><div class="fi-grupo">' + l.map(c => cartao(c, 'ab')).join('') + '</div>').join('')
       : '<p class="info">' + (per ? '✓ Nenhuma conta em aberto nesse período.' : '✓ Nenhuma conta em aberto.') + '</p>';
+    // Hortifruti pago por Pix: fecha e abre; as mesmas notas continuam na lista, em "Sem vencimento".
+    $('fiPix').innerHTML = (dados.horti || []).map(x => { const id = 'px' + x.forn; return '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + esc(id) + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + esc(x.forn) + ' por Pix: ' + reais(x.total) + '</b><small>' + (x.faltam ? x.notas.length + ' de ' + (x.notas.length + x.faltam) + ' notas' : '⚠ pagar, ' + x.notas.length + ' notas') + '</small></button>' + (grupos[id] ? HortiPix.html(x, dados.hoje) : ''); }).join('');
     $('fiConferir').hidden = !dados.conferir;
     $('fiConferir').innerHTML = '<span class="ico">→</span><span class="txt"><b>' + dados.conferir + (dados.conferir === 1 ? ' nota' : ' notas') + ' com vencimento para conferir</b><small>toque para ver em Entregas</small></span>';
     const sanfona = (id, t, l, tipo) => l.length ? '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + id + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + t + '</b><small>' + l.length + '</small></button>' + (grupos[id] ? '<div style="margin-top:10px">' + l.map(c => cartao(c, tipo)).join('') + '</div>' : '') : '';
@@ -110,7 +112,7 @@
     if (op === 'voltar' && await App.confirmar('Tem certeza que quer voltar essa conta para a lista a pagar?\n\n' + txt, '↩ Pôr na lista', 'Voltar')) gravar({ op, chave: c.chave }, 'Voltou para a lista.');
     if (op === 'apagar' && await App.confirmar('Tem certeza que quer apagar essa conta? Ela foi incluída à mão no app.\n\n' + txt, '🗑 Apagar', 'Voltar')) gravar({ op, chave: c.chave }, 'Apagada.');
   }
-  $('fiLista').addEventListener('click', clique); $('fiGuardadas').addEventListener('click', clique);
+  $('fiLista').addEventListener('click', clique); $('fiGuardadas').addEventListener('click', clique); $('fiPix').addEventListener('click', clique);
 
   // ---------- Incluir conta ----------
   function erro(m) { $('fiErro').textContent = m; $('fiErro').hidden = !m; }

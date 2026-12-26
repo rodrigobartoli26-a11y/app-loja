@@ -9,7 +9,7 @@ function dadosEntregas_() {
   const tz = ss.getSpreadsheetTimeZone(), iso = x => x instanceof Date ? Utilities.formatDate(x, tz, 'yyyy-MM-dd') : '';
   const lim = iso(new Date(Date.now() - 10 * 864e5));
   const pagos = {}, shR = ss.getSheetByName(REC_ABA);
-  if (shR) linhas_(shR, 12).forEach(r => { if (r[11] === 'Vencimento lançado') pagos[r[0]] = 1; });
+  if (shR) linhas_(shR, 12).forEach(r => { if (r[11] === 'Vencimento lançado' && HORTI_FORN.indexOf(String(r[4])) < 0) pagos[r[0]] = 1; });
   const vals = pf.getRange(2, 1, pf.getLastRow() - 1, 10).getValues(), grupos = {}, cruas = carnesCruas_(ss);
   vals.forEach(r => {
     const st = String(r[6]), ativo = ['Aguardando entrega', 'Chegou, falta nota', 'Faltou'].indexOf(st) >= 0;
@@ -66,6 +66,7 @@ function tirarEntradas_(ss, recs, obs) {
       if (c >= 0 && (!(cont instanceof Date) || r[1] > cont)) { const cel = con.getRange(19 + c, 10); cel.setValue(Math.max(0, (Number(cel.getValue()) || 0) - Number(b[3])) || ''); }
     }
     shR.getRange(k + 2, 9).setValue('Desfeito');
+    if (r[11] === 'Vencimento lançado' && HORTI_FORN.indexOf(String(r[4])) >= 0) try { hxTirar_(r[0]); } catch (e) { console.error(e); }
     if (obs) { cabRec_(shR); shR.getRange(k + 2, 13).setValue([r[12], obs].filter(Boolean).join(' | ')); }
   });
   return tirados;
