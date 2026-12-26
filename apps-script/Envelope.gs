@@ -1,6 +1,6 @@
 /**
  * Dinheiro guardado dos fechamentos (o "envelope" da franquia; aqui o depósito é por boletos): quanto está guardado e quando é hora de depositar.
- * Só a Gestão vê (pedido do Rodrigo em 24/12). Só leitura: guardado = envelopes desde ENV_INICIO, menos os depósitos, tudo na aba Extratos da planilha "Gestão do mês":
+ * Só a Gestão vê (pedido do Rodrigo em 24/12). Só leitura: guardado = envelopes desde ENV_INICIO, menos os depósitos e menos a diferença de depósito já conferido (lbDif_), tudo na aba Extratos da planilha "Gestão do mês":
  *  - Tipo "Envelope": lançado à mão ou pelo app. O fechamento feito no app vale na hora, mesmo antes de a Conferência levar a linha para lá.
  *    Lançado à mão, o número do lacre vai na coluna Detalhe ("Lacre 0012345"). No app ele vem da aba Fechamentos de caixa.
  *  - Tipo "Depósito": lançado quando aparece no extrato do banco. É ele que dá baixa.
@@ -20,22 +20,26 @@ function envelopes_(ss) {
   });
   Object.keys(fech).forEach(d => { por[d] = Number(fech[d][23]) || 0; lac[d] = lacreLimpo_(fech[d][FECH_LACRE]); esp[d] = !!envEspera_(fech[d]); });
   const soma = l => l.reduce((s, v) => s + v, 0), depositado = rsCent_(soma(dep.map(x => x.v)));
-  const cent = {}, falta = {}, lotes = lbLotes_(ss), ext = dep.map(x => ({ d: x.d, c: Math.round(x.v * 100) })).sort((a, b) => a.d.localeCompare(b.d)); let resta = 0; const abertos = [], com = {};
+  const cent = {}, falta = {}, lotes = lbLotes_(ss), ext = dep.map(x => ({ d: x.d, c: Math.round(x.v * 100) })).sort((a, b) => a.d.localeCompare(b.d)); let resta = 0, fora = 0; const abertos = [], com = {};
   Object.keys(por).forEach(d => { cent[d] = falta[d] = Math.max(0, Math.round(por[d] * 100)); });
   const paga = (d, c) => { const usa = Math.min(c, falta[d] || 0); if (usa) falta[d] -= usa; return c - usa; };
   lotes.forEach(l => {
     let precisa = Math.round(lbAlvo_(l) * 100), veio = 0, dia = '';
     ext.filter(x => x.d >= lbDesde_(l)).forEach(x => { const usa = Math.min(x.c, precisa); if (!usa) return; x.c -= usa; precisa -= usa; veio += usa; dia = x.d; });
     l.env.forEach(e => { veio = paga(e.d, veio); }); resta += veio;
-    if (!precisa) l.baixa = dia || l.d; else l.env.forEach(e => { com[e.d] = l.id; });
+    // Faltou dinheiro e a Gestão já conferiu: não há o que depositar. Sai da lista, dos envelopes mais novos para os mais antigos.
+    let sai = Math.round(lbForaDaLista_(l) * 100); fora += sai; l.env.slice().reverse().forEach(e => { sai = paga(e.d, sai); }); resta += sai;
+    if (!precisa && (l.conf || !l.alerta)) l.baixa = dia || l.d; else l.env.forEach(e => { com[e.d] = l.id; });
   });
   resta += soma(ext.map(x => x.c));
   Object.keys(por).sort().forEach(d => {
     resta = paga(d, resta);
     if (falta[d]) abertos.push({ d: d, v: falta[d] / 100, lacre: lac[d] || '', de: falta[d] < cent[d] ? cent[d] / 100 : 0, espera: !!esp[d], lote: com[d] || '' });
   });
-  return { abertos: abertos, guardado: rsCent_(Math.max(0, soma(Object.keys(por).map(d => por[d])) - depositado)), depositado: depositado, desde: ENV_INICIO,
-    lotes: lotes.filter(l => !l.baixa).concat(lotes.filter(l => l.baixa).slice(-5).reverse()).map(lbPublico_), depositos: dep.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5) };
+  const vivo = l => !l.baixa || lbDif_(l) > 0 && lbDifSit_(l) === 'apurar'; // ainda pede alguma coisa da Gestão
+  return { abertos: abertos, guardado: rsCent_(Math.max(0, soma(Object.keys(por).map(d => por[d])) - depositado - fora / 100)), depositado: depositado, desde: ENV_INICIO,
+    apurar: rsCent_(soma(lotes.map(l => lbDifSit_(l) === 'apurar' ? lbDif_(l) : 0))), aprovada: rsCent_(soma(lotes.map(l => lbDifSit_(l) === 'aprovada' ? lbDif_(l) : 0))),
+    lotes: lotes.filter(vivo).concat(lotes.filter(l => !vivo(l)).slice(-5).reverse()).map(lbPublico_), depositos: dep.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5) };
 }
 // Avisa ao completar R$ 1.000 e de novo a cada R$ 1.000. "Estou ciente" vale só para esse degrau; um depósito recomeça a conta.
 function avisosEnvelope_(ss) {
