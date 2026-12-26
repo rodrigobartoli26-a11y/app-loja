@@ -438,18 +438,18 @@
       <label for="pOque">1. O que aconteceu?</label>
       <textarea id="pOque" class="campo" rows="3" placeholder="Ex.: chapa 2 não esquenta; acabou o gás; torneira pingando"></textarea>
       <fieldset><legend>2. Tipo</legend><div class="opcoes" id="pTipos"></div></fieldset>
-      <fieldset><legend>3. É urgente?</legend>
+      <fieldset class="pSoNova"><legend>3. É urgente?</legend>
         <div class="opcoes" id="pUrg">
           <button type="button" class="opcao" data-v="1" aria-pressed="false">Sim, urgente</button>
           <button type="button" class="opcao" data-v="0" aria-pressed="false">Não</button>
         </div></fieldset>
-      <label>4. Foto (se ajudar)</label>
-      <div class="dois"><label class="btn-foto" for="pFoto">📷 Tirar foto</label><label class="btn-foto" for="pFotoGal">🖼️ Galeria</label></div>
+      <label class="pSoNova">4. Foto (se ajudar)</label>
+      <div class="dois pSoNova"><label class="btn-foto" for="pFoto">📷 Tirar foto</label><label class="btn-foto" for="pFotoGal">🖼️ Galeria</label></div>
       <input id="pFoto" type="file" accept="image/*" capture="environment" hidden>
       <input id="pFotoGal" type="file" accept="image/*" hidden>
       <img id="pPrevia" class="previa" alt="Prévia da foto" hidden>
       <p id="pErro" class="aviso" role="alert" hidden></p>
-      <button class="btn-principal" type="submit">Registrar</button>
+      <button id="pSalvar" class="btn-principal" type="submit">Registrar</button>
       <button id="pCancelar" class="btn-link" type="button">Cancelar</button>
     </form>
     <p id="pInfo" class="info"></p>

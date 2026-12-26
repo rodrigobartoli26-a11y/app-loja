@@ -1,9 +1,10 @@
 // Tela Pendências: equipe registra (o quê, tipo, urgente, foto opcional); lista abertas (urgentes primeiro, dias aberta);
-// só a Gestão marca como resolvida (com observação). Tudo passa pela fila offline.
+// só a Gestão marca como resolvida (com observação) e muda o urgente; cada pessoa corrige ou exclui o que lançou.
+// Registrar e resolver passam pela fila offline; mudar uma que já existe precisa de internet.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let tipo = '', urgente = null, foto = '', lista = { abertas: [], resolvidas: [], lembretes: [] };
+  let corrigindo = '', ocupado = false, tipo = '', urgente = null, foto = '', lista = { abertas: [], resolvidas: [], lembretes: [] };
   const FREQ = ['Toda semana', 'A cada 15 dias', 'Todo mês', 'A cada 2 meses', 'A cada 3 meses', 'A cada 5 meses', 'A cada 6 meses', 'Todo ano', 'Uma vez só'];
   const dm = iso => String(iso).slice(0, 10).split('-').reverse().join('/');
 
@@ -17,11 +18,18 @@
     const nova = await App.lerFoto(f); if (!nova) { e.target.value = ''; return; }
     foto = nova; $('pPrevia').src = foto; $('pPrevia').hidden = false;
   }));
+  function abrirCorrigir(p) { // o mesmo formulário, só com o texto e o tipo
+    limpar(); corrigindo = p.id; tipo = p.tipo; $('pOque').value = p.oque;
+    $('pTipos').querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x.textContent === tipo)));
+    document.querySelectorAll('.pSoNova').forEach(x => { x.hidden = true; }); $('pSalvar').textContent = 'Salvar correção';
+    $('formPend').hidden = false; $('pNovaBtn').hidden = true; $('formPend').scrollIntoView({ block: 'start' });
+  }
   $('pNovaBtn').onclick = () => { $('formPend').hidden = false; $('pNovaBtn').hidden = true; $('pOque').focus(); };
   $('pCancelar').onclick = limpar;
   function erro(m) { $('pErro').textContent = m; $('pErro').hidden = !m; if (m) $('pErro').scrollIntoView({ block: 'center' }); }
   function limpar() {
-    $('formPend').reset(); tipo = ''; urgente = null; foto = ''; erro('');
+    $('formPend').reset(); tipo = ''; urgente = null; foto = ''; corrigindo = ''; erro('');
+    document.querySelectorAll('.pSoNova').forEach(x => { x.hidden = false; }); $('pSalvar').textContent = 'Registrar';
     $('pPrevia').hidden = true; $('formPend').hidden = true; $('pNovaBtn').hidden = false;
     document.querySelectorAll('#formPend .opcao').forEach(x => x.setAttribute('aria-pressed', 'false'));
   }
@@ -30,6 +38,11 @@
     const oque = $('pOque').value.trim();
     if (oque.length < 3) return erro('Escreva o que aconteceu.');
     if (!tipo) return erro('Escolha o tipo.');
+    if (corrigindo) {
+      const id = corrigindo; erro('');
+      if (await App.confirmar('Tem certeza que quer corrigir esta pendência?\n\n' + oque + '\n' + tipo, '✓ Salvar', 'Voltar') && await mudar({ op: 'corrigir', idPend: id, oque, tipo }, 'Corrigida.') && corrigindo === id) limpar();
+      return;
+    }
     if (urgente === null) return erro('Diga se é urgente.');
     erro('');
     if (!await App.confirmar('Tem certeza que quer registrar esta pendência?\n\n' + (urgente ? 'URGENTE: ' : '') + oque, '✓ Registrar', 'Voltar')) return;
@@ -65,6 +78,7 @@
   let expandida = '';
   function linha(p) {
     const id = esc(p.id), sim = p.id === expandida, marca = App.ehGestao() && !p.local, d = p.lembrete ? '' : dias(p.aberta);
+    const minha = !p.lembrete && !p.local && (App.ehDono() || p.quem === App.usuario()); // a planilha confere de novo
     return `<div class="pd-item" data-id="${id}">
       <div class="pd-linha"><button type="button" class="pd-nome" data-abrir="${id}" aria-expanded="${sim}">
         <span>${p.urgente ? '<b class="pd-urg">⚠ URGENTE</b> ' : ''}${p.lembrete ? '🔔 ' : ''}${esc(p.oque)}${d && d !== 'hoje' ? ` <small>${d}</small>` : ''}${p.local ? ' <small>⏳ enviando</small>' : ''}</span></button>
@@ -72,8 +86,9 @@
       <div class="pd-det" ${sim ? '' : 'hidden'}>
         <small>${p.lembrete ? 'Lembrete • ' + esc(p.freq) + ' • era para ' + dm(p.aberta) : esc(p.tipo) + ' • ' + esc(p.quem) + ' • ' + d}</small>
         ${p.obs ? `<small>Obs.: ${esc(p.obs)}</small>` : ''}${verFoto(p)}
-        ${marca ? `<div class="resolver"><input class="campo" placeholder="Obs. (opcional): o que foi feito" data-obs="${id}">
-          <button type="button" class="btn-acao forte" data-resolver="${id}">${p.lembrete ? '✓ Já foi feito' : '✓ Marcar resolvida'}</button></div>` : ''}</div>
+        ${marca ? `<div class="resolver"><input class="campo" placeholder="Obs. (opcional), depois toque no ✓" data-obs="${id}"></div>` : ''}
+        ${App.ehDono() && minha ? `<div class="pd-op"><span>É urgente?</span>${[[1, 'Sim'], [0, 'Não']].map(o => `<button type="button" class="opcao" data-urg="${o[0]}" aria-pressed="${!!p.urgente === !!o[0]}">${o[1]}</button>`).join('')}</div>` : ''}
+        ${minha ? '<div class="dois pd-mais"><button type="button" class="btn-acao" data-mudar="corrigir">✏️ Corrigir</button><button type="button" class="btn-acao" data-mudar="excluir">🗑 Excluir</button></div>' : ''}</div>
     </div>`;
   }
   function desenhar() {
@@ -86,7 +101,25 @@
     lembretes();
     $('pResolvidas').innerHTML = lista.resolvidas.length ? lista.resolvidas.map(cartao).join('') : '<p class="info">Nenhuma ainda.</p>';
   }
+  // Muda uma pendência que já está na planilha: só com internet. A resposta já traz a lista nova.
+  async function mudar(d, msg) {
+    if (ocupado) return false;
+    if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar a pendência.'); return false; }
+    ocupado = true; App.toast('⏳ Salvando…');
+    let j; try { j = await App.comPin('pendenciaMudar', d); } catch (e) { App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); return false; } finally { ocupado = false; }
+    if (j.abertas) { receber(j); desenhar(); }
+    if (!j.ok) { if (!j.sessao) App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
+    App.toast('✓ ' + msg); return true;
+  }
   $('pAbertas').addEventListener('click', async e => {
+    const m = e.target.closest('[data-urg], [data-mudar]');
+    if (m) {
+      const p = lista.abertas.find(x => x.id === m.closest('.pd-item').dataset.id); if (!p) return;
+      if (m.dataset.urg) { const u = m.dataset.urg === '1'; if (u !== !!p.urgente) mudar({ op: 'urgente', idPend: p.id, urgente: u }, u ? 'Agora é urgente.' : 'Não é mais urgente.'); return; }
+      if (m.dataset.mudar === 'corrigir') return abrirCorrigir(p);
+      if (await App.confirmar('Tem certeza que quer excluir esta pendência? Não dá para desfazer.\n\n' + p.oque, '🗑 Excluir', 'Voltar') && await mudar({ op: 'excluir', idPend: p.id }, 'Excluída.') && corrigindo === p.id) limpar();
+      return;
+    }
     const n = e.target.closest('[data-abrir]');
     if (n) { // abre uma por vez
       expandida = expandida === n.dataset.abrir ? '' : n.dataset.abrir;

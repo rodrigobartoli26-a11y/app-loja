@@ -1,6 +1,6 @@
 /**
  * Pendências do quiosque (manual, botão "Pendências"): equipe registra conserto, falta ou aviso;
- * só a Gestão marca como resolvida. Aba "Pendências" na Planilha de Compras.
+ * só a Gestão marca como resolvida e muda o urgente; cada pessoa corrige ou exclui o que lançou. Aba "Pendências" na Planilha de Compras.
  * Colunas: ID | Aberta em | Quem | O quê | Tipo | Urgente | Foto | Status | Resolvida em | Resolvida por | Obs
  */
 const PEND_ABA = 'Pendências';
@@ -34,6 +34,27 @@ function resolverPendencia_(id, d) {
     if (r[0] === d.idPend && r[7] === 'Aberta') sh.getRange(i + 2, 8, 1, 4).setValues([['Resolvida', new Date(), d.quem || '', d.obs || '']]);
   });
   return { ok: true };
+}
+
+// Mudar uma pendência aberta. d = { token, idPend, op: 'urgente'|'corrigir'|'excluir', urgente, oque, tipo }
+// Urgente: só a Gestão. Corrigir e excluir: a Gestão em todas; os outros só no que eles mesmos lançaram.
+function pendenciaMudar_(d) {
+  const p = pessoaDoToken_(d.token); if (!p) return semPin_();
+  const ss = planilha_(), sh = ss.getSheetByName(PEND_ABA), dono = p.papel === 'Gestão', id = String(d.idPend || '');
+  const vals = sh && id ? linhas_(sh, 8) : [], i = vals.findIndex(r => String(r[0]) === id), r = vals[i];
+  if (!r || r[7] !== 'Aberta') return Object.assign(listaPendencias_(dono), { ok: false, erro: 'Esta pendência já foi resolvida ou excluída.' });
+  if (!dono && (d.op === 'urgente' || String(r[2]).trim() !== p.nome)) return { ok: false, erro: d.op === 'urgente' ? 'Só a Gestão muda o urgente.' : 'Só dá para mudar o que você lançou.' };
+  if (d.op === 'urgente') sh.getRange(i + 2, 6).setValue(d.urgente ? 'Sim' : 'Não');
+  else if (d.op === 'corrigir') {
+    const oque = String(d.oque || '').replace(/^[=+\-@\s]+/, '').trim().slice(0, 500), tipo = String(d.tipo || '').replace(/^[=+\-@\s]+/, '').trim().slice(0, 40);
+    if (oque.length < 3) return { ok: false, erro: 'Escreva o que aconteceu.' };
+    if (!tipo) return { ok: false, erro: 'Escolha o tipo.' };
+    sh.getRange(i + 2, 4, 1, 2).setValues([[oque, tipo]]);
+  } else if (d.op === 'excluir') { // some da lista; fica uma linha em "Excluídos", como no Histórico do dia
+    excPendencia_(ss, id);
+    aba_(ss, EXC_ABA, EXC_CAB).appendRow([r[1] instanceof Date ? hoje_(ss, r[1]) : '', new Date(), p.nome, EXC_NOME.pendencia + ': ' + String(r[3]).replace(/\s+/g, ' ').slice(0, 120), 'exc-' + id]);
+  } else return { ok: false, erro: 'Não sei o que mudar.' };
+  return listaPendencias_(dono);
 }
 
 // Lista para o app: abertas (urgentes primeiro, mais antigas primeiro) + 15 últimas resolvidas.

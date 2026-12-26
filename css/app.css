@@ -651,3 +651,5 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .pd-nome:focus-visible, .pd-ok:focus-visible { outline: 4px solid #fff; }
 .pd-det { padding: 0 6px 10px 0; } .pd-det small { display: block; color: var(--creme); font-size: 15px; font-weight: 600; }
 #tela-pendencias #pNovaBtn { min-height: 42px; margin: 0; padding: 4px; } #tela-pendencias #pInfo:empty { display: none; } #tela-pendencias #pTitAbertas { margin: 8px 0 4px; }
+/* v0.68.0: urgente, corrigir e excluir dentro da pendência */
+.pd-op { display: grid; grid-template-columns: auto 1fr 1fr; align-items: center; gap: 8px; margin-top: 8px; } .pd-op span { font-size: 16px; } .pd-mais { margin-top: 8px; }
