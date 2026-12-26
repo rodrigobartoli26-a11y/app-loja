@@ -25,7 +25,7 @@ function envelopes_(ss) {
   const paga = (d, c) => { const usa = Math.min(c, falta[d] || 0); if (usa) falta[d] -= usa; return c - usa; };
   lotes.forEach(l => {
     let precisa = Math.round(lbAlvo_(l) * 100), veio = 0, dia = '';
-    ext.filter(x => x.d >= l.d).forEach(x => { const usa = Math.min(x.c, precisa); if (!usa) return; x.c -= usa; precisa -= usa; veio += usa; dia = x.d; });
+    ext.filter(x => x.d >= lbDesde_(l)).forEach(x => { const usa = Math.min(x.c, precisa); if (!usa) return; x.c -= usa; precisa -= usa; veio += usa; dia = x.d; });
     l.env.forEach(e => { veio = paga(e.d, veio); }); resta += veio;
     if (!precisa) l.baixa = dia || l.d; else l.env.forEach(e => { com[e.d] = l.id; });
   });

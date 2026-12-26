@@ -1,6 +1,6 @@
 /**
  * Depósito bancário: a Gestão escolhe os envelopes e quem vai levar; a pessoa vê os lacres e o total na tela inicial dela e manda a foto dos comprovantes (Rodrigo, 26/12).
- * O depósito é pago em vários boletos do C6, na lotérica: um comprovante para cada um. Dois boletos podem ter o mesmo valor no mesmo dia (500 + 500): quem separa um do outro são os números do comprovante (lbIgual_).
+ * O depósito é pago em vários boletos do C6, na lotérica: um comprovante para cada um, e a mesma foto pode ter vários. Dois boletos podem ter o mesmo valor no mesmo dia (500 + 500): quem separa um do outro são os números do comprovante (lbIgual_).
  * O app lê o valor e a data. Ninguém digita: o que não conferir vira aviso e e-mail, e a Gestão olha a foto e marca "Conferido".
  * O comprovante NÃO dá baixa: quem confirma que o dinheiro entrou é a linha "Depósito" da aba Extratos, lançada pelo extrato do C6 (envelopes_, em Envelope.gs).
  * "Depósito" sozinho, no app, é o estoque (Deposito.gs). Este é sempre "Depósito bancário".
@@ -20,6 +20,8 @@ function lbLotes_(ss, todos) {
 // A pessoa ainda precisa mandar comprovante? Mandou menos que o total: continua, até completar ou a Gestão conferir.
 const lbFalta_ = l => l.sit === LB_LEVAR || l.sit === LB_ESPERA && !l.conf && l.dep < l.total - 0.004 && !l.comps.some(c => c.v === null);
 // O que o extrato precisa mostrar para dar baixa: o que foi depositado; sem comprovante, ou com valor não lido, o total.
+// Desde quando o extrato vale para este depósito: a entrega dos envelopes ou, se a Gestão conferiu comprovantes de antes dela, a data deles.
+const lbDesde_ = l => l.conf ? l.comps.map(c => c.d).filter(Boolean).concat(l.d).sort()[0] : l.d;
 const lbAlvo_ = l => l.comps.length && (l.conf || !l.comps.some(c => c.v === null)) ? l.dep : l.total;
 const lbPublico_ = l => ({ id: l.id, d: l.d, quem: l.quem, env: l.env, total: l.total, sit: l.sit, dep: l.dep, alerta: l.conf ? '' : l.alerta, conf: l.conf, baixa: l.baixa || '', comps: l.comps.map(c => ({ v: c.v, d: c.d, url: c.url, rep: c.rep, duv: c.duv })) });
 
@@ -78,7 +80,7 @@ function bancoCancelar_(d) {
 const lbAgora_ = ss => Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm');
 
 // ---------- Comprovante ----------
-// Só lê; não grava. O valor volta assinado, preso a esta foto e a este depósito: no envio não dá para trocar.
+// Só lê; não grava. Uma foto pode ter vários comprovantes. Cada valor volta assinado, preso a esta foto e a este depósito: no envio não dá para trocar.
 function lerComprovante_(d) {
   const p = pessoaDoToken_(d.token), ss = planilha_(), l = p && lbLotes_(ss).find(x => x.id === String(d.id) && (x.quemId === p.id || p.papel === 'Gestão')); if (!p) return semPin_();
   if (!l) return { ok: false, erro: 'Esse depósito não está mais com você.' };
@@ -88,7 +90,7 @@ function lerComprovante_(d) {
   let texto = '';
   try { texto = DocumentApp.openById(doc.id).getBody().getText(); }
   finally { try { DriveApp.getFileById(doc.id).setTrashed(true); } catch (e) { /* fica na pasta */ } }
-  const r = analisarComprovante_(texto, hoje_(ss)); if (r.valor) r.ass = lbAssina_(l.id, r.valor, r.data, d.dataUrl, r.ids);
+  const r = analisarComprovantes_(texto, hoje_(ss)); r.lista.forEach(c => { c.ass = lbAssina_(l.id, c.valor, c.data, d.dataUrl, c.ids); });
   return Object.assign({ ok: true }, r);
 }
 function lbFoto_(dataUrl) {
@@ -97,18 +99,28 @@ function lbFoto_(dataUrl) {
 }
 const lbCodigo_ = dataUrl => Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(dataUrl))).slice(0, 20);
 const lbAssina_ = (id, valor, data, dataUrl, ids) => assinar_(['comprovante', id, Number(valor).toFixed(2), data || '', lbCodigo_(dataUrl), ids || ''].join('|'));
-// Números que só um comprovante tem: boleto, NSU, hora e autenticação. "b=123,n=456,h=10:32:11,a=A1B2"
+// Números que só um comprovante tem: boleto, NSU (ou o número de controle da lotérica, 358-123456789-0), hora e autenticação. "b=123,n=456,h=10:32:11,a=A1B2"
 function lbIds_(u) {
-  const t = u.replace(/\n+/g, ' '), b = (t.match(LB_LINHA) || [''])[0].replace(/\D/g, ''), n = (t.match(/\bNSU\D{0,6}(\d{4,})/) || [])[1], h = (t.match(/(?<!\d)\d{2}:\d{2}:\d{2}(?!\d)/) || [])[0], a = (t.match(/AUTENTICACAO\W{0,4}([A-Z0-9][A-Z0-9.\-]{6,40})/) || [])[1];
+  const t = u.replace(/\n+/g, ' '), b = (t.match(LB_LINHA) || [''])[0].replace(/\D/g, ''), n = (t.match(/\bNSU\D{0,6}(\d{4,})/) || t.match(/(?<![\d.-])(\d{3}-\d{9}-\d)(?!\d)/) || [])[1], h = (t.match(/(?<!\d)\d{2}:\d{2}:\d{2}(?!\d)/) || [])[0], a = (t.match(/AUTENTICACAO\W{0,4}([A-Z0-9][A-Z0-9.\-]{6,40})/) || [])[1];
   return [['b', b], ['n', n], ['h', h], ['a', a && /\d/.test(a) ? a : '']].filter(x => x[1]).map(x => x.join('=')).join(',');
 }
-// Mesmo valor e mesmo dia: é o mesmo papel? Igual a mesmo() em js/banco.js. 'sim' = tudo que dá para comparar é igual; 'nao' = pelo menos dois números, todos diferentes; '' = não dá para saber (ou o leitor errou um número).
+// Mesmo valor e mesmo dia: é o mesmo papel? Igual a mesmo() em js/banco.js. 'sim' = tudo que dá para comparar é igual, ou pelo menos dois números (o leitor pode errar um); 'nao' = pelo menos dois números, todos diferentes; '' = não dá para saber (ou o leitor errou um número).
 function lbIgual_(a, b) {
   const p = t => String(t || '').split(',').filter(Boolean).reduce((o, x) => { o[x[0]] = x.slice(2); return o; }, {}), x = p(a), y = p(b), c = Object.keys(x).filter(k => y[k]), ig = c.filter(k => x[k] === y[k]).length;
-  return c.length && ig === c.length ? 'sim' : c.length > 1 && !ig ? 'nao' : '';
+  return c.length && ig === c.length || ig > 1 ? 'sim' : c.length > 1 && !ig ? 'nao' : '';
 }
 
-// { reconhecida, trocada, valor: null = não achou, data: '' = não achou }. Separado para poder testar sem o Google.
+// Vários comprovantes na mesma foto (Rodrigo, 26/12): cada um começa no "CAIXA ECONOMICA FEDERAL" do alto ou, sem ele, no título "COMPROVANTE PAGAMENTO".
+// { reconhecida, trocada, lista: [{ valor, data, ids }], faltou: quantos aparecem na foto mas ficaram sem valor }.
+function analisarComprovantes_(texto, hoje) {
+  const L = String(texto || '').split(/\r?\n/).filter(l => l.trim()), U = L.map(fechSem_), tit = U.map((l, i) => /COMPROVANTE\s+(DE\s+)?PAGAMENTO/.test(l) ? i : -1).filter(i => i >= 0);
+  const topo = i => /CAIXA\s+ECONOMICA\s+FEDERAL/.test(U[i]) && !/RECEBEDOR/.test(U[i] + ' ' + (U[i - 1] || ''));
+  const ini = tit.map((t, k) => { if (!k) return 0; for (let i = t - 1; i > tit[k - 1]; i--) if (topo(i)) return i; return t; });
+  const partes = (ini.length ? ini : [0]).map((i, k) => analisarComprovante_(L.slice(i, ini[k + 1]).join('\n'), hoje)), boas = partes.filter(p => p.reconhecida), lista = [];
+  boas.filter(p => p.valor).forEach(p => { if (!lista.some(x => x.valor === p.valor && x.data === p.data && lbIgual_(x.ids, p.ids) === 'sim')) lista.push({ valor: p.valor, data: p.data, ids: p.ids }); });
+  return { reconhecida: boas.length > 0, trocada: boas.length ? '' : fechOrigem_('envelope', texto), lista: lista, faltou: boas.filter(p => !p.valor).length };
+}
+// Um comprovante só. { reconhecida, trocada, valor: null = não achou, data: '' = não achou }. Separado para poder testar sem o Google.
 function analisarComprovante_(texto, hoje) {
   const L = String(texto || '').split(/\r?\n/).filter(l => l.trim()), U = L.map(fechSem_), u = U.join('\n');
   const sinais = [/COMPROVANTE|RECIBO/, /BOLETO|CODIGO\s+DE\s+BARRAS|LINHA\s+DIGITAVEL|COBRANCA/, /PAGAMENTO|\bPAGO\b|PAGTO/, /BENEFICIARIO|CEDENTE|FAVORECIDO|PAGADOR|SACADO/, /AUTENTICACAO|\bNSU\b/, /LOTERI|CAIXA\s+ECONOMICA|CORRESPONDENTE/, /DEPOSITO/].filter(x => x.test(u)).length;
@@ -118,9 +130,12 @@ function analisarComprovante_(texto, hoje) {
   const todos = U.reduce((s, l) => s.concat(fechValores_(l)), []).filter(v => v > 0);
   const achar = re => { for (let i = 0; i < U.length; i++) { const m = U[i].match(re); if (!m) continue; for (let k = i; k < Math.min(U.length, i + 3); k++) { const v = fechValores_(k === i ? U[k].slice(m.index) : U[k]).find(x => x > 0); if (v) return v; if (k > i && /[A-Z]{4}/.test(U[k])) break; } } return null; };
   const escrito = [/VALOR\s*(TOTAL\s*)?(PAGO|COBRADO|RECOLHIDO|DEPOSITADO|(D[OE]\s*)?(PAGAMENTO|DEPOSITO)\b)/, /TOTAL\s*PAGO|VALOR\s*TOTAL/, /VALOR\s*(NOMINAL|(D[OE]\s*)?(DOCUMENTO|BOLETO|TITULO))/, /VALOR/].reduce((v, re) => v || achar(re), null);
-  r.valor = linha && todos.indexOf(linha) >= 0 ? linha : escrito || linha || (todos.length && todos.every(v => v === todos[0]) ? todos[0] : null);
-  // Data: a do pagamento; nunca a do vencimento nem uma que ainda não chegou.
+  const vezes = v => todos.filter(x => x === v).length, mais = todos.filter((v, i) => todos.indexOf(v) === i && vezes(v) > 1); // rótulos numa coluna e valores na outra: vale o que se repete (nominal, calculado e pago)
+  r.valor = linha && todos.indexOf(linha) >= 0 ? linha : escrito || linha || (mais.length === 1 ? mais[0] : todos.length && todos.every(v => v === todos[0]) ? todos[0] : null);
+  // Data: a do pagamento; nunca a do vencimento nem uma que ainda não chegou. O comprovante da lotérica traz no alto, antes do título, a data em que foi impresso: é a que vale.
+  const tit = U.findIndex(l => /COMPROVANTE/.test(l)), alto = U.slice(0, Math.max(0, tit)).filter(l => !/VENC/.test(l)).map(fechData_).find(d => ISO_.test(d) && d <= hoje); if (alto && /LOTERI|CAIXA\s+ECONOMICA/.test(u)) { r.data = alto; return r; }
   const datas = U.map((l, i) => ({ d: fechData_(l), pg: /PAGAMENTO|PAGTO|\bPAGO\b|DEPOSITO|REALIZAD|EFETUAD/.test(l + ' ' + (i && !fechData_(U[i - 1]) ? U[i - 1] : '')), ve: /VENC/.test(l) || i > 0 && /VENC/.test(U[i - 1]) && !fechData_(U[i - 1]) })).filter(x => ISO_.test(x.d) && x.d <= hoje);
+  if (/DATA\s+(DE\s+)?VENC/.test(u) && !U.some((l, i) => /VENC/.test(l) && fechData_(l + ' ' + (U[i + 1] || ''))) && new Set((u.match(/\d{2}\s*\/\s*(\d{2}|[A-Z]{3})\.?\s*\/\s*\d{2,4}/g) || []).map(fechData_)).size > 1) return r; // vencimento longe do rótulo: não dá para saber qual é qual
   const boas = datas.filter(x => !x.ve), pg = boas.filter(x => x.pg); r.data = (pg.length ? pg : boas).map(x => x.d).sort().pop() || '';
   return r;
 }
@@ -131,23 +146,25 @@ function lbBoleto_(u) {
   return m ? Number(m[1]) / 100 : 0;
 }
 
-// d = { token, id: do depósito, comps: [{ dataUrl, valor, data, ids, ass }] }. Sem assinatura válida, o valor fica para a Gestão conferir.
+// d = { token, id: do depósito, fotos: [dataUrl], comps: [{ foto: posição em fotos, valor, data, ids, ass }] }. A mesma foto pode ter vários comprovantes. Sem assinatura válida, o valor fica para a Gestão conferir.
 function bancoEnviar_(d) {
   const p = pessoaDoToken_(d.token); if (!p) return semPin_();
   const ss = planilha_(), todos = lbLotes_(ss, true), l = todos.find(x => x.id === String(d.id) && (x.quemId === p.id || p.papel === 'Gestão'));
   if (!l || l.sit === LB_FORA) return { ok: false, mudou: true, erro: 'Esse depósito foi cancelado. Fale com a Gestão.' };
-  const vindos = (Array.isArray(d.comps) ? d.comps : []).map(c => ({ c: c, h: lbCodigo_(c.dataUrl) })), novos = vindos.filter((x, i) => !l.comps.some(k => k.h === x.h) && vindos.findIndex(k => k.h === x.h) === i);
-  if (vindos.length > 12) return { ok: false, erro: 'Envie até 12 comprovantes por vez.' };
+  const fs = Array.isArray(d.fotos) ? d.fotos : [], hs = fs.map(lbCodigo_), mesmo = (a, b) => a.h === b.h && a.v === b.v && a.ids === b.ids;
+  const vindos = (Array.isArray(d.comps) ? d.comps : []).filter(c => hs[c.foto]).map(c => { const v = Number(c.valor), certo = v > 0 && c.ass === lbAssina_(l.id, v, c.data, fs[c.foto], c.ids); return { v: certo ? v : null, d: certo && ISO_.test(String(c.data)) ? c.data : '', h: hs[c.foto], ids: certo ? String(c.ids || '') : '', foto: c.foto }; });
+  const novos = vindos.filter((x, i) => !l.comps.some(k => mesmo(k, x)) && vindos.findIndex(k => mesmo(k, x)) === i);
+  if (fs.length > 12 || vindos.length > 40) return { ok: false, erro: 'Envie até 12 fotos por vez.' };
   if (!vindos.length) return { ok: false, erro: 'Falta a foto do comprovante.' };
   if (!novos.length) return { ok: true, repetido: true }; // o mesmo envio chegando duas vezes
   if (l.sit === LB_BAIXA) return { ok: false, mudou: true, erro: 'Esse depósito já apareceu no extrato.' };
-  const fotos = novos.map(x => lbFoto_(x.c.dataUrl)); if (fotos.some(b => !b)) return { ok: false, erro: 'Uma das fotos não abriu. Tire de novo.' };
-  const usados = todos.filter(x => x.sit !== LB_FORA).reduce((s, x) => s.concat(x.comps), []), pasta = pastaComprovantes_();
-  novos.forEach((x, i) => {
-    const c = x.c, v = Number(c.valor), certo = v > 0 && c.ass === lbAssina_(l.id, v, c.data, c.dataUrl, c.ids), k = { v: certo ? v : null, d: certo && ISO_.test(String(c.data)) ? c.data : '', h: x.h, ids: certo ? String(c.ids || '') : '' };
+  const blobs = {}; novos.forEach(k => { blobs[k.h] = blobs[k.h] || lbFoto_(fs[k.foto]); }); if (Object.keys(blobs).some(h => !blobs[h])) return { ok: false, erro: 'Uma das fotos não abriu. Tire de novo.' };
+  const usados = todos.filter(x => x.sit !== LB_FORA).reduce((s, x) => s.concat(x.comps), []), pasta = pastaComprovantes_(), url = {}; l.comps.forEach(k => { url[k.h] = k.url; });
+  novos.forEach(k => {
     const par = usados.filter(y => k.v !== null && k.d && y.v === k.v && y.d === k.d).map(y => lbIgual_(y.ids, k.ids));
-    k.rep = usados.some(y => y.h === k.h) || par.indexOf('sim') >= 0; k.duv = !k.rep && par.indexOf('') >= 0;
-    k.url = pasta.createFile(fotos[i].setName(hoje_(ss) + ' Comprovante ' + (k.v === null ? 'valor não lido' : lbReais_(k.v)) + ' - ' + p.nome + '.jpg')).getUrl();
+    k.rep = usados.some(y => mesmo(y, k)) || par.indexOf('sim') >= 0; k.duv = !k.rep && par.indexOf('') >= 0;
+    const vs = novos.filter(x => x.h === k.h).map(x => x.v === null ? 'valor não lido' : lbReais_(x.v)).join(' + ');
+    k.url = url[k.h] = url[k.h] || pasta.createFile(blobs[k.h].setName(hoje_(ss) + ' Comprovante ' + vs + ' - ' + p.nome + '.jpg')).getUrl();
     usados.push(k); l.comps.push(k);
   });
   l.dep = rsCent_(l.comps.reduce((s, c) => s + (c.rep ? 0 : c.v || 0), 0));
