@@ -155,12 +155,12 @@
   // O que está errado na foto do envelope, para a pessoa resolver. [] = pode seguir.
   function envProblemas(c) {
     const fo = st.fotos.dinheiro, r = (fo || {}).res || {}, p = []; if (!fo || fo.estado === 'lendo') return p;
-    if (!r.lido) return [fo.estado === 'offline' ? 'sem internet, o app não leu a foto' : 'o app não conseguiu ler a foto'];
-    if (!r.reconhecida) p.push('o app não reconheceu o envelope com as notas à vista');
+    if (!r.lido) return [fo.estado === 'offline' ? 'foto não lida por falta de internet' : 'não foi possível ler a foto'];
+    if (!r.reconhecida) p.push('envelope com as notas à vista não reconhecido na foto');
     else if (!r.fechado) p.push('o envelope não parece fechado');
     const u = r.lacre && lacres.find(x => x.d !== st.data && semZero(x.n) === semZero(r.lacre));
-    if (!r.lacre) p.push('o app não achou o número do lacre (4 números ou mais)'); else if (u) p.push('o lacre ' + r.lacre + ' já foi usado no caixa de ' + dm(u.d));
-    if (r.reconhecida && r.soma !== null && Math.abs(r.soma - c.envNotas) > 0.004) p.push('o app somou ' + somaTxt(r) + ' em notas na foto e tem que ter ' + reais(c.envNotas));
+    if (!r.lacre) p.push('número do lacre não identificado na foto'); else if (u) p.push('lacre ' + r.lacre + ' já registrado no caixa de ' + dm(u.d));
+    if (r.reconhecida && r.soma !== null && Math.abs(r.soma - c.envNotas) > 0.004) p.push('as notas identificadas na foto somam ' + somaTxt(r) + ' e o valor esperado é ' + reais(c.envNotas));
     return p;
   }
   // O que vai para a planilha esperar a conferência. undefined = correção que não mexeu no envelope.
@@ -168,7 +168,7 @@
     if (!temEnvelope(c)) return [];
     const r = (st.fotos.dinheiro || {}).res;
     if (!r) return Math.abs(c.envelope - st.envAntes) > 0.004 ? ['o valor mudou na correção e não teve foto nova'] : undefined;
-    const p = envProblemas(c); return r.lido && r.soma === null ? p.concat('confira as notas da foto: têm que somar ' + reais(c.envNotas)) : p;
+    const p = envProblemas(c); return r.lido && r.soma === null ? p.concat('valor das notas não identificado na foto; o esperado é ' + reais(c.envNotas)) : p;
   }
   const lacreVai = c => !temEnvelope(c) ? '' : st.fotos.dinheiro ? st.fotos.dinheiro.res.lacre || '' : st.lacre;
   function limparLidos(k, v) {
@@ -298,7 +298,7 @@
     '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
     (f.k === 'ifood' && !st.fotos.ifood ? '<button type="button" class="opcao fc-sem" id="fcSemIfood" aria-pressed="' + st.semIfood + '">Sem iFood hoje</button>' : '') +
     '<p class="nota forte" aria-live="polite"' + (f.k === 'dinheiro' ? ' id="fcDinEst"' : '') + '>' + (f.k === 'dinheiro' ? '' : esc(lido(f.k))) + '</p>' +
-    (f.k === 'dinheiro' ? '<button type="button" class="opcao fc-sem" id="fcPedeOk" aria-pressed="' + !!st.pedeOk + '" hidden>Enviar assim, o Rodrigo confere depois</button>' : '') + '</div>';
+    (f.k === 'dinheiro' ? '<button type="button" class="opcao fc-sem" id="fcPedeOk" aria-pressed="' + !!st.pedeOk + '" hidden>Enviar para conferência da Gestão</button>' : '') + '</div>';
   // Foto do envelope: o cartão só aparece com dinheiro para depositar, e o texto acompanha o valor enquanto a pessoa conta.
   const envMudou = c => { const e = ((st.fotos.dinheiro || {}).res || {}).envelope; return e > 0.004 && Math.abs(e - c.envelope) > 0.004; };
   function textosDinheiro(c, t) {
@@ -307,7 +307,7 @@
     t('fcDinDica', 'Coloque ' + v + ' no envelope transparente e feche com o lacre. Na foto têm que aparecer o número do lacre e as notas em leque, com só um número de cada nota à vista.');
     t('fcDinEst', !fo ? (st.corrige ? '✓ Foto já enviada. Se o envelope mudou, tire outra.' : '') : fo.estado === 'lendo' ? '⏳ Conferindo o envelope…' :
       envMudou(c) ? '⚠ O envelope era ' + reais(r.envelope) + ' na foto e agora é ' + reais(c.envelope) + '. Tire outra foto.' :
-      p.length ? '⛔ Problema na foto: ' + p.join('; ') + '.' + (st.pedeOk ? ' O Rodrigo vai ser avisado.' : ' Tire outra foto.') :
+      p.length ? '⛔ Problema na foto: ' + p.join('; ') + '.' + (st.pedeOk ? ' A Gestão vai ser avisada.' : ' Tire outra foto.') :
       '✓ Lacre ' + r.lacre + (r.soma === null ? '. As notas serão conferidas pela Gestão.' : ' · ✓ notas somam ' + somaTxt(r)));
     const b = $('fcPedeOk'); b.hidden = !p.length || envMudou(c) || !(st.pedeOk || st.envTent >= 2 || fo.estado === 'offline'); b.setAttribute('aria-pressed', st.pedeOk);
   }
@@ -494,7 +494,7 @@
     const c = contas();
     const dia = st.data.split('-').reverse().join('/'), resumo = 'Total do dia ' + reais(c.totalDia) + ', envelope ' + reais(c.envelope) + (lacreVai(c) ? ', lacre ' + lacreVai(c) : '') + '.', sim = st.corrige ? 'Enviar correção' : 'Fechar caixa';
     const od = outraData();
-    if (od.length && !await App.confirmar('A foto ' + NOMES[od[0]] + ' parece ser do dia ' + dm(dataFoto(od[0])) + ', e este caixa é do dia ' + dm(st.data) + '.\n\nTem certeza que é a foto certa? O Rodrigo vai ser avisado.', '✓ É a certa', 'Voltar', '⚠ FOTO DE OUTRA DATA')) return;
+    if (od.length && !await App.confirmar('A foto ' + NOMES[od[0]] + ' parece ser do dia ' + dm(dataFoto(od[0])) + ', e este caixa é do dia ' + dm(st.data) + '.\n\nTem certeza que é a foto certa? A Gestão vai ser avisada.', '✓ É a certa', 'Voltar', '⚠ FOTO DE OUTRA DATA')) return;
     if (retro() && !doAberto() && !await App.confirmar('Hoje é ' + hojeISO().split('-').reverse().join('/') + ', e este caixa é de ' + dia + '.\n\nDeseja realmente fazer o fechamento com data retroativa?', '✓ É de ' + dm(st.data), 'Voltar', '⚠ DATA DIFERENTE DO DIA')) return;
     if (grande(c)) {
       if (!await App.confirmar((c.diferenca < 0 ? '▼ FALTOU ' : '▲ SOBROU ') + reais(Math.abs(c.diferenca)) + '\n\nTem certeza que quer ' + (st.corrige ? 'enviar assim' : 'fechar o caixa assim') + '? Conte o dinheiro de novo antes.\n\n' + resumo, sim, 'Voltar', '⚠ DIFERENÇA NO CAIXA')) return;
@@ -609,7 +609,7 @@
     y += 24; y = titulo('CONFERÊNCIA DO DINHEIRO EM ESPÉCIE', y);
     y = par('Dinheiro total do dia', reais(c.contado), y);
     y = par('Valor do envelope para depósito', reais(c.envelope), y, true);
-    if (c.envelope > 0.004) y = par('Lacre do envelope', (lacreVai(c) || 'não lido') + (st.pedeOk && envProblemas(c).length ? ' (em dúvida)' : ''), y, true);
+    if (c.envelope > 0.004) y = par('Lacre do envelope', (lacreVai(c) || 'não lido') + (st.pedeOk && envProblemas(c).length ? ' (em conferência)' : ''), y, true);
     y = par('Caixa pro dia seguinte', reais(c.seguinte), y);
     y = par('Valor total em dinheiro', reais(c.envelope + c.seguinte), y);
     const ok = Math.abs(c.envelope + c.seguinte - c.contado) < 0.005;
@@ -637,12 +637,12 @@
     const dia = st.data, motivo = $('fcPorque').value.trim();
     if (motivo.length < 3) { App.toast('⚠ Escreva o motivo.'); return $('fcPorque').focus(); }
     if (!navigator.onLine) return App.toast('⚠ Precisa de internet para marcar.');
-    if (!await App.confirmar('Tem certeza que a loja não abriu em ' + dm(dia) + '? Esse dia fica sem caixa e o Rodrigo vai ser avisado.' + (preenchido() ? '\n\nO que já foi preenchido neste caixa vai ser apagado.' : ''), '✓ Não abriu')) return;
+    if (!await App.confirmar('Tem certeza que a loja não abriu em ' + dm(dia) + '? Esse dia fica sem caixa e a Gestão vai ser avisada.' + (preenchido() ? '\n\nO que já foi preenchido neste caixa vai ser apagado.' : ''), '✓ Não abriu')) return;
     let j; try { j = await App.comPin('lojaNaoAbriu', { data: dia, motivo }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); }
     if (!j.ok) { if (!j.sessao) App.toast('⚠ ' + (j.erro || 'Não gravou. Tente de novo.')); return; }
     semCaixa.push(dia); localStorage.setItem('fechSemCaixa', JSON.stringify(semCaixa));
     naoAbriu = false; st = novo(); localStorage.removeItem(RASCUNHO); tela(); window.scrollTo(0, 0);
-    App.toast('✓ Marcado. O Rodrigo foi avisado.');
+    App.toast('✓ Marcado. A Gestão foi avisada.');
   }
 
   // ---------- Ao abrir a tela ----------

@@ -72,11 +72,13 @@ const ENV_ESPERA = 'Esperando OK: ', envEspera_ = r => String(r[FECH_CONF]).inde
 // Foto mais nova do envelope na coluna Fotos.
 const envFoto_ = t => { const f = String(t).match(/dinheiro: (https:\/\/\S+)/g); return f ? f[f.length - 1].slice(10) : ''; };
 function emailEnvelope_(d, r) {
-  const br = String(d.data).slice(8, 10) + '/' + String(d.data).slice(5, 7), v = 'R$ ' + (Number(r[23]) || 0).toFixed(2).replace('.', ',');
+  const dia = String(d.data).split('-').reverse().join('/'), v = 'R$ ' + (Number(r[23]) || 0).toFixed(2).replace('.', ',');
   try {
-    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Conferir o envelope do caixa de ' + br + ' (' + v + ')',
-      'O app ficou em dúvida no envelope do caixa de ' + br + ', fechado por ' + r[1] + ':\n\n' + envEspera_(r) + '\n\nTem que ter no envelope: ' + v + '\nLacre: ' + (lacreLimpo_(r[FECH_LACRE]) || 'não lido') + '\nFoto: ' + (envFoto_(r[29]) || 'sem foto') +
-      '\n\nCom o envelope na mão, veja se o lacre é o mesmo da foto, se a emenda está bem fechada e se o dinheiro está certo. Depois abra o app e toque em Conferido: só então ele entra na lista de depósito.');
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Conferência de envelope: caixa de ' + dia.slice(0, 5) + ' (' + v + ')', [
+      'O envelope do caixa de ' + dia + ' precisa ser conferido pela Gestão.', '',
+      'Valor esperado: ' + v, 'Lacre: ' + (lacreLimpo_(r[FECH_LACRE]) || 'não identificado'), 'Fechamento feito por: ' + r[1], 'Motivo da conferência: ' + envEspera_(r), 'Foto: ' + (envFoto_(r[29]) || 'não enviada'), '',
+      'Procedimento:', '1. Comparar o número do lacre com o da foto.', '2. Verificar se a emenda do envelope está intacta.', '3. Contar o dinheiro.', '4. Registrar a conferência no app, no aviso da tela inicial, pelo botão "Conferido".', '',
+      'O envelope entra na lista de depósito somente após esse registro.', '', 'Mensagem automática do app da loja Meu Crepe.'].join('\n'));
   } catch (e) { console.error(e); } // sem e-mail, o aviso no app continua
 }
 // Só Gestão: envelopes que o app não conferiu sozinho. Fica até marcar "Conferido"; não tem "Estou ciente".
@@ -84,7 +86,7 @@ function avisosEnvelopeOk_(ss) {
   const sh = abaFech_(ss); if (!sh) return [];
   return linhas_(sh, FECH_CAB.length).filter(envEspera_).map(r => {
     const d = diaFech_(ss, r);
-    return { tipo: 'critico', icone: '$', titulo: 'Envelope de ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ': confira', sub: envEspera_(r), gestao: true, dono: true,
+    return { tipo: 'critico', icone: '$', titulo: 'Envelope de ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ': conferência pendente', sub: envEspera_(r), gestao: true, dono: true,
       aprova: { id: String(r[FECH_ID]), d: d, v: Number(r[23]) || 0, lacre: lacreLimpo_(r[FECH_LACRE]), quem: String(r[1]), foto: envFoto_(r[29]) } };
   });
 }
@@ -379,7 +381,7 @@ function gravarFechamento_(id, d) {
   const lacre = d.lacre === undefined && pos >= 0 ? lacreLimpo_(linhas[pos][FECH_LACRE]) : lacreLimpo_(d.lacre);
   const rep = lacresUsados_(ss, linhas.filter((r, i) => i !== pos)).find(x => lacreIgual_(x.n, lacre));
   // O que o app não conferiu (envFalta) espera a conferência da Gestão, sem travar o caixa. Correção sem mexer no envelope não manda envFalta: fica como estava.
-  const falta = (d.envFalta || []).concat(rep ? 'o lacre ' + lacre + ' já estava no caixa de ' + rep.d.slice(8, 10) + '/' + rep.d.slice(5, 7) : []).map(x => String(x).slice(0, 160));
+  const falta = (d.envFalta || []).concat(rep ? 'lacre ' + lacre + ' já registrado no caixa de ' + rep.d.slice(8, 10) + '/' + rep.d.slice(5, 7) : []).map(x => String(x).slice(0, 160));
   const conf = !(Number(d.envelope) > 0) ? '' : falta.length ? ENV_ESPERA + falta.join('; ') : d.envFalta || pos < 0 ? '' : String(linhas[pos][FECH_CONF]);
   const tickets = d.tickets === undefined && pos >= 0 ? linhas[pos][FECH_TICK] : Math.round(n(d.tickets)) || ''; // correção de versão antiga do app não manda
   const nova = [d.data, d.quem, n(d.abertura), n(d.contado), n(d.acrescimos), n(d.saidas), d.justificativa || '',
