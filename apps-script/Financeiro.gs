@@ -17,7 +17,7 @@ function lerComPin_(d) {
     return { ok: true, semPin: !p, avisos: !p ? [] : avisosPara_(p) };
   }
   const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], caixa: ['Gestão'], conciliacao: ['Gestão'], ajustes: ['Gestão'], equipe: ['Gestão'], boletos: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
-    fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS, limite: EQ_PAPEIS }[d.que];
+    fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS, limite: EQ_PAPEIS, banco: EQ_PAPEIS }[d.que];
   if (!quem) return { ok: false, erro: 'acao desconhecida' };
   if (quem.indexOf(papel) < 0) return semPin_();
   if (d.que === 'financeiro') return dadosFinanceiro_();
@@ -36,6 +36,7 @@ function lerComPin_(d) {
     const h = historico_(d.data); if (papel === 'Gestão') return h;
     h.excluidos = []; if (h.fechamento) delete h.fechamento.del; h.grupos.forEach(g => g.itens.forEach(x => { delete x.del; })); return h;
   }
+  if (d.que === 'banco') return dadosBanco_(p);
   if (d.que === 'itens') return dadosItens_();
   if (d.que === 'dados') return dadosApp2_();
   if (d.que === 'checklists') return checklistsHoje_();
@@ -58,7 +59,7 @@ function guardado_(nome, conta, serve, seg) {
 // O que cada envio desatualiza. Quem não está nas listas apaga tudo: na dúvida (ou envio novo), deixar fora delas.
 // MUDA_NADA: não aparece nos avisos guardados nem em Vendas, CMV e DRE. MUDA_AVISOS: só nos avisos da tela inicial.
 const MUDA_NADA = ['descarte', 'ciente', 'contagemImagem', 'caixaSaldo'];
-const MUDA_AVISOS = ['alertaFeito', 'checklist', 'massas', 'pendencia', 'pendenciaResolvida', 'pendenciaMudar', 'lembreteAdm', 'lembreteFeito', 'deposito', 'hortiEnviado', 'hortiCancelar', 'pedidoSalvar', 'pedidoFeito', 'conta'];
+const MUDA_AVISOS = ['alertaFeito', 'checklist', 'massas', 'pendencia', 'pendenciaResolvida', 'pendenciaMudar', 'lembreteAdm', 'lembreteFeito', 'deposito', 'hortiEnviado', 'hortiCancelar', 'pedidoSalvar', 'pedidoFeito', 'conta', 'bancoCriar', 'bancoCancelar', 'bancoEnviar', 'bancoOk'];
 function mudouAlgo_(acao) {
   if (MUDA_NADA.indexOf(acao) >= 0) return;
   try { CacheService.getScriptCache().put(MUDA_AVISOS.indexOf(acao) >= 0 ? 'MUDOU_AV' : 'MUDOU', Utilities.getUuid(), 21600); } catch (e) { /* vale até 10 minutos */ }

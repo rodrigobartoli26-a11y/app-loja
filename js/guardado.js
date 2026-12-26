@@ -1,21 +1,55 @@
-// Envelopes de dinheiro ainda guardados (só Gestão): lista com o número do lacre e a imagem para mandar a quem vai depositar.
-// Aparece no aviso "É hora de depositar" e em Financeiro › Conferência. Os dados vêm prontos de Envelope.gs; aqui nada fica gravado.
+// Envelopes de dinheiro ainda guardados (só Gestão): escolhe quais vão e quem leva, com a imagem da lista. Depois, cada depósito tem o seu quadro, até aparecer no extrato.
+// Aparece nos avisos da tela inicial e em Financeiro › Conferência. Os dados vêm prontos de Envelope.gs e DepositoBanco.gs.
 (function () {
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const reais = v => 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
   const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7), total = l => l.reduce((s, x) => s + Math.round(x.v * 100), 0) / 100;
   const n = q => q + (q === 1 ? ' envelope' : ' envelopes');
-  let lista = [], fora = {}; // fora: dias que a pessoa tirou desta vez
+  let lista = [], lotes = {}, para = '', ocupado = false, fora = {}; // fora: dias que a pessoa tirou desta vez
   const vai = () => lista.filter(x => !fora[x.d] && !x.espera); // em dúvida: só depois de "Conferido" (aviso da tela inicial)
   const parte = x => x.de ? 'falta depositar, de ' + reais(x.de) : '';
 
   function html(abertos) {
-    lista = abertos || []; const l = vai(); if (!lista.length) return '';
+    lista = (abertos || []).filter(x => !x.lote); const l = vai(); if (!lista.length) return '';
     return '<div class="gd"><p class="nota">Os marcados vão na lista. Toque em um para tirar.</p>' + lista.map(x => x.espera ? '<div class="gd-lin"><i aria-hidden="true">⚠</i><span>' + (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + ', confira antes: está nos avisos da tela inicial</small></span><b>' + reais(x.v) + '</b></div>' : '<button type="button" class="gd-lin" role="checkbox" aria-checked="' + !fora[x.d] + '" data-gd="' + x.d + '"><i aria-hidden="true">' + (fora[x.d] ? '' : '✓') + '</i><span>' +
       (x.lacre ? 'Lacre ' + esc(x.lacre) : 'Sem número') + '<small>caixa de ' + dm(x.d) + (x.de ? ', ' + parte(x) : '') + '</small></span><b>' + reais(x.v) + '</b></button>').join('') +
-      '<p class="gd-tot"><span>' + n(l.length) + '</span><b>' + reais(total(l)) + '</b></p><button type="button" class="btn-acao forte" data-gd-enviar' + (l.length ? '' : ' disabled') + '>📲 Enviar lista em imagem…</button></div>';
+      '<p class="gd-tot"><span>' + n(l.length) + '</span><b>' + reais(total(l)) + '</b></p><label class="rot">Quem vai depositar?<select class="campo" data-gd-para><option value="">Escolha a pessoa</option>' + pessoas().map(p => '<option value="' + esc(p.id) + '"' + (p.id === para ? ' selected' : '') + '>' + esc(p.nome) + '</option>').join('') + '</select></label>' +
+      '<button type="button" class="btn-acao forte" data-gd-criar' + (l.length ? '' : ' disabled') + '>▶ Enviar para depósito</button><button type="button" class="btn-acao" data-gd-enviar' + (l.length ? '' : ' disabled') + '>📲 Só a lista em imagem…</button></div>';
   }
-  function imagem(l) {
+  function pessoas() { try { return JSON.parse(localStorage.getItem('equipe')).pessoas.filter(p => p.ativo); } catch (e) { return []; } }
+  // Quadro de um depósito já entregue a alguém. titulo: na Conferência; no aviso, o próprio aviso já diz.
+  function lote(l, titulo) {
+    lotes[l.id] = l; const sem = l.comps.some(c => c.v === null), lin = (a, b, v) => '<div><span>' + a + '<small>' + b + '</small></span><b>' + v + '</b></div>';
+    const st = l.baixa ? '✓ No extrato de ' + dm(l.baixa) : l.alerta ? '⚠ Conferir: ' + l.alerta : l.comps.length ? '⏳ Comprovantes recebidos, aguardando o extrato' : '⏳ Aguardando os comprovantes';
+    return '<div class="gd" data-gd-lote="' + esc(l.id) + '">' + (titulo ? '<p class="gd-tot"><span>' + esc(l.quem) + ', ' + dm(l.d) + '</span><b>' + reais(l.total) + '</b></p><p class="nota forte">' + esc(st) + '</p>' : '') +
+      '<div class="av-contas">' + l.env.map(e => lin(e.lacre ? 'Lacre ' + esc(e.lacre) : 'Sem número', 'caixa de ' + dm(e.d), reais(e.v))).join('') +
+      l.comps.map((c, i) => lin('<a href="' + esc(c.url) + '" target="_blank" rel="noopener">📷 Comprovante ' + (i + 1) + '</a>', (c.d ? 'pago em ' + dm(c.d) : 'data não lida') + (c.rep ? ', repetido: não somado' : ''), c.v === null ? '⚠ não lido' : reais(c.v))).join('') +
+      (l.comps.length ? lin('Soma dos comprovantes', 'esperado ' + reais(l.total), reais(l.dep)) : '') + '</div>' +
+      (l.alerta && !l.baixa && sem ? '<label class="rot">Valor total dos comprovantes, como está nas fotos<input class="campo" inputmode="decimal" autocomplete="off" data-gd-valor></label>' : '') +
+      (l.baixa ? '' : '<div class="av-acoes"><button type="button" class="btn-acao" data-gd-cancela' + '>✕ Cancelar</button>' + (l.comps.length ? '' : '<button type="button" class="btn-acao forte" data-gd-img>📲 Enviar imagem…</button>') + (l.alerta ? '<button type="button" class="btn-acao forte" data-gd-ok>✓ Conferido</button>' : '') + '</div>') + '</div>';
+  }
+  // Grava e avisa as telas. id: o mesmo em todas as tentativas, para não criar dois.
+  async function gravar(acao, dados, id, certo) {
+    if (ocupado) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet.');
+    ocupado = true; let j; try { j = await App.comPin(acao, dados, id); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { ocupado = false; }
+    if (!j.ok && !j.mudou) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui gravar.'));
+    App.toast(j.ok ? certo : '⚠ ' + j.erro); document.dispatchEvent(new CustomEvent('depositoMudou', { detail: j.ok && acao === 'bancoCriar' ? id : '' })); return j.ok;
+  }
+  let novoId = '', novoPara = '';
+  async function criar() {
+    const l = vai(), p = pessoas().find(x => x.id === para); if (!l.length) return; if (!p) return App.toast('⚠ Escolha quem vai depositar.');
+    if (!await App.confirmar('Tem certeza que quer enviar para depósito?\n\n' + n(l.length) + ', ' + reais(total(l)) + '\nQuem vai levar: ' + p.nome + '\n\nO depósito aparece na tela inicial dessa pessoa.', '✓ Enviar', 'Voltar')) return;
+    const k = p.id + l.map(x => x.d); if (novoPara !== k) { novoId = ''; novoPara = k; } // mudou a escolha: é outro depósito
+    novoId = novoId || 'dep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    if (await gravar('bancoCriar', { para: p.id, dias: l.map(x => x.d) }, novoId, '✓ Depósito com ' + p.nome + '.')) { novoId = ''; para = ''; fora = {}; }
+  }
+  async function noLote(l, b, caixa) {
+    if (b.matches('[data-gd-img]')) return Envio.compartilhar(imagem(l.env, l.quem), 'Dinheiro para depositar ' + new Date().toLocaleDateString('sv-SE'));
+    if (b.matches('[data-gd-cancela]')) { if (await App.confirmar('Tem certeza que quer cancelar este depósito?\n\n' + reais(l.total) + ', com ' + l.quem + '.\n\nOs envelopes voltam para a lista' + (l.comps.length ? ' e os comprovantes deixam de contar' : '') + '.', '✕ Cancelar depósito', 'Voltar')) gravar('bancoCancelar', { id: l.id }, '', '✓ Depósito cancelado.'); return; }
+    const c = caixa.querySelector('[data-gd-valor]'), v = c ? Number(c.value.replace(/[^\d.,]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) : l.dep; if (!(v > 0)) { App.toast('⚠ Digite o valor total dos comprovantes.'); return c && c.focus(); }
+    if (await App.confirmar('Tem certeza que conferiu os comprovantes?\n\nComprovantes: ' + reais(v) + '\nEnvelopes: ' + reais(l.total) + (l.total - v > 0.004 ? '\n\nA diferença de ' + reais(l.total - v) + ' continua como dinheiro guardado.' : ''), '✓ Conferido', 'Voltar')) gravar('bancoOk', { id: l.id, valor: v }, '', '✓ Depósito conferido.');
+  }
+  function imagem(l, quem) {
     const W = 1080, A = 76, H = 236 + l.length * A + 104 + Envio.RODAPE, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d'), t = (s, x, y, f, cor, al, larg) => { c.font = f + 'px "Baloo 2", system-ui, sans-serif'; c.fillStyle = cor || '#000'; c.textAlign = al || 'left'; c.fillText(s, x, y, larg); };
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
@@ -31,14 +65,16 @@
     });
     c.fillStyle = '#000'; c.fillRect(40, y, W - 80, 92); t('VALOR TOTAL', 60, y + 60, '700 38', '#fff'); t(reais(total(l)), W - 60, y + 62, '800 50', '#FFB62C', 'right'); y += 92;
     c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeRect(40, 180, W - 80, y - 180);
-    Envio.rodape(c, W, y, n(l.length) + (l.some(x => x.lacre) ? ' · Confira o número de cada lacre antes de abrir.' : ''));
+    Envio.rodape(c, W, y, (quem ? 'Quem leva: ' + quem + ' · ' : '') + n(l.length) + (l.some(x => x.lacre) ? ' · Confira o número de cada lacre antes de abrir.' : ''));
     return cv.toDataURL('image/jpeg', 0.9);
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-gd]'), caixa = e.target.closest('.gd');
+    const x = e.target.closest('[data-gd-lote] button'); if (x) return noLote(lotes[caixa.dataset.gdLote], x, caixa); if (e.target.closest('[data-gd-criar]')) return criar();
     if (b) { const d = b.dataset.gd; if (fora[d]) delete fora[d]; else fora[d] = true; caixa.outerHTML = html(lista); const x = document.querySelector('[data-gd="' + d + '"]'); if (x) x.focus({ preventScroll: true }); }
     else if (e.target.closest('[data-gd-enviar]') && vai().length) Envio.compartilhar(imagem(vai()), 'Dinheiro para depositar ' + new Date().toLocaleDateString('sv-SE'));
   });
-  document.addEventListener('tela', () => { fora = {}; });
-  window.Guardado = { html, imagem };
+  document.addEventListener('change', e => { if (e.target.matches('[data-gd-para]')) para = e.target.value; });
+  document.addEventListener('tela', () => { fora = {}; para = ''; });
+  window.Guardado = { html, lote, imagem };
 })();

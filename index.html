@@ -93,6 +93,16 @@
     <button id="ctLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
   </section>
 
+  <!-- Tela: Depósito bancário (js/banco.js): só abre pelo aviso de quem vai levar -->
+  <section id="tela-banco" class="tela" hidden>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Depósito bancário</h1>
+    </div>
+    <p id="bcInfo" class="info" role="status"></p>
+    <div id="bcCorpo"></div>
+  </section>
+
   <!-- Tela: Buscar no depósito -->
   <section id="tela-deposito" class="tela" hidden>
     <div class="cab-tela">
@@ -566,6 +576,7 @@
 <script src="js/envio.js"></script>
 <script src="js/relatorio.js"></script>
 <script src="js/guardado.js"></script>
+<script src="js/banco.js"></script>
 <script src="js/pedido.js"></script>
 <script src="js/casar.js"></script>
 <script src="js/recebimento.js"></script>

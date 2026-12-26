@@ -1,0 +1,170 @@
+/**
+ * Depósito bancário: a Gestão escolhe os envelopes e quem vai levar; a pessoa vê os lacres e o total na tela inicial dela e manda a foto dos comprovantes (Rodrigo, 26/12).
+ * O depósito é pago em vários boletos do C6, na lotérica: um comprovante para cada um, com valores que não se repetem.
+ * O app lê o valor e a data. Ninguém digita: o que não conferir vira aviso e e-mail, e a Gestão olha a foto e marca "Conferido".
+ * O comprovante NÃO dá baixa: quem confirma que o dinheiro entrou é a linha "Depósito" da aba Extratos, lançada pelo extrato do C6 (envelopes_, em Envelope.gs).
+ * "Depósito" sozinho, no app, é o estoque (Deposito.gs). Este é sempre "Depósito bancário".
+ */
+const LB_ABA = 'Depósitos bancários', LB_CAB = ['ID', 'Criado em', 'Criado por', 'Quem leva (ID)', 'Quem leva', 'Envelopes (dia; lacre; valor)', 'Total', 'Situação', 'Comprovantes (valor; data; código; foto)', 'Depositado', 'Enviado em', 'A conferir', 'Conferência'];
+const LB_LEVAR = 'Aguardando comprovantes', LB_ESPERA = 'Aguardando extrato', LB_BAIXA = 'No extrato', LB_FORA = 'Cancelado';
+const lbReais_ = v => 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.'), lbDm_ = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+
+// Todos menos os cancelados, do mais antigo para o mais novo. comps: v null = valor não lido; rep = repetido, não soma.
+function lbLotes_(ss, todos) {
+  const sh = ss.getSheetByName(LB_ABA); if (!sh) return [];
+  return linhas_(sh, LB_CAB.length).map((r, i) => ({ lin: i + 2, id: String(r[0]), d: r[1] instanceof Date ? hoje_(ss, r[1]) : String(r[1]).slice(0, 10), por: String(r[2]), quemId: String(r[3]), quem: String(r[4]),
+    env: String(r[5]).split('\n').filter(Boolean).map(l => { const x = l.split('; '); return { d: x[0], lacre: x[1] === 'sem número' ? '' : x[1], v: Number(x[2]) }; }), total: Number(r[6]) || 0, sit: String(r[7]),
+    comps: String(r[8]).split('\n').filter(Boolean).map(l => { const x = l.split('; '); return { v: x[0] === '?' ? null : Number(x[0]), d: x[1] === '?' ? '' : x[1], h: x[2], url: x[3], rep: x[4] === 'repetido' }; }),
+    dep: Number(r[9]) || 0, alerta: String(r[11]), conf: String(r[12]) })).filter(l => l.id && (todos || l.sit !== LB_FORA));
+}
+// A pessoa ainda precisa mandar comprovante? Mandou menos que o total: continua, até completar ou a Gestão conferir.
+const lbFalta_ = l => l.sit === LB_LEVAR || l.sit === LB_ESPERA && !l.conf && l.dep < l.total - 0.004 && !l.comps.some(c => c.v === null);
+// O que o extrato precisa mostrar para dar baixa: o que foi depositado; sem comprovante, ou com valor não lido, o total.
+const lbAlvo_ = l => l.comps.length && (l.conf || !l.comps.some(c => c.v === null)) ? l.dep : l.total;
+const lbPublico_ = l => ({ id: l.id, d: l.d, quem: l.quem, env: l.env, total: l.total, sit: l.sit, dep: l.dep, alerta: l.conf ? '' : l.alerta, conf: l.conf, baixa: l.baixa || '', comps: l.comps.map(c => ({ v: c.v, d: c.d, url: c.url, rep: c.rep })) });
+
+// Avisos da Gestão: um por depósito que ainda não apareceu no extrato. lotes: de envelopes_.
+function lbAvisos_(lotes) {
+  return lotes.filter(l => !l.baixa).map(l => {
+    const n = l.env.length + (l.env.length === 1 ? ' envelope' : ' envelopes'), a = { icone: '$', gestao: true, dono: true, banco: l };
+    if (l.alerta) return Object.assign(a, { tipo: 'critico', titulo: 'Depósito bancário de ' + lbReais_(l.total) + ': conferência pendente', sub: l.alerta });
+    if (l.sit === LB_LEVAR) return Object.assign(a, { titulo: 'Depósito bancário com ' + l.quem + ': ' + lbReais_(l.total), sub: n + ' desde ' + lbDm_(l.d) + ', aguardando os comprovantes' });
+    return Object.assign(a, { titulo: 'Depósito bancário de ' + lbReais_(l.dep) + ' feito por ' + l.quem, sub: 'comprovantes recebidos, aguardando o extrato', ciente: [ciChave_('envelope', ['depósito', l.id])] });
+  });
+}
+// Aviso só de quem vai levar. Fica fora do que é guardado para todos (avisosGerais_).
+function lbMeus_(ss, p) {
+  return lbLotes_(ss).filter(l => l.quemId === p.id && lbFalta_(l)).map(l => ({ tipo: 'critico', icone: '$', meu: true, ir: 'banco', titulo: 'Depósito bancário: ' + lbReais_(l.total),
+    sub: l.comps.length ? 'faltam comprovantes de ' + lbReais_(l.total - l.dep) : l.env.length + (l.env.length === 1 ? ' envelope' : ' envelopes') + ' para levar; depois envie os comprovantes' }));
+}
+// Tela "Depósito bancário": cada pessoa só recebe os seus; a Gestão, todos os que esperam comprovante.
+function dadosBanco_(p) {
+  return { ok: true, lotes: lbLotes_(planilha_()).filter(l => lbFalta_(l) && (l.quemId === p.id || p.papel === 'Gestão')).map(l => ({ id: l.id, d: l.d, quem: l.quem, meu: l.quemId === p.id, env: l.env, total: l.total, dep: l.dep, comps: l.comps.map(c => ({ v: c.v, d: c.d, rep: c.rep })) })) };
+}
+
+// d = { token, para: ID da pessoa, dias: ['2026-12-22'] }. O valor e o lacre vêm da planilha, não do celular.
+function bancoCriar_(id, d) {
+  const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
+  const ss = planilha_(); if (!id) return { ok: false, erro: 'Tente de novo.' };
+  if (lbLotes_(ss, true).some(l => l.id === id)) return { ok: true, repetido: true, id: id };
+  const p = pessoas_().find(x => x.id === String(d.para) && x.ativo); if (!p) return { ok: false, erro: 'Escolha quem vai depositar.' };
+  if (!p.temPin) return { ok: false, erro: p.nome + ' ainda não criou o PIN e não veria o depósito no app.' };
+  const e = envelopes_(ss), dias = (Array.isArray(d.dias) ? d.dias : []).map(String), l = e.abertos.filter(x => dias.indexOf(x.d) >= 0 && !x.espera && !x.lote);
+  if (!l.length || l.length !== dias.length) return { ok: false, mudou: true, erro: 'A lista de envelopes mudou. Confira de novo.' };
+  const total = rsCent_(l.reduce((s, x) => s + x.v, 0)), linha = [id, new Date(), eu.nome, p.id, p.nome, l.map(x => [x.d, x.lacre || 'sem número', x.v.toFixed(2)].join('; ')).join('\n'), total, LB_LEVAR, '', '', '', '', ''];
+  aba_(ss, LB_ABA, LB_CAB).appendRow(linha);
+  // O widget não conhece os depósitos: marca este degrau como visto, para ele não continuar pedindo.
+  const degrau = Math.floor(e.guardado / ENV_CADA + 1e-9);
+  if (degrau) aba_(ss, CI_ABA, CI_CAB).appendRow([new Date(), eu.nome, 'Depósito bancário ' + id, ciChave_('envelope', [degrau, e.depositado.toFixed(2)]), eu.id]);
+  return { ok: true, id: id };
+}
+// Volta tudo para a lista de envelopes. A linha e as fotos ficam.
+function bancoCancelar_(d) {
+  const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
+  const ss = planilha_(), l = lbLotes_(ss, true).find(x => x.id === String(d.id)); if (!l) return { ok: false, erro: 'Não achei esse depósito na planilha.' };
+  if (l.sit === LB_FORA) return { ok: true, repetido: true };
+  if (l.sit === LB_BAIXA) return { ok: false, erro: 'Esse depósito já apareceu no extrato.' };
+  ss.getSheetByName(LB_ABA).getRange(l.lin, 8).setValue(LB_FORA); ss.getSheetByName(LB_ABA).getRange(l.lin, 13).setValue('Cancelado por ' + eu.nome + ' em ' + lbAgora_(ss));
+  const sh = ss.getSheetByName(CI_ABA); if (sh) linhas_(sh, CI_CAB.length).map((r, i) => String(r[2]) === 'Depósito bancário ' + l.id ? i + 2 : 0).filter(Boolean).reverse().forEach(n => sh.deleteRow(n));
+  return { ok: true };
+}
+const lbAgora_ = ss => Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm');
+
+// ---------- Comprovante ----------
+// Só lê; não grava. O valor volta assinado, preso a esta foto e a este depósito: no envio não dá para trocar.
+function lerComprovante_(d) {
+  const p = pessoaDoToken_(d.token), ss = planilha_(), l = p && lbLotes_(ss).find(x => x.id === String(d.id) && (x.quemId === p.id || p.papel === 'Gestão')); if (!p) return semPin_();
+  if (!l) return { ok: false, erro: 'Esse depósito não está mais com você.' };
+  if (typeof Drive === 'undefined') return { ok: false, erro: 'Leitura de foto ainda não ligada no Apps Script.' };
+  const b = lbFoto_(d.dataUrl); if (!b) return { ok: false, erro: 'Escolha uma imagem.' };
+  const doc = Drive.Files.create({ name: 'leitura temporária de comprovante', mimeType: 'application/vnd.google-apps.document', parents: [pastaFechamentos_().getId()] }, b, { ocrLanguage: 'pt' });
+  let texto = '';
+  try { texto = DocumentApp.openById(doc.id).getBody().getText(); }
+  finally { try { DriveApp.getFileById(doc.id).setTrashed(true); } catch (e) { /* fica na pasta */ } }
+  const r = analisarComprovante_(texto, hoje_(ss)); if (r.valor) r.ass = lbAssina_(l.id, r.valor, r.data, d.dataUrl);
+  return Object.assign({ ok: true }, r);
+}
+function lbFoto_(dataUrl) {
+  const x = String(dataUrl || '').split(','), mime = (x[0].match(/data:(image\/[\w.+-]+)/) || [])[1];
+  return mime && x[1] ? Utilities.newBlob(Utilities.base64Decode(x[1]), mime, 'comprovante') : null;
+}
+const lbCodigo_ = dataUrl => Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(dataUrl))).slice(0, 20);
+const lbAssina_ = (id, valor, data, dataUrl) => assinar_(['comprovante', id, Number(valor).toFixed(2), data || '', lbCodigo_(dataUrl)].join('|'));
+
+// { reconhecida, trocada, valor: null = não achou, data: '' = não achou }. Separado para poder testar sem o Google.
+function analisarComprovante_(texto, hoje) {
+  const L = String(texto || '').split(/\r?\n/).filter(l => l.trim()), U = L.map(fechSem_), u = U.join('\n');
+  const sinais = [/COMPROVANTE|RECIBO/, /BOLETO|CODIGO\s+DE\s+BARRAS|LINHA\s+DIGITAVEL|COBRANCA/, /PAGAMENTO|\bPAGO\b|PAGTO/, /BENEFICIARIO|CEDENTE|FAVORECIDO|PAGADOR|SACADO/, /AUTENTICACAO|\bNSU\b/, /LOTERI|CAIXA\s+ECONOMICA|CORRESPONDENTE/, /DEPOSITO/].filter(x => x.test(u)).length;
+  const linha = lbBoleto_(u), r = { reconhecida: sinais >= 2 || linha > 0, trocada: '', valor: null, data: '' };
+  if (!r.reconhecida) { r.trocada = fechOrigem_('envelope', texto); return r; }
+  // Valor: o código do boleto já traz o valor nos 10 últimos números; vale quando aparece também escrito. Senão, o que está ao lado de "valor pago" e parecidos.
+  const todos = U.reduce((s, l) => s.concat(fechValores_(l)), []).filter(v => v > 0);
+  const achar = re => { for (let i = 0; i < U.length; i++) { const m = U[i].match(re); if (!m) continue; for (let k = i; k < Math.min(U.length, i + 3); k++) { const v = fechValores_(k === i ? U[k].slice(m.index) : U[k]).find(x => x > 0); if (v) return v; if (k > i && /[A-Z]{4}/.test(U[k])) break; } } return null; };
+  const escrito = [/VALOR\s*(TOTAL\s*)?(PAGO|COBRADO|RECOLHIDO|DEPOSITADO|(D[OE]\s*)?(PAGAMENTO|DEPOSITO)\b)/, /TOTAL\s*PAGO|VALOR\s*TOTAL/, /VALOR\s*(NOMINAL|(D[OE]\s*)?(DOCUMENTO|BOLETO|TITULO))/, /VALOR/].reduce((v, re) => v || achar(re), null);
+  r.valor = linha && todos.indexOf(linha) >= 0 ? linha : escrito || linha || (todos.length && todos.every(v => v === todos[0]) ? todos[0] : null);
+  // Data: a do pagamento; nunca a do vencimento nem uma que ainda não chegou.
+  const datas = U.map((l, i) => ({ d: fechData_(l), pg: /PAGAMENTO|PAGTO|\bPAGO\b|DEPOSITO|REALIZAD|EFETUAD/.test(l + ' ' + (i && !fechData_(U[i - 1]) ? U[i - 1] : '')), ve: /VENC/.test(l) || i > 0 && /VENC/.test(U[i - 1]) && !fechData_(U[i - 1]) })).filter(x => ISO_.test(x.d) && x.d <= hoje);
+  const boas = datas.filter(x => !x.ve), pg = boas.filter(x => x.pg); r.data = (pg.length ? pg : boas).map(x => x.d).sort().pop() || '';
+  return r;
+}
+// Linha digitável de boleto (47 números, com pontos e espaços): valor em centavos no fim. 0 = não achou.
+function lbBoleto_(u) {
+  const m = u.replace(/\n/g, ' ').match(/(?<!\d)\d{5}[.\s]{0,2}\d{5}[.\s]{0,2}\d{5}[.\s]{0,2}\d{6}[.\s]{0,2}\d{5}[.\s]{0,2}\d{6}[.\s]{0,2}\d[.\s]{0,2}\d{4}\s?(\d{10})(?!\d)/);
+  return m ? Number(m[1]) / 100 : 0;
+}
+
+// d = { token, id: do depósito, comps: [{ dataUrl, valor, data, ass }] }. Sem assinatura válida, o valor fica para a Gestão conferir.
+function bancoEnviar_(d) {
+  const p = pessoaDoToken_(d.token); if (!p) return semPin_();
+  const ss = planilha_(), todos = lbLotes_(ss, true), l = todos.find(x => x.id === String(d.id) && (x.quemId === p.id || p.papel === 'Gestão'));
+  if (!l || l.sit === LB_FORA) return { ok: false, mudou: true, erro: 'Esse depósito foi cancelado. Fale com a Gestão.' };
+  const vindos = (Array.isArray(d.comps) ? d.comps : []).slice(0, 12).map(c => ({ c: c, h: lbCodigo_(c.dataUrl) })), novos = vindos.filter((x, i) => !l.comps.some(k => k.h === x.h) && vindos.findIndex(k => k.h === x.h) === i);
+  if (!vindos.length) return { ok: false, erro: 'Falta a foto do comprovante.' };
+  if (!novos.length) return { ok: true, repetido: true }; // o mesmo envio chegando duas vezes
+  if (l.sit === LB_BAIXA) return { ok: false, mudou: true, erro: 'Esse depósito já apareceu no extrato.' };
+  const fotos = novos.map(x => lbFoto_(x.c.dataUrl)); if (fotos.some(b => !b)) return { ok: false, erro: 'Uma das fotos não abriu. Tire de novo.' };
+  const usados = todos.reduce((s, x) => s.concat(x.comps), []), pasta = pastaComprovantes_();
+  novos.forEach((x, i) => {
+    const c = x.c, v = Number(c.valor), certo = v > 0 && c.ass === lbAssina_(l.id, v, c.data, c.dataUrl), k = { v: certo ? v : null, d: certo && ISO_.test(String(c.data)) ? c.data : '', h: x.h };
+    k.rep = usados.some(y => y.h === k.h || k.v !== null && k.d && y.v === k.v && y.d === k.d);
+    k.url = pasta.createFile(fotos[i].setName(hoje_(ss) + ' Comprovante ' + (k.v === null ? 'valor não lido' : lbReais_(k.v)) + ' - ' + p.nome + '.jpg')).getUrl();
+    usados.push(k); l.comps.push(k);
+  });
+  l.dep = rsCent_(l.comps.reduce((s, c) => s + (c.rep ? 0 : c.v || 0), 0));
+  const q = f => l.comps.filter(f).length, txt = (n, um, mais) => n ? [n === 1 ? um : n + mais] : [], dataRuim = l.comps.filter(c => c.d && c.d < l.d);
+  const falta = [].concat(txt(q(c => c.v === null), 'um comprovante com valor não identificado', ' comprovantes com valor não identificado'), txt(q(c => c.rep), 'um comprovante repetido, que não foi somado', ' comprovantes repetidos, que não foram somados'),
+    txt(q(c => c.v !== null && !c.d), 'um comprovante sem data identificada', ' comprovantes sem data identificada'), dataRuim.length ? ['comprovante com data de ' + lbDm_(dataRuim[0].d) + ', anterior à entrega dos envelopes'] : [],
+    Math.abs(l.dep - l.total) > 0.004 ? ['os comprovantes somam ' + lbReais_(l.dep) + ' e o valor esperado é ' + lbReais_(l.total)] : []).join('; ');
+  ss.getSheetByName(LB_ABA).getRange(l.lin, 8, 1, 6).setValues([[LB_ESPERA, l.comps.map(c => [c.v === null ? '?' : c.v.toFixed(2), c.d || '?', c.h, c.url].concat(c.rep ? 'repetido' : []).join('; ')).join('\n'), l.dep, new Date(), falta, '']]);
+  if (falta) lbEmail_(l, p, falta);
+  return { ok: true, dep: l.dep, total: l.total, falta: falta };
+}
+function lbEmail_(l, p, falta) {
+  try {
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Conferência de depósito bancário: ' + lbReais_(l.total), [
+      'O depósito bancário entregue em ' + l.d.split('-').reverse().join('/') + ' precisa ser conferido pela Gestão.', '',
+      'Valor esperado: ' + lbReais_(l.total), 'Valor dos comprovantes: ' + lbReais_(l.dep), 'Responsável pelo depósito: ' + l.quem, 'Comprovantes enviados por: ' + p.nome, 'Motivo da conferência: ' + falta, '',
+      'Envelopes:'].concat(l.env.map(e => '- caixa de ' + lbDm_(e.d) + ', lacre ' + (e.lacre || 'sem número') + ': ' + lbReais_(e.v)), '', 'Comprovantes:', l.comps.map((c, i) => (i + 1) + '. ' + (c.v === null ? 'valor não identificado' : lbReais_(c.v)) + (c.d ? ', ' + lbDm_(c.d) : '') + ': ' + c.url), '',
+      'Procedimento:', '1. Comparar o valor de cada comprovante com a foto.', '2. Em caso de diferença, falar com o responsável pelo depósito.', '3. Registrar a conferência no app, no aviso da tela inicial, pelo botão "Conferido".', '',
+      'A baixa ocorre somente quando o depósito aparece no extrato do banco.', '', 'Mensagem automática do app da loja Meu Crepe.').join('\n'));
+  } catch (e) { console.error(e); } // sem e-mail, o aviso no app continua
+}
+// d = { token, id, valor }: valor só quando algum comprovante não foi lido; quem digita é a Gestão, olhando as fotos.
+function bancoOk_(d) {
+  const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
+  const ss = planilha_(), l = lbLotes_(ss).find(x => x.id === String(d.id)); if (!l) return { ok: false, erro: 'Não achei esse depósito na planilha.' };
+  if (!l.alerta || l.conf) return { ok: true, repetido: true };
+  const v = l.comps.some(c => c.v === null) ? Math.round(Number(d.valor) * 100) / 100 : l.dep; if (!(v > 0)) return { ok: false, erro: 'Digite o valor total dos comprovantes.' };
+  const sh = ss.getSheetByName(LB_ABA); sh.getRange(l.lin, 10).setValue(v); sh.getRange(l.lin, 13).setValue('Conferido por ' + eu.nome + ' em ' + lbAgora_(ss));
+  return { ok: true };
+}
+// Drive "02 - Entrada/Comprovantes de depósito" (cria a subpasta se não existir).
+function pastaComprovantes_() {
+  const ps = DriveApp.getFoldersByName('02 - Entrada'), entrada = ps.hasNext() ? ps.next() : DriveApp.getRootFolder(), sub = entrada.getFoldersByName('Comprovantes de depósito');
+  return sub.hasNext() ? sub.next() : entrada.createFolder('Comprovantes de depósito');
+}
+// Escreve na planilha a baixa que envelopes_ calculou. Só na Conferência, que já grava.
+function lbGravarBaixas_(ss, lotes) {
+  const sh = ss.getSheetByName(LB_ABA); if (!sh) return;
+  const l = lbLotes_(ss); lotes.filter(x => x.baixa).forEach(x => { const y = l.find(k => k.id === x.id); if (y && y.sit !== LB_BAIXA) sh.getRange(y.lin, 8).setValue(LB_BAIXA); });
+}

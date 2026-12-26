@@ -3,13 +3,14 @@
  * Só a Gestão vê (pedido do Rodrigo em 24/12). Só leitura: guardado = envelopes desde ENV_INICIO, menos os depósitos, tudo na aba Extratos da planilha "Gestão do mês":
  *  - Tipo "Envelope": lançado à mão ou pelo app. O fechamento feito no app vale na hora, mesmo antes de a Conferência levar a linha para lá.
  *    Lançado à mão, o número do lacre vai na coluna Detalhe ("Lacre 0012345"). No app ele vem da aba Fechamentos de caixa.
- *  - Tipo "Depósito": lançado quando aparece no extrato do banco. É ele que tira o aviso; ninguém marca nada no app.
+ *  - Tipo "Depósito": lançado quando aparece no extrato do banco. É ele que dá baixa.
+ * Quem leva o dinheiro e os comprovantes: DepositoBanco.gs. Envelope que está com alguém (lote) sai da conta do aviso, mas continua em guardado até o extrato.
  */
 const ENV_CADA = 1000;
 const ENV_INICIO = '2026-12-01'; // o último depósito foi em 01/12, com o dinheiro de novembro; o que entrou desde então está guardado (Rodrigo, 24/12)
 
 // { guardado, depositado, desde, depositos: os últimos 5, do mais novo para o mais antigo, abertos: envelopes ainda guardados }
-// abertos: do mais antigo para o mais novo, { d, v, lacre, de, espera }. espera: em dúvida, a Gestão ainda não marcou "Conferido"; só depois entra na lista para depositar. Cada depósito cobre primeiro os mais antigos; de = valor inteiro do que só foi coberto em parte. A soma dá sempre o guardado.
+// abertos: do mais antigo para o mais novo, { d, v, lacre, de, espera, lote }. lote: já está em um depósito bancário que o extrato não mostrou. espera: em dúvida, a Gestão ainda não marcou "Conferido"; só depois entra na lista para depositar. Cada depósito cobre primeiro os envelopes que foram levados naquele dia ou antes (lotes) e, com o que sobrar, os mais antigos; de = valor inteiro do que só foi coberto em parte. A soma dá sempre o guardado.
 function envelopes_(ss) {
   const hoje = hoje_(ss), fech = ccFechamentos_(ss, ENV_INICIO, hoje), por = {}, lac = {}, esp = {}, dep = [], g = SpreadsheetApp.openById(GS_ID), ex = g.getSheetByName('Extratos'), n = gsLivre_(ex, 4) - 4;
   if (n > 0) ex.getRange(4, 1, n, CC_E_N).getValues().forEach(r => {
@@ -19,17 +20,27 @@ function envelopes_(ss) {
   });
   Object.keys(fech).forEach(d => { por[d] = Number(fech[d][23]) || 0; lac[d] = lacreLimpo_(fech[d][FECH_LACRE]); esp[d] = !!envEspera_(fech[d]); });
   const soma = l => l.reduce((s, v) => s + v, 0), depositado = rsCent_(soma(dep.map(x => x.v)));
-  let resta = Math.round(depositado * 100); const abertos = [];
+  const cent = {}, falta = {}, lotes = lbLotes_(ss), ext = dep.map(x => ({ d: x.d, c: Math.round(x.v * 100) })).sort((a, b) => a.d.localeCompare(b.d)); let resta = 0; const abertos = [], com = {};
+  Object.keys(por).forEach(d => { cent[d] = falta[d] = Math.max(0, Math.round(por[d] * 100)); });
+  const paga = (d, c) => { const usa = Math.min(c, falta[d] || 0); if (usa) falta[d] -= usa; return c - usa; };
+  lotes.forEach(l => {
+    let precisa = Math.round(lbAlvo_(l) * 100), veio = 0, dia = '';
+    ext.filter(x => x.d >= l.d).forEach(x => { const usa = Math.min(x.c, precisa); if (!usa) return; x.c -= usa; precisa -= usa; veio += usa; dia = x.d; });
+    l.env.forEach(e => { veio = paga(e.d, veio); }); resta += veio;
+    if (!precisa) l.baixa = dia || l.d; else l.env.forEach(e => { com[e.d] = l.id; });
+  });
+  resta += soma(ext.map(x => x.c));
   Object.keys(por).sort().forEach(d => {
-    const c = Math.round(por[d] * 100), usa = Math.min(resta, c); if (c <= 0) return; resta -= usa;
-    if (c > usa) abertos.push({ d: d, v: (c - usa) / 100, lacre: lac[d] || '', de: usa ? c / 100 : 0, espera: !!esp[d] });
+    resta = paga(d, resta);
+    if (falta[d]) abertos.push({ d: d, v: falta[d] / 100, lacre: lac[d] || '', de: falta[d] < cent[d] ? cent[d] / 100 : 0, espera: !!esp[d], lote: com[d] || '' });
   });
   return { abertos: abertos, guardado: rsCent_(Math.max(0, soma(Object.keys(por).map(d => por[d])) - depositado)), depositado: depositado, desde: ENV_INICIO,
-    depositos: dep.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5) };
+    lotes: lotes.filter(l => !l.baixa).concat(lotes.filter(l => l.baixa).slice(-5).reverse()).map(lbPublico_), depositos: dep.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5) };
 }
 // Avisa ao completar R$ 1.000 e de novo a cada R$ 1.000. "Estou ciente" vale só para esse degrau; um depósito recomeça a conta.
 function avisosEnvelope_(ss) {
-  const e = envelopes_(ss), degrau = Math.floor(e.guardado / ENV_CADA + 1e-9); if (degrau < 1) return [];
-  return [{ tipo: 'critico', icone: '$', titulo: 'É hora de depositar o dinheiro guardado', sub: 'R$ ' + e.guardado.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.') + ' guardados em ' + e.abertos.length + (e.abertos.length === 1 ? ' envelope' : ' envelopes'), gestao: true, dono: true, envelope: e.guardado, abertos: e.abertos,
-    ciente: [ciChave_('envelope', [degrau, e.depositado.toFixed(2)])] }];
+  const e = envelopes_(ss), l = e.abertos.filter(x => !x.lote), livre = rsCent_(l.reduce((s, x) => s + x.v, 0)), degrau = Math.floor(livre / ENV_CADA + 1e-9), av = lbAvisos_(e.lotes); if (degrau < 1) return av;
+  const levado = l.length < e.abertos.length ? ['com alguém', rsCent_(e.guardado - livre).toFixed(2)] : [];
+  return av.concat([{ tipo: 'critico', icone: '$', titulo: 'É hora de depositar o dinheiro guardado', sub: lbReais_(livre) + ' guardados em ' + l.length + (l.length === 1 ? ' envelope' : ' envelopes'), gestao: true, dono: true, envelope: livre, abertos: l,
+    ciente: [ciChave_('envelope', [degrau, e.depositado.toFixed(2)].concat(levado))] }]);
 }

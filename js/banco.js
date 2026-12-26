@@ -1,0 +1,67 @@
+// Depósito bancário (quem foi escolhido pela Gestão): envelopes para levar e a foto dos comprovantes. O app lê valor e data; ninguém digita.
+// As fotos ficam só na memória até o envio, por depósito. Quem confere e dá baixa: DepositoBanco.gs e Envelope.gs.
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const reais = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.'), dm = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+  const DE = { degust: 'do Degust', getnet: 'da Getnet', c6: 'do fechamento do C6', ifood: 'do iFood' };
+  let lotes = null, dono = '', novos = {}, tent = {}, recusa = {}, lendo = '', enviando = false, vez = 0; // novos: { id do depósito: [{ dataUrl, valor, data, ass }] }
+  const soma = l => l.reduce((s, c) => s + Math.round((c.valor || 0) * 100), 0) / 100, det = c => c.data ? 'pago em ' + dm(c.data) : 'data não lida';
+
+  function cartao(l) {
+    const n = novos[l.id] || [], total = Math.round((l.dep + soma(n)) * 100) / 100, falta = Math.round((l.total - total) * 100) / 100, sem = n.some(c => !c.valor);
+    const linha = (a, b, v) => '<div><span>' + a + '<small>' + b + '</small></span><b>' + v + '</b></div>';
+    return '<div class="cartao" data-lote="' + esc(l.id) + '"><div class="cartao-topo"><b>' + reais(l.total) + ' para depositar</b><small>' + (l.meu ? 'com você' : 'com ' + esc(l.quem)) + ' desde ' + dm(l.d) + '</small></div>' +
+      '<h2 class="secao">1. Confira os lacres</h2><div class="av-contas">' + l.env.map(e => linha(e.lacre ? 'Lacre ' + esc(e.lacre) : 'Sem número', 'caixa de ' + dm(e.d), reais(e.v))).join('') + '</div>' +
+      '<h2 class="secao">2. Deposite e fotografe os comprovantes</h2><p class="nota">Uma foto para cada comprovante, com o valor e a data bem visíveis. Fotografe todos antes de enviar.</p><div class="av-contas">' +
+      l.comps.map(c => linha('✓ Já enviado', c.v === null ? 'valor não lido' : c.rep ? 'repetido, não somado' : c.d ? 'pago em ' + dm(c.d) : 'data não lida', c.v === null ? '?' : reais(c.v))).join('') +
+      n.map((c, i) => '<div class="bc-foto"><img src="' + c.dataUrl + '" alt="Comprovante ' + (i + 1) + '"><span>' + (c.valor ? reais(c.valor) : '⚠ Valor não lido') + '<small>' + (c.valor ? det(c) : 'a Gestão vai conferir') + '</small></span><button type="button" class="btn-acao" data-tira="' + i + '" aria-label="Tirar o comprovante ' + (i + 1) + '">✕ Tirar</button></div>').join('') + '</div>' +
+      (recusa[l.id] ? '<p class="aviso" role="alert">⛔ ' + esc(recusa[l.id]) + '</p>' : '') +
+      '<label class="btn-foto">' + (lendo === l.id ? '⏳ Lendo a foto…' : '📷 ' + (n.length || l.comps.length ? 'Mais um comprovante' : 'Foto do comprovante')) + '<input type="file" accept="image/*" multiple hidden data-arq' + (lendo ? ' disabled' : '') + '></label>' +
+      '<p class="gd-tot"><span>Comprovantes</span><b>' + reais(total) + '</b></p>' + (n.length || l.comps.length ? '<p class="nota forte">' + (sem ? '⚠ A Gestão vai conferir o valor que não foi lido.' : Math.abs(falta) < 0.005 ? '✓ Igual ao valor dos envelopes.' : falta > 0 ? '⚠ Faltam ' + reais(falta) + '.' : '⚠ ' + reais(-falta) + ' a mais que os envelopes.') + '</p>' : '') +
+      '<button type="button" class="btn-principal" data-envia' + (n.length && !lendo && !enviando ? '' : ' disabled') + '>' + (enviando ? '⏳ Enviando…' : 'Enviar comprovantes') + '</button></div>';
+  }
+  function desenhar() { $('bcCorpo').innerHTML = !lotes ? '' : lotes.map(cartao).join('') || '<p class="info">✓ Nenhum depósito esperando comprovante.</p>'; }
+  const achar = el => lotes.find(l => l.id === el.closest('[data-lote]').dataset.lote);
+
+  async function carregar() {
+    const quem = (App.sessao() || {}).id, meu = ++vez; if (quem !== dono) { lotes = null; novos = {}; tent = {}; recusa = {}; dono = quem; }
+    desenhar();
+    if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('bcInfo').textContent = '⚠ Precisa de internet para ver o depósito e enviar os comprovantes.'; return; }
+    $('bcInfo').textContent = '⏳ Carregando…';
+    try { const j = await App.ler('banco'); if (meu !== vez) return; if (!j.ok) throw new Error(j.erro); lotes = j.lotes; $('bcInfo').textContent = ''; desenhar(); }
+    catch (e) { if (meu === vez) $('bcInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
+  }
+  // Foto que não é comprovante é recusada. A que o app não consegue ler, só entra na segunda tentativa, para a Gestão conferir.
+  async function fotos(l, arqs) {
+    if (lendo) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para ler o comprovante.');
+    const quem = dono; lendo = l.id; delete recusa[l.id]; desenhar();
+    for (const f of arqs) {
+      const dataUrl = await App.lerFoto(f, 1800, 0.82); if (!dataUrl) continue;
+      let j; try { j = await App.comPin('lerComprovante', { id: l.id, dataUrl }); } catch (e) { recusa[l.id] = 'Não consegui ler agora. Tente de novo.'; break; }
+      if (quem !== dono || j.sessao) { lendo = ''; return; }
+      if (!j.ok) { recusa[l.id] = j.erro || 'Não consegui ler agora. Tente de novo.'; break; }
+      const n = novos[l.id] = novos[l.id] || [];
+      if (j.trocada) { recusa[l.id] = 'Essa foto é ' + DE[j.trocada] + '. Aqui vai a foto do comprovante.'; continue; }
+      if (n.some(c => c.dataUrl === dataUrl || j.valor && j.data && c.valor === j.valor && c.data === j.data) || j.valor && j.data && l.comps.some(c => c.v === j.valor && c.d === j.data)) { recusa[l.id] = 'O comprovante de ' + (j.valor ? reais(j.valor) : 'mesma foto') + ' já está na lista.'; continue; }
+      if (!j.reconhecida || !j.valor) { tent[l.id] = (tent[l.id] || 0) + 1; if (tent[l.id] < 2) { recusa[l.id] = 'Não consegui ler ' + (j.reconhecida ? 'o valor' : 'o comprovante') + '. Tire outra foto, de perto e com luz.'; continue; } }
+      n.push({ dataUrl, valor: j.valor || null, data: j.data || '', ass: j.ass || '' });
+    }
+    lendo = ''; desenhar();
+  }
+  async function enviar(l) {
+    const n = novos[l.id] || []; if (!n.length || lendo || enviando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para enviar.');
+    const total = Math.round((l.dep + soma(n)) * 100) / 100, certo = Math.abs(total - l.total) < 0.005 && n.every(c => c.valor);
+    if (!await App.confirmar('Tem certeza que quer enviar ' + (n.length === 1 ? 'este comprovante' : 'estes ' + n.length + ' comprovantes') + '?\n\nComprovantes: ' + reais(total) + '\nEnvelopes: ' + reais(l.total) + (certo ? '' : '\n\nA Gestão vai ser avisada para conferir.'), '✓ Enviar', 'Voltar')) return;
+    enviando = true; desenhar(); let j; try { j = await App.comPin('bancoEnviar', { id: l.id, comps: n }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { enviando = false; desenhar(); }
+    if (!j.ok) { if (j.sessao) return; App.toast('⚠ ' + (j.erro || 'Não consegui enviar.')); if (j.mudou) carregar(); return; }
+    delete novos[l.id]; delete tent[l.id]; delete recusa[l.id];
+    App.toast(j.falta ? '✓ Enviado. A Gestão vai conferir.' : '✓ Comprovantes enviados.'); carregar();
+  }
+  $('bcCorpo').addEventListener('change', e => { if (e.target.matches('[data-arq]') && e.target.files.length) fotos(achar(e.target), [...e.target.files]); });
+  $('bcCorpo').addEventListener('click', e => {
+    const t = e.target.closest('[data-tira]'); if (t && !lendo && !enviando) { novos[achar(t).id].splice(+t.dataset.tira, 1); return desenhar(); }
+    const v = e.target.closest('[data-envia]'); if (v) enviar(achar(v));
+  });
+  document.addEventListener('tela', e => { if (e.detail === 'banco') carregar(); });
+})();
