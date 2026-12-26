@@ -88,7 +88,7 @@
 
   function desenhar() {
     const tem = !!dados; const vistas = tem ? mostradas() : [], per = tem ? periodo() : null; $('fiFiltro').hidden = $('fiGeral').hidden = !tem; $('fiRel').hidden = !tem || !dados.abertas.length; $('fiNova').hidden = !tem || !$('fiForm').hidden; $('fiBolArea').hidden = !tem;
-    if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = $('fiPix').innerHTML = $('fiOutras').innerHTML = ''; $('fiConferir').hidden = true; return; }
+    if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = $('fiPix').innerHTML = $('fiOutras').innerHTML = ''; return; }
     $('fiGeral').innerHTML = '<span>Total em aberto</span><b>' + reais(totalDe(dados.abertas)) + '</b>';
     $('fiPix').innerHTML = desenharPix();
     $('fiOutras').innerHTML = cab('Boletos e outras contas', reais(totalDe(outras())));
@@ -97,8 +97,6 @@
     $('fiAvisoFx').hidden = !(per && per[1] > dia(dados.hoje, 10) && per[1].slice(0, 7) > dados.hoje.slice(0, 7));
     $('fiLista').innerHTML = vistas.length ? faixas(vistas).map(([t, l]) => { const id = 'fx' + t, ab = grupos[id] === undefined ? !!per || /^(Venc|Hoje)/.test(t) : grupos[id]; return abre(id, ab, t + ' (' + l.length + ')', reais(totalDe(l)), t === 'Vencidas') + (ab ? grupo(l) : ''); }).join('')
       : '<p class="info">' + (per ? '✓ Nenhum boleto ou outra conta nessas datas.' : '✓ Nenhuma outra conta em aberto.') + '</p>';
-    $('fiConferir').hidden = !dados.conferir;
-    $('fiConferir').innerHTML = '<span class="ico">→</span><span class="txt"><b>' + dados.conferir + (dados.conferir === 1 ? ' nota' : ' notas') + ' com vencimento para conferir</b><small>toque para ver em Entregas</small></span>';
     const sanfona = (id, t, l, tipo) => l.length ? '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + id + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + t + '</b><small>' + l.length + '</small></button>' + (grupos[id] ? '<div style="margin-top:10px">' + l.map(c => cartao(c, tipo)).join('') + '</div>' : '') : '';
     $('fiGuardadas').innerHTML = (dados.fixasErro ? '<p class="aviso">Não consegui ler as contas fixas na cópia da franquia. As outras contas estão certas.</p>' : '') + sanfona('sv', 'Fixas sem valor neste mês', dados.semValor || [], 'sv') + sanfona('pg', 'Pagas (últimos 30 dias)' + (per ? ', nesse período' : ''), dados.pagas.filter(c => dentro(c.pago, per)), 'pg') + sanfona('na', 'Não autorizadas', dados.naoAut, 'na');
   }
@@ -202,6 +200,7 @@
     } catch (e) { if (meu === pedido) $('fiInfo').textContent = '⚠ Não consegui ' + (dados ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
   // Saiu do app ou trocou de pessoa: apaga as contas da memória. Só saiu da tela: guarda na memória e limpa o que estava desenhado.
+  document.addEventListener('contasMudou', () => carregar());
   document.addEventListener('tela', e => {
     if (!App.ehDono() || (App.sessao() || {}).id !== dono) dados = null;
     if (e.detail === 'financeiro') { if (dados) desenhar(); return carregar(); }
