@@ -4,7 +4,7 @@
  *  - Extratos: "Repasse iFood" esperado. O "Real" continua vindo do extrato do banco.
  * Nunca muda o que foi escrito à mão: só preenche célula vazia, ou atualiza o que o próprio robô escreveu (a nota da célula diz o valor dele).
  * Entrada: ROBO_CHAVE (GitHub Secret). Aqui só existe o resumo dela (RoboChave.gs, criado na publicação). Sem ele, tudo é recusado.
- * O registro do GitHub é público: a resposta só tem contagens.
+ * O registro do GitHub é público: a resposta só tem contagens (e, em roboArquivos_, o arquivo que o próprio robô guardou; ele nunca imprime).
  */
 const RB_MAX = 200; // dias ou repasses por envio
 
@@ -36,8 +36,25 @@ function rbCelula_(cel, atual, nota, novo, fonte, gravar) {
   return 'gravados';
 }
 
+// Cópia dos arquivos da Getnet no Drive da loja (02 - Entrada › Getnet arquivos): a caixa postal deles esvazia depois que o arquivo é baixado.
+const RB_NOME = /^\d{8}-[0-9a-f]{16}\.txt\.gz$/;
+function roboArquivos_(a) {
+  const nomes = l => Array.isArray(l) && l.length > 0 && l.length <= 10 && l.every(n => typeof n === 'string' && RB_NOME.test(n));
+  try {
+    const pasta = pastaEntrada_('Getnet arquivos');
+    if (a.fazer === 'listar') { const l = [], f = pasta.getFiles(); while (f.hasNext()) { const n = f.next().getName(); if (RB_NOME.test(n) && l.indexOf(n) < 0) l.push(n); } return { ok: true, nomes: l.sort() }; }
+    if (a.fazer === 'guardar' && nomes([a.nome]) && typeof a.conteudo === 'string' && a.conteudo.length < 3e7) {
+      if (!pasta.getFilesByName(a.nome).hasNext()) pasta.createFile(Utilities.newBlob(Utilities.base64Decode(a.conteudo), 'application/gzip', a.nome));
+      return { ok: true };
+    }
+    if (a.fazer === 'ler' && nomes(a.nomes)) return { ok: true, conteudos: a.nomes.map(n => { const f = pasta.getFilesByName(n); if (!f.hasNext()) throw new Error('Arquivo guardado não encontrado'); return Utilities.base64Encode(f.next().getBlob().getBytes()); }) };
+    return { ok: false, motivo: 'dados' };
+  } catch (e) { console.error(e); return { ok: false, motivo: 'erro' }; }
+}
+
 function robo_(r) {
   if (!roboPode_(r.chave)) return { ok: false, motivo: 'chave' };
+  if (r.arquivos) return roboArquivos_(r.arquivos);
   const d = r.dados; if (!roboCerto_(d)) return { ok: false, motivo: 'dados' };
   const gravar = d.gravar === true, out = { ok: true, gravados: 0, iguais: 0, manuais: 0, semLinha: 0, faltaVale: 0, repasses: 0, repassesManuais: 0 };
   const lock = LockService.getUserLock(); // a mesma trava de Conciliacao.gs

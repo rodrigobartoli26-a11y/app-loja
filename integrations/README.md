@@ -22,6 +22,9 @@ que preenche a planilha "Gestão do mês". A tela Financeiro › Conferência mo
 1. Workflow "Getnet", modo *testar conexão*: mostra a digital do servidor. Copiar para `DIGITAL` em `getnet/robo.py`.
 2. Modo *simular*, conferir as contagens, depois *gravar*. Conferindo, ligar o `schedule` em `getnet.yml`.
 
+A caixa postal da Getnet esvazia depois do download. O robô guarda cada arquivo no Drive da loja (02 - Entrada › Getnet arquivos)
+assim que baixa, mesmo no modo *simular*, e faz a conta com as cópias. Nunca baixar por outro caminho sem guardar.
+
 Layout V10 (400 posições). Só o crédito, o débito e o vale: o Pix da loja é do C6. Um dia só entra com o arquivo dele e o do dia seguinte.
 
 ## iFood

@@ -51,6 +51,16 @@ assert.deepStrictEqual([s.v(6, 2), s.v(6, 3), s.v(6, 4), s.v(6, 5), s.v(6, 9), s
 r = g.vai('ifood', [{ d: D, ifood: 4000 }], rs); assert.deepStrictEqual([r.iguais, r.repasses, s.getLastRow()], [1, 0, 6], 'não duplica o repasse');
 
 for (const d of [[{ d: '10/01/2030', ifood: 1 }], [{ d: D, ifood: 1.5 }], [{ d: D, ifood: -1 }], [{ d: D, ifood: '=1' }], [null]]) assert.strictEqual(g.vai('ifood', d).motivo, 'dados');
+// Cópias dos arquivos da Getnet no Drive.
+const drive = {}, lista = l => ({ i: 0, hasNext() { return this.i < l.length; }, next() { return l[this.i++]; } }), arq = n => ({ getName: () => n, getBlob: () => ({ getBytes: () => drive[n] }) });
+g.pasta = { getFiles: () => lista(Object.keys(drive).map(arq)), getFilesByName: n => lista(drive[n] ? [arq(n)] : []), createFile: b => { drive[b.n] = b.c; } };
+vm.runInContext("pastaEntrada_=()=>pasta; Utilities.base64Decode=x=>x; Utilities.base64Encode=x=>x; Utilities.newBlob=(c,t,n)=>({c,n});", g);
+const cop = (a, chave = CHAVE) => { g.r = { chave, arquivos: a }; return JSON.parse(vm.runInContext('JSON.stringify(robo_(r))', g)); }, NOME = '20300110-0123456789abcdef.txt.gz';
+assert.strictEqual(cop({ fazer: 'guardar', nome: NOME, conteudo: 'QQ==' }).ok, true); cop({ fazer: 'guardar', nome: NOME, conteudo: 'outro' });
+assert.deepStrictEqual(cop({ fazer: 'listar' }).nomes, [NOME]); assert.deepStrictEqual(cop({ fazer: 'ler', nomes: [NOME] }).conteudos, ['QQ=='], 'não troca o que já está guardado');
+for (const a of [{ fazer: 'guardar', nome: '../x', conteudo: 'a' }, { fazer: 'ler', nomes: ['senhas.txt'] }, { fazer: 'apagar', nome: NOME }]) assert.strictEqual(cop(a).motivo, 'dados');
+assert.strictEqual(cop({ fazer: 'listar' }, 'z'.repeat(40)).motivo, 'chave');
+
 g.r = { chave: 'y'.repeat(40), dados: {} }; assert.strictEqual(vm.runInContext('robo_(r).motivo', g), 'chave');
 g.r = { dados: {} }; assert.strictEqual(vm.runInContext('robo_(r).motivo', g), 'chave');
 console.log('Robo.gs OK');
