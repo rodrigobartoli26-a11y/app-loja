@@ -13,7 +13,7 @@
   function marcar(grupo, botao) { $(grupo).querySelectorAll('.opcao').forEach(x => x.setAttribute('aria-pressed', String(x === botao))); }
   $('pTipos').addEventListener('click', e => { const b = e.target.closest('.opcao'); if (b) { marcar('pTipos', b); tipo = b.textContent; } });
   $('pUrg').addEventListener('click', e => { const b = e.target.closest('.opcao'); if (b) { marcar('pUrg', b); urgente = b.dataset.v === '1'; } });
-  ['pFoto', 'pFotoGal'].forEach(id => $(id).addEventListener('change', async e => {
+  ['pFoto'].forEach(id => $(id).addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     const nova = await App.lerFoto(f); if (!nova) { e.target.value = ''; return; }
     foto = nova; $('pPrevia').src = foto; $('pPrevia').hidden = false;

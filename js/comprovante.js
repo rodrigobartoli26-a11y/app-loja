@@ -13,7 +13,7 @@
   function html(k, total) {
     const c = comps[k];
     return '<div data-comp="' + esc(k) + '" data-total="' + total + '">' + (lendo === k ? '<p class="nota forte" role="status">⏳ Lendo o comprovante…</p>'
-      : !c ? '<p class="rot">Comprovante do Pix (se quiser guardar)</p><div class="dois">' + [['📷 Tirar foto', ' capture="environment"'], ['🖼 Galeria', '']].map(b => '<label class="btn-foto">' + b[0] + '<input type="file" accept="image/*"' + b[1] + ' hidden data-comp-foto' + (lendo ? ' disabled' : '') + '></label>').join('') + '</div>'
+      : !c ? '<p class="rot">Comprovante do Pix (se quiser guardar)</p><label class="btn-foto">📷 Tirar foto<input type="file" accept="image/*" capture="environment" hidden data-comp-foto' + (lendo ? ' disabled' : '') + '></label>'
       : '<div class="av-contas"><div class="bc-foto"><img src="' + c.dataUrl + '" alt="Comprovante do Pix"><span>' + (c.valor ? reais(c.valor) : 'Valor não lido') + '<small>' + (c.data ? 'Pix em ' + dm(c.data) : 'data não lida') + '</small></span><button type="button" class="btn-acao" data-comp-tira aria-label="Tirar o comprovante">✕ Tirar</button></div></div><p class="nota forte">' + (aviso(k, total) || '✓ Igual ao total.').replace(/\n/g, '<br>') + '</p>') + '</div>';
   }
   function desenhar(k, total) { document.querySelectorAll('[data-comp]').forEach(e => { if (e.dataset.comp === k) e.outerHTML = html(k, total === undefined ? Number(e.dataset.total) : total); }); }

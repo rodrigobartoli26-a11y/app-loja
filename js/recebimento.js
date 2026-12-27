@@ -188,7 +188,6 @@
     if (!relendo && !lendoN && soma && !soma.ok && soma.semPreco < soma.total) reler();
   }
   $('rCamera').addEventListener('change', () => { adicionar([...$('rCamera').files]); $('rCamera').value = ''; });
-  $('rArquivo').addEventListener('change', () => { adicionar([...$('rArquivo').files]); $('rArquivo').value = ''; });
   function miniaturas() {
     $('rMiniaturas').innerHTML = arquivos.map((a, i) => `<div class="miniatura">
       ${a.pdf ? '📄 PDF' : `<img src="${a.dataUrl}" alt="Foto ${i + 1}">`}

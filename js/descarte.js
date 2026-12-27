@@ -89,7 +89,7 @@
   });
 
   // Foto reduzida (lado maior 1280 px, JPEG) para caber na fila do celular e enviar rápido.
-  ['dFoto', 'dFotoGal'].forEach(id => $(id).addEventListener('change', async e => {
+  ['dFoto'].forEach(id => $(id).addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     const nova = await App.lerFoto(f); if (!nova) { e.target.value = ''; return; }
     fotoBase64 = nova; $('dPrevia').src = fotoBase64; $('dPrevia').hidden = false;

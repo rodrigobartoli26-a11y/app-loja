@@ -733,6 +733,20 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .confirma-caixa, .ajuda-dlg { border: 0; border-radius: 20px; } .confirma.grave .confirma-caixa { border: 0; background-color: var(--bloco); } .toast { border: 0; background: var(--tecla); box-shadow: 0 6px 24px rgba(0,0,0,.5); padding-left: 20px; }
 .es-op { background: var(--tecla); } .es-dia { background: var(--dentro); } .sugestoes { border-width: 1.5px; } .btn-proxima, .fc-mov { border: 0; }
 #tela-quem:not(#tela-inicio) :is(.q-grupo, .q-nome) { background: var(--bloco); border-radius: var(--raio); } .q-grupo .ico { background: none; color: var(--amarelo); }
+.tela:not(#tela-inicio) .btn-foto, .av-cx .btn-foto { display: grid; place-items: center; } .btn-foto[hidden] { display: none !important; }
+/* Câmera (js/camera.js): a tela inteira, com Galeria, disparo e Luz embaixo, perto do dedo */
+.com-camera, .com-camera body { overflow: hidden; }
+.camera { position: fixed; inset: 0; z-index: 110; display: flex; flex-direction: column; background: #000; color: #fff; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.camera[hidden], .camera [hidden] { display: none !important; }
+.cam-topo { padding: 8px; } .cam-topo .cam-lado { flex-direction: row; gap: 8px; min-height: 44px; }
+.cam-visor { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; } .cam-visor :is(video, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cam-recado { position: relative; margin: 0 24px; padding: 10px 16px; border-radius: 12px; background: rgba(0,0,0,.7); font-size: 18px; text-align: center; }
+.cam-pe { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; padding: 14px 10px 22px; }
+.cam-lado { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 88px; min-height: 64px; padding: 4px 8px; border: 0; border-radius: 12px; background: none; color: #fff; font: inherit; font-size: 16px; cursor: pointer; }
+.cam-lado svg { width: 28px; height: 28px; } .cam-lado[aria-pressed="true"] { color: var(--amarelo); } .cam-lado[aria-pressed="true"] span::before { content: '✓ '; }
+.cam-tirar { width: 76px; height: 76px; border: 5px solid #000; border-radius: 50%; background: var(--amarelo); box-shadow: 0 0 0 4px #fff; cursor: pointer; } .cam-tirar:disabled { opacity: .4; }
+.cam-conferir { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; padding: 14px 14px 22px; } .cam-conferir .btn-acao { min-height: 52px; border: 0; font-size: 17px; } .cam-conferir .btn-acao:not(.forte) { background: var(--tecla); color: #fff; }
+.camera button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 /* Carregando (js/status.js): logo ao abrir o app, cartão ao salvar, círculo no lugar dos dados em cada tela. */
 .roda { flex: none; width: 34px; height: 34px; box-sizing: border-box; border: 5px solid rgba(255,255,255,.22); border-top-color: var(--amarelo); border-radius: 50%; animation: roda 1s linear infinite; } @keyframes roda { to { transform: rotate(1turn); } }
 .abrindo { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--amarelo); color: #000; font-size: 22px; } .abrindo img { width: 190px; height: auto; } .abrindo .roda { width: 40px; height: 40px; border-color: rgba(0,0,0,.2); border-top-color: #000; }
