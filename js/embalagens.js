@@ -199,7 +199,6 @@
   function abrir() {
     if (!App.ehGestao()) { location.hash = '#inicio'; return; }
     dados = JSON.parse(localStorage.getItem('embDados') || 'null'); etapa = 'contar'; buscando = false; mostrarEtapa(); desenhar();
-    if (!dados) $('emInfo').textContent = 'Carregando…';
     carregar();
   }
   document.addEventListener('tela', e => { if (e.detail === 'embalagens') abrir(); });

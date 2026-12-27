@@ -2,7 +2,8 @@
 //   logo:   tela cheia, só ao abrir o app, até os primeiros avisos;
 //   tela:   a tela abre na hora, com título e filtros, e os dados dão lugar a um círculo girando ("Buscando o histórico");
 //   cartao: ao salvar, a tela escurece e um cartão no meio diz o que está acontecendo.
-// Quem espera chama solta = Carrega.abrir('Salvando') e, no fim, solta(). App.comPin e Fila.adicionar já fazem isso; busca por trás não abre nada.
+// Só aparece quando a pessoa precisa mesmo esperar para continuar. Tela que já tem os dados e registro que vai pela Fila não mostram nada.
+// Quem espera chama solta = Carrega.abrir('Salvando') e, no fim, solta(). App.comPin já faz isso; busca por trás não abre nada.
 // Ninguém fica preso: sem internet não aparece e, depois de 5 segundos, vem o botão "Usar assim mesmo".
 (function () {
   const $ = id => document.getElementById(id), DEMORA = 5000, esperas = new Set(), ONDE = { logo: 'abrindo', cartao: 'salvando', tela: 'buscando' };

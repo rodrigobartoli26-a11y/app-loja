@@ -90,7 +90,7 @@
     const x = tipo === 'caixa' ? { txt: 'de ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) + ', vendas ' + brl(dados.fechamento.totalDia) } : dados.grupos.flatMap(g => g.itens).find(igual); if (!x) return;
     const nome = tipo === 'caixa' ? 'Fechamento de caixa ' + x.txt : (x.hora ? x.hora + ' ' : '') + App.trocarNomes(x.txt) + (x.quem ? ' (' + x.quem + ')' : '');
     if (!await App.confirmar('Tem certeza que quer excluir?\n\n' + nome + '\n\n' + (x.desfeito ? 'Já estava desfeito: só sai da lista.' : EFEITO[tipo] + (x.conta ? ' A conta a pagar desta nota também sai, se não foi paga.' : '')) + '\n\nNão dá para desfazer.', '🗑 Excluir', 'Voltar')) return;
-    excluindo = true; $('hiInfo').textContent = '⏳ Excluindo…';
+    excluindo = true;
     let j; try { j = await App.comPin('excluir', { tipo, chave, dia, txt: x.txt }, Date.now() + '-exc' + Math.random().toString(36).slice(2, 8)); } catch (e) { j = { erro: App.motivo(e) + '. Abra o dia de novo para ver se saiu' }; }
     excluindo = false; $('hiInfo').textContent = '';
     if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui excluir.'));
@@ -120,14 +120,14 @@
     dados = guard[dia] || null;
     desenharRotinas(); if (dados) { desenharFech(); desenharGrupos(); } else { $('hiFech').innerHTML = ''; $('hiGrupos').innerHTML = ''; }
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('hiInfo').textContent = dados ? '⚠ Sem internet: mostrando o que foi visto antes.' : '⚠ Sem internet.'; return; }
-    $('hiInfo').textContent = 'Carregando…';
+    $('hiInfo').textContent = '';
     const meu = ++pedido;
     try {
-      const j = await App.ler('historico', { data: dia });
+      const j = await App.ler('historico', { data: dia }, !!dados), igual = JSON.stringify(j) === JSON.stringify(dados);
       if (meu !== pedido) return;
       if (!j.ok) throw new Error(j.erro);
       dados = j; localStorage.setItem('historico', JSON.stringify({ [dia]: j }));
-      $('hiInfo').textContent = ''; desenharRotinas(); desenharFech(); desenharGrupos();
+      $('hiInfo').textContent = ''; if (!igual) { desenharRotinas(); desenharFech(); desenharGrupos(); }
     } catch (e) { if (meu === pedido) $('hiInfo').textContent = '⚠ Não consegui carregar. Tente de novo.'; }
   }
   const mudar = n => { const d = new Date(($('hiData').value || isoLocal(new Date())) + 'T12:00:00'); d.setDate(d.getDate() + n); carregar(isoLocal(d)); };

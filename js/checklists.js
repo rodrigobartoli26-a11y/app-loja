@@ -92,8 +92,8 @@
     desenhar();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
-        const j = await App.ler('checklists');
-        if (j.ok) { feitosHoje = j.feitos || []; desenhar(); }
+        const j = await App.ler('checklists', null, true), era = JSON.stringify(feitosHoje); // só diz quem já fez hoje: dá para ir marcando
+        if (j.ok) { feitosHoje = j.feitos || []; if (JSON.stringify(feitosHoje) !== era) desenhar(); }
       } catch (e) { /* sem status de hoje */ }
     }
   }

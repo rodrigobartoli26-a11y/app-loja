@@ -110,7 +110,7 @@
   };
   async function abrir() {
     dados = JSON.parse(localStorage.getItem('contagemDados') || 'null');
-    $('ctInfo').textContent = dados ? '' : 'Carregando a lista…';
+    $('ctInfo').textContent = '';
     desenhar();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {

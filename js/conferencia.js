@@ -105,8 +105,8 @@
   function carregar() {
     if (buscando) return;
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('ccInfo').textContent = '⚠ Sem internet. A conferência não fica guardada no celular.'; return; }
-    const meu = ++pedido, quem = (App.sessao() || {}).id; buscando = true; $('ccInfo').textContent = dados ? '⏳ Atualizando…' : '⏳ Carregando da planilha…';
-    App.ler('conciliacao').then(j => {
+    const meu = ++pedido, quem = (App.sessao() || {}).id; buscando = true; $('ccInfo').textContent = '';
+    App.ler('conciliacao', null, !!dados).then(j => {
       if (meu !== pedido) return; buscando = false;
       if (!j.ok) throw new Error(j.erro);
       const igual = JSON.stringify(dados) === JSON.stringify(j); dados = j; dono = quem; $('ccInfo').textContent = ''; if (!igual) desenhar();

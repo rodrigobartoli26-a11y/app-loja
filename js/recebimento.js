@@ -468,11 +468,9 @@
     mostrar(); // com o que já está no celular, sem esperar a planilha
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
     try {
-      const j = await App.ler('recebimento'), novo = JSON.stringify(j);
+      const j = await App.ler('recebimento', null, !!dados), novo = JSON.stringify(j);
       if (!j.ok || novo === localStorage.getItem('recebimento') || await Fila.pendente(['recebimentoExcluir'])) return;
-      // Está digitando: troca a lista só quando sair do campo, para não fechar o teclado.
-      const campo = document.activeElement, digita = campo && $('tela-recebimento').contains(campo) && /^(INPUT|SELECT|TEXTAREA)$/.test(campo.tagName);
-      if (digita) await new Promise(ok => campo.addEventListener('blur', () => setTimeout(ok, 300), { once: true }));
+      await App.semDigitar('recebimento');
       if (dados && await Fila.pendente(['recebimentoExcluir', 'recebimento'])) return; // lançou enquanto isso: essa lista já ficou velha
       dados = j; localStorage.setItem('recebimento', novo); mostrar();
     } catch (e) { /* fica o guardado */ }

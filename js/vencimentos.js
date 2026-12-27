@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ddmm = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '?';
-  let venc = null, aberto = false, vez = 0;
+  let venc = null, memoria = null, aberto = false, vez = 0;
   const reais = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
   const virg = v => v === '' || v == null ? '' : Number(v).toFixed(2).replace('.', ',');
   const num = v => { const t = String(v || '').trim(); const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return isNaN(n) ? 0 : n; };
@@ -50,9 +50,13 @@
     return !!j.ok;
   }
 
-  document.addEventListener('tela', () => { vez++; venc = null; aberto = false; desenharVenc(); }); // nada fica na tela depois de sair
+  document.addEventListener('tela', () => { if (!App.ehDono()) memoria = null; vez++; venc = null; aberto = false; desenharVenc(); }); // nada fica na tela depois de sair
   document.addEventListener('abaContas', () => {
     if (!App.ehDono() || !navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
-    const minha = ++vez; App.ler('vencimentos').then(j => { if (minha === vez && j.ok) { venc = j; desenharVenc(); } }).catch(() => {});
+    const minha = ++vez, quem = (App.sessao() || {}).id; if (memoria && memoria.quem === quem) { venc = memoria.venc; desenharVenc(); }
+    App.ler('vencimentos', null, !!venc).then(async j => {
+      if (venc) await App.semDigitar('financeiro');
+      if (minha === vez && j.ok) { venc = j; memoria = { quem, venc }; desenharVenc(); }
+    }).catch(() => {});
   });
 })();

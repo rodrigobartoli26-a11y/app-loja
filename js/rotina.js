@@ -79,8 +79,8 @@
 
   async function carregar() {
     const minha = ++vez, eu = (App.sessao() || {}).id; if (dono !== eu) { dados = null; feitos = {}; aberta = ''; dono = eu; fechar(); }
-    desenhar(); $('rtInfo').textContent = navigator.onLine ? dados ? '' : '⏳ Carregando…' : '📴 Sem internet: a rotina precisa de internet para abrir.'; if (!navigator.onLine) return;
-    let j; try { j = await App.ler('rotina'); } catch (e) { j = { erro: App.motivo(e) }; }
+    desenhar(); $('rtInfo').textContent = navigator.onLine ? '' : '📴 Sem internet: a rotina precisa de internet para abrir.'; if (!navigator.onLine) return;
+    let j; try { j = await App.ler('rotina', null, !!dados); } catch (e) { j = { erro: App.motivo(e) }; }
     if (minha !== vez || dono !== (App.sessao() || {}).id) return;
     if (!j.ok) { if (!j.sessao) $('rtInfo').textContent = '⚠ Não atualizou: ' + (j.erro || 'erro na planilha') + '.'; return; }
     dados = j; const fila = await Fila.pendente(['lembreteFeito']).catch(() => false); if (!fila) feitos = {}; // o que foi marcado já está na planilha

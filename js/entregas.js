@@ -137,10 +137,16 @@
     const gestao = App.ehGestao();
     $('enDica').textContent = App.ehDono() ? 'Toque no pedido para ver os itens e os botões.' : gestao ? 'Pedidos feitos que ainda não chegaram e o que veio faltando na nota.' : 'O que a loja pediu e ainda vai chegar. É só para olhar: quando chegar, lance no Recebimento.';
     dados = JSON.parse(localStorage.getItem('entDados') || 'null'); desenhar();
-    if (!dados) $('enLista').innerHTML = navigator.onLine ? '<p class="info">Carregando…</p>' : '<p class="info">⚠ Sem internet. Abra com internet uma vez para ver as entregas.</p>';
+    if (!dados) $('enLista').innerHTML = navigator.onLine ? '' : '<p class="info">⚠ Sem internet. Abra com internet uma vez para ver as entregas.</p>';
     // Com envio pendente, a planilha ainda está atrasada: mostra o que está no celular.
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !(dados && await Fila.pendente(['entrega', 'pedidoFeito', 'recebimento', 'recebimentoConferir', 'recebimentoExcluir']))) {
-      try { const j = await App.ler('entregas'); if (!j.ok) throw new Error(j.erro); if (!gestao) j.conferir = []; dados = j; localStorage.setItem('entDados', JSON.stringify(j)); desenhar(); } catch (err) { if (!dados) $('enLista').innerHTML = '<p class="info">⚠ Não consegui carregar. Motivo: ' + esc(App.motivo(err)) + '.</p>'; }
+      try {
+        const era = localStorage.getItem('entDados'), j = await App.ler('entregas', null, !!dados); if (!j.ok) throw new Error(j.erro);
+        if (dados) await App.semDigitar('entregas');
+        if (localStorage.getItem('entDados') !== era) return; // mexeu enquanto isso: essa lista já ficou velha
+        if (!gestao) j.conferir = []; const novo = JSON.stringify(j); if (novo === era) return;
+        dados = j; localStorage.setItem('entDados', novo); desenhar();
+      } catch (err) { if (!dados) $('enLista').innerHTML = '<p class="info">⚠ Não consegui carregar. Motivo: ' + esc(App.motivo(err)) + '.</p>'; }
     }
   }
   document.addEventListener('tela', e => { if (e.detail === 'entregas') abrir(); });

@@ -15,7 +15,7 @@
   const passoPedir = h => caixa(h.item) ? caixa(h.item).cada : h.mult > 0 ? h.mult : 1;
   function qtdTxt(item, q) { const c = caixa(item); if (!c || !(q > 0)) return fmt(q); const n = q / c.cada; return fmt(n) + (n === 1 ? ' caixa' : ' caixas') + (n === 1 ? ' (' + c.detalhe + ')' : ' (' + fmt(q) + ' cartelas)'); }
 
-  let dados = null, aba = 'H';
+  let dados = null, aba = 'H', vez = 0;
   let tem = {}, pedir = {}, ajustado = {};          // contagem do hortifruti em andamento
   let massa = {};
   let rodadas = [{}];                                 // [{ quem, baldes, trad, mini }]                                    // { item: { rodei, tem } }
@@ -336,10 +336,19 @@
   // ---------- Abrir a tela ----------
   async function abrir() {
     dados = JSON.parse(localStorage.getItem('dados') || 'null');
-    $('hInfo').textContent = dados ? '' : 'Carregando a lista…';
+    $('hInfo').textContent = '';
     desenharH(); desenharRod(); desenharM();
-    const novo = await App.carregarDados();
-    if (novo) dados = novo;
+    // Já tem a lista: dá para contar, e a nova entra por trás. Contagem ainda na fila: a do celular é mais nova que a da planilha.
+    const minha = ++vez, era = localStorage.getItem('dados');
+    if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !(dados && await Fila.pendente(['massas', 'horti']))) {
+      try {
+        const j = await App.ler('dados', null, !!dados), novo = JSON.stringify(j);
+        if (dados) await App.semDigitar('hortifruti');
+        if (minha !== vez || localStorage.getItem('dados') !== era) return; // saiu e voltou, ou enviou enquanto isso
+        if (j.ok) { localStorage.setItem('dados', novo); if (novo === era) return; dados = j; }
+      } catch (e) { /* usa a guardada */ }
+    }
+    if (minha !== vez) return;
     $('hInfo').textContent = !dados ? '⚠ Sem internet e sem lista guardada. Abra com internet uma vez.'
       : navigator.onLine ? '' : '📴 Sem internet: usando a lista guardada. A contagem fica no celular e vai depois.';
     desenharH(); desenharRod(); desenharM();

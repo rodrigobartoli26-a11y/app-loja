@@ -35,8 +35,8 @@
     const quem = (App.sessao() || {}).id, meu = ++vez; if (quem !== dono) { lotes = null; novos = {}; tent = {}; recusa = {}; just = {}; dono = quem; }
     desenhar();
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('bcInfo').textContent = '⚠ Precisa de internet para ver o depósito e enviar os comprovantes.'; return; }
-    $('bcInfo').textContent = '⏳ Carregando…';
-    try { const j = await App.ler('banco'); if (meu !== vez) return; if (!j.ok) throw new Error(j.erro); lotes = j.lotes; $('bcInfo').textContent = ''; desenhar(); }
+    $('bcInfo').textContent = '';
+    try { const j = await App.ler('banco', null, !!lotes); if (lotes) await App.semDigitar('banco'); if (meu !== vez) return; if (!j.ok) throw new Error(j.erro); lotes = j.lotes; $('bcInfo').textContent = ''; desenhar(); }
     catch (e) { if (meu === vez) $('bcInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
   // Foto que não é comprovante é recusada. A que o app não consegue ler, só entra na segunda tentativa, para a Gestão conferir.
