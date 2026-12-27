@@ -571,8 +571,6 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 /* Filtro de datas em Contas, linha "Feito hoje" e botões do pedido de hortifruti (22/12) */
 .fi-filtro { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin: 0 0 10px; } .fi-filtro > .campo, .fi-filtro > .toda { grid-column: 1 / -1; } .fi-filtro label { font-size: 15px; margin: 6px 0 2px; } .fi-filtro .campo { min-height: 42px; padding-block: 6px; } .fi-filtro .nota { margin: 6px 0 0; }
 .fi-filtro .soma { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 0; font-weight: 800; font-size: 17px; }
-.av-feito { border-top: 1px solid rgba(255,255,255,.18); } .av-feito button { display: flex; width: 100%; min-height: 34px; gap: 8px; align-items: center; padding: 5px 0; font: inherit; font-size: 17px; font-weight: 700; color: var(--texto); background: none; border: 0; text-align: left; } .av-feito button span:first-child { flex: 1; min-width: 0; line-height: 1.2; } .av-feito button span small { display: block; font-size: 15px; font-weight: 600; color: var(--creme); }
-.av-feito ul { list-style: none; margin: 0; padding: 0 0 8px; } .av-feito li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: 16px; } .av-feito li b { font-weight: 700; } .av-feito .ok { color: var(--verde); } .av-feito li a { display: flex; flex: 1; gap: 10px; align-items: center; min-height: 34px; color: inherit; text-decoration: none; } .av-feito li a b { flex: 1; }
 .acoes.dupla { grid-template-columns: 1fr 1fr; } .tela .acoes.dupla .btn-acao { min-height: 40px; padding-block: 4px; font-size: 16px; }
 .aj-form .aj-campo.total { background: #000; border-radius: var(--raio); padding: 10px 12px; margin: 8px 0; }
 
@@ -608,7 +606,6 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .tela .nome { line-height: 1.25; } .tela .info { font-size: 16px; line-height: 1.3; }
 #dMontar .item-cont { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .hi-verdesf { display: block; width: 100%; min-height: var(--alt); margin: 6px 0; padding: 4px 10px; text-align: left; font: inherit; font-size: 14px; font-weight: 700; color: inherit; background: none; border: 1px dashed rgba(255,255,255,.5); border-radius: var(--raio); }
-.av-feito.atraso button, .av-feito.atraso button .av-ir, .av-feito li .atraso { color: var(--vermelho); } .av-feito li .atraso { font-weight: 800; } .av-feito li small { margin-left: 8px; font-size: 14px; font-weight: 600; color: var(--creme); }
 .hi-exc { display: block; min-height: 34px; margin: 6px 0 0 auto; padding: 2px 12px; font: inherit; font-size: 14px; font-weight: 700; color: var(--vermelho); background: none; border: 1px solid currentColor; border-radius: var(--raio); }
 .hi-excl { list-style: none; margin: 0; padding: 0 10px; } .hi-excl li { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.12); font-size: 15px; } .hi-excl small { display: block; font-size: 14px; color: var(--creme); }
 .tela .com-un { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; cursor: text; } .com-un input { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-width: 0; max-width: 60%; text-align: right; outline: 0; } .com-un:focus-within { border-color: var(--amarelo) !important; } .com-un span { font-size: 16px; font-weight: 700; }
@@ -616,7 +613,6 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 /* v0.60.0: contas a pagar abertas na tela inicial, rotinas no Histórico, dias da semana nos formulários e diaristas */
 .av-contas { padding: 0 0 8px; } .av-contas > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: 16px; line-height: 1.25; }
 .av-contas small { display: block; font-size: 14px; font-weight: 600; color: var(--creme); } .av-contas b { text-align: right; font-weight: 800; color: var(--amarelo); white-space: nowrap; }
-.av-feito button.btn-acao { justify-content: center; width: 100%; min-height: 40px; margin: 2px 0 8px; font-size: 16px; color: var(--texto); border: 2px solid var(--contorno); border-radius: 12px; text-align: center; }
 .hi-rot { list-style: none; margin: 0 0 10px; padding: 4px 12px; background: var(--bloco); border-radius: var(--raio); } .hi-rot li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: 16px; } .hi-rot li + li { border-top: 1px solid rgba(255,255,255,.12); }
 .hi-rot .ok { color: var(--verde); font-weight: 700; } .hi-rot .atraso { color: var(--vermelho); font-weight: 800; } .hi-rot li > span { text-align: right; }
 .hi-faltas { padding: 4px 12px; } .hi-faltas button { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; min-height: 44px; padding: 7px 0; font: inherit; font-size: 16px; line-height: 1.3; text-align: left; color: var(--texto); background: none; border: 0; border-top: 1px solid rgba(255,255,255,.18); } .hi-faltas button strong, .hi-faltas button small { display: block; font-size: inherit; } .hi-faltas button .av-ir { color: var(--amarelo); }
@@ -626,7 +622,6 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .eq-diaria { display: inline-block; padding: 0 7px; margin-right: 4px; font-size: 13px; font-weight: 800; color: #000; background: var(--amarelo); border-radius: 7px; }
 .ped-info { margin: 0 0 6px; }
 /* v0.61.0: alertas incluídos pela Gestão */
-.av-feito li:has([data-marca]) { flex-wrap: wrap; } .av-feito li button.btn-acao { flex: 1 0 100%; margin: 6px 0 4px; }
 
 /* Financeiro › Fluxo de caixa */
 :is(#fiCaixa, #fiConf) .linha { align-items: baseline; } :is(#fiCaixa, #fiConf) .linha b { white-space: nowrap; } :is(#fiCaixa, #fiConf) .linha .nota { margin-top: 0; }
@@ -695,10 +690,15 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .av-cx > .av-linha :is(.txt small, .av-ico, .av-ir) { color: inherit !important; } .av-ico svg { display: block; width: 27px; height: 27px; }
 .av-ir em, .av-ir i { font-style: normal; } .av-ir em { font-size: 14px; font-weight: 800; }
 .av-cx > :not(.av-linha) { margin-left: 12px; margin-right: 12px; } .av-cx > .av-dentro { margin: 6px 12px 6px 10px; }
-#tela-inicio .av-feito { border: 1.5px solid #6D7078; border-radius: 14px; background: var(--bloco); padding: 0 12px; } #tela-inicio .av-feito > button[data-feito-hoje] { gap: 11px; min-height: 46px; } #tela-inicio .av-feito > button > .av-ico { flex: 0 0 28px; } #tela-inicio .av-feito > button > .txt { flex: 1; min-width: 0; }
 #tela-inicio .av-mais { border: 0; font-weight: 800; font-size: 17px; } #tela-inicio .av-vazio { border: 0; }
 #tela-inicio.folga .av-cx > .av-linha { min-height: 58px; } #tela-inicio.folga .av-cx > .av-linha .txt b { font-size: 18px; }
 #tela-inicio.aperto .av-cx > .av-linha { min-height: 42px; } #tela-inicio.aperto .av-cx { margin-bottom: 5px; } #tela-inicio.aperto .av-cab { padding: 7px 0 4px; }
 /* "⚠ urgente" fica na linha de baixo do cartão, para o título ter a largura toda. */
 .av-cx.urgente > .av-linha:not([aria-expanded="true"]):has(small:not(:empty)) .av-ir { align-self: end; } .av-cx.urgente > .av-linha:not([aria-expanded="true"]):has(small:not(:empty)) .txt b { margin-right: -86px; }
-#tela-inicio .av-feito > button .txt :is(b, small) { line-height: 1.15; } #tela-inicio .av-feito > button { line-height: 1.15; } #tela-inicio.aperto .av-feito > button { font-size: 16px; min-height: 42px; }
+/* Estoque crítico: nomes em duas linhas, na largura toda; "⚠ urgente" sobe para a linha do título. */
+.av-cx.urgente > .av-linha.nomes:not([aria-expanded="true"]):has(small:not(:empty)) .av-ir { align-self: start; line-height: 1.15; } .av-cx.urgente > .av-linha.nomes:not([aria-expanded="true"]):has(small:not(:empty)) .txt b { margin-right: 0; }
+#tela-inicio .av-cx > .av-linha.nomes .txt small { margin-right: -86px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } #tela-inicio .av-cx > .av-linha.nomes .txt small[hidden] { display: none; }
+/* Abrindo o app: logo e "Carregando" por cima da tela inicial, até os avisos chegarem (js/inicio.js). */
+.abrindo { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--amarelo); color: #000; font-size: 22px; } .abrindo[hidden] { display: none; }
+.abrindo img { width: 190px; height: auto; } .abrindo i { width: 40px; height: 40px; box-sizing: border-box; border: 5px solid rgba(0,0,0,.2); border-top-color: #000; border-radius: 50%; animation: abrindo 1s linear infinite; } @keyframes abrindo { to { transform: rotate(1turn); } }
+@media (max-width: 380px) { #tela-inicio .av-cx > .av-linha.nomes .txt b { font-size: 15px; } #tela-inicio .av-linha.nomes .av-ir em { font-size: 13px; } }

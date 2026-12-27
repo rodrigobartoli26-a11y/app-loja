@@ -68,13 +68,23 @@
   // Formato: [{ tipo: 'critico'|'normal', icone: '!', titulo: '...', sub: '...', gestao: true|false, ir: 'hortifruti' }]
   // Enquanto busca, mostra os que já tem (só os de hoje) com "⏳ Carregando"; depois "✓ Atualizado" ou "✕ Não atualizou".
   let vezAv = 0, situacao = '', memoria = null, buscouEm = 0;
-  // "Rotinas da loja hoje" não é aviso: fica fora da conta e aparece numa linha só, embaixo, para todos. A equipe vê também o aviso de cada uma na hora de lembrar.
-  let feito = null, verFeito = false;
-  const filtrar = av => { const gestao = App.ehGestao(); feito = localStorage.getItem('avisosDia') === new Date().toDateString() && av.find(a => a.feito) || null; return av.filter(a => !a.feito && !(feito && gestao && a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => (b.tipo === 'critico') - (a.tipo === 'critico')); };
+  // Ordem (Rodrigo, 27/12): rotina atrasada, estoque crítico, os outros urgentes e, por fim, o que ainda está no prazo.
+  // A lista "Rotinas da loja hoje" (a.feito) não aparece mais aqui: a Gestão e a Supervisora veem no Histórico do dia. Cada rotina tem o próprio aviso (a.naLinha), que só vale no dia.
+  const peso = a => a.pin ? 0 : a.tipo !== 'critico' ? 4 : a.naLinha || a.ir === 'fechamento' ? 1 : a.itens ? 2 : 3;
+  const filtrar = av => { const gestao = App.ehGestao(), deHoje = localStorage.getItem('avisosDia') === new Date().toDateString(); return av.filter(a => !a.feito && (deHoje || !a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => peso(a) - peso(b)); };
+  // Tela "Carregando": só na primeira vez que a pessoa abre no dia, até os avisos chegarem. Passou de 5 segundos (internet lenta), o app abre assim mesmo.
+  let abriuPara = '', soltar;
+  const abrir = () => { clearTimeout(soltar); $('abrindo').hidden = true; };
+  function segurar(quem, precisa) {
+    if (abriuPara === quem) return; abriuPara = quem;
+    if (!precisa) return abrir();
+    clearTimeout(soltar); $('abrindo').hidden = false; soltar = setTimeout(abrir, 5000);
+  }
   async function carregarAvisos() {
     const minha = ++vezAv, dia = new Date().toDateString(), quem = (App.sessao() || {}).id, daqui = localStorage.getItem('avisosDia') === dia;
     const guardados = lerGuardados(), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;
     let av = memoria && memoria.quem === quem && memoria.dia === dia ? memoria.av : daqui || !tem ? guardados : [];
+    segurar(quem + dia, tem && !(memoria && memoria.quem === quem && memoria.dia === dia));
     situacao = tem ? 'carrega' : 'falhou'; lista = filtrar(av); desenharAvisos();
     if (!tem) return;
     let certo = false;
@@ -91,7 +101,7 @@
     } catch (e) { /* ficam os guardados */ }
     if (minha !== vezAv) return; // já há uma busca mais nova
     if (!certo && !av.length) av = guardados;
-    situacao = certo ? 'ok' : 'falhou'; lista = filtrar(av); desenharAvisos();
+    situacao = certo ? 'ok' : 'falhou'; lista = filtrar(av); desenharAvisos(); abrir();
     if (certo) atualizarLimite();
   }
   // Mantém em dia a aba "Limite do mês", que o widget lê. Em segundo plano, no máximo a cada 30 minutos; a resposta não traz valor nenhum.
@@ -109,11 +119,10 @@
   let lista = [], todos = false, aberto = '';
   const chaveDe = a => a.banco ? 'banco' + a.banco.id : a.ciente ? a.ciente.join('\n') : a.aprova ? 'aprova' + a.aprova.id : a.itens ? 'itens' : a.contas ? 'contas' : a.pix ? 'pix' + a.pix.forn : '';
   const reais = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
-  const horaTxt = v => { const m = Math.round(v * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''); };
   const qt = v => Number(v).toLocaleString('pt-BR');
   const lerGuardados = () => JSON.parse(localStorage.getItem('avisos') || '[]');
   // Botões e avisos cabem sem rolar, em qualquer tamanho de tela: se não couber, primeiro diminui os botões e os cartões, depois mostra menos avisos.
-  // Com algo aberto (ver mais, um aviso, as rotinas) a pessoa pediu para ver: aí pode rolar, e nada muda de tamanho.
+  // Com algo aberto (ver todos, um aviso) a pessoa pediu para ver: aí pode rolar, e nada muda de tamanho.
   // Não comparar scrollHeight com innerHeight: em tela de medida quebrada (1080 px / 2,625) o arredondamento dá 1 px de diferença
   // e o app achava que nunca cabia. A altura da página é o maior entre 100dvh (min-height) e o conteúdo: passou do mínimo, não coube.
   function coube() {
@@ -121,7 +130,7 @@
     return b.getBoundingClientRect().height <= min + 1.5 && $('avisos').getBoundingClientRect().bottom + window.scrollY <= window.innerHeight + 2;
   }
   function desenharAvisos() {
-    if (todos || aberto || grupoAb || verFeito || $('tela-inicio').hidden) return pintar();
+    if (todos || aberto || grupoAb || $('tela-inicio').hidden) return pintar();
     // O quadro cresce com a quantidade: até 6 avisos, com letra maior quando sobra espaço.
     for (const [n, jeito] of [[6, 'folga'], [6, ''], [5, 'folga'], [5, ''], [4, 'folga'], [4, ''], [3, 'folga'], [3, ''], [3, 'aperto'], [2, 'aperto'], [1, 'aperto']]) {
       mostra = n; ['folga', 'aperto'].forEach(c => $('tela-inicio').classList.toggle(c, jeito === c)); pintar();
@@ -130,16 +139,16 @@
   }
   // Gestão: uma linha por assunto; o toque mostra os avisos dela. Assunto com um aviso só mostra o próprio aviso.
   const ASSUNTOS = { pagar: 'Pagar', compras: 'Compras e entregas', dinheiro: 'Dinheiro da loja', loja: 'Loja' }, DO_ASSUNTO = { pagar: 'financeiro', compras: 'entregas', dinheiro: 'financeiro', loja: 'loja' };
-  const assunto = a => a.pin || a.rotina ? '' : a.contas || a.pix ? 'pagar' : a.banco || a.envelope || a.aprova || a.abertos || a.ligacao ? 'dinheiro' : a.precos || ['entregas', 'pedido', 'embalagens', 'recebimento'].includes(a.ir) || /^Hortifruti aguardando/.test(a.titulo) ? 'compras' : 'loja';
+  const assunto = a => a.pin || a.rotina || a.itens ? '' : a.contas || a.pix ? 'pagar' : a.banco || a.envelope || a.aprova || a.abertos || a.ligacao ? 'dinheiro' : a.precos || ['entregas', 'pedido', 'embalagens', 'recebimento'].includes(a.ir) || /^Hortifruti aguardando/.test(a.titulo) ? 'compras' : 'loja';
   const curto = a => a.pix ? a.pix.forn : a.contas ? a.titulo.replace(/^Contas a pagar: /, '') : a.titulo.replace(/^(.*?) – pedido de .* não chegou$/, '$1 atrasado').replace(/^Conferir recebimento: /, 'conferir ').replace(/^Preço subiu.*/, 'preço subiu');
   let grupoAb = '';
   function linhas() {
     if (!App.ehDono()) return lista.map(a => ({ av: [a] }));
     const g = {}, l = [];
     lista.forEach(a => { const k = assunto(a); if (!k) return l.push({ av: [a] }); if (!g[k]) l.push(g[k] = { k, av: [] }); g[k].av.push(a); });
-    // Ordem fixa: o que é urgente antes; depois Pagar, Compras e entregas, Dinheiro da loja, Loja e Minha rotina.
-    const o = x => x.k ? Object.keys(ASSUNTOS).indexOf(x.k) : x.av[0].pin ? -1 : 9;
-    return l.sort((a, b) => temUrg(b) - temUrg(a) || o(a) - o(b));
+    // Mesma ordem de peso(); no empate, Pagar, Compras e entregas, Dinheiro da loja, Loja e Minha rotina. O estoque crítico fica sempre sozinho, para não se esconder num assunto.
+    const o = x => x.k ? Object.keys(ASSUNTOS).indexOf(x.k) : 9, p = x => Math.min(...x.av.map(peso));
+    return l.sort((a, b) => p(a) - p(b) || o(a) - o(b));
   }
   const temUrg = x => x.av.some(a => a.tipo === 'critico');
   let larg = 0, alt = 0;
@@ -167,16 +176,8 @@
     const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (lista.length ? '<span class="av-n">' + lista.length + '</span>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + l.slice(0, ver).map(umaLinha).join('') +
-      linhaFeito() +
       (resto > 0 || todos && l.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ Ver menos' : 'Ver todos os ' + lista.length + ' avisos' + (urgResto ? ' (⚠ mais ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       (situacao === 'falhou' && navigator.onLine ? '<button type="button" class="av-mais" data-denovo>↻ Tentar de novo</button>' : '');
-  }
-  function linhaFeito() {
-    if (!feito) return '';
-    const falta = feito.feito.filter(x => !x.ok).length, atras = feito.feito.filter(x => x.atrasado).length;
-    const st = x => x.ok ? '<span class="ok">✓ ' + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') + '</span>' : x.atrasado ? '<span class="atraso">⚠ atrasado</span>' : '<span>ainda não</span>', marcar = x => x.alerta && !x.ok ? '<button type="button" class="btn-acao" data-marca="' + esc(x.k) + '" data-nome="' + esc(x.n) + '">✓ Marcar como feito</button>' : '';
-    return '<div class="av-feito' + (atras ? ' atraso' : '') + '"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span class="av-ico" aria-hidden="true">' + desenho('') + '</span><span class="txt">' + (atras ? '⚠ ' : falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b><small>' + (atras ? atras + (atras === 1 ? ' atrasada. ' : ' atrasadas. ') : '') + esc(feito.sub) + '</small></span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
-      (verFeito ? '<ul>' + feito.feito.map(x => { const t = '<b>' + esc(x.n) + (x.ate ? '<small>' + (x.tarefa ? esc(x.tarefa) + ', ' : '') + 'até ' + horaTxt(x.ate) + '</small>' : '') + '</b>' + st(x); return '<li>' + (x.ir && !x.ok ? '<a href="#' + esc(x.ir) + '">' + t + '<span class="av-ir" aria-hidden="true">▶</span></a>' : t) + marcar(x) + '</li>'; }).join('') + '</ul>' + (App.ehGestao() ? '<button type="button" class="btn-acao" data-anteriores>◀ Ver dias anteriores</button>' : '') : '') + '</div>';
   }
   // Contas vencidas e de hoje, ali mesmo na tela inicial. Para marcar como paga, abre o Financeiro.
   function listaContas(a) {
@@ -208,7 +209,7 @@
   }
   function informa(a, i, k) {
     const ab = aberto === chaveDe(a), u = a.tipo === 'critico';
-    return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}">${pontaE(u, k)}
+    return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}${a.itens ? ' nomes' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}">${pontaE(u, k)}
         <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small${ab && (a.itens || a.precos) ? ' hidden' : ''}>${esc(App.trocarNomes(a.sub))}</small></span>${pontaD(u, k, ab ? '▲' : '▼')}</a>` +
       (ab && a.itens ? '<div class="av-itens"><div class="cab"><span>Item</span><span>Tem</span><span>Mínimo</span></div>' + a.itens.map(x => '<div><span>' + esc(App.nome(x.n)) + ' <small>' + esc(App.detalhe(x.n)) + '</small></span><b>' + (x.tem > 0 ? '▼ ' + qt(x.tem) : '✕ acabou') + '</b><span>' + qt(x.min) + '</span></div>').join('') + '</div>' : '') +
       (ab && a.contas ? listaContas(a) : '') +
@@ -245,8 +246,6 @@
     const ap = e.target.closest('[data-aprova]'); if (ap) return aprovarEnvelope(lista.find(x => x.aprova && x.aprova.id === ap.dataset.aprova));
     if (ci) return marcarCiente(lista[ci.dataset.ciente]);
     const mf = e.target.closest('[data-marca]'); if (mf) return marcarFeito(mf.dataset.marca, mf.dataset.nome);
-    if (e.target.closest('[data-anteriores]')) { App.irHistorico = true; location.hash = '#historico'; return; }
-    if (e.target.closest('[data-feito-hoje]')) { verFeito = !verFeito; return desenharAvisos(); }
     if (e.target.closest('[data-denovo]')) return carregarAvisos(); if (e.target.closest('[data-pin]')) return App.sair(); if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
     const l = e.target.closest('[data-abre]'); if (l) l.classList.toggle('abre'); }); // aviso sem tela própria: mostra o texto inteiro
 
