@@ -7,7 +7,7 @@
   let grupo = '', alvo = null, digitos = '', primeiro = '', criando = false, ocupado = false;
   const tamanho = p => p.papel === 'Equipe' ? 4 : 6;
 
-  async function post(acao, dados, espera) { // espera: texto da tela "Carregando"; sem ele, vai por trás
+  async function post(acao, dados, espera) { // espera: texto do cartão; sem ele, vai por trás
     const solta = espera ? Carrega.abrir(espera) : () => {};
     try {
       const r = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao, dados }) });
@@ -103,7 +103,7 @@
     if (j && !navigator.onLine) { /* fica a resposta do celular */ }
     else if (!navigator.onLine) j = criando ? { ok: false, erro: 'Sem internet. O 1º acesso precisa de internet.' } : await conferirSemInternet(p, pin);
     else {
-      try { j = await post('entrar', { id: p.id, pin, novo: criando }, 'Conferindo…'); }
+      try { j = await post('entrar', { id: p.id, pin, novo: criando }, 'Conferindo o PIN'); }
       catch (e) { j = criando ? { ok: false, erro: 'Sem conexão. Tente de novo.' } : await conferirSemInternet(p, pin); } // wi-fi sem internet
     }
     if (j.ok && j.token) await lembrar(p.id, pin);
@@ -135,7 +135,7 @@
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL || Date.now() - preparouEm < 24e4) return;
     preparouEm = Date.now(); fetch(CONFIG.APPS_SCRIPT_URL + '?acao=preparar').catch(() => {});
   }
-  async function abrirQuem() { alvo = null; grupo = ''; digitos = primeiro = ''; erroQ(''); desenharQuem(); preparar(); const solta = eq ? () => {} : Carrega.abrir(); await atualizar(); solta(); // 1º uso no celular: ainda não tem os nomes
+  async function abrirQuem() { alvo = null; grupo = ''; digitos = primeiro = ''; erroQ(''); desenharQuem(); preparar(); const solta = eq ? () => {} : Carrega.abrir('', { modo: 'logo' }); await atualizar(); solta(); // 1º uso no celular: ainda não tem os nomes
     if (alvo && !digitos && !primeiro && !ocupado) { const x = eq.pessoas.find(p => p.id === alvo.id); if (x && x.ativo) { alvo = x; criando = !x.temPin; } } // a lista nova pode dizer que o PIN já existe
     desenharQuem(); }
 
@@ -166,7 +166,7 @@
   async function adm(d, msg) {
     if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar a equipe.'); return false; }
     await confirmando; geracao++;
-    let j; try { j = await post('equipeAdm', Object.assign({ token: (App.sessao() || {}).token }, d), 'Salvando…'); } catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; }
+    let j; try { j = await post('equipeAdm', Object.assign({ token: (App.sessao() || {}).token }, d), 'Salvando'); } catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; }
     if (j.sessao) { App.sair(); App.toast('⚠ ' + j.erro); return false; }
     if (!j.ok) { App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
     geracao++; editando = null; tocado = ''; guardar(j); desenhar(); App.toast('✓ ' + msg); return true;

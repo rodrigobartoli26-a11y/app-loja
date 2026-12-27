@@ -1,36 +1,50 @@
-// Tela "Carregando" (Rodrigo, 27/12): cobre o app ao abrir, ao entrar numa tela e ao salvar, até a planilha responder. Só depois a pessoa usa.
-// Quem espera chama solta = Carrega.abrir('Salvando…') e, no fim, solta(). App.comPin e Fila.adicionar já fazem isso; busca por trás não abre nada.
+// Carregando (Rodrigo, 27/12, igual ao app da Carnelo). Três jeitos:
+//   logo:   tela cheia, só ao abrir o app, até os primeiros avisos;
+//   tela:   a tela abre na hora, com título e filtros, e os dados dão lugar a um círculo girando ("Buscando o histórico");
+//   cartao: ao salvar, a tela escurece e um cartão no meio diz o que está acontecendo.
+// Quem espera chama solta = Carrega.abrir('Salvando') e, no fim, solta(). App.comPin e Fila.adicionar já fazem isso; busca por trás não abre nada.
 // Ninguém fica preso: sem internet não aparece e, depois de 5 segundos, vem o botão "Usar assim mesmo".
 (function () {
-  const $ = id => document.getElementById(id), DEMORA = 5000, esperas = new Set();
-  let sumir, demora, quieto = false;
-  const naFrente = () => [...esperas].filter(e => !e.pulou);
+  const $ = id => document.getElementById(id), DEMORA = 5000, esperas = new Set(), ONDE = { logo: 'abrindo', cartao: 'salvando', tela: 'buscando' };
+  const sumir = {}, demora = {}; let quieto = false;
   function desenhar() {
-    const l = naFrente();
-    if (l.length && navigator.onLine) {
-      clearTimeout(sumir); sumir = 0; $('abrindoTxt').textContent = l[l.length - 1].txt;
-      if ($('abrindo').hidden) { $('abrindo').hidden = false; $('abrindoDemora').hidden = true; clearTimeout(demora); demora = setTimeout(() => { $('abrindoDemora').hidden = false; }, DEMORA); }
-    } else if (!$('abrindo').hidden && !sumir) sumir = setTimeout(fechar, 150); // salvou e já vai ler de novo: não pisca
+    for (const modo in ONDE) {
+      const el = $(ONDE[modo]), l = navigator.onLine ? [...esperas].filter(e => !e.pulou && e.modo === modo) : [];
+      if (l.length) {
+        clearTimeout(sumir[modo]); sumir[modo] = 0;
+        if (modo !== 'logo') $(ONDE[modo] + 'Txt').textContent = l[l.length - 1].txt;
+        if (el.hidden) {
+          const d = el.querySelector('.demora'); d.hidden = true; el.hidden = false; clearTimeout(demora[modo]); demora[modo] = setTimeout(() => { d.hidden = false; }, DEMORA);
+          if (modo === 'tela') { const t = document.querySelector('.tela:not([hidden])'); t.append(el); t.classList.add('buscando'); }
+        }
+      } else if (!el.hidden && !sumir[modo]) sumir[modo] = setTimeout(() => fechar(modo), modo === 'tela' ? 40 : 150); // salvou e já vai ler de novo: não pisca
+    }
     document.dispatchEvent(new CustomEvent('esperas'));
   }
-  function fechar() { clearTimeout(sumir); clearTimeout(demora); sumir = 0; $('abrindo').hidden = true; }
-  const pular = () => { esperas.forEach(e => { e.pulou = true; }); fechar(); document.dispatchEvent(new CustomEvent('esperas')); };
-  $('abrindoSair').onclick = pular; window.addEventListener('offline', pular);
+  function fechar(modo) {
+    clearTimeout(sumir[modo]); clearTimeout(demora[modo]); sumir[modo] = 0; $(ONDE[modo]).hidden = true;
+    if (modo === 'tela') document.querySelectorAll('.tela.buscando').forEach(t => t.classList.remove('buscando'));
+  }
+  const pular = () => { esperas.forEach(e => { e.pulou = true; }); Object.keys(ONDE).forEach(fechar); document.dispatchEvent(new CustomEvent('esperas')); };
+  document.addEventListener('click', e => { if (e.target.closest('[data-pular]')) pular(); }); window.addEventListener('offline', pular);
   window.Carrega = {
-    // op.fica: continua mesmo se a tela mudar. op.sempre: vale também dentro de porTras. op.limite: solta sozinha depois desse tempo (o que já está guardado no celular).
+    // op.modo: 'logo', 'tela' ou 'cartao' (o normal). op.fica: continua mesmo se a tela mudar. op.sempre: vale também dentro de porTras.
+    // op.limite: solta sozinha depois desse tempo (o que já está guardado no celular).
     abrir(txt, op) {
-      const e = Object.assign({ txt: txt || 'Carregando…' }, op), solta = () => { clearTimeout(e.t); if (esperas.delete(e)) desenhar(); };
+      const e = Object.assign({ txt, modo: 'cartao' }, op), solta = () => { clearTimeout(e.t); if (esperas.delete(e)) desenhar(); };
       if ((quieto && !e.sempre) || !navigator.onLine) return () => {};
+      // Relendo depois de salvar, ou no meio de uma tela já rolada: fica no cartão, para a pessoa não perder o lugar.
+      if (e.modo === 'tela' && (!$('salvando').hidden || window.scrollY > 40)) e.modo = 'cartao';
       esperas.add(e); if (e.limite) e.t = setTimeout(solta, e.limite); desenhar(); return solta;
     },
-    aberta: () => !$('abrindo').hidden,
-    pulou: () => [...esperas].some(e => e.pulou), // a pessoa preferiu usar antes de chegar: o topo avisa que ainda está vindo
-    porTras(fn) { quieto = true; try { return fn(); } finally { quieto = false; } } // o que fn pedir na hora não abre a tela
+    salvando: () => !$('salvando').hidden,
+    pulou: () => [...esperas].some(e => e.pulou && e.modo !== 'logo'), // a pessoa preferiu usar antes de chegar: o topo avisa que ainda está vindo (na tela inicial, o círculo dos avisos já diz)
+    porTras(fn) { quieto = true; try { return fn(); } finally { quieto = false; } } // o que fn pedir na hora não abre nada
   };
   // Mudou de tela: o que a anterior esperava não segura a nova. Este é o primeiro a ouvir "tela".
-  document.addEventListener('tela', () => { esperas.forEach(e => { if (!e.fica) esperas.delete(e); }); desenhar(); });
-  // Abrindo o app: segura até os arquivos das telas estarem prontos; daí cada tela diz o que espera.
-  if (localStorage.getItem('sessao')) { const solta = Carrega.abrir('', { fica: true }); document.addEventListener('DOMContentLoaded', solta); }
+  document.addEventListener('tela', () => { esperas.forEach(e => { if (!e.fica) esperas.delete(e); }); fechar('tela'); desenhar(); });
+  // Abrindo o app: a logo segura até os arquivos das telas estarem prontos; daí cada tela diz o que espera.
+  if (localStorage.getItem('sessao')) { const solta = Carrega.abrir('', { modo: 'logo', fica: true }); document.addEventListener('DOMContentLoaded', solta); }
 })();
 
 // Situação da conexão, no topo de todas as telas: ✓ Online, ✕ Offline ou ⚠ Sem resposta (tem internet, mas a planilha não respondeu). ⏳ Carregando só para quem tocou em "Usar assim mesmo".

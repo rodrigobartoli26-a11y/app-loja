@@ -129,7 +129,7 @@
   document.addEventListener('tela', async ev => {
     if (ev.detail !== 'descarte') return;
     itens = JSON.parse(localStorage.getItem('itens') || '[]'); // já pode escolher enquanto atualiza
-    const solta = itens.length ? () => {} : Carrega.abrir(); // com a lista guardada, abre na hora
+    const solta = itens.length ? () => {} : Carrega.abrir('Buscando a lista de itens', { modo: 'tela' }); // com a lista guardada, abre na hora
     itens = await App.carregarItens(); solta();
   });
 

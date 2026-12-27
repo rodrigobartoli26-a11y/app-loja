@@ -175,7 +175,7 @@
       <a href="#inicio" class="voltar">◀ Voltar</a>
       <h1>Histórico do dia</h1>
     </div>
-    <div class="hi-data">
+    <div class="hi-data segue">
       <button id="hiAntes" class="btn-acao" type="button" aria-label="Dia anterior">◀</button>
       <input id="hiData" class="campo" type="date" aria-label="Data">
       <button id="hiDepois" class="btn-acao" type="button" aria-label="Dia seguinte">▶</button>
@@ -223,18 +223,18 @@
       <div class="dois"><button type="button" class="btn-acao" id="fiCancelar">Voltar</button><button type="submit" class="btn-acao forte">✓ Incluir</button></div>
     </form>
     </div>
-    <div id="fiVendas" hidden>
+    <div id="fiVendas" class="com-segue" hidden>
       <p id="vdInfo" class="info" role="status"></p>
-      <div id="vdNav" hidden>
+      <div id="vdNav" class="segue" hidden>
         <div class="abas tres" role="tablist"><button id="vdD" class="aba" type="button" role="tab" aria-selected="true">Dia</button><button id="vdS" class="aba" type="button" role="tab" aria-selected="false">Semana</button><button id="vdM" class="aba" type="button" role="tab" aria-selected="false">Mês</button></div>
         <div class="hi-data"><button id="vdAntes" class="btn-acao" type="button" aria-label="Período anterior">◀</button><b id="vdNome" class="vd-nome" aria-live="polite"></b><button id="vdDepois" class="btn-acao" type="button" aria-label="Próximo período">▶</button></div>
       </div>
       <button type="button" class="btn-acao btn-rel" id="vdRel" hidden>📲 Enviar relatório em imagem…</button>
       <div id="vdCorpo"></div>
     </div>
-    <div id="fiResultado" hidden>
+    <div id="fiResultado" class="com-segue" hidden>
       <p id="rsInfo" class="info" role="status"></p>
-      <div id="rsNav" hidden>
+      <div id="rsNav" class="segue" hidden>
         <div class="abas" role="tablist" id="rsTipo"><button id="rsM" class="aba" type="button" role="tab" aria-selected="true">Mês</button><button id="rsS" class="aba" type="button" role="tab" aria-selected="false">Semana</button></div>
         <div class="hi-data"><button id="rsAntes" class="btn-acao" type="button" aria-label="Período anterior">◀</button><b id="rsNome" class="vd-nome" aria-live="polite"></b><button id="rsDepois" class="btn-acao" type="button" aria-label="Próximo período">▶</button></div>
       </div>
@@ -569,8 +569,13 @@
 
 <div id="toast" class="toast" role="status" hidden></div>
 
-<div id="abrindo" class="abrindo" hidden><img src="icons/logo.png" alt="meu Crepe"><i aria-hidden="true"></i><b id="abrindoTxt" role="status"></b>
-  <div id="abrindoDemora" hidden><p>Está demorando. A internet pode estar lenta.</p><button id="abrindoSair" type="button">Usar assim mesmo</button></div></div>
+<!-- Carregando (js/status.js): #abrindo ao abrir o app; #salvando por cima da tela ao salvar; #buscando no lugar dos dados de cada tela -->
+<div id="abrindo" class="abrindo" hidden><img src="icons/logo.png" alt="meu Crepe"><i class="roda" aria-hidden="true"></i><b role="status">Carregando</b>
+  <div class="demora" hidden><p>Está demorando. A internet pode estar lenta.</p><button type="button" data-pular>Usar assim mesmo</button></div></div>
+<div id="salvando" class="salvando" hidden><div class="salva-cx"><i class="roda" aria-hidden="true"></i><b id="salvandoTxt" role="status"></b><p>Aguarde, não precisa tocar de novo.</p>
+  <div class="demora" hidden><p>Está demorando. A internet pode estar lenta.</p><button type="button" data-pular>Usar assim mesmo</button></div></div></div>
+<div id="buscando" class="busca" hidden><p role="status"><i class="roda" aria-hidden="true"></i><span id="buscandoTxt"></span></p>
+  <div class="demora" hidden><p>Está demorando. A internet pode estar lenta.</p><button type="button" data-pular>Usar assim mesmo</button></div></div>
 <script src="js/config.js"></script>
 <script src="js/status.js"></script>
 <script src="js/fila.js"></script>
