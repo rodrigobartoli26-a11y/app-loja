@@ -477,7 +477,7 @@ body:has(#tela-quem:not([hidden])) main { flex: 1; width: 100%; display: flex; f
 .topo.carregando::after { content: ""; position: absolute; left: 0; bottom: 0; height: 5px; width: 35%; background: #000; animation: corre 1.1s ease-in-out infinite alternate; }
 @keyframes corre { from { left: 0; } to { left: 65%; } }
 @media (prefers-reduced-motion: reduce) { .topo.carregando::after { animation: none; width: 100%; } }
-.av-cab { gap: 10px; } .av-cab .urg { color: var(--vermelho); font-weight: 800; } .av-cab .av-st { margin-left: auto; font-weight: 800; }
+.av-cab { gap: 10px; } .av-cab .av-st { margin-left: auto; font-weight: 800; }
 .av-st.ok { color: var(--verde); } .av-st.falhou { color: var(--vermelho); } .av-st.carrega { color: var(--amarelo); }
 .av-vazio { margin: 0; padding: 8px 0 12px; border-top: 1px solid rgba(255,255,255,.18); color: var(--creme); font-size: 16px; font-weight: 600; }
 .av-linha.urgente .av-ico { color: var(--vermelho); } .fi-linha small.alerta { color: var(--vermelho); }
@@ -487,19 +487,14 @@ body:has(#tela-quem:not([hidden])) main { flex: 1; width: 100%; display: flex; f
 body:has(#tela-inicio:not([hidden])) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 body:has(#tela-inicio:not([hidden])) main { flex: 1; width: 100%; display: flex; flex-direction: column; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); }
 #tela-inicio { flex: 1 1 auto; display: flex; flex-direction: column; }
-#tela-inicio .grade { flex: var(--linhas, 1) 1 auto; gap: 7px; grid-auto-rows: minmax(64px, 1fr); max-height: calc(var(--linhas, 1) * 76px); } a.aj-item { text-decoration: none; } #gradeInicio { margin-top: 12px; }
+a.aj-item { text-decoration: none; }
 #tela-inicio .secao { margin: 8px 0 4px; font-size: 14px; line-height: 1.2; }
-#tela-inicio .botao { min-height: 0; padding: 3px 10px; align-items: center; } #tela-inicio .botao.largo { grid-column: 1 / -1; }
-#tela-inicio .botao .ico { flex: 0 0 32px; height: 32px; font-size: 17px; } #tela-inicio .botao b { font-size: 17px; line-height: 1.1; }
-#tela-inicio .botao small { margin-top: 2px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tela-inicio .av-cab { padding: 5px 0 2px; } #tela-inicio .av-linha { min-height: 46px; padding: 3px 0; } #tela-inicio .av-linha .txt b, #tela-inicio .av-linha .txt small { line-height: 1.15; } #tela-inicio .av-mais { min-height: 34px; }
 /* Sobrou espaço: avisos maiores. */
 #tela-inicio.folga .av-linha { min-height: 60px; padding: 7px 0; } #tela-inicio.folga .av-linha .txt b { font-size: 19px; } #tela-inicio.folga .av-linha .txt small { font-size: 16px; } #tela-inicio.folga .av-ico { font-size: 24px; } #tela-inicio.folga .av-cab { padding: 8px 0 5px; } #tela-inicio.folga .av-cab b { font-size: 20px; }
 /* Aperto (js/inicio.js liga quando a tela não cabe): linhas mais baixas e título do aviso em uma linha. */
-#tela-inicio.aperto .grade { grid-auto-rows: minmax(38px, 1fr); gap: 5px; } #tela-inicio.aperto .secao { margin: 5px 0 3px; } #tela-inicio.aperto:not(.desc) .botao small { display: none; } #tela-inicio.aperto.desc .grade { grid-auto-rows: minmax(54px, 1fr); } #tela-inicio.aperto .botao { padding: 1px 8px; gap: 7px; } #tela-inicio.aperto .botao b { font-size: 15.5px; line-height: 1.05; } #tela-inicio.aperto .botao .ico { flex-basis: 28px; height: 28px; font-size: 15px; }
 #tela-inicio.aperto .av-linha { min-height: 40px; padding: 2px 0; } #tela-inicio.aperto .av-linha:not(.abre) .txt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Computador: 3 botões por linha. */
-@media (min-width: 800px) { #tela-inicio .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); flex-grow: var(--linhas3, 1); max-height: calc(var(--linhas3, 1) * 92px); } #tela-inicio .botao.largo { grid-column: auto; } #tela-inicio .botao small { white-space: normal; } }
 .av-acoes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 2px 0 8px; } .av-acoes .btn-acao { display: grid; place-items: center; text-decoration: none; min-height: 44px; }
 .av-itens { padding: 0 0 8px; } .av-itens > div { display: grid; grid-template-columns: minmax(0, 1fr) 84px 56px; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: 16px; line-height: 1.2; }
 .av-itens b, .av-itens .cab span + span { text-align: right; } .av-itens b { color: var(--vermelho); font-size: 18px; font-weight: 800; white-space: nowrap; } .av-itens span + b + span { text-align: right; }
@@ -683,3 +678,27 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .av-dentro { margin: 0 0 6px 10px; padding-left: 10px; border-left: 3px solid var(--amarelo); } .av-dentro .av-linha:first-child { border-top: 0; }
 .en-item + .en-item { border-top: 1px solid rgba(255,255,255,.18); } .en-item .aj-item { min-height: 54px; padding: 6px 12px; } .en-item .aj-item small.alerta { color: var(--vermelho); font-weight: 700; } .en-item .cartao { margin: 0; border: 0; background: none; padding-top: 0; }
 #tela-financeiro .cab-tela .abas { grid-template-columns: 1fr 1fr; } #tela-financeiro .aba[hidden] { display: none; }
+/* Tela inicial (27/12): botões grandes em cima, avisos em cartões coloridos embaixo. Vermelho e amarelo vêm sempre com ícone e palavra. */
+.btn-topo.ajuda[hidden] { display: none; } a.btn-topo { display: grid; place-items: center; box-sizing: border-box; text-decoration: none; }
+#tela-inicio { --alto: 92px; } #tela-inicio.folga { --alto: 104px; } #tela-inicio.aperto { --alto: 70px; }
+#tela-inicio .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--alto); gap: 8px; }
+#tela-inicio .botao { flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 0; padding: 4px; text-align: center; border: 1.5px solid #6D7078; border-radius: 16px; box-sizing: border-box; }
+#tela-inicio .botao svg { flex: none; width: 32px; height: 32px; color: var(--amarelo); } #tela-inicio .botao b { font-size: 17px; line-height: 1.12; }
+#tela-inicio .botao.largo { grid-column: span 2; } #tela-inicio .botao.destaque { grid-column: span 2; flex-direction: row; gap: 12px; background: var(--amarelo); border-color: var(--amarelo); }
+#tela-inicio .botao.destaque b { font-size: 27px; color: #000; } #tela-inicio .botao.destaque svg { width: 42px; height: 42px; color: #000; }
+#tela-inicio.aperto .botao { gap: 3px; } #tela-inicio.aperto .botao svg { width: 25px; height: 25px; } #tela-inicio.aperto .botao b { font-size: 15px; } #tela-inicio.aperto .botao.destaque b { font-size: 23px; }
+@media (max-width: 380px) { #tela-inicio .botao b { font-size: 15px; } #tela-inicio .botao.destaque b { font-size: 23px; } #tela-inicio .botao.destaque svg { width: 34px; height: 34px; } }
+#tela-inicio .avisos { background: none; padding: 0; } #tela-inicio .av-cab { align-items: center; padding: 12px 0 7px; } #tela-inicio .av-cab b { font-size: 21px; }
+.av-n { min-width: 28px; height: 28px; padding: 0 7px; box-sizing: border-box; display: grid; place-items: center; border-radius: 14px; background: var(--amarelo); color: #000; font-size: 17px; font-weight: 800; }
+.av-cx { margin-bottom: 7px; background: var(--bloco); border-radius: 14px; overflow: hidden; border: 2px solid #FFE08A; } .av-cx.urgente { border-color: #B3261E; }
+#tela-inicio .av-cx > .av-linha { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 11px; padding: 4px 12px; border: 0; background: #FFE08A; color: #000; } #tela-inicio .av-cx.urgente > .av-linha { background: #B3261E; color: #fff; }
+.av-cx > .av-linha :is(.txt small, .av-ico, .av-ir) { color: inherit !important; } .av-ico svg { display: block; width: 27px; height: 27px; }
+.av-ir em, .av-ir i { font-style: normal; } .av-ir em { font-size: 14px; font-weight: 800; }
+.av-cx > :not(.av-linha) { margin-left: 12px; margin-right: 12px; } .av-cx > .av-dentro { margin: 6px 12px 6px 10px; }
+#tela-inicio .av-feito { border: 1.5px solid #6D7078; border-radius: 14px; background: var(--bloco); padding: 0 12px; } #tela-inicio .av-feito > button[data-feito-hoje] { gap: 11px; min-height: 46px; } #tela-inicio .av-feito > button > .av-ico { flex: 0 0 28px; } #tela-inicio .av-feito > button > .txt { flex: 1; min-width: 0; }
+#tela-inicio .av-mais { border: 0; font-weight: 800; font-size: 17px; } #tela-inicio .av-vazio { border: 0; }
+#tela-inicio.folga .av-cx > .av-linha { min-height: 58px; } #tela-inicio.folga .av-cx > .av-linha .txt b { font-size: 18px; }
+#tela-inicio.aperto .av-cx > .av-linha { min-height: 42px; } #tela-inicio.aperto .av-cx { margin-bottom: 5px; } #tela-inicio.aperto .av-cab { padding: 7px 0 4px; }
+/* "⚠ urgente" fica na linha de baixo do cartão, para o título ter a largura toda. */
+.av-cx.urgente > .av-linha:not([aria-expanded="true"]):has(small:not(:empty)) .av-ir { align-self: end; } .av-cx.urgente > .av-linha:not([aria-expanded="true"]):has(small:not(:empty)) .txt b { margin-right: -86px; }
+#tela-inicio .av-feito > button .txt :is(b, small) { line-height: 1.15; } #tela-inicio .av-feito > button { line-height: 1.15; } #tela-inicio.aperto .av-feito > button { font-size: 16px; min-height: 42px; }

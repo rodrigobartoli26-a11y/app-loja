@@ -1,4 +1,4 @@
-// Tela inicial: avisos no topo + botões. Funções parecidas ficam num botão só (Estoque, Compras e entregas, Outras tarefas).
+// Tela inicial: botões grandes em cima e avisos coloridos embaixo (formato escolhido pelo Rodrigo em 27/12). Funções parecidas ficam num botão só (Estoque, Compras e entregas, Outras tarefas).
 (function () {
   const $ = id => document.getElementById(id);
   // Cada tarefa uma vez só. A tela de cada papel diz o que fica na frente e o que fica dentro de um botão.
@@ -15,23 +15,39 @@
     outros: ['+', 'Outras tarefas', 'contagem semanal, entregas, pendências']
   };
   const TELAS = {
-    'Gestão': { frente: ['rotina', 'financeiro', 'compras', 'loja', 'pendencias', 'equipe'],
+    'Gestão': { frente: ['financeiro', 'rotina', 'compras', 'loja', 'pendencias'], // Ajustes fica no topo (btnAjustes)
       loja: ['hortifruti', 'contagem', 'embalagens', 'deposito', 'descarte', 'checklists', 'fechamento', 'historico'], compras: ['pedido', 'recebimento', 'entregas'] },
-    'Supervisora': { frente: ['hortifruti', 'recebimento', 'checklists', 'fechamento', 'estoque', 'compras', 'pendencias', 'historico'],
+    'Supervisora': { frente: ['checklists', 'hortifruti', 'recebimento', 'fechamento', 'estoque', 'compras', 'pendencias', 'historico'],
       estoque: ['contagem', 'embalagens', 'deposito', 'descarte'], compras: ['pedido', 'entregas'] },
     // Funcionárias: na frente o que fazem no dia a dia; o que é da semana ou de vez em quando fica em Outras tarefas.
-    'Equipe': { frente: ['checklists', 'hortifruti', 'deposito', 'recebimento', 'descarte', 'fechamento', 'outros'],
+    'Equipe': { frente: ['checklists', 'hortifruti', 'recebimento', 'deposito', 'descarte', 'fechamento', 'outros'], largo: 'fechamento',
       outros: ['contagem', 'entregas', 'pendencias'] }
   };
+  // Ícones em traço, na cor do texto.
+  const DES = {
+    dinheiro: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 12h.01M17.5 12h.01"/>',
+    prancheta: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.500 13l2.400 2.400 4.600-5"/>',
+    caminhao: '<path d="M2.500 6h11v10h-11zM13.500 9.500h4l3.500 3.500v3h-7.500z"/><circle cx="7" cy="17.500" r="1.900"/><circle cx="17" cy="17.500" r="1.900"/>',
+    loja: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/>',
+    chave: '<path d="M14.500 6.500a4 4 0 0 1 5-2l-2.600 2.600 1.900 1.900 2.600-2.600a4 4 0 0 1-5.400 5L8 19.500a2 2 0 0 1-3-3l8.200-8a4 4 0 0 1 1.300-2z"/>',
+    lista: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
+    caixa: '<path d="M12 3l8.500 4.500v9L12 21l-8.500-4.500v-9zM3.500 7.500L12 12l8.500-4.500M12 12v9"/>',
+    folha: '<path d="M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"/>',
+    foto: '<path d="M4 7h3.500L9 5h6l1.500 2H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/>',
+    lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+    relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
+    mais: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    carrinho: '<path d="M3 4h2.500l2.500 11h10l2-8H6.500"/><circle cx="9.500" cy="19" r="1.500"/><circle cx="16.500" cy="19" r="1.500"/>'
+  };
+  const DE_TAREFA = { financeiro: 'dinheiro', fechamento: 'dinheiro', banco: 'dinheiro', rotina: 'prancheta', checklists: 'prancheta', compras: 'carrinho', pedido: 'carrinho', entregas: 'caminhao', recebimento: 'foto', loja: 'loja', estoque: 'caixa', deposito: 'caixa', embalagens: 'caixa', contagem: 'caixa', hortifruti: 'folha', descarte: 'lixo', pendencias: 'chave', historico: 'relogio', outros: 'mais' };
+  const desenho = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (DES[DE_TAREFA[k]] || DES.lista) + '</svg>';
   const tela = () => TELAS[(App.sessao() || {}).papel] || TELAS.Equipe;
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function montar() {
-    const v = tela().frente, g = $('gradeInicio');
-    // Número ímpar de botões: Minha rotina (ou o último) ocupa a linha toda.
-    const largo = v.length % 2 ? v.includes('rotina') ? v.indexOf('rotina') : v.length - 1 : -1;
-    g.innerHTML = v.map((k, i) => { const [l, t, d] = TAREFAS[k]; return `<a class="botao${i === largo ? ' largo' : ''}" href="#${k}"><span class="ico">${esc(l)}</span><span class="txt"><b>${esc(t)}</b><small>${esc(d)}</small></span></a>`; }).join('');
-    g.style.setProperty('--linhas', Math.ceil(v.length / 2)); g.style.setProperty('--linhas3', Math.ceil(v.length / 3));
+    // Três por linha; o primeiro é o destaque amarelo e ocupa dois lugares.
+    const T = tela();
+    $('gradeInicio').innerHTML = T.frente.map((k, i) => `<a class="botao${i ? k === T.largo ? ' largo' : '' : ' destaque'}" href="#${k}">${desenho(k === 'compras' && App.ehDono() ? 'entregas' : k)}<b>${esc(TAREFAS[k][1])}</b></a>`).join('');
   }
   // Botão que junta tarefas: a escolha fica lá dentro. O "Voltar" da tarefa escolhida volta para essa lista.
   let veio = '';
@@ -87,7 +103,7 @@
   // Voltou para o app depois de um tempo: busca de novo, para "Atualizado" ser verdade.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('tela-inicio').hidden && Date.now() - buscouEm > 12e4) carregarAvisos(); });
   window.addEventListener('online', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
-  // Um bloco só, com até 6 avisos à vista (urgentes primeiro). A tela inteira cabe sem rolar: ver caber(). O resto fica em "ver mais", que diz se tem urgente lá.
+  // Um cartão por aviso, até 6 à vista (urgentes primeiro). A tela inteira cabe sem rolar: ver coube(). O resto fica em "Ver todos", que diz se tem urgente lá.
   let mostra = 3;
   // Aviso que só informa traz "ciente": toca, lê inteiro e tira da tela. Os outros somem quando forem resolvidos.
   let lista = [], todos = false, aberto = '';
@@ -96,24 +112,24 @@
   const horaTxt = v => { const m = Math.round(v * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''); };
   const qt = v => Number(v).toLocaleString('pt-BR');
   const lerGuardados = () => JSON.parse(localStorage.getItem('avisos') || '[]');
-  // Todos os botões sempre à vista, em qualquer tamanho de tela: se não couber, primeiro aperta as linhas, depois mostra menos avisos.
+  // Botões e avisos cabem sem rolar, em qualquer tamanho de tela: se não couber, primeiro diminui os botões e os cartões, depois mostra menos avisos.
   // Com algo aberto (ver mais, um aviso, as rotinas) a pessoa pediu para ver: aí pode rolar, e nada muda de tamanho.
   // Não comparar scrollHeight com innerHeight: em tela de medida quebrada (1080 px / 2,625) o arredondamento dá 1 px de diferença
   // e o app achava que nunca cabia. A altura da página é o maior entre 100dvh (min-height) e o conteúdo: passou do mínimo, não coube.
   function coube() {
     const b = document.body, min = parseFloat(getComputedStyle(b).minHeight) || window.innerHeight;
-    return b.getBoundingClientRect().height <= min + 1.5 && $('gradeInicio').getBoundingClientRect().bottom + window.scrollY <= window.innerHeight + 2;
+    return b.getBoundingClientRect().height <= min + 1.5 && $('avisos').getBoundingClientRect().bottom + window.scrollY <= window.innerHeight + 2;
   }
   function desenharAvisos() {
     if (todos || aberto || grupoAb || verFeito || $('tela-inicio').hidden) return pintar();
     // O quadro cresce com a quantidade: até 6 avisos, com letra maior quando sobra espaço.
-    for (const [n, jeito] of [[6, 'folga'], [6, ''], [5, 'folga'], [5, ''], [4, 'folga'], [4, ''], [3, 'folga'], [3, ''], [3, 'aperto desc'], [3, 'aperto'], [2, 'aperto'], [1, 'aperto']]) {
-      mostra = n; ['folga', 'aperto', 'desc'].forEach(c => $('tela-inicio').classList.toggle(c, jeito.split(' ').includes(c))); pintar();
+    for (const [n, jeito] of [[6, 'folga'], [6, ''], [5, 'folga'], [5, ''], [4, 'folga'], [4, ''], [3, 'folga'], [3, ''], [3, 'aperto'], [2, 'aperto'], [1, 'aperto']]) {
+      mostra = n; ['folga', 'aperto'].forEach(c => $('tela-inicio').classList.toggle(c, jeito === c)); pintar();
       if (coube()) return;
     }
   }
   // Gestão: uma linha por assunto; o toque mostra os avisos dela. Assunto com um aviso só mostra o próprio aviso.
-  const ASSUNTOS = { pagar: 'Pagar', compras: 'Compras e entregas', dinheiro: 'Dinheiro da loja', loja: 'Loja' };
+  const ASSUNTOS = { pagar: 'Pagar', compras: 'Compras e entregas', dinheiro: 'Dinheiro da loja', loja: 'Loja' }, DO_ASSUNTO = { pagar: 'financeiro', compras: 'entregas', dinheiro: 'financeiro', loja: 'loja' };
   const assunto = a => a.pin || a.rotina ? '' : a.contas || a.pix ? 'pagar' : a.banco || a.envelope || a.aprova || a.abertos || a.ligacao ? 'dinheiro' : a.precos || ['entregas', 'pedido', 'embalagens', 'recebimento'].includes(a.ir) || /^Hortifruti aguardando/.test(a.titulo) ? 'compras' : 'loja';
   const curto = a => a.pix ? a.pix.forn : a.contas ? a.titulo.replace(/^Contas a pagar: /, '') : a.titulo.replace(/^(.*?) – pedido de .* não chegou$/, '$1 atrasado').replace(/^Conferir recebimento: /, 'conferir ').replace(/^Preço subiu.*/, 'preço subiu');
   let grupoAb = '';
@@ -130,30 +146,36 @@
   window.addEventListener('resize', () => { if (larg === innerWidth && alt === innerHeight) return; larg = innerWidth; alt = innerHeight; if (!$('tela-inicio').hidden) desenharAvisos(); });
   new ResizeObserver(() => { if (!$('tela-inicio').hidden) desenharAvisos(); }).observe($('barraFila')); // a faixa da fila entrou ou saiu: muda o espaço
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!$('tela-inicio').hidden) desenharAvisos(); }); // a letra do app chega depois e muda a altura
-  function umAviso(a) {
-    return a.itens || a.contas || a.pix || a.precos || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a)) : `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
-        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small>${esc(App.trocarNomes(a.sub))}</small></span><span class="av-ir" aria-hidden="true">${a.ir || a.pin ? '▶' : '▼'}</span></a>`;
+  // k = desenho do cartão. Sem k: aviso dentro de um assunto aberto, em linha simples.
+  const iconeDe = a => a.itens ? 'estoque' : a.contas || a.pix || a.banco || a.envelope || a.aprova || a.abertos ? 'financeiro' : a.precos ? 'compras' : a.rotina ? 'rotina' : a.ir;
+  const pontaE = (urg, k) => '<span class="av-ico" aria-hidden="true">' + (k !== undefined ? desenho(k) : urg ? '⚠' : '•') + '</span>';
+  const pontaD = (urg, k, seta) => '<span class="av-ir">' + (k !== undefined && urg && seta !== '▲' ? '<em>⚠ urgente</em> ' : '') + '<i aria-hidden="true">' + seta + '</i></span>';
+  const cartao = (av, html) => '<div class="av-cx' + (av.some(a => a.tipo === 'critico') ? ' urgente' : '') + '">' + html + '</div>';
+  function umAviso(a, k) {
+    const u = a.tipo === 'critico';
+    return a.itens || a.contas || a.pix || a.precos || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(u, k)}
+        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small>${esc(App.trocarNomes(a.sub))}</small></span>${pontaD(u, k, a.ir || a.pin ? '▶' : '▼')}</a>`;
   }
   const grupoAberto = x => grupoAb === x.k || !!aberto && x.av.some(a => chaveDe(a) === aberto);
   function umaLinha(x) {
-    if (x.av.length === 1) return umAviso(x.av[0]);
+    if (x.av.length === 1) return cartao(x.av, umAviso(x.av[0], iconeDe(x.av[0]) || ''));
     const ab = grupoAberto(x), u = temUrg(x);
-    return `<a class="av-linha av-grupo${u ? ' urgente' : ''}" role="button" tabindex="0" data-grupo="${x.k}" aria-expanded="${ab}"><span class="av-ico" aria-hidden="true">${u ? '⚠' : '•'}</span><span class="txt"><b>${ASSUNTOS[x.k]}: ${x.av.length} avisos</b><small${ab ? ' hidden' : ''}>${esc(App.trocarNomes(x.av.map(curto).join(', ')))}</small></span><span class="av-ir" aria-hidden="true">${ab ? '▲' : '▼'}</span></a>` + (ab ? '<div class="av-dentro">' + x.av.map(umAviso).join('') + '</div>' : '');
+    return cartao(x.av, `<a class="av-linha av-grupo${u ? ' urgente' : ''}" role="button" tabindex="0" data-grupo="${x.k}" aria-expanded="${ab}">${pontaE(u, DO_ASSUNTO[x.k])}<span class="txt"><b>${ASSUNTOS[x.k]}: ${x.av.length} avisos</b><small${ab ? ' hidden' : ''}>${esc(App.trocarNomes(x.av.map(curto).join(', ')))}</small></span>${pontaD(u, x.k, ab ? '▲' : '▼')}</a>` + (ab ? '<div class="av-dentro">' + x.av.map(a => umAviso(a)).join('') + '</div>' : ''));
   }
   function pintar() {
-    const l = linhas(), urg = lista.filter(a => a.tipo === 'critico').length, ver = todos ? l.length : Math.min(mostra, l.length), resto = l.length - ver, urgResto = l.slice(ver).filter(temUrg).length;
+    const l = linhas(), ver = todos ? l.length : Math.min(mostra, l.length), resto = l.length - ver, urgResto = l.slice(ver).filter(temUrg).length;
     const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
-    $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (urg ? '<small class="urg">⚠ ' + urg + (urg === 1 ? ' urgente' : ' urgentes') + '</small>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
+    $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (lista.length ? '<span class="av-n">' + lista.length + '</span>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + l.slice(0, ver).map(umaLinha).join('') +
-      (resto > 0 || todos && l.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ ver menos' : '▼ ver mais ' + resto + (urgResto ? ' (⚠ ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       linhaFeito() +
+      (resto > 0 || todos && l.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ Ver menos' : 'Ver todos os ' + lista.length + ' avisos' + (urgResto ? ' (⚠ mais ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       (situacao === 'falhou' && navigator.onLine ? '<button type="button" class="av-mais" data-denovo>↻ Tentar de novo</button>' : '');
   }
   function linhaFeito() {
     if (!feito) return '';
     const falta = feito.feito.filter(x => !x.ok).length, atras = feito.feito.filter(x => x.atrasado).length;
     const st = x => x.ok ? '<span class="ok">✓ ' + esc(x.quem.split(' ')[0]) + (x.hora ? ', ' + x.hora : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') + '</span>' : x.atrasado ? '<span class="atraso">⚠ atrasado</span>' : '<span>ainda não</span>', marcar = x => x.alerta && !x.ok ? '<button type="button" class="btn-acao" data-marca="' + esc(x.k) + '" data-nome="' + esc(x.n) + '">✓ Marcar como feito</button>' : '';
-    return '<div class="av-feito' + (atras ? ' atraso' : '') + '"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span>' + (atras ? '⚠ ' : falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b><small>' + (atras ? atras + (atras === 1 ? ' atrasada. ' : ' atrasadas. ') : '') + esc(feito.sub) + '</small></span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
+    return '<div class="av-feito' + (atras ? ' atraso' : '') + '"><button type="button" data-feito-hoje aria-expanded="' + verFeito + '"><span class="av-ico" aria-hidden="true">' + desenho('') + '</span><span class="txt">' + (atras ? '⚠ ' : falta ? '' : '✓ ') + '<b>' + esc(feito.titulo) + '</b><small>' + (atras ? atras + (atras === 1 ? ' atrasada. ' : ' atrasadas. ') : '') + esc(feito.sub) + '</small></span><span class="av-ir" aria-hidden="true">' + (verFeito ? '▲' : '▼') + '</span></button>' +
       (verFeito ? '<ul>' + feito.feito.map(x => { const t = '<b>' + esc(x.n) + (x.ate ? '<small>' + (x.tarefa ? esc(x.tarefa) + ', ' : '') + 'até ' + horaTxt(x.ate) + '</small>' : '') + '</b>' + st(x); return '<li>' + (x.ir && !x.ok ? '<a href="#' + esc(x.ir) + '">' + t + '<span class="av-ir" aria-hidden="true">▶</span></a>' : t) + marcar(x) + '</li>'; }).join('') + '</ul>' + (App.ehGestao() ? '<button type="button" class="btn-acao" data-anteriores>◀ Ver dias anteriores</button>' : '') : '') + '</div>';
   }
   // Contas vencidas e de hoje, ali mesmo na tela inicial. Para marcar como paga, abre o Financeiro.
@@ -184,10 +206,10 @@
     aberto = ''; const fora = l => l.filter(y => chaveDe(y) !== chaveDe(a)); lista = fora(lista); if (memoria) memoria.av = fora(memoria.av);
     App.toast('✓ Envelope conferido.'); carregarAvisos();
   }
-  function informa(a, i) {
-    const ab = aberto === chaveDe(a);
-    return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}"><span class="av-ico" aria-hidden="true">${a.tipo === 'critico' ? '⚠' : '•'}</span>
-        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small${ab && (a.itens || a.precos) ? ' hidden' : ''}>${esc(App.trocarNomes(a.sub))}</small></span><span class="av-ir" aria-hidden="true">${ab ? '▲' : '▼'}</span></a>` +
+  function informa(a, i, k) {
+    const ab = aberto === chaveDe(a), u = a.tipo === 'critico';
+    return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}">${pontaE(u, k)}
+        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small${ab && (a.itens || a.precos) ? ' hidden' : ''}>${esc(App.trocarNomes(a.sub))}</small></span>${pontaD(u, k, ab ? '▲' : '▼')}</a>` +
       (ab && a.itens ? '<div class="av-itens"><div class="cab"><span>Item</span><span>Tem</span><span>Mínimo</span></div>' + a.itens.map(x => '<div><span>' + esc(App.nome(x.n)) + ' <small>' + esc(App.detalhe(x.n)) + '</small></span><b>' + (x.tem > 0 ? '▼ ' + qt(x.tem) : '✕ acabou') + '</b><span>' + qt(x.min) + '</span></div>').join('') + '</div>' : '') +
       (ab && a.contas ? listaContas(a) : '') +
       (ab && a.pix ? HortiPix.html(a.pix, a.hoje) : '') +
