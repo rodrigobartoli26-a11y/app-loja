@@ -24,6 +24,9 @@
     grafico: '<path d="M4 20h16M6.500 16v-4M12 16V6M17.500 16V9"/>',
     calendario: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',
     banco: '<path d="M3 9.500L12 4l9 5.500zM5 20h14M6.500 10v7M12 10v7M17.500 10v7"/>',
+    fechar: '<path d="M6 6l12 12M18 6L6 18"/>',
+    imagem: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.500" cy="9.500" r="1.600"/><path d="M4 18l5.500-5 3.500 3 3-2.500 4.500 4"/>',
+    luz: '<path d="M13 3L5 13.500h6L10 21l9-11h-6.500z"/>',
     sino: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"/>'
   };
   // Nome da tarefa ou do painel → desenho.
