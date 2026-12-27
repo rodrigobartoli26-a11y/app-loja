@@ -136,8 +136,6 @@
   $('hiData').addEventListener('change', () => { if ($('hiData').value) carregar($('hiData').value); });
 
   document.addEventListener('tela', e => { if (e.detail !== 'historico') return;
-    // Veio de "Ver dias anteriores" na tela inicial: abre em ontem, já com a lista do que ficou sem fazer.
-    if (App.irHistorico) { App.irHistorico = false; abertos = { semFazer: true }; const o = new Date(); o.setDate(o.getDate() - 1); return carregar(isoLocal(o), true); }
     carregar($('hiData').value || isoLocal(new Date())); });
   if (!$('tela-historico').hidden) carregar(isoLocal(new Date()));
 })();
