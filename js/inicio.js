@@ -1,4 +1,4 @@
-// Tela inicial: botões grandes em cima e avisos coloridos embaixo (formato escolhido pelo Rodrigo em 27/12). Funções parecidas ficam num botão só (Estoque, Compras e entregas, Outras tarefas).
+// Tela inicial: botões grandes em cima e avisos em cartões escuros embaixo, com a cor só na faixa, no ícone e no "⚠ Urgente" (escolhido pelo Rodrigo em 27/12). Funções parecidas ficam num botão só (Estoque, Compras e entregas, Outras tarefas).
 (function () {
   const $ = id => document.getElementById(id);
   // Cada tarefa uma vez só. A tela de cada papel diz o que fica na frente e o que fica dentro de um botão.
@@ -20,7 +20,7 @@
     'Supervisora': { frente: ['checklists', 'hortifruti', 'recebimento', 'fechamento', 'estoque', 'compras', 'pendencias', 'historico'],
       estoque: ['contagem', 'embalagens', 'deposito', 'descarte'], compras: ['pedido', 'entregas'] },
     // Funcionárias: na frente o que fazem no dia a dia; o que é da semana ou de vez em quando fica em Outras tarefas.
-    'Equipe': { frente: ['checklists', 'hortifruti', 'recebimento', 'deposito', 'descarte', 'fechamento', 'outros'], largo: 'fechamento',
+    'Equipe': { frente: ['checklists', 'hortifruti', 'recebimento', 'deposito', 'descarte', 'fechamento', 'outros'],
       outros: ['contagem', 'entregas', 'pendencias'] }
   };
   // Ícones em traço, na cor do texto.
@@ -45,9 +45,11 @@
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function montar() {
-    // Três por linha; o primeiro é o destaque amarelo e ocupa dois lugares.
-    const T = tela();
-    $('gradeInicio').innerHTML = T.frente.map((k, i) => `<a class="botao${i ? k === T.largo ? ' largo' : '' : ' destaque'}" href="#${k}">${desenho(k === 'compras' && App.ehDono() ? 'entregas' : k)}<b>${esc(TAREFAS[k][1])}</b></a>`).join('');
+    // O primeiro é o destaque amarelo. Os outros ficam todos do mesmo tamanho, sem buraco no fim: 6 = duas linhas de três; 4 = duas de dois;
+    // 7 = três por linha, com o destaque ocupando dois lugares.
+    const T = tela(), n = T.frente.length - 1;
+    $('gradeInicio').className = 'grade' + (n % 3 === 1 && n !== 4 ? '' : ' inteiro') + (n === 4 ? ' dois' : '');
+    $('gradeInicio').innerHTML = T.frente.map((k, i) => `<a class="botao${i ? '' : ' destaque'}" href="#${k}">${desenho(k === 'compras' && App.ehDono() ? 'entregas' : k)}<b>${esc(TAREFAS[k][1])}</b></a>`).join('');
   }
   // Botão que junta tarefas: a escolha fica lá dentro. O "Voltar" da tarefa escolhida volta para essa lista.
   let veio = '';
@@ -139,7 +141,7 @@
   function desenharAvisos() {
     if (todos || aberto || grupoAb || $('tela-inicio').hidden) return pintar();
     // O quadro cresce com a quantidade: até 6 avisos, com letra maior quando sobra espaço.
-    for (const [n, jeito] of [[6, 'folga'], [6, ''], [5, 'folga'], [5, ''], [4, 'folga'], [4, ''], [3, 'folga'], [3, ''], [3, 'aperto'], [2, 'aperto'], [1, 'aperto']]) {
+    for (const [n, jeito] of [[6, 'folga'], [6, ''], [5, 'folga'], [5, ''], [4, 'folga'], [4, ''], [3, 'folga'], [3, ''], [4, 'aperto'], [3, 'aperto'], [2, 'aperto'], [1, 'aperto']]) {
       mostra = n; ['folga', 'aperto'].forEach(c => $('tela-inicio').classList.toggle(c, jeito === c)); pintar();
       if (coube()) return;
     }
@@ -161,22 +163,26 @@
   let larg = 0, alt = 0;
   window.addEventListener('resize', () => { if (larg === innerWidth && alt === innerHeight) return; larg = innerWidth; alt = innerHeight; if (!$('tela-inicio').hidden) desenharAvisos(); });
   new ResizeObserver(() => { if (!$('tela-inicio').hidden) desenharAvisos(); }).observe($('barraFila')); // a faixa da fila entrou ou saiu: muda o espaço
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!$('tela-inicio').hidden) desenharAvisos(); }); // a letra do app chega depois e muda a altura
+  // A letra do app chega depois (às vezes em partes) e muda a altura.
+  if (document.fonts && document.fonts.ready) { const medir = () => { if (!$('tela-inicio').hidden) desenharAvisos(); }; document.fonts.ready.then(medir); document.fonts.addEventListener('loadingdone', medir); }
   // k = desenho do cartão. Sem k: aviso dentro de um assunto aberto, em linha simples.
   const iconeDe = a => a.itens ? 'estoque' : a.contas || a.pix || a.banco || a.envelope || a.aprova || a.abertos ? 'financeiro' : a.precos ? 'compras' : a.rotina ? 'rotina' : a.ir;
-  const pontaE = (urg, k) => '<span class="av-ico" aria-hidden="true">' + (k !== undefined ? desenho(k) : urg ? '⚠' : '•') + '</span>';
-  const pontaD = (urg, k, seta) => '<span class="av-ir">' + (k !== undefined && urg && seta !== '▲' ? '<em>⚠ urgente</em> ' : '') + '<i aria-hidden="true">' + seta + '</i></span>';
+  const pontaE = k => '<span class="av-ico" aria-hidden="true">' + (k !== undefined ? desenho(k) : '•') + '</span>';
+  // Uma seta só, à direita; vira para baixo quando o aviso está aberto (css, aria-expanded).
+  const SETA = '<span class="av-ir" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.500 2.500L11 8l-5.500 5.500"/></svg></span>';
+  // Linha de baixo do aviso. "⚠ Urgente" vem sempre no começo dela, igual em todos. Aberto, os detalhes já estão embaixo: fica só o "⚠ Urgente".
+  const embaixo = (urg, txt, some) => '<small' + (some && !urg ? ' hidden' : '') + '>' + (urg ? '<em>⚠ Urgente</em>' + (some || !txt ? '' : ' · ') : '') + (some ? '' : esc(App.trocarNomes(txt || ''))) + '</small>';
   const cartao = (av, html) => '<div class="av-cx' + (av.some(a => a.tipo === 'critico') ? ' urgente' : '') + '">' + html + '</div>';
   function umAviso(a, k) {
     const u = a.tipo === 'critico';
-    return a.itens || a.contas || a.pix || a.precos || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(u, k)}
-        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small>${esc(App.trocarNomes(a.sub))}</small></span>${pontaD(u, k, a.ir || a.pin ? '▶' : '▼')}</a>`;
+    return a.itens || a.contas || a.pix || a.precos || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(k)}
+        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b>${embaixo(u, a.sub)}</span>${SETA}</a>`;
   }
   const grupoAberto = x => grupoAb === x.k || !!aberto && x.av.some(a => chaveDe(a) === aberto);
   function umaLinha(x) {
     if (x.av.length === 1) return cartao(x.av, umAviso(x.av[0], iconeDe(x.av[0]) || ''));
     const ab = grupoAberto(x), u = temUrg(x);
-    return cartao(x.av, `<a class="av-linha av-grupo${u ? ' urgente' : ''}" role="button" tabindex="0" data-grupo="${x.k}" aria-expanded="${ab}">${pontaE(u, DO_ASSUNTO[x.k])}<span class="txt"><b>${ASSUNTOS[x.k]}: ${x.av.length} avisos</b><small${ab ? ' hidden' : ''}>${esc(App.trocarNomes(x.av.map(curto).join(', ')))}</small></span>${pontaD(u, x.k, ab ? '▲' : '▼')}</a>` + (ab ? '<div class="av-dentro">' + x.av.map(a => umAviso(a)).join('') + '</div>' : ''));
+    return cartao(x.av, `<a class="av-linha av-grupo${u ? ' urgente' : ''}" role="button" tabindex="0" data-grupo="${x.k}" aria-expanded="${ab}">${pontaE(DO_ASSUNTO[x.k])}<span class="txt"><b>${ASSUNTOS[x.k]}: ${x.av.length} avisos</b>${embaixo(u, x.av.map(curto).join(', '), ab)}</span>${SETA}</a>` + (ab ? '<div class="av-dentro">' + x.av.map(a => umAviso(a)).join('') + '</div>' : ''));
   }
   function pintar() {
     const gira = situacao === 'carrega', l = gira && !velhos ? [] : linhas(), ver = todos ? l.length : Math.min(mostra, l.length), resto = l.length - ver, urgResto = l.slice(ver).filter(temUrg).length;
@@ -216,8 +222,8 @@
   }
   function informa(a, i, k) {
     const ab = aberto === chaveDe(a), u = a.tipo === 'critico';
-    return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}${a.itens ? ' nomes' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}">${pontaE(u, k)}
-        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b><small${ab && (a.itens || a.precos) ? ' hidden' : ''}>${esc(App.trocarNomes(a.sub))}</small></span>${pontaD(u, k, ab ? '▲' : '▼')}</a>` +
+    return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}${a.itens ? ' nomes' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}">${pontaE(k)}
+        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b>${embaixo(u, a.sub, ab && (a.itens || a.precos))}</span>${SETA}</a>` +
       (ab && a.itens ? '<div class="av-itens"><div class="cab"><span>Item</span><span>Tem</span><span>Mínimo</span></div>' + a.itens.map(x => '<div><span>' + esc(App.nome(x.n)) + ' <small>' + esc(App.detalhe(x.n)) + '</small></span><b>' + (x.tem > 0 ? '▼ ' + qt(x.tem) : '✕ acabou') + '</b><span>' + qt(x.min) + '</span></div>').join('') + '</div>' : '') +
       (ab && a.contas ? listaContas(a) : '') +
       (ab && a.pix ? HortiPix.html(a.pix, a.hoje) : '') +

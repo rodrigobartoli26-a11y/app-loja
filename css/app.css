@@ -670,35 +670,31 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 #fiContas .grupo-cab { margin-top: 6px; } #fiContas .grupo-cab small { text-align: right; line-height: 1.2; white-space: nowrap; } #fiContas .grupo-cab + .fi-grupo { margin-top: 6px; } #fiContas .fi-dica { margin: 6px 4px 10px; }
 #fiOutras { margin-top: 18px; } #fiGuardadas { margin-top: 14px; }
 /* Gestão: avisos por assunto e entregas em uma linha */
-.av-dentro { margin: 0 0 6px 10px; padding-left: 10px; border-left: 3px solid var(--amarelo); } .av-dentro .av-linha:first-child { border-top: 0; }
 .en-item + .en-item { border-top: 1px solid rgba(255,255,255,.18); } .en-item .aj-item { min-height: 54px; padding: 6px 12px; } .en-item .aj-item small.alerta { color: var(--vermelho); font-weight: 700; } .en-item .cartao { margin: 0; border: 0; background: none; padding-top: 0; }
 #tela-financeiro .cab-tela .abas { grid-template-columns: 1fr 1fr; } #tela-financeiro .aba[hidden] { display: none; }
-/* Tela inicial (27/12): botões grandes em cima, avisos em cartões coloridos embaixo. Vermelho e amarelo vêm sempre com ícone e palavra. */
+/* Tela inicial (27/12): botões grandes em cima, avisos em cartões escuros embaixo. A cor fica só na faixa do lado, no ícone e no "⚠ Urgente", sempre com a palavra. */
 .btn-topo.ajuda[hidden] { display: none; } a.btn-topo { display: grid; place-items: center; box-sizing: border-box; text-decoration: none; }
-#tela-inicio { --alto: 92px; } #tela-inicio.folga { --alto: 104px; } #tela-inicio.aperto { --alto: 70px; }
-#tela-inicio .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--alto); gap: 8px; }
-#tela-inicio .botao { flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 0; padding: 4px; text-align: center; border: 1.5px solid #6D7078; border-radius: 16px; box-sizing: border-box; }
-#tela-inicio .botao svg { flex: none; width: 32px; height: 32px; color: var(--amarelo); } #tela-inicio .botao b { font-size: 17px; line-height: 1.12; }
-#tela-inicio .botao.largo { grid-column: span 2; } #tela-inicio .botao.destaque { grid-column: span 2; flex-direction: row; gap: 12px; background: var(--amarelo); border-color: var(--amarelo); }
+#tela-inicio { --alto: 84px; --topo: 70px; } #tela-inicio.folga { --alto: 96px; --topo: 76px; } #tela-inicio.aperto { --alto: 66px; --topo: 54px; }
+#tela-inicio .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--alto); gap: 10px; } #tela-inicio .grade.dois { grid-template-columns: repeat(2, minmax(0, 1fr)); } #tela-inicio .grade.inteiro { grid-template-rows: var(--topo); }
+#tela-inicio .botao { flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 0; padding: 4px 10px; text-align: center; border: 0; border-radius: 16px; box-sizing: border-box; }
+#tela-inicio .botao svg { flex: none; width: 30px; height: 30px; color: var(--amarelo); } #tela-inicio .botao b { font-size: 16.5px; line-height: 1.12; }
+#tela-inicio .botao.destaque { grid-column: span 2; flex-direction: row; gap: 12px; background: var(--amarelo); } #tela-inicio .inteiro .botao.destaque { grid-column: 1 / -1; }
 #tela-inicio .botao.destaque b { font-size: 27px; color: #000; } #tela-inicio .botao.destaque svg { width: 42px; height: 42px; color: #000; }
-#tela-inicio.aperto .botao { gap: 3px; } #tela-inicio.aperto .botao svg { width: 25px; height: 25px; } #tela-inicio.aperto .botao b { font-size: 15px; } #tela-inicio.aperto .botao.destaque b { font-size: 23px; }
-@media (max-width: 380px) { #tela-inicio .botao b { font-size: 15px; } #tela-inicio .botao.destaque b { font-size: 23px; } #tela-inicio .botao.destaque svg { width: 34px; height: 34px; } }
-#tela-inicio .avisos { background: none; padding: 0; } #tela-inicio .av-cab { align-items: center; padding: 12px 0 7px; } #tela-inicio .av-cab b { font-size: 21px; }
+#tela-inicio.aperto .grade { gap: 8px; } #tela-inicio.aperto .botao { gap: 3px; padding: 3px 6px; } #tela-inicio.aperto .botao svg { width: 24px; height: 24px; } #tela-inicio.aperto .botao b { font-size: 15px; } #tela-inicio.aperto .botao.destaque b { font-size: 23px; } #tela-inicio.aperto .botao.destaque svg { width: 34px; height: 34px; }
+@media (max-width: 395px) { #tela-inicio .botao { padding: 4px 5px; } } @media (max-width: 380px) { #tela-inicio .botao b { font-size: 15px; } #tela-inicio .botao.destaque b { font-size: 23px; } #tela-inicio .botao.destaque svg { width: 34px; height: 34px; } }
+#tela-inicio .avisos { background: none; padding: 0; } #tela-inicio .av-cab { align-items: center; padding: 14px 0 8px; } #tela-inicio .av-cab b { font-size: 21px; }
 .av-n { min-width: 28px; height: 28px; padding: 0 7px; box-sizing: border-box; display: grid; place-items: center; border-radius: 14px; background: var(--amarelo); color: #000; font-size: 17px; font-weight: 800; }
-.av-cx { margin-bottom: 7px; background: var(--bloco); border-radius: 14px; overflow: hidden; border: 2px solid #FFE6A8; } .av-cx.urgente { border-color: #F8D3D2; }
-#tela-inicio .av-cx > .av-linha { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 11px; padding: 4px 12px; border: 0; background: #FFE6A8; color: #4A3500; } #tela-inicio .av-cx.urgente > .av-linha { background: #F8D3D2; color: #7A0C12; }
-.av-cx > .av-linha :is(.txt small, .av-ico, .av-ir) { color: inherit !important; } .av-ico svg { display: block; width: 27px; height: 27px; }
-.av-ir em, .av-ir i { font-style: normal; } .av-ir em { font-size: 14px; font-weight: 800; }
-.av-cx > :not(.av-linha) { margin-left: 12px; margin-right: 12px; } .av-cx > .av-dentro { margin: 6px 12px 6px 10px; }
+.av-cx { position: relative; margin-bottom: 8px; background: var(--bloco); border-radius: 16px; overflow: hidden; } .av-cx::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--amarelo); } .av-cx.urgente::before { background: var(--vermelho); }
+#tela-inicio .av-cx > .av-linha { grid-template-columns: 28px minmax(0, 1fr) 16px; gap: 12px; min-height: 54px; padding: 6px 12px 6px 16px; border: 0; } #tela-inicio .av-cx > .av-linha .txt b { font-size: 18px; } #tela-inicio .av-cx > .av-linha .txt small { margin-top: 1px; font-size: 15.5px; line-height: 1.22; }
+.av-ico svg { display: block; width: 27px; height: 27px; } .av-linha small em { font-style: normal; font-weight: 800; color: var(--vermelho); }
+#tela-inicio .av-ir { color: #A3A6AE; } .av-ir svg { display: block; width: 16px; height: 16px; } .av-linha[aria-expanded="true"] .av-ir svg { transform: rotate(90deg); }
+.av-cx > :not(.av-linha) { margin-left: 16px; margin-right: 12px; } .av-cx > .av-dentro { margin: 0 12px 6px 16px; padding-left: 0; border-left: 0; } #tela-inicio .av-dentro .av-linha { grid-template-columns: 24px minmax(0, 1fr) 16px; } #tela-inicio .av-dentro .av-linha:first-child { border-top: 1px solid rgba(255,255,255,.18); }
 #tela-inicio .av-mais { border: 0; font-weight: 800; font-size: 17px; } #tela-inicio .av-vazio { border: 0; }
-#tela-inicio.folga .av-cx > .av-linha { min-height: 58px; } #tela-inicio.folga .av-cx > .av-linha .txt b { font-size: 18px; }
-#tela-inicio.aperto .av-cx > .av-linha { min-height: 42px; } #tela-inicio.aperto .av-cx { margin-bottom: 5px; } #tela-inicio.aperto .av-cab { padding: 7px 0 4px; }
-/* "⚠ urgente" fica na linha de baixo do cartão, para o título ter a largura toda. */
-.av-cx.urgente > .av-linha:not([aria-expanded="true"]):has(small:not(:empty)) .av-ir { align-self: end; } .av-cx.urgente > .av-linha:not([aria-expanded="true"]):has(small:not(:empty)) .txt b { margin-right: -86px; }
-/* Estoque crítico: nomes em duas linhas, na largura toda; "⚠ urgente" sobe para a linha do título. */
-.av-cx.urgente > .av-linha.nomes:not([aria-expanded="true"]):has(small:not(:empty)) .av-ir { align-self: start; line-height: 1.15; } .av-cx.urgente > .av-linha.nomes:not([aria-expanded="true"]):has(small:not(:empty)) .txt b { margin-right: 0; }
-#tela-inicio .av-cx > .av-linha.nomes .txt small { margin-right: -86px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } #tela-inicio .av-cx > .av-linha.nomes .txt small[hidden] { display: none; }
-@media (max-width: 380px) { #tela-inicio .av-cx > .av-linha.nomes .txt b { font-size: 15px; } #tela-inicio .av-linha.nomes .av-ir em { font-size: 13px; } }
+#tela-inicio.folga .av-cx > .av-linha { min-height: 62px; padding-top: 8px; padding-bottom: 8px; }
+#tela-inicio.aperto .av-cx > .av-linha { min-height: 44px; padding-top: 3px; padding-bottom: 3px; } #tela-inicio.aperto .av-cx > .av-linha .txt b { font-size: 16px; } #tela-inicio.aperto .av-cx > .av-linha .txt small { margin-top: 0; font-size: 14.5px; line-height: 1.15; } #tela-inicio.aperto .av-cx { margin-bottom: 6px; } #tela-inicio.aperto .av-cab { padding: 8px 0 5px; }
+/* Estoque crítico: nomes em duas linhas. */
+#tela-inicio .av-cx > .av-linha.nomes .txt small { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } #tela-inicio .av-cx > .av-linha.nomes .txt small[hidden] { display: none; }
+@media (max-width: 380px) { #tela-inicio .av-cx > .av-linha .txt b { font-size: 16px; } #tela-inicio .av-cx > .av-linha .txt small { font-size: 14.5px; } #tela-inicio .av-cx > .av-linha { gap: 10px; padding-left: 14px; } }
 /* Carregando (js/status.js): logo ao abrir o app, cartão ao salvar, círculo no lugar dos dados em cada tela. */
 .roda { flex: none; width: 34px; height: 34px; box-sizing: border-box; border: 5px solid rgba(255,255,255,.22); border-top-color: var(--amarelo); border-radius: 50%; animation: roda 1s linear infinite; } @keyframes roda { to { transform: rotate(1turn); } }
 .abrindo { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--amarelo); color: #000; font-size: 22px; } .abrindo img { width: 190px; height: auto; } .abrindo .roda { width: 40px; height: 40px; border-color: rgba(0,0,0,.2); border-top-color: #000; }
