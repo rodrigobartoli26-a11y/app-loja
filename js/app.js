@@ -4,7 +4,7 @@
 
   // ---------- Ajuda ❓ (3 a 5 passos por tela, funciona sem internet) ----------
   const AJUDA = {
-    inicio: { t: 'Tela inicial', p: ['Toque no botão da tarefa que vai fazer. Não achou? Olhe dentro de Outras tarefas (equipe) ou de Compras e entregas e Loja (Gestão) ou Estoque (Supervisora).', 'Seu nome aparece no topo. Se não for você, toque em "Trocar".', 'No alto: ✓ Online, ⏳ Carregando ou ✕ Offline. Sem internet dá para usar: tudo fica guardado no celular.', 'Estoque crítico: toque no aviso para ver quanto tem de cada item.', 'Gestão: os avisos ficam juntos por assunto (Pagar, Compras e entregas, Loja). Toque no assunto para ver cada um. Aviso com ▼ abre ali mesmo. O que só informa (caixa, preço) tem o botão ✓ Estou ciente. Os outros somem quando forem resolvidos.', 'Toque em "Rotinas da loja hoje" para ver o que falta e quem fez cada uma. Toque na que falta para abrir a tarefa.', 'Gestão: em "Ver dias anteriores" aparece o que ficou sem fazer.', 'Faixa preta no topo = registros guardados esperando internet. Eles vão sozinhos.'] },
+    inicio: { t: 'Tela inicial', p: ['Toque no botão da tarefa que vai fazer. Não achou? Olhe dentro de Outras tarefas (equipe) ou de Compras e entregas e Loja (Gestão) ou Estoque (Supervisora).', 'Os avisos ficam embaixo dos botões. Vermelho com ⚠ urgente: resolver logo. Amarelo: pode esperar um pouco. Se houver mais, toque em "Ver todos".', 'Gestão: Ajustes fica no alto, no botão ao lado do "?".', 'Seu nome aparece no topo. Se não for você, toque em "Trocar".', 'No alto: ✓ Online, ⏳ Carregando ou ✕ Offline. Sem internet dá para usar: tudo fica guardado no celular.', 'Estoque crítico: toque no aviso para ver quanto tem de cada item.', 'Gestão: os avisos ficam juntos por assunto (Pagar, Compras e entregas, Loja). Toque no assunto para ver cada um. Aviso com ▼ abre ali mesmo. O que só informa (caixa, preço) tem o botão ✓ Estou ciente. Os outros somem quando forem resolvidos.', 'Toque em "Rotinas da loja hoje" para ver o que falta e quem fez cada uma. Toque na que falta para abrir a tarefa.', 'Gestão: em "Ver dias anteriores" aparece o que ficou sem fazer.', 'Faixa preta no topo = registros guardados esperando internet. Eles vão sozinhos.'] },
     estoque: { t: 'Estoque', p: ['Aqui ficam as contagens, a busca no depósito e o descarte.', 'Toque no que vai fazer. O ◀ Voltar da tarefa volta para esta lista.'] },
     compras: { t: 'Compras e entregas', p: ['Aqui ficam o pedido aos fornecedores e o que vai chegar.', 'Toque no que vai fazer. O ◀ Voltar da tarefa volta para esta lista.'] },
     loja: { t: 'Loja', p: ['Aqui ficam as contagens, a busca no depósito, o descarte, os checklists, o fechamento de caixa e o histórico do dia.', 'Toque no que vai fazer. O ◀ Voltar da tarefa volta para esta lista.'] },
@@ -54,7 +54,7 @@
   function mostrarUsuario() {
     const el = $('nomeUsuario'), n = document.createElement('span'), p = document.createElement('small'); el.textContent = '';
     if (usuario()) { n.textContent = usuario(); p.textContent = ehDono() ? 'Gestão' : ehGestao() ? 'Supervisora' : 'Equipe'; el.append(n, p); }
-    $('btnTrocar').hidden = !usuario(); }
+    $('btnTrocar').hidden = !usuario(); $('btnAjustes').hidden = !ehDono(); }
   $('btnTrocar').onclick = () => sair();
   let tocou = 0;
   function mexeu() { if (Date.now() - tocou < 15000) return; tocou = Date.now(); const s = sessao(); if (s) { s.visto = tocou; localStorage.setItem('sessao', JSON.stringify(s)); } }
