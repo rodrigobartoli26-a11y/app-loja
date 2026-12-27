@@ -58,7 +58,7 @@
     erro('');
     if (!await App.confirmar('O saldo está certo?\n\nC6: ' + cent(c6) + '\nSantander: ' + cent(santander) + '\nTotal: ' + cent(c6 + santander) + '\nNo fim de ' + dia(d) + '\n\nReserva da Stone: ' + cent(reserva), '✓ Salvar', 'Voltar')) return;
     if (!navigator.onLine) return App.toast('⚠ Precisa de internet para salvar o saldo.');
-    ocupado = true; pedido++; buscando = false; App.toast('⏳ Salvando…'); let j;
+    ocupado = true; pedido++; buscando = false; let j;
     try { j = await App.comPin('caixaSaldo', { dia: d, c6, santander, reserva }); } catch (er) { return App.toast('⚠ Sem conexão. Confira se o saldo mudou e tente de novo.'); } finally { ocupado = false; }
     if (j.sessao || !App.ehDono()) return;
     if (!j.ok) return App.toast('⚠ ' + (j.erro || 'Não consegui salvar.'));

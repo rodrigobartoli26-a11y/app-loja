@@ -66,26 +66,19 @@
 
   // Avisos: vêm da planilha (acao=avisos) e ficam guardados para abrir sem internet.
   // Formato: [{ tipo: 'critico'|'normal', icone: '!', titulo: '...', sub: '...', gestao: true|false, ir: 'hortifruti' }]
-  // Enquanto busca, mostra os que já tem (só os de hoje) com "⏳ Carregando"; depois "✓ Atualizado" ou "✕ Não atualizou".
+  // Depois de buscar: "✓ Atualizado" ou "✕ Não atualizou". "⏳ Carregando" só aparece para quem não quis esperar.
   let vezAv = 0, situacao = '', memoria = null, buscouEm = 0;
   // Ordem (Rodrigo, 27/12): rotina atrasada, estoque crítico, os outros urgentes e, por fim, o que ainda está no prazo.
   // A lista "Rotinas da loja hoje" (a.feito) não aparece mais aqui: a Gestão e a Supervisora veem no Histórico do dia. Cada rotina tem o próprio aviso (a.naLinha), que só vale no dia.
   const peso = a => a.pin ? 0 : a.tipo !== 'critico' ? 4 : a.naLinha || a.ir === 'fechamento' ? 1 : a.itens ? 2 : 3;
   const filtrar = av => { const gestao = App.ehGestao(), deHoje = localStorage.getItem('avisosDia') === new Date().toDateString(); return av.filter(a => !a.feito && (deHoje || !a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => peso(a) - peso(b)); };
-  // Tela "Carregando": só na primeira vez que a pessoa abre no dia, até os avisos chegarem. Passou de 5 segundos (internet lenta), o app abre assim mesmo.
-  let abriuPara = '', soltar;
-  const abrir = () => { clearTimeout(soltar); $('abrindo').hidden = true; };
-  function segurar(quem, precisa) {
-    if (abriuPara === quem) return; abriuPara = quem;
-    if (!precisa) return abrir();
-    clearTimeout(soltar); $('abrindo').hidden = false; soltar = setTimeout(abrir, 5000);
-  }
-  async function carregarAvisos() {
+  // Tela "Carregando": segura até os avisos chegarem. Vistos há menos de 2 minutos, ou porTras: abre com eles e atualiza sem mostrar nada.
+  async function carregarAvisos(porTras) {
     const minha = ++vezAv, dia = new Date().toDateString(), quem = (App.sessao() || {}).id, daqui = localStorage.getItem('avisosDia') === dia;
     const guardados = lerGuardados(), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;
     let av = memoria && memoria.quem === quem && memoria.dia === dia ? memoria.av : daqui || !tem ? guardados : [];
-    segurar(quem + dia, tem && !(memoria && memoria.quem === quem && memoria.dia === dia));
-    situacao = tem ? 'carrega' : 'falhou'; lista = filtrar(av); desenharAvisos();
+    const minhas = memoria && memoria.quem === quem && memoria.dia === dia, segura = tem && (Carrega.aberta() || !porTras && !(minhas && Date.now() - buscouEm < 12e4)), solta = segura ? Carrega.abrir('', { sempre: true }) : () => {};
+    situacao = !tem ? 'falhou' : segura || !situacao ? 'carrega' : situacao; lista = filtrar(av); desenharAvisos();
     if (!tem) return;
     let certo = false;
     try {
@@ -99,9 +92,9 @@
         memoria = { quem, dia, av };
       }
     } catch (e) { /* ficam os guardados */ }
-    if (minha !== vezAv) return; // já há uma busca mais nova
+    solta(); if (minha !== vezAv) return; // já há uma busca mais nova
     if (!certo && !av.length) av = guardados;
-    situacao = certo ? 'ok' : 'falhou'; lista = filtrar(av); desenharAvisos(); abrir();
+    situacao = certo ? 'ok' : 'falhou'; lista = filtrar(av); desenharAvisos();
     if (certo) atualizarLimite();
   }
   // Mantém em dia a aba "Limite do mês", que o widget lê. Em segundo plano, no máximo a cada 30 minutos; a resposta não traz valor nenhum.
@@ -112,7 +105,7 @@
   }
   // Voltou para o app depois de um tempo: busca de novo, para "Atualizado" ser verdade.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('tela-inicio').hidden && Date.now() - buscouEm > 12e4) carregarAvisos(); });
-  window.addEventListener('online', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
+  window.addEventListener('online', () => { if (!$('tela-inicio').hidden) carregarAvisos(true); });
   // Um cartão por aviso, até 6 à vista (urgentes primeiro). A tela inteira cabe sem rolar: ver coube(). O resto fica em "Ver todos", que diz se tem urgente lá.
   let mostra = 3;
   // Aviso que só informa traz "ciente": toca, lê inteiro e tira da tela. Os outros somem quando forem resolvidos.
@@ -266,7 +259,7 @@
   // Hortifruti pago (js/hortipix.js): o aviso sai na hora.
   document.addEventListener('pixPago', () => { if ($('tela-inicio').hidden) return; aberto = ''; lista = lista.filter(a => !a.pix); if (memoria) memoria.av = memoria.av.filter(a => !a.pix); carregarAvisos(); });
   // O que estava na fila chegou à planilha: os avisos podem ter mudado (ex.: caixa corrigido).
-  document.addEventListener('filaEnviada', () => { if (!$('tela-inicio').hidden) carregarAvisos(); });
+  document.addEventListener('filaEnviada', () => { if (!$('tela-inicio').hidden) carregarAvisos(true); });
   hoje();
   // app.js já abriu a tela antes deste arquivo carregar: atualiza agora se a inicial estiver aberta.
   { const t = document.querySelector('.tela:not([hidden])'); if (t) navegar(t.id.slice(5)); }

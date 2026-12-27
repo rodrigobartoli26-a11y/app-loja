@@ -121,6 +121,7 @@
     $('fiMenu').hidden = !!k; $('fiSair').hidden = !!k; $('fiVoltarMenu').hidden = !k; $('fiTit').textContent = m ? m[2] : 'Financeiro'; $('fiAbas').hidden = !par;
     ['R', 'D', 'F', 'X'].forEach(x => { $('fiAba' + x).hidden = !par.includes(x); $('fiAba' + x).setAttribute('aria-selected', x === k); });
     $('fiContas').hidden = k !== 'C'; $('fiVendas').hidden = k !== 'V'; $('fiResultado').hidden = k !== 'R' && k !== 'D'; $('fiCaixa').hidden = k !== 'F'; $('fiConf').hidden = k !== 'X';
+    if (k) App.esperar({ C: 'financeiro', V: 'vendas', R: 'resultado', D: 'resultado' }[k]);
     if (k === 'C') document.dispatchEvent(new CustomEvent('abaContas'));
     if (k === 'R' || k === 'D') document.dispatchEvent(new CustomEvent('abaResultado', { detail: k }));
     if (k === 'F') document.dispatchEvent(new CustomEvent('abaCaixa'));

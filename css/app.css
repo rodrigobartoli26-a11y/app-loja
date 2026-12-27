@@ -698,7 +698,8 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 /* Estoque crítico: nomes em duas linhas, na largura toda; "⚠ urgente" sobe para a linha do título. */
 .av-cx.urgente > .av-linha.nomes:not([aria-expanded="true"]):has(small:not(:empty)) .av-ir { align-self: start; line-height: 1.15; } .av-cx.urgente > .av-linha.nomes:not([aria-expanded="true"]):has(small:not(:empty)) .txt b { margin-right: 0; }
 #tela-inicio .av-cx > .av-linha.nomes .txt small { margin-right: -86px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } #tela-inicio .av-cx > .av-linha.nomes .txt small[hidden] { display: none; }
-/* Abrindo o app: logo e "Carregando" por cima da tela inicial, até os avisos chegarem (js/inicio.js). */
-.abrindo { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--amarelo); color: #000; font-size: 22px; } .abrindo[hidden] { display: none; }
+/* Tela "Carregando" (js/status.js): por cima de tudo, menos das perguntas de confirmação e do aviso curto. */
+.abrindo { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--amarelo); color: #000; font-size: 22px; } .abrindo[hidden] { display: none; }
 .abrindo img { width: 190px; height: auto; } .abrindo i { width: 40px; height: 40px; box-sizing: border-box; border: 5px solid rgba(0,0,0,.2); border-top-color: #000; border-radius: 50%; animation: abrindo 1s linear infinite; } @keyframes abrindo { to { transform: rotate(1turn); } }
 @media (max-width: 380px) { #tela-inicio .av-cx > .av-linha.nomes .txt b { font-size: 15px; } #tela-inicio .av-linha.nomes .av-ir em { font-size: 13px; } }
+.abrindo div { text-align: center; font-size: 17px; padding: 0 20px; } .abrindo div[hidden] { display: none; } .abrindo p { margin: 0 0 12px; } .abrindo button { min-height: 52px; padding: 8px 22px; font: inherit; font-size: 18px; font-weight: 800; color: var(--amarelo); background: #000; border: 0; border-radius: 12px; } .toast { z-index: 95; }

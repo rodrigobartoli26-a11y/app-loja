@@ -51,7 +51,7 @@
   $('rtNovo').onclick = () => form(null); $('rtCancelar').onclick = fechar;
   async function gravar(d, msg) {
     if (ocupado) return false; if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar a rotina.'); return false; }
-    ocupado = true; App.toast('⏳ Salvando…'); const quem = dono;
+    ocupado = true; const quem = dono;
     let j; try { j = await App.comPin('lembreteAdm', Object.assign({ rotina: true, soGestao: true }, d)); } catch (e) { App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); return false; } finally { ocupado = false; }
     if (!j.ok) { if (!j.sessao) App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
     if (quem !== dono || !dados) return true;

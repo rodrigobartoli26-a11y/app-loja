@@ -110,7 +110,7 @@
   async function gravar(d, msg, id) {
     if (ocupado) return false;
     if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar as contas.'); return false; }
-    ocupado = true; pedido++; App.toast('⏳ Salvando…');
+    ocupado = true; pedido++;
     let j; try { j = await App.comPin('conta', d, id || ''); } catch (e) { ocupado = false; App.toast('⚠ Sem conexão. Confira a lista e tente de novo.'); return false; }
     ocupado = false;
     if (j.sessao) return false;

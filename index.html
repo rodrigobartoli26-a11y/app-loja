@@ -69,7 +69,6 @@
 
   <!-- Tela inicial (padrão aprovado: prévia A7) -->
   <section id="tela-inicio" class="tela" hidden>
-    <div id="abrindo" class="abrindo" role="status"><img src="icons/logo.png" alt="meu Crepe"><i aria-hidden="true"></i><b>Carregando…</b></div>
     <div class="grade" id="gradeInicio"></div>
     <div id="avisos" class="avisos"></div>
   </section>
@@ -570,6 +569,8 @@
 
 <div id="toast" class="toast" role="status" hidden></div>
 
+<div id="abrindo" class="abrindo" hidden><img src="icons/logo.png" alt="meu Crepe"><i aria-hidden="true"></i><b id="abrindoTxt" role="status"></b>
+  <div id="abrindoDemora" hidden><p>Está demorando. A internet pode estar lenta.</p><button id="abrindoSair" type="button">Usar assim mesmo</button></div></div>
 <script src="js/config.js"></script>
 <script src="js/status.js"></script>
 <script src="js/fila.js"></script>
