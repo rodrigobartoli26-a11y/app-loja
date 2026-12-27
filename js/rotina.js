@@ -26,7 +26,7 @@
     return `<div class="pd-item" data-id="${id}"><div class="pd-linha"><button type="button" class="pd-nome" data-abre aria-expanded="${ab}"><span>${esc(x.oque)}</span></button><small class="rt-data${x.proxima && dias(x.proxima) < 0 ? ' atraso' : ''}">${quando(x)}</small>
       <button type="button" class="pd-ok" data-feito aria-label="Já foi feito: ${esc(x.oque)}">✓</button></div>` + (ab ? `<div class="pd-det"><small>${esc(x.freq)}${x.ultima ? ' • última vez: ' + dm(x.ultima) : ''}</small>${x.nota ? `<small>${esc(x.nota)}</small>` : ''}
       ${x.abrir ? `<a class="btn-acao rt-ir" href="${esc(x.abrir)}"${fora ? ' target="_blank" rel="noopener"' : ''}>▶ Abrir${fora ? '' : ' ' + (TELA[x.abrir.slice(1)] || 'no app')}</a>` : ''}
-      <div class="dois pd-mais"><button type="button" class="btn-acao" data-mudar>${x.proxima ? '✏️ Mudar' : '📅 Pôr a data'}</button><button type="button" class="btn-acao" data-apagar>🗑 Apagar</button></div></div>` : '') + '</div>';
+      <div class="dois pd-mais"><button type="button" class="btn-acao" data-mudar>${x.proxima ? '✏ Mudar' : '📅 Pôr a data'}</button><button type="button" class="btn-acao" data-apagar>🗑 Apagar</button></div></div>` : '') + '</div>';
   }
   function desenhar() {
     if (!dados) { $('rtCorpo').innerHTML = ''; return; }
@@ -36,7 +36,7 @@
     $('rtCorpo').innerHTML = BLOCOS.map((t, i) => {
       const n = g[i].length, lista = n ? `<div class="pd-lista">${g[i].join('')}</div>` : `<p class="info">${i ? 'Nada aqui.' : '✓ Nada para hoje.'}</p>`, ab = abertos.has(i);
       if (!i) return `<h2 class="secao">${t}${n ? ' · ' + n : ''}</h2>` + (n ? lista.replace('class="', 'class="cartao ') : lista);
-      return `<section class="cc-parte"><h2><button type="button" class="cx-dia" data-parte="${i}" aria-expanded="${ab}"><span><i aria-hidden="true">${ab ? '▼ ' : '▶ '}</i>${t} · ${n}</span></button></h2><div class="cc-corpo"${ab ? '' : ' hidden'}>${lista}</div></section>`;
+      return `<section class="cc-parte"><h2><button type="button" class="cx-dia" data-parte="${i}" aria-expanded="${ab}"><span><i aria-hidden="true">${ab ? '▾ ' : '▶ '}</i>${t} · ${n}</span></button></h2><div class="cc-corpo"${ab ? '' : ' hidden'}>${lista}</div></section>`;
     }).join('');
   }
 

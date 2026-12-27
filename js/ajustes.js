@@ -8,15 +8,15 @@
   const pct = v => txt(Math.round(v * 10000) / 100);
   const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const PAINEIS = [
-    ['senhas', '*', 'Senhas', 'zerar o PIN de alguém', 'Escolha a pessoa.'],
-    ['equipe', '☺', 'Equipe', 'nomes, diaristas e o que cada um vê', 'Toque no nome para ver os botões.'],
-    ['produtos', '□', 'Produtos', 'nome, marcas, mínimo e fornecedor', 'Toque no produto para mudar.'],
-    ['fornecedores', '→', 'Fornecedores', 'contato, prazo, mínimo e dias', 'Toque no fornecedor para mudar.'],
-    ['metas', '%', 'Metas do CMV', 'limite de cada categoria', 'Porcentagem das vendas do mês.'],
-    ['taxas', '$', 'Taxas', 'cartão, Pix e iFood', 'Usadas em Vendas e no DRE.'],
-    ['caixa', '=', 'Caixa', 'troco e diferença', ''],
-    ['checklists', '✓', 'Checklists', 'abertura, fechamento e limpeza', 'Toque num item para mudar.'],
-    ['horarios', '◷', 'Horários dos avisos', 'rotinas e alertas novos', 'Toque para mudar a hora e os dias.']
+    ['senhas', 'Senhas', 'Escolha a pessoa.'],
+    ['equipe', 'Equipe', 'Toque no nome para ver os botões.'],
+    ['produtos', 'Produtos', 'Toque no produto para mudar.'],
+    ['fornecedores', 'Fornecedores', 'Toque no fornecedor para mudar.'],
+    ['metas', 'Metas do CMV', 'Porcentagem das vendas do mês.'],
+    ['taxas', 'Taxas', 'Usadas em Vendas e no DRE.'],
+    ['caixa', 'Caixa', ''],
+    ['checklists', 'Checklists', 'Toque num item para mudar.'],
+    ['horarios', 'Horários dos avisos', 'Toque para mudar a hora e os dias.']
   ];
   const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   let painel = '', dados = null, pedido = 0, ocupado = false, busca = '', item = null, chk = null, lista = 'abertura', dia = 1, mudou = false;
@@ -32,11 +32,11 @@
 
   function desenhar() {
     const p = PAINEIS.find(x => x[0] === painel);
-    $('ajTit').textContent = item ? item.novo ? painel === 'fornecedores' ? 'Novo fornecedor' : 'Novo produto' : item.item ? App.nome(item.item) : item.nome : p ? p[2] : 'Ajustes';
-    $('ajDica').textContent = p && !item ? p[4] : ''; $('ajDica').hidden = !$('ajDica').textContent;
-    $('ajSair').hidden = !!p; $('ajVoltar').hidden = !p; $('ajVoltar').textContent = item ? '◀ ' + p[2] : '◀ Ajustes';
+    $('ajTit').textContent = item ? item.novo ? painel === 'fornecedores' ? 'Novo fornecedor' : 'Novo produto' : item.item ? App.nome(item.item) : item.nome : p ? p[1] : 'Ajustes';
+    $('ajDica').textContent = p && !item ? p[2] : ''; $('ajDica').hidden = !$('ajDica').textContent;
+    $('ajSair').hidden = !!p; $('ajVoltar').hidden = !p; $('ajVoltar').textContent = item ? '◀ ' + p[1] : '◀ Ajustes';
     $('ajMenu').hidden = !!p; $('eqSenhas').hidden = painel !== 'senhas'; $('eqLista').hidden = painel !== 'equipe'; $('ajCorpo').hidden = !p || painel === 'senhas' || painel === 'equipe';
-    if (!p) { $('ajMenu').innerHTML = PAINEIS.map(x => '<button type="button" class="aj-item" data-p="' + x[0] + '"><span class="ico" aria-hidden="true">' + x[1] + '</span><span><b>' + x[2] + '</b><small>' + x[3] + '</small></span><span class="av-ir" aria-hidden="true">▶</span></button>').join(''); return; }
+    if (!p) { $('ajMenu').className = gradeDe(PAINEIS.length); $('ajMenu').innerHTML = PAINEIS.map(x => '<button type="button" class="botao" data-p="' + x[0] + '">' + icone(x[0]) + '<b>' + x[1] + '</b></button>').join(''); return; }
     const f = { produtos, fornecedores, metas: () => porcento('metas'), taxas: () => porcento('taxas'), caixa, checklists, horarios }[painel];
     if (f) $('ajCorpo').innerHTML = ['produtos', 'fornecedores', 'metas', 'taxas'].includes(painel) && !dados ? '' : f();
   }

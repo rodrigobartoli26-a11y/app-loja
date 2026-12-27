@@ -59,7 +59,7 @@
       lin('Comprou no mês', reais(comprou), ini >= dados.comecoNotas ? 'pela data da nota' : '') + (pagou ? lin('Pagou no mês', reais(pagou), 'pela data do pagamento, igual à planilha da franquia') : '') + lin('Limite do mês', reais(total)) +
       (aberto && resta > 0 && dias > 7 ? lin('Por semana, até o fim do mês', reais(resta / (dias / 7))) : '') + (aberto && real && !G ? lin('Sobre as vendas até agora', pct1(comprou / real)) : '') + '<small class="nota">' + de + '</small></div>' +
       '<h2 class="secao">' + (G ? 'Compras por categoria' : 'Por categoria') + '</h2><div class="hi-fech">' + semEmb.map(linha).join('') + '</div><p class="nota">O risco branco na barra é a meta.' + (G ? ' Aqui a % é do que foi comprado sobre a previsão de vendas. Não é o CMV real.' : '') + '</p>' +
-      '<h2 class="secao">Embalagens</h2><div class="hi-fech">' + cats.filter(emb).map(linha).join('') + (G ? lin('Compras com embalagens', reais(tudo), 'limite ' + reais(base * metaTudo)) : lin('CMV com embalagens', pct1(tudo / base) + ' · ' + reais(tudo), 'meta ' + pct1(metaTudo))) + '</div><button type="button" class="btn-link" data-meta>✏️ Mudar a meta do CMV</button>' +
+      '<h2 class="secao">Embalagens</h2><div class="hi-fech">' + cats.filter(emb).map(linha).join('') + (G ? lin('Compras com embalagens', reais(tudo), 'limite ' + reais(base * metaTudo)) : lin('CMV com embalagens', pct1(tudo / base) + ' · ' + reais(tudo), 'meta ' + pct1(metaTudo))) + '</div><button type="button" class="btn-link" data-meta>✏ Mudar a meta do CMV</button>' +
       (outras.length ? '<p class="nota">Sem categoria no Cadastro: ' + reais(soma(outras, c => c.v)) + '.</p>' : '');
   }
 
@@ -81,7 +81,7 @@
   function dreGestao(G) {
     const aberto = G.ate.slice(0, 7) === dados.hoje.slice(0, 7); // mês fechado não é mais parcial
     const venda = G.dre[0].v, prev = G.dre[0].p, res = G.dre[G.dre.length - 1], limpo = n => n.replace(/^\([−=]\)\s*/, ''), sinal = v => (v < 0 ? '✕ Faltou ' : '✓ Sobrou ') + reais(Math.abs(v)), cor = v => v < 0 ? 'ruim' : 'bom';
-    const abre = (id, t) => '<button type="button" class="rs-dre forte" data-dre="' + id + '" aria-expanded="' + !!abertos[id] + '"><span>' + (abertos[id] ? '▼ ' : '▶ ') + t + '</span>';
+    const abre = (id, t) => '<button type="button" class="rs-dre forte" data-dre="' + id + '" aria-expanded="' + !!abertos[id] + '"><span>' + (abertos[id] ? '▾ ' : '▶ ') + t + '</span>';
     const tabela = (k, total) => G.dre.map((x, i) => {
       const nome = limpo(x.n), v = x[k], fim = i === G.dre.length - 1, custo = x.n.startsWith('(−)'), celulas = '<b>' + reais(custo ? -v : v) + '</b><em>' + pct1(v / total) + '</em>';
       if (fim) return '<div class="rs-dre fim ' + cor(v) + '"><span>' + (k === 'p' ? (v < 0 ? '✕ Deve faltar' : '✓ Deve sobrar') : (v < 0 ? '✕ Faltou' : '✓ Sobrou') + (aberto ? ' (parcial)' : '')) + '</span><b>' + reais(Math.abs(v)) + '</b><em>' + pct1(Math.abs(v) / total) + '</em></div>';
@@ -114,12 +114,12 @@
     const taxas = (d.taxaReal || 0) + soma(TAXA, k => (semLiq[k] || 0) * (dados.taxas[k] || 0)), semTaxa = TAXA.some(k => semLiq[k] && dados.taxas[k] === undefined);
     const cmv = todo(d.cmv), fixo = todo(d.fixo), varia = todo(d.variavel), franquia = vendas - cmv - fixo - varia, res = franquia - taxas;
     const l = (t, v, cls) => '<div class="rs-dre' + (cls ? ' ' + cls : '') + '"><span>' + t + '</span><b>' + reais(v) + '</b><em>' + pct1((cls && cls !== 'forte' ? v : Math.abs(v)) / vendas) + '</em></div>';
-    const grupo = (id, t, bloco, v, o = d[bloco]) => '<button type="button" class="rs-dre forte" data-dre="' + id + '" aria-expanded="' + !!abertos[id] + '"><span>' + (abertos[id] ? '▼ ' : '▶ ') + t + '</span><b>' + reais(-v) + '</b><em>' + pct1(v / vendas) + '</em></button>' +
+    const grupo = (id, t, bloco, v, o = d[bloco]) => '<button type="button" class="rs-dre forte" data-dre="' + id + '" aria-expanded="' + !!abertos[id] + '"><span>' + (abertos[id] ? '▾ ' : '▶ ') + t + '</span><b>' + reais(-v) + '</b><em>' + pct1(v / vendas) + '</em></button>' +
       (abertos[id] ? Object.keys(o).filter(k => o[k]).sort(ordem(bloco)).map(k => '<div class="rs-dre dentro"><span>' + esc(nomeCat(k)) + '</span><b>' + reais(-o[k]) + '</b><em>' + pct1(o[k] / vendas) + '</em></div>').join('') : '');
     const embal = d.cmv[EMB] || 0, semEmb = Object.assign({}, d.cmv, { [EMB]: 0 }), dentro = (t, v) => '<div class="rs-dre dentro"><span>' + t + '</span><b>' + reais(-v) + '</b><em>' + pct1(v / vendas) + '</em></div>';
     const nomes = { cred: 'CRÉDITO', deb: 'DÉBITO', din: 'DINHEIRO', pix: 'PIX', ifood: 'IFOOD', outras: 'OUTRAS' }, formas = {}; Object.keys(d.vendas).sort(ordem('vendas')).forEach(k => { formas[nomes[k]] = -d.vendas[k]; });
     const aberto = ini.slice(0, 7) === dados.hoje.slice(0, 7), parte = aberto || !cmv || !fixo;
-    const vGrupo = '<button type="button" class="rs-dre forte" data-dre="v" aria-expanded="' + !!abertos.v + '"><span>' + (abertos.v ? '▼ ' : '▶ ') + 'Vendas</span><b>' + reais(vendas) + '</b><em>100%</em></button>' +
+    const vGrupo = '<button type="button" class="rs-dre forte" data-dre="v" aria-expanded="' + !!abertos.v + '"><span>' + (abertos.v ? '▾ ' : '▶ ') + 'Vendas</span><b>' + reais(vendas) + '</b><em>100%</em></button>' +
       (abertos.v ? Object.keys(formas).map(k => '<div class="rs-dre dentro"><span>' + (k === 'IFOOD' ? 'iFood' : nomeCat(k)) + '</span><b>' + reais(-formas[k]) + '</b><em>' + pct1(-formas[k] / vendas) + '</em></div>').join('') : '');
     return (parte ? '<p class="aviso">Parcial: vendas lançadas na planilha até ' + dm(d.ate) + (aberto ? '. O mês não acabou e ainda faltam contas.' : '. Parece faltar mercadoria ou contas deste mês.') + '</p>' : '') +
       '<div class="hi-fech"><div class="rs-topo"><div><small>' + (parte ? 'Resultado até agora' : 'Resultado do mês') + '</small><strong class="' + (res < 0 ? 'ruim' : 'bom') + '">' + (res < 0 ? '✕ Faltou ' : '✓ Sobrou ') + reais(Math.abs(res)) + '</strong></div></div><p class="nota">' + pct1(Math.abs(res) / vendas) + ' das vendas</p></div>' +

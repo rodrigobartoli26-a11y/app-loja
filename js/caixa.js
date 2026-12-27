@@ -25,7 +25,7 @@
     const pend = dados.contas.filter(c => c.s === 'Vencida'), semV = dados.contas.filter(c => c.s === 'Sem vencimento');
     const linhas = l.map(d => {
       const ab = aberto === d.d, contas = dados.contas.filter(c => c.d === d.d);
-      return '<button type="button" class="cx-dia" data-d="' + d.d + '" aria-expanded="' + ab + '"><span>' + (ab ? '▼ ' : '▶ ') + dia(d.d) + (d === menor ? '<small>mais apertado</small>' : '') + '</span><b class="' + cor(d.saldo) + '">' + (d.saldo < 0 ? '✕ ' : d.saldo < s.minimo ? '⚠ ' : '✓ ') + reais(d.saldo) + '</b></button>' +
+      return '<button type="button" class="cx-dia" data-d="' + d.d + '" aria-expanded="' + ab + '"><span>' + (ab ? '▾ ' : '▶ ') + dia(d.d) + (d === menor ? '<small>mais apertado</small>' : '') + '</span><b class="' + cor(d.saldo) + '">' + (d.saldo < 0 ? '✕ ' : d.saldo < s.minimo ? '⚠ ' : '✓ ') + reais(d.saldo) + '</b></button>' +
         (ab ? '<div class="cx-det">' + lin('Entra das vendas', reais(d.entra)) + contas.map(c => lin(esc((App.contas ? App.contas.nome({ oque: c.n }) : [c.n]).filter(Boolean).join(' ')), reais(-c.v), c.s ? { Vencida: '⚠ vencida', Paga: '✓ paga', 'Sem vencimento': 'sem vencimento' }[c.s] || '' : '')).join('') + (d.compras ? lin('Compras novas e diárias', reais(-d.compras), 'estimativa') : '') + '</div>' : '');
     }).join('');
     $('cxCorpo').innerHTML = saldo +
