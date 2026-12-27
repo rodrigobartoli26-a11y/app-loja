@@ -236,7 +236,7 @@
   /* ---------- Navegação ---------- */
   async function carregar() {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('ajInfo').textContent = '⚠ Sem internet. Os ajustes precisam de internet.'; return; }
-    const meu = ++pedido; $('ajInfo').textContent = '⏳ Carregando…';
+    const meu = ++pedido; $('ajInfo').textContent = '';
     try { const j = await App.ler('ajustes'); if (meu !== pedido) return; if (!j.ok) throw new Error(j.erro); chegou(j); $('ajInfo').textContent = ''; desenhar(); }
     catch (e) { if (meu === pedido) $('ajInfo').textContent = '⚠ Não consegui carregar. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }

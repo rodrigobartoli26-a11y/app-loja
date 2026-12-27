@@ -33,7 +33,7 @@
   async function atualizar(gestao) {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) return;
     const g = geracao;
-    try { const j = gestao ? await App.ler('equipe') : await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=equipe')).json(); if (j.ok && Array.isArray(j.pessoas) && g === geracao) guardar(j); } catch (e) { /* usa a guardada */ }
+    try { const j = gestao ? await App.ler('equipe', null, !!eq) : await (await fetch(CONFIG.APPS_SCRIPT_URL + '?acao=equipe')).json(); if (j.ok && Array.isArray(j.pessoas) && g === geracao) guardar(j); } catch (e) { /* usa a guardada */ }
   }
 
   // ---------- Conferência sem internet ----------
@@ -147,7 +147,7 @@
       <label for="eqVinc">Vínculo</label><select id="eqVinc" class="campo"><option value="fixa">Equipe fixa</option><option value="diarista"${p && p.diarista ? ' selected' : ''}>Diarista</option></select>
       <div class="dois"><button type="button" class="btn-acao" data-op="fechar">Voltar</button><button type="button" class="btn-acao forte" data-op="salvar">✓ Salvar</button></div></div>`;
   function desenhar() {
-    if (!eq) { $('eqLista').innerHTML = '<p class="info">⏳ Carregando…</p>'; return; }
+    if (!eq) { $('eqLista').innerHTML = ''; return; }
     const s = App.sessao() || {};
     // Os botões só aparecem depois de tocar no nome, para ninguém zerar um PIN sem querer.
     const linha = p => editando === p.id ? linhaEdita(p) : `<div class="cartao" data-id="${esc(p.id)}">
@@ -169,7 +169,7 @@
     let j; try { j = await post('equipeAdm', Object.assign({ token: (App.sessao() || {}).token }, d), 'Salvando'); } catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; }
     if (j.sessao) { App.sair(); App.toast('⚠ ' + j.erro); return false; }
     if (!j.ok) { App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
-    geracao++; editando = null; tocado = ''; guardar(j); desenhar(); App.toast('✓ ' + msg); return true;
+    App.mudou(); geracao++; editando = null; tocado = ''; guardar(j); desenhar(); App.toast('✓ ' + msg); return true;
   }
   $('eqLista').addEventListener('click', async e => {
     const b = e.target.closest('[data-op]'); if (!b) return;

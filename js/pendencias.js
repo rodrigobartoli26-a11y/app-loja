@@ -170,7 +170,7 @@
     catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; } finally { solta(); }
     if (j.sessao) { App.sair(); App.toast('⚠ ' + j.erro); return false; }
     if (!j.ok) { App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
-    receber(j); desenhar(); App.toast('✓ ' + msg); return true;
+    App.mudou(); receber(j); desenhar(); App.toast('✓ ' + msg); return true;
   }
   $('formLemb').addEventListener('submit', async e => {
     e.preventDefault();
@@ -196,8 +196,9 @@
     desenhar();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {
-        const j = await App.ler('pendencias');
-        if (j.ok) receber(j);
+        const era = localStorage.getItem('pendencias'), j = await App.ler('pendencias', null, !!era);
+        if (era) await App.semDigitar('pendencias');
+        if (j.ok && localStorage.getItem('pendencias') === era) receber(j); // mudou uma enquanto isso: essa lista já ficou velha
       } catch (e) { /* usa a lista guardada */ }
     }
     $('pInfo').textContent = navigator.onLine ? '' : '📴 Sem internet: lista guardada no celular. O que registrar vai depois.';

@@ -13,7 +13,7 @@
   const segunda = s => mais(s, -((dt(s).getUTCDay() + 6) % 7));
   const fimMes = s => { const d = dt(s.slice(0, 7) + '-01'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return iso(d); };
   const total = v => FORMAS.reduce((s, [k]) => s + (v[k] || 0), 0);
-  let dados = null, meses = {}, modo = 'D', ref = '', pedido = 0, dono = '', buscando = '';
+  let dados = null, meses = {}, modo = 'D', ref = '', pedido = 0, dono = '', buscando = '', faltando = false; // faltando: o mês pedido ainda não está na memória
 
   function periodo() {
     if (modo === 'D') return [ref, ref];
@@ -68,7 +68,7 @@
     $('vdNome').textContent = nome(p); $('vdDepois').disabled = fim >= dados.hoje;
     $('vdAntes').disabled = ini <= dados.inicio;
     if (!doMes) { $('vdCorpo').innerHTML = ''; return carregar(ref.slice(0, 7)); } // outro mês: busca e desenha quando chegar
-    if ($('vdInfo').textContent.startsWith('⏳')) { pedido++; $('vdInfo').textContent = ''; } // voltou para um mês que já tem
+    if (faltando) { pedido++; faltando = false; App.largar('vendas'); } // voltou para um mês que já tem
     if (!l.length) {
       const u = dados.ultimo; // ainda sem vendas hoje: atalho para o último dia que tem
       $('vdCorpo').innerHTML = '<p class="info">' + (modo === 'D' && ini === dados.hoje ? 'O caixa de hoje ainda não foi fechado.' : 'Nenhuma venda ' + (modo === 'D' ? 'neste dia' : 'neste período') + '.') + '</p>' +
@@ -100,13 +100,13 @@
   async function carregar(mes) {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('vdInfo').textContent = '⚠ Sem internet. As vendas não ficam guardadas no celular.'; return; }
     if (mes && buscando === mes + pedido) return; // já está vindo
-    const meu = ++pedido, quem = (App.sessao() || {}).id; buscando = mes + meu; if (!mes || !meses[mes]) $('vdInfo').textContent = '⏳ Carregando ' + (mes ? MES[+mes.slice(5) - 1] : 'da planilha') + '…';
+    const meu = ++pedido, quem = (App.sessao() || {}).id; buscando = mes + meu; faltando = !mes || !meses[mes]; $('vdInfo').textContent = '';
     try {
-      const j = await App.ler('vendas', mes ? { mes } : {}); if (meu !== pedido) return; buscando = '';
+      const j = await App.ler('vendas', mes ? { mes } : {}, !faltando); if (meu !== pedido) return; buscando = '';
       if (!j.ok) throw new Error(j.erro);
       const igual = JSON.stringify(meses[j.mes]) === JSON.stringify(j);
       if (!dados) ref = j.hoje; // abre no dia de hoje
-      meses[j.mes] = j; dono = quem; $('vdInfo').textContent = '';
+      faltando = false; meses[j.mes] = j; dono = quem; $('vdInfo').textContent = '';
       if (!dados) dados = j;
       if (!igual) desenhar();
     } catch (e) { if (meu !== pedido) return; buscando = ''; $('vdInfo').textContent = '⚠ Não consegui ' + (mes && meses[mes] ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }

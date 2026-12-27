@@ -29,10 +29,8 @@
   const Fila = {
     adicionar(acao, dados) {
       const reg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), acao, dados, criadoEm: new Date().toISOString(), tentativas: 0, token: window.App ? App.token() : '' };
-      // Fica guardado no celular na hora: segura no máximo 5 segundos e o resto vai por trás.
-      const solta = Carrega.abrir('Salvando', { fica: true, limite: 5000 });
-      return tx('readwrite', s => s.add(reg)).then(() => { Fila.atualizarBarra();
-        Fila.enviar().then(solta, solta); return reg.id; }, e => { solta(); throw e; });
+      // Fica guardado no celular na hora: ninguém espera, o envio vai por trás.
+      return tx('readwrite', s => s.add(reg)).then(() => { if (window.App) App.mudou(); Fila.atualizarBarra(); Fila.enviar(); return reg.id; });
     },
     listar() { return tx('readonly', s => s.getAll()); },
     async pendente(acoes) { return (await Fila.listar()).some(r => !preso(r) && acoes.includes(r.acao)); },
@@ -69,14 +67,17 @@
             } else { Fila.ultimoErro = 'a planilha não respondeu certo (HTTP ' + r.status + ')'; break; }
           } catch (e) { Fila.ultimoErro = 'sem conexão com a planilha'; break; } // tenta de novo depois
         }
-      } finally { Fila._enviando = false; Fila.atualizarBarra(); Carrega.porTras(() => { respostas.forEach(detail => document.dispatchEvent(new CustomEvent('respondido', { detail }))); if (foi) document.dispatchEvent(new CustomEvent('filaEnviada')); }); }
+      } finally { Fila._enviando = false; if (foi && window.App) App.mudou(); Fila.atualizarBarra(); Carrega.porTras(() => { respostas.forEach(detail => document.dispatchEvent(new CustomEvent('respondido', { detail }))); if (foi) document.dispatchEvent(new CustomEvent('filaEnviada')); }); }
     },
 
     async atualizarBarra() {
       const barra = document.getElementById('barraFila'); if (!barra) return;
       const itens = await Fila.listar(), n = itens.length, presos = itens.filter(preso);
       barra.classList.toggle('toque', !!presos.length);
-      if (!n) { barra.hidden = true; return; }
+      clearTimeout(Fila._barra); if (!n) { barra.hidden = true; return; }
+      // Envio normal leva poucos segundos e não mostra nada. A barra só aparece se demorar, falhar ou faltar internet.
+      const falta = 6000 - (Date.now() - Math.min(...itens.map(r => +new Date(r.criadoEm))));
+      if (navigator.onLine && !presos.length && !Fila.ultimoErro && falta > 0) { barra.hidden = true; Fila._barra = setTimeout(Fila.atualizarBarra, falta + 50); return; }
       barra.hidden = false;
       if (presos.length) {
         barra.textContent = '⚠ ' + presos.length + (presos.length === 1 ? ' registro não foi aceito' : ' registros não foram aceitos') + ' pela planilha' +

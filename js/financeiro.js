@@ -198,9 +198,9 @@
   // ---------- Abrir ----------
   async function carregar() {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { dados = null; desenhar(); $('fiInfo').textContent = '⚠ Sem internet. As contas não ficam guardadas no celular.'; return; }
-    const meu = ++pedido, quem = (App.sessao() || {}).id; $('fiInfo').textContent = dados ? '⏳ Atualizando…' : '⏳ Carregando…';
+    const meu = ++pedido, quem = (App.sessao() || {}).id; $('fiInfo').textContent = '';
     try {
-      const j = await App.ler('financeiro'); if (meu !== pedido || $('tela-financeiro').hidden) return;
+      const j = await App.ler('financeiro', null, !!dados); if (meu !== pedido || $('tela-financeiro').hidden) return;
       if (!j.ok) throw new Error(j.erro);
       dados = j; dono = quem; $('fiInfo').textContent = ''; desenhar();
     } catch (e) { if (meu === pedido) $('fiInfo').textContent = '⚠ Não consegui ' + (dados ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }

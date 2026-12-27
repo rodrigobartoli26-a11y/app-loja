@@ -70,18 +70,27 @@
   let vezAv = 0, situacao = '', memoria = null, buscouEm = 0;
   // Ordem (Rodrigo, 27/12): rotina atrasada, estoque crítico, os outros urgentes e, por fim, o que ainda está no prazo.
   // A lista "Rotinas da loja hoje" (a.feito) não aparece mais aqui: a Gestão e a Supervisora veem no Histórico do dia. Cada rotina tem o próprio aviso (a.naLinha), que só vale no dia.
+  // "Estou ciente" e "Marcar como feito": o aviso sai na hora e a planilha é avisada por trás. Se ela recusar, ele volta.
+  const tirados = new Set(), marcaDe = a => new Date().toDateString() + (a.marca || (a.ciente || []).join('\n') || '-');
+  function tirar(a, acao, dados, certo) {
+    const k = marcaDe(a), fora = l => l.filter(x => marcaDe(x) !== k), voltar = m => { tirados.delete(k); App.toast('⚠ ' + m); carregarAvisos(true); };
+    tirados.add(k); aberto = ''; lista = fora(lista); if (memoria) memoria.av = fora(memoria.av); localStorage.setItem('avisos', JSON.stringify(fora(lerGuardados())));
+    desenharAvisos(); App.toast(certo);
+    App.comPin(acao, dados).then(j => { if (!j.ok && !j.sessao) voltar(j.erro || 'Não consegui marcar.'); }, e => voltar(App.motivo(e) + '. O aviso voltou para a tela. Tente de novo.'));
+  }
   const peso = a => a.pin ? 0 : a.tipo !== 'critico' ? 4 : a.naLinha || a.ir === 'fechamento' ? 1 : a.itens ? 2 : 3;
-  const filtrar = av => { const gestao = App.ehGestao(), deHoje = localStorage.getItem('avisosDia') === new Date().toDateString(); return av.filter(a => !a.feito && (deHoje || !a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => peso(a) - peso(b)); };
-  // Abrindo o app: a logo segura até os avisos chegarem. Depois, a tela inicial abre na hora e só os avisos giram.
-  // Vistos há menos de 2 minutos, ou porTras: aparecem os que já tem e a atualização não mostra nada. Passou de 5 segundos: mostra os antigos embaixo do círculo.
-  let velhos = false, esperaVelhos;
+  const filtrar = av => { const gestao = App.ehGestao(), deHoje = localStorage.getItem('avisosDia') === new Date().toDateString(); return av.filter(a => !a.feito && (deHoje || !a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && (!a.dono || App.ehDono()) && !tirados.has(marcaDe(a))).sort((a, b) => peso(a) - peso(b)); };
+  // Abrindo o app: a logo segura até os avisos chegarem. Depois, aparecem os que já tem e a atualização vai por trás, sem mostrar nada.
+  // Círculo só quando não há nenhum aviso de hoje para mostrar; passou de 5 segundos: mostra os antigos embaixo dele.
+  let velhos = false, esperaVelhos, jaAbriu = '';
   async function carregarAvisos(porTras) {
     const minha = ++vezAv, dia = new Date().toDateString(), quem = (App.sessao() || {}).id, daqui = localStorage.getItem('avisosDia') === dia;
     const guardados = lerGuardados(), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;
     let av = memoria && memoria.quem === quem && memoria.dia === dia ? memoria.av : daqui || !tem ? guardados : [];
-    const minhas = memoria && memoria.quem === quem && memoria.dia === dia, salvou = Carrega.salvando(), primeira = !minhas && !porTras, gira = !salvou && !porTras && !(minhas && situacao === 'ok' && Date.now() - buscouEm < 12e4);
+    const minhas = memoria && memoria.quem === quem && memoria.dia === dia, salvou = Carrega.salvando(), primeira = !minhas && !porTras && jaAbriu !== quem, gira = !salvou && !porTras && !minhas;
+    if (primeira) jaAbriu = quem; // a logo é uma vez só por entrada; se a pessoa já passou dela, os avisos giram no lugar deles
     const solta = tem && (salvou || primeira) ? Carrega.abrir('Atualizando os avisos', { modo: salvou ? 'cartao' : 'logo', sempre: true }) : () => {};
-    situacao = !tem ? 'falhou' : gira || !situacao ? 'carrega' : situacao; lista = filtrar(av);
+    situacao = !tem ? 'falhou' : gira || !situacao ? 'carrega' : minhas && Date.now() - buscouEm > 12e4 ? 'velho' : situacao; lista = filtrar(av);
     if (situacao === 'carrega') { velhos = false; clearTimeout(esperaVelhos); esperaVelhos = setTimeout(() => { velhos = true; if (situacao === 'carrega') desenharAvisos(); }, 5000); }
     desenharAvisos();
     if (!tem) return;
@@ -171,7 +180,7 @@
   }
   function pintar() {
     const gira = situacao === 'carrega', l = gira && !velhos ? [] : linhas(), ver = todos ? l.length : Math.min(mostra, l.length), resto = l.length - ver, urgResto = l.slice(ver).filter(temUrg).length;
-    const st = { carrega: '', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
+    const st = { carrega: '', velho: '', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (l.length ? '<span class="av-n">' + lista.length + '</span>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (gira ? '<p class="av-busca"><i class="roda" aria-hidden="true"></i>Buscando os avisos</p>' : lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : 'Sem avisos guardados.') + '</p>') + l.slice(0, ver).map(umaLinha).join('') +
       (resto > 0 || todos && l.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ Ver menos' : 'Ver todos os ' + lista.length + ' avisos' + (urgResto ? ' (⚠ mais ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
@@ -203,7 +212,7 @@
     marcando = true; let j; try { j = await App.comPin('envelopeOk', { id: x.id, lacre }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { marcando = false; }
     if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui marcar.'));
     aberto = ''; const fora = l => l.filter(y => chaveDe(y) !== chaveDe(a)); lista = fora(lista); if (memoria) memoria.av = fora(memoria.av);
-    App.toast('✓ Envelope conferido.'); carregarAvisos();
+    App.toast('✓ Envelope conferido.'); desenharAvisos(); carregarAvisos(true);
   }
   function informa(a, i, k) {
     const ab = aberto === chaveDe(a), u = a.tipo === 'critico';
@@ -222,19 +231,12 @@
   async function marcarFeito(k, nome) {
     if (marcando) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para marcar.');
     if (!await App.confirmar('Tem certeza que já foi feito?\n\n' + nome + '\n\nFica anotado o seu nome e a hora.', '✓ Já foi feito', 'Voltar')) return;
-    marcando = true; let j; try { j = await App.comPin('alertaFeito', { k }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); } finally { marcando = false; }
-    if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui marcar.'));
-    aberto = ''; const fora = l => l.filter(x => x.marca !== k); lista = fora(lista); if (memoria) memoria.av = fora(memoria.av); localStorage.setItem('avisos', JSON.stringify(fora(lerGuardados())));
-    App.toast(j.repetido ? '✓ Já estava marcado hoje.' : '✓ Marcado como feito.'); carregarAvisos();
+    tirar({ marca: k }, 'alertaFeito', { k }, '✓ Marcado como feito.');
   }
   async function marcarCiente(a) {
     if (!navigator.onLine) return App.toast('⚠ Precisa de internet para marcar.');
     if (!await App.confirmar('Tem certeza que quer tirar este aviso da sua tela?\n\n' + App.trocarNomes(a.titulo) + '\n\nFica anotado que você viu.', '✓ Estou ciente', 'Voltar')) return;
-    let j; try { j = await App.comPin('ciente', { titulo: a.titulo, chaves: a.ciente }); } catch (e) { return App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); }
-    if (!j.ok) return j.sessao ? null : App.toast('⚠ ' + (j.erro || 'Não consegui marcar.'));
-    const fora = l => l.filter(x => chaveDe(x) !== chaveDe(a));
-    aberto = ''; lista = fora(lista); if (memoria) memoria.av = fora(memoria.av); localStorage.setItem('avisos', JSON.stringify(fora(lerGuardados())));
-    desenharAvisos(); App.toast('✓ Anotado. O aviso saiu da tela.');
+    tirar(a, 'ciente', { titulo: a.titulo, chaves: a.ciente }, '✓ Anotado. O aviso saiu da tela.');
   }
   $('avisos').addEventListener('click', e => {
     const gr = e.target.closest('[data-grupo]'); if (gr) { const k = gr.dataset.grupo, x = linhas().find(y => y.k === k), ab = grupoAberto(x); grupoAb = ab ? '' : k; if (ab || !x.av.some(a => chaveDe(a) === aberto)) aberto = ''; return desenharAvisos(); }

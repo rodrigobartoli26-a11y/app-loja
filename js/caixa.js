@@ -69,8 +69,8 @@
   function carregar() {
     if (buscando || ocupado) return;
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('cxInfo').textContent = '⚠ Sem internet. O fluxo de caixa não fica guardado no celular.'; return; }
-    const meu = ++pedido, quem = (App.sessao() || {}).id; buscando = true; $('cxInfo').textContent = dados ? '⏳ Atualizando…' : '⏳ Carregando da planilha…';
-    App.ler('caixa').then(j => {
+    const meu = ++pedido, quem = (App.sessao() || {}).id; buscando = true; $('cxInfo').textContent = '';
+    App.ler('caixa', null, !!dados).then(j => {
       if (meu !== pedido) return; buscando = false;
       if (!j.ok) throw new Error(j.erro);
       const igual = JSON.stringify(dados) === JSON.stringify(j); dados = j; dono = quem; $('cxInfo').textContent = ''; if (!igual) desenhar();

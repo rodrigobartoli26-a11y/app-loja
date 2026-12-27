@@ -19,7 +19,7 @@
   const soma = (l, f) => l.reduce((s, x) => s + f(x), 0);
   const nomeCat = c => c.charAt(0) + c.slice(1).toLowerCase();
   const pct1 = v => (Math.round(v * 1000) / 10).toFixed(1).replace('.', ',') + '%';
-  let dados = null, meses = {}, aba = 'R', modo = 'M', ref = '', pedido = 0, abertos = {}, dono = '', buscando = '';
+  let dados = null, meses = {}, aba = 'R', modo = 'M', ref = '', pedido = 0, abertos = {}, dono = '', buscando = '', faltando = false; // faltando: o mês pedido ainda não está na memória
 
   const periodo = () => aba === 'D' && modo === 'S' ? [segunda(ref), mais(segunda(ref), 6)] : [ref.slice(0, 7) + '-01', fimMes(ref)];
   const entre = (l, a, b) => l.filter(x => x.d >= a && x.d <= b);
@@ -183,7 +183,7 @@
     $('rsDepois').disabled = fim >= dados.hoje;
     $('rsAntes').disabled = ini <= dados.inicio; $('rsRelArea').hidden = !doRef;
     if (!doRef) { $('rsCorpo').innerHTML = ''; return carregar(ref.slice(0, 7)); } // outro mês: busca e desenha quando chegar
-    dados = doRef; if ($('rsInfo').textContent.startsWith('⏳')) { pedido++; $('rsInfo').textContent = ''; } // voltou para um mês que já tem
+    dados = doRef; if (faltando) { pedido++; faltando = false; App.largar('resultado'); } // voltou para um mês que já tem
     $('rsCorpo').innerHTML = (dados.franquia ? '' : '<p class="aviso">Não consegui abrir a cópia da franquia: faltam as metas, as contas e as vendas antigas.</p>') + (aba === 'R' ? limites(ini, fim) : doMes ? (dados.gestao ? dreGestao(dados.gestao) : dados.franquia ? avisoAntigo(ini) + dre(ini) : '') : resultado(ini, fim));
   }
   // Relatório em imagem. No DRE do mês vão todas as linhas abertas, mesmo as fechadas na tela.
@@ -203,13 +203,13 @@
   function carregar(mes) {
     if (!navigator.onLine || !CONFIG.APPS_SCRIPT_URL) { $('rsInfo').textContent = '⚠ Sem internet. O resultado não fica guardado no celular.'; return; }
     if (mes && buscando === mes + pedido) return; // já está vindo
-    const meu = ++pedido, quem = (App.sessao() || {}).id; buscando = mes + meu; if (!mes || !meses[mes]) $('rsInfo').textContent = '⏳ Carregando ' + (mes ? MES[+mes.slice(5) - 1] : 'da planilha') + '…';
-    App.ler('resultado', mes ? { mes } : {}).then(j => {
+    const meu = ++pedido, quem = (App.sessao() || {}).id; buscando = mes + meu; faltando = !mes || !meses[mes]; $('rsInfo').textContent = '';
+    App.ler('resultado', mes ? { mes } : {}, !faltando).then(j => {
       if (meu !== pedido) return; buscando = '';
       if (!j.ok) throw new Error(j.erro);
       const igual = JSON.stringify(meses[j.mes]) === JSON.stringify(j);
       if (!dados) { dados = j; ref = j.hoje; }
-      meses[j.mes] = j; dono = quem; $('rsInfo').textContent = ''; if (!igual) desenhar();
+      faltando = false; meses[j.mes] = j; dono = quem; $('rsInfo').textContent = ''; if (!igual) desenhar();
     }).catch(e => { if (meu !== pedido) return; buscando = ''; $('rsInfo').textContent = '⚠ Não consegui ' + (mes && meses[mes] ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; });
   }
   document.addEventListener('abaResultado', e => { aba = e.detail; if (dados) desenhar(); });

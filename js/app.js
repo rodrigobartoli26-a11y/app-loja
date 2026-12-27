@@ -4,7 +4,7 @@
 
   // ---------- Ajuda ❓ (3 a 5 passos por tela, funciona sem internet) ----------
   const AJUDA = {
-    inicio: { t: 'Tela inicial', p: ['Toque no botão da tarefa que vai fazer. Não achou? Olhe dentro de Outras tarefas (equipe) ou de Compras e entregas e Loja (Gestão) ou Estoque (Supervisora).', 'Os avisos ficam embaixo dos botões. Vermelho com ⚠ urgente: resolver logo. Amarelo: pode esperar um pouco. Se houver mais, toque em "Ver todos".', 'Gestão: Ajustes fica no alto, no botão ao lado do "?".', 'Seu nome aparece no topo. Se não for você, toque em "Trocar".', 'Círculo girando: espere, a planilha está respondendo. Demorou mais de 5 segundos? Toque em "Usar assim mesmo".', 'No alto: ✓ Online ou ✕ Offline. Sem internet dá para usar: tudo fica guardado no celular.', 'Estoque crítico: toque no aviso para ver quanto tem de cada item.', 'Gestão: os avisos ficam juntos por assunto (Pagar, Compras e entregas, Loja). Toque no assunto para ver cada um. Aviso com ▼ abre ali mesmo. O que só informa (caixa, preço) tem o botão ✓ Estou ciente. Os outros somem quando forem resolvidos.', 'Gestão e Supervisora: quem fez cada rotina e o que ficou sem fazer nos dias anteriores estão em Histórico do dia.', 'Faixa preta no topo = registros guardados esperando internet. Eles vão sozinhos.'] },
+    inicio: { t: 'Tela inicial', p: ['Toque no botão da tarefa que vai fazer. Não achou? Olhe dentro de Outras tarefas (equipe) ou de Compras e entregas e Loja (Gestão) ou Estoque (Supervisora).', 'Os avisos ficam embaixo dos botões. Vermelho com ⚠ urgente: resolver logo. Amarelo: pode esperar um pouco. Se houver mais, toque em "Ver todos".', 'Gestão: Ajustes fica no alto, no botão ao lado do "?".', 'Seu nome aparece no topo. Se não for você, toque em "Trocar".', 'Círculo girando: espere os dados chegarem. Se não aparece nada, pode seguir: o app confere e envia por trás. Demorou mais de 5 segundos? Toque em "Usar assim mesmo".', 'No alto: ✓ Online ou ✕ Offline. Sem internet dá para usar: tudo fica guardado no celular.', 'Estoque crítico: toque no aviso para ver quanto tem de cada item.', 'Gestão: os avisos ficam juntos por assunto (Pagar, Compras e entregas, Loja). Toque no assunto para ver cada um. Aviso com ▼ abre ali mesmo. O que só informa (caixa, preço) tem o botão ✓ Estou ciente. Os outros somem quando forem resolvidos.', 'Gestão e Supervisora: quem fez cada rotina e o que ficou sem fazer nos dias anteriores estão em Histórico do dia.', 'Faixa preta no topo = registros guardados esperando internet. Eles vão sozinhos.'] },
     estoque: { t: 'Estoque', p: ['Aqui ficam as contagens, a busca no depósito e o descarte.', 'Toque no que vai fazer. O ◀ Voltar da tarefa volta para esta lista.'] },
     compras: { t: 'Compras e entregas', p: ['Aqui ficam o pedido aos fornecedores e o que vai chegar.', 'Toque no que vai fazer. O ◀ Voltar da tarefa volta para esta lista.'] },
     loja: { t: 'Loja', p: ['Aqui ficam as contagens, a busca no depósito, o descarte, os checklists, o fechamento de caixa e o histórico do dia.', 'Toque no que vai fazer. O ◀ Voltar da tarefa volta para esta lista.'] },
@@ -151,16 +151,6 @@
   }
 
   // ---------- Dados do hortifruti/massas/fornecedores (guardados no celular) ----------
-  async function carregarDados() {
-    let d = JSON.parse(localStorage.getItem('dados') || 'null');
-    if (usuario() && navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
-      try {
-        const j = await ler('dados');
-        if (j.ok) { d = j; localStorage.setItem('dados', JSON.stringify(d)); }
-      } catch (e) { /* usa os guardados */ }
-    }
-    return d;
-  }
 
   // Foto reduzida (lado maior 1280 px, JPEG): usada por Descarte, Pendências etc.
   // Arquivo que não abre dá erro (com aviso): quem chama trata e deixa escolher outra.
@@ -200,20 +190,39 @@
 
   // ---------- Pedidos com a entrada do PIN (tudo que o app lê da planilha) ----------
   // Só com internet; a planilha confere quem está pedindo. Entrada vencida: volta para "Quem está usando?".
-  // Enquanto espera, o "Carregando" (status.js): ao ler, no lugar dos dados; ao salvar, o cartão. Por trás, sem segurar ninguém: a leitura de fotos e o que está em POR_TRAS.
-  const POR_TRAS = ['limite', 'itens', 'avisos'], DA_LISTA = ['financeiro', 'vendas', 'resultado']; // avisos: js/inicio.js decide
-  const calado = (acao, que) => acao !== 'ler' ? /^ler/.test(acao) : POR_TRAS.includes(que) || (DA_LISTA.includes(que) && !$('fiMenu').hidden); // na lista do Financeiro ainda não se vê nada: espera só ao escolher (esperar)
+  // "Carregando" (status.js) só quando a pessoa precisa mesmo esperar para continuar (Rodrigo, 27/12): ao ler, no lugar dos dados; ao salvar, o cartão.
+  // Vai por trás, sem mostrar nada: a leitura de fotos, o que está em POR_TRAS e SEM_ESPERA e a tela que já tem os dados (3º item de App.ler).
+  const POR_TRAS = ['limite', 'itens', 'avisos'], SEM_ESPERA = ['ciente', 'alertaFeito'], DA_LISTA = ['financeiro', 'vendas', 'resultado']; // avisos: js/inicio.js decide
+  const calado = (acao, que) => acao !== 'ler' ? /^ler/.test(acao) || SEM_ESPERA.includes(acao) : POR_TRAS.includes(que) || (DA_LISTA.includes(que) && !$('fiMenu').hidden); // na lista do Financeiro ainda não se vê nada: espera só ao escolher (esperar)
   const BUSCA = { contagem: 'a lista de itens', dados: 'a lista de itens', checklists: 'os checklists de hoje', recebimento: 'os fornecedores', fechamento: 'os caixas anteriores', embalagens: 'as embalagens', entregas: 'as entregas', pedido: 'o pedido', historico: 'o histórico', pendencias: 'as pendências', rotina: 'a sua rotina',
     banco: 'os depósitos', financeiro: 'as contas', vencimentos: 'as contas', vendas: 'as vendas', resultado: 'o resultado', caixa: 'o fluxo de caixa', conciliacao: 'a conferência', equipe: 'os ajustes', ajustes: 'os ajustes' };
   const buscar = que => Carrega.abrir('Buscando ' + (BUSCA[que] || 'os dados'), { modo: 'tela' });
+  // Telas de consulta: o que foi lido há menos de 30 minutos, sem nada salvo depois, aparece na hora e é conferido por trás. Passou disso, espera o dado novo.
+  const DE_VER = ['historico', 'entregas', 'financeiro', 'vendas', 'resultado', 'caixa', 'conciliacao', 'rotina', 'banco', 'vencimentos', 'equipe'];
+  let vistos = {}, salvouEm = 0;
+  const chaveDe = (que, x) => usuario() + '/' + que + '/' + ((x || {}).mes || (x || {}).data || '');
+  const jaTem = (dados, tem) => !!tem && (!DE_VER.includes(dados.que) || Date.now() - (vistos[chaveDe(dados.que, dados)] || 0) < 18e5);
+  const mudou = () => { vistos = {}; salvouEm = Date.now(); }; // salvou alguma coisa: o que foi lido antes pode ter mudado
   const andando = {};
-  async function comPin(acao, dados, id) {
-    const que = acao === 'ler' ? dados.que : '', solta = calado(acao, que) ? () => {} : que ? buscar(que) : Carrega.abrir(acao === 'excluir' ? 'Excluindo' : 'Salvando');
-    const p = pedir(acao, dados, id); if (que) andando[que] = p;
-    try { return await p; } finally { if (andando[que] === p) delete andando[que]; solta(); }
+  async function comPin(acao, dados, id, tem) {
+    const que = acao === 'ler' ? dados.que : '', ja = que && jaTem(dados, tem), solta = ja || calado(acao, que) ? () => {} : que ? buscar(que) : Carrega.abrir(acao === 'excluir' ? 'Excluindo' : 'Salvando');
+    if (que && andando[que]) andando[que].solta(); // pediu de novo (outro mês, outro dia): o anterior não segura mais a tela
+    const pediu = Date.now(), e = { p: pedir(acao, dados, id), solta, ja }; if (que) andando[que] = e; else if (!/^ler/.test(acao)) mudou();
+    try {
+      const j = await e.p;
+      if (!que) { if (!/^ler/.test(acao)) mudou(); } else if (j.ok && andando[que] === e && pediu > salvouEm) [dados, j].forEach(x => { vistos[chaveDe(que, x)] = Date.now(); });
+      return j;
+    } finally { if (andando[que] === e) delete andando[que]; solta(); }
   }
   // A tela precisa de uma leitura que já está vindo por trás.
-  function esperar(que) { if (andando[que]) { const solta = buscar(que); andando[que].then(solta, solta); } }
+  function esperar(que) { const e = andando[que]; if (e && !e.ja) { const solta = e.solta = buscar(que); e.p.then(solta, solta); } }
+  // Voltou para o que já tinha: o que estava vindo não segura mais a tela.
+  const largar = que => { if (andando[que]) andando[que].solta(); };
+  // Está digitando nesta tela: a lista nova só entra quando sair do campo, para não fechar o teclado.
+  function semDigitar(tela) {
+    const digita = () => { const c = document.activeElement; return !!c && $('tela-' + tela).contains(c) && /^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName); };
+    return new Promise(ok => { const ver = () => digita() ? setTimeout(ver, 300) : ok(); ver(); });
+  }
   async function pedir(acao, dados, id) {
     await App.confirmado(); // PIN conferido no celular: espera a planilha confirmar
     const s = sessao();
@@ -224,8 +233,9 @@
     return j;
   }
   const token = () => (sessao() || {}).token || '';
-  const ler = (que, mais) => comPin('ler', Object.assign({ que }, mais));
+  // tem: a tela já tem o que mostrar, então a leitura vai por trás.
+  const ler = (que, mais, tem) => comPin('ler', Object.assign({ que }, mais), undefined, tem);
 
-  window.App = { nome, detalhe, marcas, comDetalhe, trocarNomes, comPin, ler, esperar, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, carregarDados, reduzirFoto, lerFoto, motivo };
+  window.App = { nome, detalhe, marcas, comDetalhe, trocarNomes, comPin, ler, esperar, largar, mudou, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, sessao, entrar, sair, rota, usarEquipe, carregarItens, semDigitar, reduzirFoto, lerFoto, motivo };
   mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar(); if (usuario()) carregarItens();
 })();

@@ -191,7 +191,10 @@
     dados = JSON.parse(localStorage.getItem('contagemDados') || 'null');
     desenharInicio();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
-      try { const j = await App.ler('contagem'); if (j.ok) { dados = j; localStorage.setItem('contagemDados', JSON.stringify(j)); } } catch (e) { /* guardada */ }
+      try {
+        const era = JSON.stringify(dados), j = await App.ler('contagem', null, !!dados), novo = JSON.stringify(j);
+        if (j.ok) { if (dados) await App.semDigitar('deposito'); localStorage.setItem('contagemDados', novo); if (novo === era) return; dados = j; }
+      } catch (e) { /* guardada */ }
     }
     $('dInfo').textContent = !dados ? '⚠ Sem internet e sem lista de itens guardada. Abra com internet uma vez.' : '';
     if (!$('dMontar').hidden) desenharMontar();

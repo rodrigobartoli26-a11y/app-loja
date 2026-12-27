@@ -667,7 +667,7 @@
     try {
       // Com fechamento ainda na fila, o do celular é mais novo que o da planilha.
       if (await Fila.pendente(['fechamento'])) return;
-      const era = alvo(), j = await App.ler('fechamento');
+      const era = alvo(), j = await App.ler('fechamento', null, !!localStorage.getItem('fechVisto'));
       if (!j.ok || await Fila.pendente(['fechamento'])) return;
       ultimo = j.ultimo; localStorage.setItem('fechUltimo', JSON.stringify(ultimo));
       if (Array.isArray(j.fechados)) { fechados = j.fechados; localStorage.setItem('fechDias', JSON.stringify(fechados)); }
