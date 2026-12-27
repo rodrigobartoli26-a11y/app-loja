@@ -29,7 +29,10 @@
   const Fila = {
     adicionar(acao, dados) {
       const reg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), acao, dados, criadoEm: new Date().toISOString(), tentativas: 0, token: window.App ? App.token() : '' };
-      return tx('readwrite', s => s.add(reg)).then(() => { Fila.atualizarBarra(); Fila.enviar(); return reg.id; });
+      // Fica guardado no celular na hora: segura no máximo 5 segundos e o resto vai por trás.
+      const solta = Carrega.abrir('Salvando…', { fica: true, limite: 5000 });
+      return tx('readwrite', s => s.add(reg)).then(() => { Fila.atualizarBarra();
+        Fila.enviar().then(solta, solta); return reg.id; }, e => { solta(); throw e; });
     },
     listar() { return tx('readonly', s => s.getAll()); },
     async pendente(acoes) { return (await Fila.listar()).some(r => !preso(r) && acoes.includes(r.acao)); },
@@ -66,7 +69,7 @@
             } else { Fila.ultimoErro = 'a planilha não respondeu certo (HTTP ' + r.status + ')'; break; }
           } catch (e) { Fila.ultimoErro = 'sem conexão com a planilha'; break; } // tenta de novo depois
         }
-      } finally { Fila._enviando = false; Fila.atualizarBarra(); respostas.forEach(detail => document.dispatchEvent(new CustomEvent('respondido', { detail }))); if (foi) document.dispatchEvent(new CustomEvent('filaEnviada')); }
+      } finally { Fila._enviando = false; Fila.atualizarBarra(); Carrega.porTras(() => { respostas.forEach(detail => document.dispatchEvent(new CustomEvent('respondido', { detail }))); if (foi) document.dispatchEvent(new CustomEvent('filaEnviada')); }); }
     },
 
     async atualizarBarra() {

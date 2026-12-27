@@ -161,7 +161,7 @@
   function chegou(j) { dados = j; localStorage.setItem('itensDet', JSON.stringify(j.produtos.map(p => ({ n: p.item, un: p.un, f: p.forn, nome: p.nome, det: p.det, marcas: p.marcas })))); }
   async function naPlanilha(d) {
     if (ocupado) return; if (!navigator.onLine) return App.toast('⚠ Precisa de internet para mudar os ajustes.');
-    ocupado = true; App.toast('⏳ Salvando…'); let j; const novoProduto = item && item.novo && painel === 'produtos';
+    ocupado = true; let j; const novoProduto = item && item.novo && painel === 'produtos';
     try { j = await App.comPin('ajuste', d); } catch (e) { ocupado = false; return App.toast('⚠ Sem conexão. Confira se mudou e tente de novo.'); }
     ocupado = false; if (j.sessao) return; if (!j.ok) return App.toast('⚠ ' + (j.erro || 'Não consegui salvar.'));
     chegou(j); if (j.ajustes) App.equipe.ajustes(j.ajustes); if (novoProduto) busca = d.nome; item = null; desenhar(); window.scrollTo(0, 0); App.toast('✓ Salvo.');

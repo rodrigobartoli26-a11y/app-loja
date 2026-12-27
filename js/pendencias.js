@@ -108,7 +108,7 @@
   async function mudar(d, msg) {
     if (ocupado) return false;
     if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar a pendência.'); return false; }
-    ocupado = true; App.toast('⏳ Salvando…');
+    ocupado = true;
     let j; try { j = await App.comPin('pendenciaMudar', d); } catch (e) { App.toast('⚠ ' + App.motivo(e) + '. Tente de novo.'); return false; } finally { ocupado = false; }
     if (j.abertas) { receber(j); desenhar(); }
     if (!j.ok) { if (!j.sessao) App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
@@ -165,10 +165,9 @@
   }
   async function admL(d, msg) {
     if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar os lembretes.'); return false; }
-    App.toast('⏳ Salvando…');
-    let j;
+    let j; const solta = Carrega.abrir('Salvando…');
     try { j = await (await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'lembreteAdm', dados: Object.assign({ token: (App.sessao() || {}).token }, d) }) })).json(); }
-    catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; }
+    catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; } finally { solta(); }
     if (j.sessao) { App.sair(); App.toast('⚠ ' + j.erro); return false; }
     if (!j.ok) { App.toast('⚠ ' + (j.erro || 'Não consegui salvar.')); return false; }
     receber(j); desenhar(); App.toast('✓ ' + msg); return true;

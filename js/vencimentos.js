@@ -45,7 +45,6 @@
   // Contas a pagar só grava com internet e com o PIN conferido na planilha.
   async function gravarVenc(d) {
     if (!navigator.onLine) { App.toast('⚠ Precisa de internet para lançar em Contas a pagar.'); return false; }
-    App.toast('⏳ Salvando…');
     let j; try { j = await App.comPin('vencimento', d); } catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; }
     if (!j.ok && !j.sessao) App.toast('⚠ ' + (j.erro || 'Não consegui salvar.'));
     return !!j.ok;

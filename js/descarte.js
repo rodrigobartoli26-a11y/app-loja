@@ -129,7 +129,8 @@
   document.addEventListener('tela', async ev => {
     if (ev.detail !== 'descarte') return;
     itens = JSON.parse(localStorage.getItem('itens') || '[]'); // já pode escolher enquanto atualiza
-    itens = await App.carregarItens();
+    const solta = itens.length ? () => {} : Carrega.abrir(); // com a lista guardada, abre na hora
+    itens = await App.carregarItens(); solta();
   });
 
   // Lista de itens na tela, logo abaixo do campo (a lista do teclado do Android era difícil de ver).
