@@ -40,7 +40,7 @@
   const falta = prev => { const n = prev ? dias(dados.hoje, prev) : null; return n === null ? 'sem data' : n === 1 ? 'amanhã, ' + ddmm(prev) : diaSem(prev); };
   function linha(id, nome, sub, alerta, corpo) {
     const ab = abertos.has(id);
-    return `<div class="en-item"><button type="button" class="aj-item sem-ico" data-ab="${esc(id)}" aria-expanded="${ab}"><span><b>${esc(nome)}</b><small${alerta ? ' class="alerta"' : ''}>${esc(sub)}</small></span><span class="av-ir" aria-hidden="true">${ab ? '▲' : '▼'}</span></button>${ab ? corpo() : ''}</div>`;
+    return `<div class="en-item"><button type="button" class="aj-item sem-ico" data-ab="${esc(id)}" aria-expanded="${ab}"><span><b>${esc(nome)}</b><small${alerta ? ' class="alerta"' : ''}>${esc(sub)}</small></span><span class="av-ir" aria-hidden="true">${ab ? '▾' : '▸'}</span></button>${ab ? corpo() : ''}</div>`;
   }
   function pedidos(l) {
     if (!App.ehDono()) return l.map(cartao).join('');

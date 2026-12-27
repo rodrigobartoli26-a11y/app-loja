@@ -215,11 +215,11 @@
     if (!fo) return k === 'ifood' && st.semIfood ? '✓ Sem iFood hoje' : st.corrige ? '✓ Foto já enviada' : '';
     const v = (fo.res && fo.res.valores) || {};
     if (fo.estado === 'lendo') return '⏳ Lendo a foto…';
-    if (fo.estado === 'offline') return '⚠ Sem internet: digite no Resultado, em ✏️ Corrigir números.';
-    if (fo.estado === 'erro' || fo.estado === 'nada') return '⚠ Não consegui ler. Tire outra foto mais de perto ou digite no Resultado, em ✏️ Corrigir números.';
+    if (fo.estado === 'offline') return '⚠ Sem internet: digite no Resultado, em ✏ Corrigir números.';
+    if (fo.estado === 'erro' || fo.estado === 'nada') return '⚠ Não consegui ler. Tire outra foto mais de perto ou digite no Resultado, em ✏ Corrigir números.';
     const df = dataFoto(k), d = df && df !== st.data ? ' · ⛔ FOTO DO DIA ' + dm(df) : '';
     const conf = fo.res.confere === false ? ' · ⚠ a soma não bateu, confira' : '';
-    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abDegust) ? ' · ⚠ não li a ABERTURA do caixa: toque em ✏️ Corrigir números e digite' : ', ABERTURA do caixa ' + reais(num(st.abDegust))) + (nTickets() ? ', ' + nTickets() + ' tickets' : ' · ⚠ não li os TICKETS (TC-Total Cupom)') + conf + d;
+    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abDegust) ? ' · ⚠ não li a ABERTURA do caixa: toque em ✏ Corrigir números e digite' : ', ABERTURA do caixa ' + reais(num(st.abDegust))) + (nTickets() ? ', ' + nTickets() + ' tickets' : ' · ⚠ não li os TICKETS (TC-Total Cupom)') + conf + d;
     if (k === 'getnet') return '✓ Lido: crédito ' + reais(v.credito || 0) + ', débito ' + reais(v.debito || 0) + (v.vale ? ', vale refeição/alimentação ' + reais(v.vale) : ' · não teve vale refeição/alimentação') + conf + d;
     if (k === 'c6') return '✓ Lido: Pix ' + reais(v.pix || 0) + conf + (fo.res.cartao ? ' · ⚠ tem cartão no C6, confira' : '') + d;
     return '✓ Lido: delivery ' + reais(v.delivery || 0) + d;
@@ -237,7 +237,7 @@
     '<div class="fc-sr fc-sep"><span>Total na gaveta <b id="fcTothoje"></b></span><span>Fica no caixa <b id="fcTotamanha"></b></span></div>' +
     '<p class="fc-grande fc-env">Envelope: <b id="fcEnv"></b></p><small class="nota">Escreva no envelope: valor, data e seu nome.</small><p class="aviso" id="fcPiso" hidden></p>' +
     (st.separei ? '<small class="nota">Mude só o que separou diferente. O app acerta o resto e o envelope.</small>' : '') +
-    '<button type="button" class="btn-acao" id="fcSepara">' + (st.separei ? '↩ Usar a separação do app' : '✏️ Separei diferente') + '</button></div>';
+    '<button type="button" class="btn-acao" id="fcSepara">' + (st.separei ? '↩ Usar a separação do app' : '✏ Separei diferente') + '</button></div>';
   // Cada forma: nome e diferença em cima; embaixo, sistema e real para conferir.
   const bloco = (k, n, sis, real, cls) => '<div class="fc-f' + (cls || '') + '" id="fcRl' + k + '"><div class="fc-r"><span>' + n + '</span><b class="fc-dif" id="fcR' + k + '"></b></div>' +
     '<div class="fc-sr"><span>Sistema ' + sis + '</span><span>Real ' + real + '</span></div></div>';
@@ -245,10 +245,10 @@
   const dm = iso => String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
   const emBranco = () => !st.corrige && !Object.keys(st.fotos).length && st.mov !== 'Sim' && !contas().contado;
   function topo() {
-    if (st.corrige) return '<div class="cartao destaque fc-ult"><b>✏️ Corrigindo o fechamento de ' + dm(st.data) + '</b><p class="nota">Mude só o que estava errado. As fotos já foram enviadas; tire outra só se precisar trocar.</p>' +
+    if (st.corrige) return '<div class="cartao destaque fc-ult"><b>✏ Corrigindo o fechamento de ' + dm(st.data) + '</b><p class="nota">Mude só o que estava errado. As fotos já foram enviadas; tire outra só se precisar trocar.</p>' +
       '<button type="button" class="btn-acao" id="fcCancelar">Cancelar correção</button></div>';
     if (!ultimo || !ultimo.id || !ultimo.dados) return '';
-    return '<div class="cartao fc-ult"><b>Último enviado: ' + dm(ultimo.data) + '</b><p class="nota">Total ' + reais(ultimo.dados.totalDia || 0) + (ultimo.quem ? ' · ' + esc(ultimo.quem) : '') + '</p><button type="button" class="btn-acao" id="fcCorrigir">✏️ Errou? Corrigir este fechamento</button></div>';
+    return '<div class="cartao fc-ult"><b>Último enviado: ' + dm(ultimo.data) + '</b><p class="nota">Total ' + reais(ultimo.dados.totalDia || 0) + (ultimo.quem ? ' · ' + esc(ultimo.quem) : '') + '</p><button type="button" class="btn-acao" id="fcCorrigir">✏ Errou? Corrigir este fechamento</button></div>';
   }
   // ---------- Um caixa por dia ----------
   let mandado = null; // o último enviado por este celular
@@ -266,7 +266,7 @@
     $('fcCorpo').classList.toggle('so-data', !!ja); const e = $('fcJa'); if (!e) return; e.hidden = !ja;
     e.innerHTML = !ja ? '' : '<b>O caixa de ' + dm(ja.d) + ' já foi fechado' + (ja.q ? ' por ' + esc(ja.q) : '') + '.</b><p>Só pode um fechamento por dia. ' +
       (pode ? 'Se algo estava errado, corrija o que já foi enviado.' : 'Se algo estava errado, fale com a Gestão.') + ' Se o caixa é de outro dia, mude a data em cima.</p>' +
-      (pode ? '<button type="button" class="btn-acao forte" id="fcCorrigirDia">✏️ Corrigir o caixa de ' + dm(ja.d) + '</button>' : '');
+      (pode ? '<button type="button" class="btn-acao forte" id="fcCorrigirDia">✏ Corrigir o caixa de ' + dm(ja.d) + '</button>' : '');
   }
   async function corrigirDia() {
     if (ultimo && ultimo.data === st.data && ultimo.dados) return corrigir(ultimo);
@@ -294,7 +294,7 @@
     (f.k === 'dinheiro' ? '<p class="nota" id="fcDinDica"></p>' : '') +
     (st.recusa[f.k] ? '<p class="aviso fc-err fc-recusa">⛔ ' + esc(st.recusa[f.k]) + '</p>' : '') +
     (st.fotos[f.k] ? '<img class="fc-mini" src="' + st.fotos[f.k].dataUrl + '" alt="Foto ' + f.t + '">' : '') +
-    '<div class="dois"><label class="btn-foto" for="fcCam' + f.k + '">📷 ' + (st.fotos[f.k] ? 'Trocar' : 'Tirar foto') + '</label><label class="btn-foto" for="fcArq' + f.k + '">🖼️ ' + (st.fotos[f.k] ? 'Trocar pela galeria' : 'Galeria') + '</label></div>' +
+    '<div class="dois"><label class="btn-foto" for="fcCam' + f.k + '">📷 ' + (st.fotos[f.k] ? 'Trocar' : 'Tirar foto') + '</label><label class="btn-foto" for="fcArq' + f.k + '">🖼 ' + (st.fotos[f.k] ? 'Trocar pela galeria' : 'Galeria') + '</label></div>' +
     '<input id="fcCam' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" capture="environment" hidden><input id="fcArq' + f.k + '" data-foto="' + f.k + '" type="file" accept="image/*" hidden>' +
     (f.k === 'ifood' && !st.fotos.ifood ? '<button type="button" class="opcao fc-sem" id="fcSemIfood" aria-pressed="' + st.semIfood + '">Sem iFood hoje</button>' : '') +
     '<p class="nota forte" aria-live="polite"' + (f.k === 'dinheiro' ? ' id="fcDinEst"' : '') + '>' + (f.k === 'dinheiro' ? '' : esc(lido(f.k))) + '</p>' +
@@ -339,7 +339,7 @@
       '<div class="fc-r"><span>Tickets<small class="fc-peq">TC-Total Cupom, no Degust</small></span>' + (st.ver ? '<input class="campo num fc-num" inputmode="numeric" placeholder="0" data-c="tickets" value="' + esc(st.tickets) + '">' : '<b id="fcVtick"></b>') + '</div>' +
       '<p class="fc-grande">Total de vendas do dia: <b id="fcTotDia"></b></p>' +
       (st.ver ? '<small class="nota">Dinheiro real = dinheiro contado − abertura − entradas + saídas.</small>' : '') +
-      '<button type="button" class="btn-acao" id="fcVer">' + (st.ver ? '✓ Pronto' : '✏️ Corrigir números') + '</button></div>' +
+      '<button type="button" class="btn-acao" id="fcVer">' + (st.ver ? '✓ Pronto' : '✏ Corrigir números') + '</button></div>' +
       '<div id="fcObsBox"><label for="fcObs" id="fcObsRot"></label><textarea id="fcObs" class="campo" rows="2" placeholder="Ex.: troco errado, venda lançada na forma errada…">' + esc(st.obs) + '</textarea></div>' +
       (st.corrige ? '<label for="fcMotivo">O que estava errado?</label><textarea id="fcMotivo" class="campo" rows="2" placeholder="Ex.: contei as notas de 20 errado">' + esc(st.motivo || '') + '</textarea>' : '') +
       '<p id="fcErro" class="aviso" role="alert" hidden></p>' +
@@ -550,7 +550,7 @@
       (nf ? '<div class="fc-pac">' + FOTOS.concat(DIN).filter(f => enviado.fotos[f.k]).map(f => '<figure><img src="' + enviado.fotos[f.k] + '" alt="Foto ' + f.t + '"><figcaption>' + NOMES[f.k] + '</figcaption></figure>').join('') + '</div>' : '') +
       '<button id="fcEnviar" class="btn-principal" type="button">📲 Enviar ' + (nf ? 'relatório + ' + nf + (nf === 1 ? ' foto' : ' fotos') : 'imagem') + '…</button>' +
       '<button id="fcBaixar" class="btn-acao fc-baixar" type="button" style="width:100%">⬇ Salvar no celular</button>' +
-      '<button id="fcCorrigir2" class="btn-acao fc-baixar" type="button" style="width:100%">✏️ Errou? Corrigir este fechamento</button>' +
+      '<button id="fcCorrigir2" class="btn-acao fc-baixar" type="button" style="width:100%">✏ Errou? Corrigir este fechamento</button>' +
       (falta1 ? '<button id="fcNovo" class="btn-acao fc-baixar' + (enviado.corr ? '' : ' forte') + '" type="button" style="width:100%">▶ ' + (enviado.corr ? 'Ir para o caixa de ' : 'Agora feche o caixa de ') + dm(alvo()) + '</button>' : '');
     $('fcEnviar').onclick = async () => {
       try {

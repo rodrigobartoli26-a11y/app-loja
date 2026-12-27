@@ -3,16 +3,16 @@
   const $ = id => document.getElementById(id);
   // Cada tarefa uma vez só. A tela de cada papel diz o que fica na frente e o que fica dentro de um botão.
   const TAREFAS = {
-    hortifruti: ['H', 'Hortifruti e Massas', 'contagem diária'], contagem: ['C', 'Contagem semanal', 'todo domingo'],
-    embalagens: ['E', 'Embalagens', 'contagem e pedido Caixa Mix'], deposito: ['D', 'Buscar no depósito', 'o que pegar'],
-    descarte: ['X', 'Descarte', 'perda e motivo'], pedido: ['P', 'Pedido a fornecedores', 'o que pedir e enviar'],
-    recebimento: ['R', 'Recebimento', 'o que chegou'], entregas: ['→', 'Entregas', 'o que vai chegar'],
-    checklists: ['✓', 'Checklists', 'abrir e fechar'], fechamento: ['$', 'Fechamento de caixa', 'fim do dia'],
-    rotina: ['☑', 'Minha rotina', 'hoje, semana e mês'], pendencias: ['!', 'Pendências', 'conserto ou falta'], historico: ['◷', 'Histórico do dia', 'o que foi lançado'],
-    financeiro: ['%', 'Financeiro', 'contas e vendas'], equipe: ['≡', 'Ajustes', 'senhas, produtos'],
-    estoque: ['E', 'Estoque', 'contar e baixar'], compras: ['P', 'Compras e entregas', 'pedir e receber'],
-    loja: ['L', 'Loja', 'estoque e caixa'],
-    outros: ['+', 'Outras tarefas', 'contagem semanal, entregas, pendências']
+    hortifruti: 'Hortifruti e Massas', contagem: 'Contagem semanal',
+    embalagens: 'Embalagens', deposito: 'Buscar no depósito',
+    descarte: 'Descarte', pedido: 'Pedido a fornecedores',
+    recebimento: 'Recebimento', entregas: 'Entregas',
+    checklists: 'Checklists', fechamento: 'Fechamento de caixa',
+    rotina: 'Minha rotina', pendencias: 'Pendências', historico: 'Histórico do dia',
+    financeiro: 'Financeiro', equipe: 'Ajustes',
+    estoque: 'Estoque', compras: 'Compras e entregas',
+    loja: 'Loja',
+    outros: 'Outras tarefas'
   };
   const TELAS = {
     'Gestão': { frente: ['financeiro', 'rotina', 'compras', 'loja', 'pendencias'], // Ajustes fica no topo (btnAjustes)
@@ -23,24 +23,7 @@
     'Equipe': { frente: ['checklists', 'hortifruti', 'recebimento', 'deposito', 'descarte', 'fechamento', 'outros'],
       outros: ['contagem', 'entregas', 'pendencias'] }
   };
-  // Ícones em traço, na cor do texto.
-  const DES = {
-    dinheiro: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 12h.01M17.5 12h.01"/>',
-    prancheta: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.500 13l2.400 2.400 4.600-5"/>',
-    caminhao: '<path d="M2.500 6h11v10h-11zM13.500 9.500h4l3.500 3.500v3h-7.500z"/><circle cx="7" cy="17.500" r="1.900"/><circle cx="17" cy="17.500" r="1.900"/>',
-    loja: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/>',
-    chave: '<path d="M14.500 6.500a4 4 0 0 1 5-2l-2.600 2.600 1.900 1.900 2.600-2.600a4 4 0 0 1-5.400 5L8 19.500a2 2 0 0 1-3-3l8.200-8a4 4 0 0 1 1.300-2z"/>',
-    lista: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
-    caixa: '<path d="M12 3l8.500 4.500v9L12 21l-8.500-4.500v-9zM3.500 7.500L12 12l8.500-4.500M12 12v9"/>',
-    folha: '<path d="M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"/>',
-    foto: '<path d="M4 7h3.500L9 5h6l1.500 2H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/>',
-    lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
-    relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
-    mais: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
-    carrinho: '<path d="M3 4h2.500l2.500 11h10l2-8H6.500"/><circle cx="9.500" cy="19" r="1.500"/><circle cx="16.500" cy="19" r="1.500"/>'
-  };
-  const DE_TAREFA = { financeiro: 'dinheiro', fechamento: 'dinheiro', banco: 'dinheiro', rotina: 'prancheta', checklists: 'prancheta', compras: 'carrinho', pedido: 'carrinho', entregas: 'caminhao', recebimento: 'foto', loja: 'loja', estoque: 'caixa', deposito: 'caixa', embalagens: 'caixa', contagem: 'caixa', hortifruti: 'folha', descarte: 'lixo', pendencias: 'chave', historico: 'relogio', outros: 'mais' };
-  const desenho = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (DES[DE_TAREFA[k]] || DES.lista) + '</svg>';
+  const desenho = window.icone; // js/icones.js
   const tela = () => TELAS[(App.sessao() || {}).papel] || TELAS.Equipe;
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -49,13 +32,12 @@
     // 7 = três por linha, com o destaque ocupando dois lugares.
     const T = tela(), n = T.frente.length - 1;
     $('gradeInicio').className = 'grade' + (n % 3 === 1 && n !== 4 ? '' : ' inteiro') + (n === 4 ? ' dois' : '');
-    $('gradeInicio').innerHTML = T.frente.map((k, i) => `<a class="botao${i ? '' : ' destaque'}" href="#${k}">${desenho(k === 'compras' && App.ehDono() ? 'entregas' : k)}<b>${esc(TAREFAS[k][1])}</b></a>`).join('');
+    $('gradeInicio').innerHTML = T.frente.map((k, i) => `<a class="botao${i ? '' : ' destaque'}" href="#${k}">${desenho(k === 'compras' && App.ehDono() ? 'entregas' : k)}<b>${esc(TAREFAS[k])}</b></a>`).join('');
   }
   // Botão que junta tarefas: a escolha fica lá dentro. O "Voltar" da tarefa escolhida volta para essa lista.
   let veio = '';
   function abrirGrupo(k) {
-    $('tela-' + k).innerHTML = `<div class="cab-tela"><a href="#inicio" class="voltar">◀ Voltar</a><h1>${TAREFAS[k][1]}</h1></div><div class="fi-grupo">` + tela()[k].map(x => { const [l, t, d] = TAREFAS[x];
-      return `<a class="aj-item" href="#${x}"><span class="ico" aria-hidden="true">${esc(l)}</span><span><b>${esc(t)}</b><small>${esc(d)}</small></span><span class="av-ir" aria-hidden="true">▶</span></a>`; }).join('') + '</div>';
+    $('tela-' + k).innerHTML = `<div class="cab-tela"><a href="#inicio" class="voltar">◀ Voltar</a><h1>${TAREFAS[k]}</h1></div><div class="${gradeDe(tela()[k].length)}">` + tela()[k].map(x => `<a class="botao" href="#${x}">${desenho(x)}<b>${esc(TAREFAS[x])}</b></a>`).join('') + '</div>';
   }
   const GRUPOS = ['estoque', 'compras', 'loja', 'outros'];
   function navegar(aberta) {
@@ -189,7 +171,7 @@
     const st = { carrega: '', velho: '', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
     $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (l.length ? '<span class="av-n">' + lista.length + '</span>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
       (gira ? '<p class="av-busca"><i class="roda" aria-hidden="true"></i>Buscando os avisos</p>' : lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : 'Sem avisos guardados.') + '</p>') + l.slice(0, ver).map(umaLinha).join('') +
-      (resto > 0 || todos && l.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ Ver menos' : 'Ver todos os ' + lista.length + ' avisos' + (urgResto ? ' (⚠ mais ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
+      (resto > 0 || todos && l.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▴ Ver menos' : 'Ver todos os ' + lista.length + ' avisos' + (urgResto ? ' (⚠ mais ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       (situacao === 'falhou' && navigator.onLine ? '<button type="button" class="av-mais" data-denovo>↻ Tentar de novo</button>' : '');
   }
   // Contas vencidas e de hoje, ali mesmo na tela inicial. Para marcar como paga, abre o Financeiro.

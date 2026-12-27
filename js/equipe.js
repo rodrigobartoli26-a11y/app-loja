@@ -151,8 +151,8 @@
     const s = App.sessao() || {};
     // Os botões só aparecem depois de tocar no nome, para ninguém zerar um PIN sem querer.
     const linha = p => editando === p.id ? linhaEdita(p) : `<div class="cartao" data-id="${esc(p.id)}">
-      <button type="button" class="eq-nome" data-op="abrir" aria-expanded="${tocado === p.id}"><span><b>${esc(p.nome)}</b><small>${p.diarista ? '<span class="eq-diaria">DIARISTA</span> ' : ''}${esc(p.papel)} • ${!p.ativo ? '✕ desativado' : p.temPin ? '✓ PIN criado' : '⏳ ainda não criou o PIN'}</small></span><span aria-hidden="true">${tocado === p.id ? '▲' : '▼'}</span></button>
-      <div class="eq-acoes"${tocado === p.id ? '' : ' hidden'}>${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏️ Editar</button>${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
+      <button type="button" class="eq-nome" data-op="abrir" aria-expanded="${tocado === p.id}"><span><b>${esc(p.nome)}</b><small>${p.diarista ? '<span class="eq-diaria">DIARISTA</span> ' : ''}${esc(p.papel)} • ${!p.ativo ? '✕ desativado' : p.temPin ? '✓ PIN criado' : '⏳ ainda não criou o PIN'}</small></span><span aria-hidden="true">${tocado === p.id ? '▾' : '▸'}</span></button>
+      <div class="eq-acoes"${tocado === p.id ? '' : ' hidden'}>${p.ativo ? `<button type="button" class="btn-acao" data-op="editar">✏ Editar</button>${p.id === s.id ? '' : '<button type="button" class="btn-acao" data-op="desativar">✕ Desativar</button>'}`
         : '<button type="button" class="btn-acao" data-op="ativar">↩ Ativar de novo</button>'}</div></div>`;
     const at = eq.pessoas.filter(p => p.ativo), ina = eq.pessoas.filter(p => !p.ativo);
     const parte = (t, l) => l.length ? '<h2 class="secao">' + t + ' (' + l.length + ')</h2>' + l.map(linha).join('') : '';

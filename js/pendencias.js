@@ -89,7 +89,7 @@
         ${p.obs ? `<small>Obs.: ${esc(p.obs)}</small>` : ''}${verFoto(p)}
         ${marca ? `<div class="resolver"><input class="campo" placeholder="Obs. (opcional), depois toque no ✓" data-obs="${id}"></div>` : ''}
         ${App.ehDono() && minha ? `<div class="pd-op"><span>É urgente?</span>${[[1, 'Sim'], [0, 'Não']].map(o => `<button type="button" class="opcao" data-urg="${o[0]}" aria-pressed="${!!p.urgente === !!o[0]}">${o[1]}</button>`).join('')}</div>` : ''}
-        ${minha ? '<div class="dois pd-mais"><button type="button" class="btn-acao" data-mudar="corrigir">✏️ Corrigir</button><button type="button" class="btn-acao" data-mudar="excluir">🗑 Excluir</button></div>' : ''}</div>
+        ${minha ? '<div class="dois pd-mais"><button type="button" class="btn-acao" data-mudar="corrigir">✏ Corrigir</button><button type="button" class="btn-acao" data-mudar="excluir">🗑 Excluir</button></div>' : ''}</div>
     </div>`;
   }
   function desenhar() {
@@ -161,7 +161,7 @@
     $('pLembretes').hidden = !App.ehDono();
     const l = lista.lembretes || [];
     $('pLembLista').innerHTML = l.length ? l.map(x => `<div class="cartao" data-lemb="${esc(x.id)}"><div class="cartao-topo"><b>${esc(x.oque)}</b><small>${esc(x.freq)} • próxima: ${dm(x.proxima)}${x.ultima ? ' • última: ' + dm(x.ultima) : ''}</small></div>
-      <div class="dois"><button type="button" class="btn-acao" data-l="editar">✏️ Mudar</button><button type="button" class="btn-acao" data-l="apagar">🗑 Apagar</button></div></div>`).join('') : '<p class="info">Nenhum lembrete ainda.</p>';
+      <div class="dois"><button type="button" class="btn-acao" data-l="editar">✏ Mudar</button><button type="button" class="btn-acao" data-l="apagar">🗑 Apagar</button></div></div>`).join('') : '<p class="info">Nenhum lembrete ainda.</p>';
   }
   async function admL(d, msg) {
     if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar os lembretes.'); return false; }

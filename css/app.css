@@ -11,6 +11,8 @@
   --vermelho: #FF8274; /* alerta e verde de tudo certo: só reforço, sempre com ícone + palavra */
   --verde: #6FE39A;
 }
+/* Ícones que ficam no meio do texto (📷, 🗑, setas ▶ ▾…), em traço e na cor da letra. Desenho novo: refazer o arquivo e pôr o código aqui. */
+@font-face { font-family: 'Tracos'; src: url(../fontes/icones.woff2) format('woff2'); font-display: block; unicode-range: U+23F3, U+25B4, U+25B6, U+25B8, U+25BE, U+25C0, U+2611, U+26D4, U+270F, U+1F4C4, U+1F4C5, U+1F4CE, U+1F4F2, U+1F4F4, U+1F4F7, U+1F504, U+1F50E, U+1F512, U+1F514, U+1F5BC, U+1F5D1, U+1F969; }
 [hidden] { display: none !important; }
 ::placeholder { color: #C8C8C8; opacity: 1; }
 * { box-sizing: border-box; }
@@ -18,7 +20,7 @@
 :root { --raio: 14px; }
 html.sem-puxar, html.sem-puxar body { overscroll-behavior-y: contain; }
 html, body { margin: 0; background: var(--fundo); color: var(--texto);
-  font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 700; font-size: 18px; }
+  font-family: 'Tracos', 'Baloo 2', system-ui, sans-serif; font-weight: 700; font-size: 18px; }
 .topo { position: sticky; top: 0; z-index: 5; padding: 8px 14px 6px; background: var(--amarelo); color: #000; }
 /* Em cima: logo, loja e data, ajuda. Embaixo: conexão, quem está usando, Trocar. */
 .topo-cima, .topo-baixo, .topo-dir { display: flex; align-items: center; } .topo-cima { justify-content: space-between; gap: 10px; }
@@ -695,6 +697,42 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 /* Estoque crítico: nomes em duas linhas. */
 #tela-inicio .av-cx > .av-linha.nomes .txt small { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } #tela-inicio .av-cx > .av-linha.nomes .txt small[hidden] { display: none; }
 @media (max-width: 380px) { #tela-inicio .av-cx > .av-linha .txt b { font-size: 16px; } #tela-inicio .av-cx > .av-linha .txt small { font-size: 14.5px; } #tela-inicio .av-cx > .av-linha { gap: 10px; padding-left: 14px; } }
+/* Telas de dentro no padrão da entrada (27/12, "siga o mesmo padrão"): cartão grafite sem contorno, letra branca; o que se toca dentro dele é um tom mais claro.
+   Cor só na faixa do lado (--faixa, amarela se não disser outra), no ícone e na palavra. Contorno fino fica só no campo de digitar. Um padrão só: tela nova não cria o seu. */
+:root { --raio: 16px; --tecla: #41444C; --linha: rgba(255,255,255,.14); }
+.grade.menu { gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(92px, auto); } .grade.menu.dois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.menu .botao { flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 0; padding: 10px 8px; border: 0; border-radius: 16px; text-align: center; }
+.menu .botao svg { flex: none; width: 30px; height: 30px; color: var(--amarelo); } .menu .botao b { font-size: 16.5px; line-height: 1.12; } .menu .botao small { margin: 0; font-size: 14px; }
+/* Título da tela e das partes */
+.cab-tela { border-bottom: 1px solid var(--linha); } .tela .secao, #tela-financeiro .secao { color: var(--texto); font-size: 18px; letter-spacing: 0; text-transform: none; }
+/* Botões */
+.tela:not(#tela-inicio) :is(.btn-acao:not(.forte), .btn-troca, .linha-passo .btn-passo, .linha-peso .btn-passo, .q-teclas .btn-passo, .opcao:not([aria-pressed="true"]), .btn-foto, .hi-exc, .hi-verdesf, .hi-links a), .confirma .btn-acao:not(.forte), .av-cx .btn-acao:not(.forte), .av-cx .btn-foto { background: var(--tecla); border: 0; color: var(--texto); }
+.tela:not(#tela-inicio) :is(.btn-acao.forte, .btn-principal, .opcao[aria-pressed="true"]) { border: 0; } .btn-principal, .btn-acao { border-radius: 12px; } .btn-foto { border-radius: 12px; }
+.tela:not(#tela-inicio) .hi-exc { color: var(--vermelho); } .hi-exc, .hi-verdesf { border-radius: 12px; }
+.tela:not(#tela-inicio) .aba { border: 0; border-radius: 12px; } .tela .btn-link { text-decoration: none; font-weight: 800; }
+/* Campo de digitar: fundo escuro e contorno fino */
+.tela:not(#tela-inicio) .campo, .confirma .campo, .av-cx .campo { background: var(--dentro); border: 1.5px solid var(--contorno); border-radius: 12px; } .tela:not(#tela-inicio) .fc-lin .campo[readonly] { background: transparent; border-color: transparent; }
+/* Cartões e linhas */
+.cartao.destaque, .item-cont, .pegar, .botao-lista, .hi-fech, .hi-item, .grupo-cab, .fc-foto.feito, .fi-geral, .check-item, .es-op, .ped-feito, .confirma-caixa, .cartao.falta { border: 0; }
+.item-cont, .pegar, .hi-item, .check-item, .botao-lista { border-radius: var(--raio); }
+.cartao.destaque, .item-cont.feito, .pegar.feito, .hi-item.alerta, .hi-fech.alerta, .fc-foto.feito, .grupo-cab.tem, .grupo-cab.aberto, .fi-geral, .ped-feito, .aviso, .info.leitura, .check-item[aria-pressed="true"], .toast { background-image: linear-gradient(90deg, var(--faixa, var(--amarelo)) 5px, transparent 5px) !important; }
+.item-cont.falta, .cartao.falta, .confirma.grave .confirma-caixa { --faixa: var(--vermelho); background-image: linear-gradient(90deg, var(--faixa) 5px, transparent 5px); } .item-cont.falta .nome > b::before, .cartao.falta .cartao-topo > b::before { color: var(--vermelho); }
+.fi-geral { background: var(--bloco); } .info.leitura { border-left: 0; padding-left: 16px; }
+.aviso { border: 0; background: var(--bloco); color: var(--texto); padding: 10px 12px 10px 16px; }
+.ped-feito, .ped-feito.travado { background: var(--bloco); color: var(--texto); padding-left: 16px; } .ped-feito.travado { --faixa: var(--contorno); }
+.item-cont { padding-left: 14px !important; } .cartao.destaque { padding-left: 16px !important; }
+/* Marcado: a caixinha fica amarela com ✓, o resto da linha não muda de cor */
+.check-item[aria-pressed="true"] { background: var(--bloco); color: var(--texto); } .check-item .caixa { border: 2px solid var(--contorno); } .check-item[aria-pressed="true"] .caixa { background: var(--amarelo); border-color: var(--amarelo); color: #000; }
+/* Partes que abrem e fecham: seta à direita, para baixo quando aberta */
+.grupo-cab .seta { order: 9; flex: none !important; width: auto; height: auto !important; background: none; color: #A3A6AE; font-size: 20px !important; } .grupo-cab { padding-left: 16px !important; }
+.grupo-cab.aberto { background: var(--bloco); color: var(--texto); } .grupo-cab.aberto .seta { background: none; color: #A3A6AE; } .grupo-cab.aberto small { color: var(--creme); } .grupo-cab.tem small { color: var(--amarelo); }
+.grupo-corpo { margin-left: 0; padding: 2px 0 6px; border-left: 0; }
+.aj-item .av-ir, .cc-parte .cx-dia i, .eq-nome > span:last-child { color: #A3A6AE; font-size: 20px; line-height: 1; } .aj-item .ico { background: none; color: var(--amarelo); }
+.fi-grupo > .aj-item + .aj-item, .pd-item + .pd-item, .en-item + .en-item { border-top-color: var(--linha); }
+/* Janelas por cima */
+.confirma-caixa, .ajuda-dlg { border: 0; border-radius: 20px; } .confirma.grave .confirma-caixa { border: 0; background-color: var(--bloco); } .toast { border: 0; background: var(--tecla); box-shadow: 0 6px 24px rgba(0,0,0,.5); padding-left: 20px; }
+.es-op { background: var(--tecla); } .es-dia { background: var(--dentro); } .sugestoes { border-width: 1.5px; } .btn-proxima, .fc-mov { border: 0; }
+#tela-quem:not(#tela-inicio) :is(.q-grupo, .q-nome) { background: var(--bloco); border-radius: var(--raio); } .q-grupo .ico { background: none; color: var(--amarelo); }
 /* Carregando (js/status.js): logo ao abrir o app, cartão ao salvar, círculo no lugar dos dados em cada tela. */
 .roda { flex: none; width: 34px; height: 34px; box-sizing: border-box; border: 5px solid rgba(255,255,255,.22); border-top-color: var(--amarelo); border-radius: 50%; animation: roda 1s linear infinite; } @keyframes roda { to { transform: rotate(1turn); } }
 .abrindo { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--amarelo); color: #000; font-size: 22px; } .abrindo img { width: 190px; height: auto; } .abrindo .roda { width: 40px; height: 40px; border-color: rgba(0,0,0,.2); border-top-color: #000; }

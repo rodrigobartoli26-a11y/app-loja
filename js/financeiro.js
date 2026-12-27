@@ -25,8 +25,8 @@
   function cartao(c, tipo) {
     const ab = aberta === tipo + c.chave, [txt, alerta] = tipo === 'sv' ? ['dia ' + dm(c.venc), false] : tipo === 'ab' ? quando(c) : tipo === 'pg' ? ['✓ Pago em ' + dm(c.pago), false] : ['✕ Não autorizada' + (c.venc ? ', vencia ' + dm(c.venc) : ''), false];
     const link = ((c.como || '').match(/comprovante .*?(https:\/\/\S+)/) || [])[1];
-    const acoes = tipo === 'ab' ? botao('pago', '✓ Pago', 'forte') + (c.fixa ? botao('valor', '✏️ Mudar valor') : (c.venc ? botao('vencer', '📅 Mudar vencimento') : '') + botao('naoAutorizada', '✕ Não autorizada')) + (c.manual ? botao('apagar', '🗑 Apagar') : '')
-      : tipo === 'sv' ? botao('valor', '✏️ Colocar o valor', 'forte') : tipo === 'pg' ? (link ? '<a class="btn-acao" href="' + esc(link) + '" target="_blank" rel="noopener">📎 Ver comprovante</a>' : '') + botao('desfazer', '↩ Desfazer: não foi pago') : botao('voltar', '↩ Voltar para a lista');
+    const acoes = tipo === 'ab' ? botao('pago', '✓ Pago', 'forte') + (c.fixa ? botao('valor', '✏ Mudar valor') : (c.venc ? botao('vencer', '📅 Mudar vencimento') : '') + botao('naoAutorizada', '✕ Não autorizada')) + (c.manual ? botao('apagar', '🗑 Apagar') : '')
+      : tipo === 'sv' ? botao('valor', '✏ Colocar o valor', 'forte') : tipo === 'pg' ? (link ? '<a class="btn-acao" href="' + esc(link) + '" target="_blank" rel="noopener">📎 Ver comprovante</a>' : '') + botao('desfazer', '↩ Desfazer: não foi pago') : botao('voltar', '↩ Voltar para a lista');
     return '<div class="cartao fi-conta' + (alerta ? ' vencida' : '') + '" data-t="' + tipo + '" data-k="' + esc(c.chave) + '"><button type="button" class="fi-linha" aria-expanded="' + ab + '"><b>' + esc(nomeDe(c)[0]) + '</b><b class="v">' + (tipo === 'sv' ? 'sem valor' : reais(c.valor)) + '</b>' +
       '<small class="det">' + esc(nomeDe(c)[1]) + '</small><small class="qd' + (alerta ? ' alerta' : '') + '">' + txt + '</small></button>' + (ab ? '<div class="eq-acoes">' + acoes + '</div>' : '') + '</div>';
   }
@@ -63,7 +63,7 @@
   const nomeTotal = p => !p ? 'Todas as contas em aberto' : p[2].charAt(0).toUpperCase() + p[2].slice(1);
   const cab = (t, v) => '<h2 class="secao fi-cab"><span>' + t + '</span><b>' + v + '</b></h2>';
   const grupo = l => '<div class="fi-grupo">' + l.map(c => cartao(c, 'ab')).join('') + '</div>';
-  const abre = (id, ab, t, dir, alerta) => '<button type="button" class="grupo-cab' + (ab ? ' aberto' : '') + '" data-g="' + esc(id) + '" aria-expanded="' + ab + '"><span class="seta">' + (ab ? '▲' : '▼') + '</span><b>' + t + '</b><small' + (alerta ? ' class="alerta"' : '') + '>' + dir + '</small></button>';
+  const abre = (id, ab, t, dir, alerta) => '<button type="button" class="grupo-cab' + (ab ? ' aberto' : '') + '" data-g="' + esc(id) + '" aria-expanded="' + ab + '"><span class="seta">' + (ab ? '▾' : '▸') + '</span><b>' + t + '</b><small' + (alerta ? ' class="alerta"' : '') + '>' + dir + '</small></button>';
   // Resumo à direita do nome: o que falta fazer e o total.
   function resumoPix(x) {
     const per = periodo();
@@ -103,7 +103,7 @@
     $('fiLista').innerHTML = per && fx.length === 1 ? grupo(vistas) : fx.length ? fx.map(([t, l]) => { const id = 'fx' + t, ab = grupos[id] === undefined ? !!per : grupos[id]; return abre(id, ab, t + ' (' + l.length + ')', reais(totalDe(l)), t === 'Vencidas') + (ab ? grupo(l) : ''); }).join('')
       : '<p class="info">' + (per ? '✓ Nenhum boleto ou outra conta nessas datas.' : '✓ Nenhuma outra conta em aberto.') + '</p>';
     const pp = $('fiPer').value === 'venc' ? null : per; // "vencidas" não é um período de pagamento
-    const sanfona = (id, t, l, tipo) => l.length ? '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + id + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▲' : '▼') + '</span><b>' + t + '</b><small>' + l.length + '</small></button>' + (grupos[id] ? '<div style="margin-top:10px">' + l.map(c => cartao(c, tipo)).join('') + '</div>' : '') : '';
+    const sanfona = (id, t, l, tipo) => l.length ? '<button type="button" class="grupo-cab' + (grupos[id] ? ' aberto' : '') + '" data-g="' + id + '" aria-expanded="' + !!grupos[id] + '"><span class="seta">' + (grupos[id] ? '▾' : '▸') + '</span><b>' + t + '</b><small>' + l.length + '</small></button>' + (grupos[id] ? '<div style="margin-top:10px">' + l.map(c => cartao(c, tipo)).join('') + '</div>' : '') : '';
     $('fiGuardadas').innerHTML = (dados.fixasErro ? '<p class="aviso">Não consegui ler as contas fixas na cópia da franquia. As outras contas estão certas.</p>' : '') + sanfona('sv', 'Fixas sem valor neste mês', dados.semValor || [], 'sv') + sanfona('pg', 'Pagas (últimos 30 dias)' + (pp ? ', nesse período' : ''), dados.pagas.filter(c => dentro(c.pago, pp)), 'pg') + sanfona('na', 'Não autorizadas', dados.naoAut, 'na');
   }
 

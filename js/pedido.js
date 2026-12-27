@@ -31,7 +31,7 @@
   function linha(i, f) {
     const fin = finalDe(i), mud = fin !== i.sug, troc = fo[i.item];
     return `<div class="ped-linha${fin > 0 ? ' vai' : ''}">
-      <div class="nome"><b>${esc(App.nome(i.item))}</b><small>${esc([App.detalhe(i.item, i.un), App.marcas(i.item)].filter(Boolean).join(' · '))}</small><small>tem <b class="num-tem">${i.est == null ? '?' : fmt(i.est)}</b> sug. <b class="num-sug">${fmt(i.sug)}</b>${mud ? ' • ✏️' : ''}${troc ? ' • ⇄ ' + esc(f.curto) : ''}</small>
+      <div class="nome"><b>${esc(App.nome(i.item))}</b><small>${esc([App.detalhe(i.item, i.un), App.marcas(i.item)].filter(Boolean).join(' · '))}</small><small>tem <b class="num-tem">${i.est == null ? '?' : fmt(i.est)}</b> sug. <b class="num-sug">${fmt(i.sug)}</b>${mud ? ' • ✏' : ''}${troc ? ' • ⇄ ' + esc(f.curto) : ''}</small>
         ${i.cru ? `<small class="cru">${fmt(fin)} kg CRU ≈ ${fmt(pacotes(fin, i.cru))} pacotes prontos${i.pct ? ' (falta ' + fmt(i.pct) + ')' : ''}</small>` : ''}</div>
       <button type="button" class="btn-troca" data-abrirtroca="${esc(i.item)}" aria-label="Trocar fornecedor de ${esc(App.nome(i.item))}">⇄</button>
       <div class="linha-passo mini">

@@ -25,7 +25,7 @@
       ${linha('Quem fechou', esc(f.quem))}
       ${f.alertas ? `<p class="aviso">${esc(f.alertas).replace(/ \| /g, '<br>')}</p>` : ''}
       ${f.obs ? `<p>Obs: ${esc(f.obs)}</p>` : ''}
-      <div class="hi-links">${f.imagem ? `<a href="${esc(f.imagem)}" target="_blank" rel="noopener">🖼️ Ver imagem</a>` : ''}${(f.fotos || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">📷 ${esc(l.t)}</a>`).join('')}</div>${botao(f)}
+      <div class="hi-links">${f.imagem ? `<a href="${esc(f.imagem)}" target="_blank" rel="noopener">🖼 Ver imagem</a>` : ''}${(f.fotos || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">📷 ${esc(l.t)}</a>`).join('')}</div>${botao(f)}
     </div>`;
   }
 

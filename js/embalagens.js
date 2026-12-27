@@ -75,7 +75,7 @@
   function linhaPedido(i) {
     const fin = final(i), sug = sugestao(i);
     return `<div class="ped-linha emb${fin > 0 ? ' vai' : ''}"><div class="nome"><b>${esc(nomeDe(i))}</b><small>${esc(comoVem(i))}</small>
-        <small>tem <b class="num-tem">${fmt(i.ultima)}</b> sug. <b class="num-sug">${fmt(sug)}</b>${fin !== sug ? ' • ✏️' : ''}</small>
+        <small>tem <b class="num-tem">${fmt(i.ultima)}</b> sug. <b class="num-sug">${fmt(sug)}</b>${fin !== sug ? ' • ✏' : ''}</small>
         <small>${i.dias != null && i.dias > 0 ? (i.dias < 60 ? '⚠ ' : '') + i.dias + ' dias em estoque' : ''}${i.caminho ? ' • a caminho: ' + fmt(i.caminho) : ''}</small></div>
       <div class="linha-passo mini"><button type="button" class="btn-passo" data-ped="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
         <input class="campo num" inputmode="decimal" data-pedq="${esc(i.item)}" value="${fmt(fin)}" aria-label="Pedir de ${esc(nomeDe(i))}, em ${unDe(i)}s">

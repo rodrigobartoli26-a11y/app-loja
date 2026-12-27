@@ -289,11 +289,11 @@
       $('rItensRot').textContent = '4. O que chegou' + (lista.length ? ' (confira com a nota)' : '');
       $('rItens').innerHTML = (lista.length ? '' : '<p class="dica">Nenhum item lido ainda. Use "+ Incluir item" se precisar.</p>') + lista.map(it => {
         const ed = editando.has(it.item), k = esc(it.item);
-        return `<div class="item-rec"><span>${esc(App.nome(it.item))}<small>${esc(App.detalhe(it.item, it.un))}</small>${nota(it)}${manual.has(it.item) && auto[it.item] ? '<small class="lido">✏️ corrigido</small>' : ''}</span>
+        return `<div class="item-rec"><span>${esc(App.nome(it.item))}<small>${esc(App.detalhe(it.item, it.un))}</small>${nota(it)}${manual.has(it.item) && auto[it.item] ? '<small class="lido">✏ corrigido</small>' : ''}</span>
           ${ed ? `<div class="corrigir"><input class="campo num" inputmode="decimal" data-item="${k}" value="${qtd[it.item] ? fmtq(qtd[it.item]) : ''}" placeholder="0">
               <button type="button" class="btn-acao forte" data-ok="${k}">OK</button></div>`
             : `<div class="travado"><b class="qtd-grande">${fmtq(qtd[it.item])}</b>
-              <button type="button" class="btn-acao" data-editar="${k}">✏️ Corrigir</button>
+              <button type="button" class="btn-acao" data-editar="${k}">✏ Corrigir</button>
               ${incluidos.has(it.item) && !auto[it.item] ? `<button type="button" class="btn-link" data-tirar-item="${k}">Tirar</button>` : ''}</div>`}</div>`;
       }).join('');
       $('rIncluirBloco').hidden = !f || !lidas;

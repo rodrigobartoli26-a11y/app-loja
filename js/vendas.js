@@ -113,9 +113,9 @@
   }
   // Financeiro abre numa lista de quatro, sem valores. CMV e DRE ficam juntos, Fluxo e Conferência também: aí aparecem as duas abas.
   // k: '' = a lista, C = contas, V = vendas, R = CMV e D = DRE (resultado.js), F = Fluxo de caixa (caixa.js), X = Conferência (conferencia.js)
-  const MENU = [['C', '$', 'Contas a pagar', 'Pix a fornecedores, boletos e fixas'], ['V', '%', 'Vendas', 'por dia, semana e mês'], ['R', '=', 'Resultado do mês', 'CMV e DRE'], ['F', '→', 'Banco', 'fluxo de caixa e conferência']];
+  const MENU = [['C', 'dinheiro', 'Contas a pagar', 'Pix a fornecedores, boletos e fixas'], ['V', 'vendas', 'Vendas', 'por dia, semana e mês'], ['R', 'resultado', 'Resultado do mês', 'CMV e DRE'], ['F', 'bancos', 'Banco', 'fluxo de caixa e conferência']];
   const PAR = { R: 'RD', D: 'RD', F: 'FX', X: 'FX' };
-  $('fiMenu').innerHTML = MENU.map(([k, l, t, d]) => '<button type="button" class="aj-item" data-fi="' + k + '"><span class="ico" aria-hidden="true">' + l + '</span><span><b>' + t + '</b><small>' + d + '</small></span><span class="av-ir" aria-hidden="true">▶</span></button>').join('');
+  $('fiMenu').className = gradeDe(MENU.length); $('fiMenu').innerHTML = MENU.map(([k, i, t, d]) => '<button type="button" class="botao" data-fi="' + k + '">' + icone(i) + '<b>' + t + '</b><small>' + d + '</small></button>').join('');
   function aba(k) {
     const par = PAR[k] || '', m = MENU.find(x => x[0] === (par || k)[0]);
     $('fiMenu').hidden = !!k; $('fiSair').hidden = !!k; $('fiVoltarMenu').hidden = !k; $('fiTit').textContent = m ? m[2] : 'Financeiro'; $('fiAbas').hidden = !par;

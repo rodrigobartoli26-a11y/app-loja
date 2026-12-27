@@ -10,7 +10,7 @@
   function desenharVenc() {
     if (!venc || !venc.itens.length) { $('fiVenc').innerHTML = ''; return; }
     const n = venc.itens.length;
-    $('fiVenc').innerHTML = '<button type="button" class="grupo-cab' + (aberto ? ' aberto' : '') + '" data-venc aria-expanded="' + aberto + '"><span class="seta">' + (aberto ? '▲' : '▼') + '</span><b>Vencimentos para conferir</b><small class="alerta">⚠ ' + n + (n === 1 ? ' nota' : ' notas') + '</small></button>' + (!aberto ? '' : '<p class="dica">Lido das notas lançadas no Recebimento. Só entra em Contas a pagar depois do ✓ Confirmar.</p>' +
+    $('fiVenc').innerHTML = '<button type="button" class="grupo-cab' + (aberto ? ' aberto' : '') + '" data-venc aria-expanded="' + aberto + '"><span class="seta">' + (aberto ? '▾' : '▸') + '</span><b>Vencimentos para conferir</b><small class="alerta">⚠ ' + n + (n === 1 ? ' nota' : ' notas') + '</small></button>' + (!aberto ? '' : '<p class="dica">Lido das notas lançadas no Recebimento. Só entra em Contas a pagar depois do ✓ Confirmar.</p>' +
       venc.itens.map(v => {
         const parc = v.parc || (v.parc = v.venc.length ? v.venc.map(p => ({ data: p.data, valor: virg(p.valor !== '' ? p.valor : (v.venc.length === 1 ? v.valor : '')) })) : [{ data: '', valor: virg(v.valor) }]);
         return `<div class="cartao destaque" data-rec="${esc(v.id)}"><div class="cartao-topo"><b>${esc(v.forn)} – nota de ${ddmm(v.data)}</b>

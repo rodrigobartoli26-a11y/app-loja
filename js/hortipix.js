@@ -12,7 +12,7 @@
 
   // Gabriel: valor fixo da produção (já preenchido) + temperos, com a foto da nota deles se tiver. ch = id da entrega.
   const fotoNota = ch => fotos[ch] ? '<div class="av-contas"><div class="bc-foto"><img src="' + fotos[ch] + '" alt="Nota dos temperos"><span>Nota dos temperos</span><button type="button" class="btn-acao" data-gab-tira aria-label="Tirar a foto">✕ Tirar</button></div></div>'
-    : '<p class="rot">Nota dos temperos (se tiver)</p><div class="dois">' + [['📷 Tirar foto', ' capture="environment"'], ['🖼️ Galeria', '']].map(b => '<label class="btn-foto">' + b[0] + '<input type="file" accept="image/*"' + b[1] + ' hidden data-gab-foto></label>').join('') + '</div>';
+    : '<p class="rot">Nota dos temperos (se tiver)</p><div class="dois">' + [['📷 Tirar foto', ' capture="environment"'], ['🖼 Galeria', '']].map(b => '<label class="btn-foto">' + b[0] + '<input type="file" accept="image/*"' + b[1] + ' hidden data-gab-foto></label>').join('') + '</div>';
   const campoTemp = ch => '<label class="rot">Temperos e outros (R$)<input class="campo" inputmode="decimal" autocomplete="off" placeholder="se tiver" data-gab-temp value="' + esc(temperos[ch] || '') + '"></label>';
   const prodDe = x => valores[x.rec] !== undefined ? valores[x.rec] : x.gab.prod === '' ? '' : Number(x.gab.prod).toFixed(2).replace('.', ',');
   const totGab = x => Math.round((num(prodDe(x)) + num(temperos[x.rec])) * 100) / 100;

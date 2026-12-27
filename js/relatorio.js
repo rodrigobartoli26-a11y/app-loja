@@ -15,7 +15,7 @@
       if (c.contains('rs-sub')) { const s = e.querySelectorAll('span'); return out.push({ t: 'sub', a: limpo(s[0]), v: limpo(s[1]), cor: s[1] ? cor(s[1]) : '#000' }); }
       if (c.contains('rs-dre')) {
         if (c.contains('cab')) return;
-        return out.push({ t: 'lin', a: limpo(e.querySelector('span')).replace(/^[▶▼] /, ''), v: limpo(e.querySelector('b')), p: limpo(e.querySelector('em')), dentro: c.contains('dentro'), forte: c.contains('forte') || c.contains('fim'), grande: c.contains('fim'), caixa: c.contains('fim'), cor: cor(e) });
+        return out.push({ t: 'lin', a: limpo(e.querySelector('span')).replace(/^[▶▾] /, ''), v: limpo(e.querySelector('b')), p: limpo(e.querySelector('em')), dentro: c.contains('dentro'), forte: c.contains('forte') || c.contains('fim'), grande: c.contains('fim'), caixa: c.contains('fim'), cor: cor(e) });
       }
       if (c.contains('linha')) { if (e.querySelector('b em')) return out.push({ t: 'lin', a: limpo(e.querySelector('span')), v: limpo(e.querySelector('b')).replace('% ', '% · '), cor: cor(e) }); const s = e.querySelector('span').cloneNode(true), n = s.querySelector('small'), sub = limpo(n); if (n) n.remove(); return out.push({ t: 'lin', a: limpo(s), v: limpo(e.querySelector('b')), sub, grande: c.contains('grande'), cor: cor(e) }); }
       if (c.contains('vd-item')) return out.push({ t: 'lin', a: limpo(e.querySelector('span')), v: limpo(e.querySelector('b')).replace(/ ▶$/, '') });

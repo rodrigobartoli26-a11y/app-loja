@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icone-cone-192.png">
 <link rel="apple-touch-icon" href="icons/icone-cone-192.png">
+<link rel="preload" href="fontes/icones.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -61,7 +62,7 @@
     </div>
     <p id="ajDica" class="dica" hidden></p>
     <p id="ajInfo" class="info" role="status"></p>
-    <div id="ajMenu" class="fi-grupo"></div>
+    <div id="ajMenu" class="grade menu"></div>
     <div id="eqSenhas" hidden></div>
     <div id="eqLista" hidden></div>
     <div id="ajCorpo" hidden></div>
@@ -132,14 +133,14 @@
       <p id="dProg" class="progresso"></p>
       <div id="dLista"></div>
       <div id="dAntes">
-        <button id="dEnviarImg" class="btn-principal" type="button">🖼️ Enviar imagem da lista</button>
+        <button id="dEnviarImg" class="btn-principal" type="button">🖼 Enviar imagem da lista</button>
         <button id="dSemImagem" class="btn-acao btn-largo" type="button">Eu mesma vou buscar, sem imagem</button>
       </div>
       <div id="dDepois" hidden>
         <button id="dConcluir" class="btn-principal" type="button"></button>
         <button id="dDesmarcar" class="btn-acao btn-largo" type="button" hidden>↩ Desmarcar tudo</button>
       </div>
-      <div class="dois"><button id="dEditar" class="btn-acao" type="button">✏️ Mudar a lista</button><button id="dReenviar" class="btn-acao" type="button" hidden>🖼️ Enviar de novo</button></div>
+      <div class="dois"><button id="dEditar" class="btn-acao" type="button">✏ Mudar a lista</button><button id="dReenviar" class="btn-acao" type="button" hidden>🖼 Enviar de novo</button></div>
       <button id="dApagar" class="btn-link btn-limpar" type="button">🗑 Apagar esta lista</button>
     </div>
     <div id="dFalta" hidden>
@@ -198,7 +199,7 @@
       <h1 id="fiTit">Financeiro</h1>
       <div class="abas" id="fiAbas" role="tablist" hidden><button id="fiAbaR" class="aba" type="button" role="tab" aria-selected="false">CMV</button><button id="fiAbaD" class="aba" type="button" role="tab" aria-selected="false">DRE</button><button id="fiAbaF" class="aba" type="button" role="tab" aria-selected="false">Fluxo de caixa</button><button id="fiAbaX" class="aba" type="button" role="tab" aria-selected="false">Conferência</button></div>
     </div>
-    <div id="fiMenu" class="fi-grupo"></div>
+    <div id="fiMenu" class="grade menu dois"></div>
     <div id="fiContas" hidden>
     <p id="fiInfo" class="info" role="status"></p>
     <div id="fiVenc"></div>
@@ -243,7 +244,7 @@
     </div>
     <div id="fiCaixa" hidden>
       <p id="cxInfo" class="info" role="status"></p>
-      <button type="button" class="btn-acao btn-rel" id="cxSaldoBtn" hidden>✏️ Digitar o saldo</button>
+      <button type="button" class="btn-acao btn-rel" id="cxSaldoBtn" hidden>✏ Digitar o saldo</button>
       <form id="cxForm" class="cartao destaque" hidden novalidate>
         <label for="cxC6">Saldo no C6 (R$)</label><input id="cxC6" class="campo num" inputmode="decimal" autocomplete="off" placeholder="0,00">
         <label for="cxSan">Saldo no Santander (R$)</label><input id="cxSan" class="campo num" inputmode="decimal" autocomplete="off" placeholder="0,00">
@@ -350,7 +351,7 @@
       </fieldset>
 
       <label>4. Foto</label>
-      <div class="dois"><label class="btn-foto" for="dFoto">📷 Tirar foto</label><label class="btn-foto" for="dFotoGal">🖼️ Galeria</label></div>
+      <div class="dois"><label class="btn-foto" for="dFoto">📷 Tirar foto</label><label class="btn-foto" for="dFotoGal">🖼 Galeria</label></div>
       <input id="dFoto" type="file" accept="image/*" capture="environment" hidden>
       <input id="dFotoGal" type="file" accept="image/*" hidden>
       <img id="dPrevia" class="previa" alt="Prévia da foto" hidden>
@@ -445,7 +446,7 @@
           <button type="button" class="opcao" data-v="0" aria-pressed="false">Não</button>
         </div></fieldset>
       <label class="pSoNova">4. Foto (se ajudar)</label>
-      <div class="dois pSoNova"><label class="btn-foto" for="pFoto">📷 Tirar foto</label><label class="btn-foto" for="pFotoGal">🖼️ Galeria</label></div>
+      <div class="dois pSoNova"><label class="btn-foto" for="pFoto">📷 Tirar foto</label><label class="btn-foto" for="pFotoGal">🖼 Galeria</label></div>
       <input id="pFoto" type="file" accept="image/*" capture="environment" hidden>
       <input id="pFotoGal" type="file" accept="image/*" hidden>
       <img id="pPrevia" class="previa" alt="Prévia da foto" hidden>
@@ -517,7 +518,7 @@
       <p id="rFotoDica" class="dica">Fotografe todas as folhas da nota, em qualquer ordem.</p>
       <div class="dois">
         <label class="btn-foto" for="rCamera">📷 Tirar foto</label>
-        <label class="btn-foto" for="rArquivo">🖼️ Galeria</label>
+        <label class="btn-foto" for="rArquivo">🖼 Galeria</label>
       </div>
       <input id="rCamera" type="file" accept="image/*" capture="environment" hidden>
       <input id="rArquivo" type="file" accept="image/*" multiple hidden>
@@ -534,7 +535,7 @@
     </div>
     <div id="rValorBloco" hidden>
       <label for="rValor">Total da nota</label>
-      <div id="rValorVer" class="travado esquerda"><b id="rValorTxt" class="qtd-grande"></b><button id="rValorEd" type="button" class="btn-acao">✏️ Corrigir</button></div>
+      <div id="rValorVer" class="travado esquerda"><b id="rValorTxt" class="qtd-grande"></b><button id="rValorEd" type="button" class="btn-acao">✏ Corrigir</button></div>
       <div id="rValorEdit" class="corrigir esquerda" hidden><input id="rValor" class="campo" inputmode="decimal" placeholder="0,00"><button id="rValorOk" type="button" class="btn-acao forte">OK</button></div>
       <small id="rSoma" hidden></small>
       <button id="rOutraFoto" type="button" class="btn-acao" hidden>📷 Tirar outra foto da nota</button>
@@ -577,6 +578,7 @@
 <div id="buscando" class="busca" hidden><p role="status"><i class="roda" aria-hidden="true"></i><span id="buscandoTxt"></span></p>
   <div class="demora" hidden><p>Está demorando. A internet pode estar lenta.</p><button type="button" data-pular>Usar assim mesmo</button></div></div>
 <script src="js/config.js"></script>
+<script src="js/icones.js"></script>
 <script src="js/status.js"></script>
 <script src="js/fila.js"></script>
 <script src="js/app.js"></script>

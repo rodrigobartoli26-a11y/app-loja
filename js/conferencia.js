@@ -15,7 +15,7 @@
   const fora = t => t.replace(/Caixa: R\$ [\d.,]+ a (menos|mais) que no Degust\.\s*/, ''); // a diferença do caixa já aparece em outro lugar
   let dados = null, dono = '', abertos = new Set(), pedido = 0, buscando = false, imagem = false;
   // Parte que abre e fecha: na tela começa fechada, com o resumo à direita. Na imagem (relatório) sai sempre aberta.
-  const seta = k => abertos.has(k) ? '▼ ' : '▶ ', cont = (l, um, mais) => l.length + ' ' + (l.length === 1 ? um : mais);
+  const seta = k => abertos.has(k) ? '▾ ' : '▶ ', cont = (l, um, mais) => l.length + ' ' + (l.length === 1 ? um : mais);
   const dobra = (k, titulo, resumo, corpo) => corpo ? '<section class="cc-parte"><h2><button type="button" class="cx-dia" data-ab="' + k + '" aria-expanded="' + abertos.has(k) + '"><span><i aria-hidden="true">' + seta(k) + '</i>' + titulo + '</span><b>' + resumo + '</b></button></h2><div class="cc-corpo"' + (abertos.has(k) ? '' : ' hidden') + '>' + corpo + '</div></section>' : '';
   const parte = (k, titulo, resumo, corpo, nota) => !corpo ? '' : imagem ? bloco(titulo, corpo, nota) : dobra(k, titulo, resumo, corpo + (nota ? '<p class="nota">' + nota + '</p>' : ''));
   // Linha com explicação: na tela a explicação só aparece ao tocar.
