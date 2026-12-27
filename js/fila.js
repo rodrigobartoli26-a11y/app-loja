@@ -30,7 +30,7 @@
     adicionar(acao, dados) {
       const reg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), acao, dados, criadoEm: new Date().toISOString(), tentativas: 0, token: window.App ? App.token() : '' };
       // Fica guardado no celular na hora: segura no máximo 5 segundos e o resto vai por trás.
-      const solta = Carrega.abrir('Salvando…', { fica: true, limite: 5000 });
+      const solta = Carrega.abrir('Salvando', { fica: true, limite: 5000 });
       return tx('readwrite', s => s.add(reg)).then(() => { Fila.atualizarBarra();
         Fila.enviar().then(solta, solta); return reg.id; }, e => { solta(); throw e; });
     },

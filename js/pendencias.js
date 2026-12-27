@@ -165,7 +165,7 @@
   }
   async function admL(d, msg) {
     if (!navigator.onLine) { App.toast('⚠ Precisa de internet para mudar os lembretes.'); return false; }
-    let j; const solta = Carrega.abrir('Salvando…');
+    let j; const solta = Carrega.abrir('Salvando');
     try { j = await (await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'lembreteAdm', dados: Object.assign({ token: (App.sessao() || {}).token }, d) }) })).json(); }
     catch (e) { App.toast('⚠ Sem conexão. Tente de novo.'); return false; } finally { solta(); }
     if (j.sessao) { App.sair(); App.toast('⚠ ' + j.erro); return false; }

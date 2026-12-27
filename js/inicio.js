@@ -66,19 +66,24 @@
 
   // Avisos: vêm da planilha (acao=avisos) e ficam guardados para abrir sem internet.
   // Formato: [{ tipo: 'critico'|'normal', icone: '!', titulo: '...', sub: '...', gestao: true|false, ir: 'hortifruti' }]
-  // Depois de buscar: "✓ Atualizado" ou "✕ Não atualizou". "⏳ Carregando" só aparece para quem não quis esperar.
+  // Depois de buscar: "✓ Atualizado" ou "✕ Não atualizou".
   let vezAv = 0, situacao = '', memoria = null, buscouEm = 0;
   // Ordem (Rodrigo, 27/12): rotina atrasada, estoque crítico, os outros urgentes e, por fim, o que ainda está no prazo.
   // A lista "Rotinas da loja hoje" (a.feito) não aparece mais aqui: a Gestão e a Supervisora veem no Histórico do dia. Cada rotina tem o próprio aviso (a.naLinha), que só vale no dia.
   const peso = a => a.pin ? 0 : a.tipo !== 'critico' ? 4 : a.naLinha || a.ir === 'fechamento' ? 1 : a.itens ? 2 : 3;
   const filtrar = av => { const gestao = App.ehGestao(), deHoje = localStorage.getItem('avisosDia') === new Date().toDateString(); return av.filter(a => !a.feito && (deHoje || !a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && (!a.dono || App.ehDono())).sort((a, b) => peso(a) - peso(b)); };
-  // Tela "Carregando": segura até os avisos chegarem. Vistos há menos de 2 minutos, ou porTras: abre com eles e atualiza sem mostrar nada.
+  // Abrindo o app: a logo segura até os avisos chegarem. Depois, a tela inicial abre na hora e só os avisos giram.
+  // Vistos há menos de 2 minutos, ou porTras: aparecem os que já tem e a atualização não mostra nada. Passou de 5 segundos: mostra os antigos embaixo do círculo.
+  let velhos = false, esperaVelhos;
   async function carregarAvisos(porTras) {
     const minha = ++vezAv, dia = new Date().toDateString(), quem = (App.sessao() || {}).id, daqui = localStorage.getItem('avisosDia') === dia;
     const guardados = lerGuardados(), tem = navigator.onLine && !!CONFIG.APPS_SCRIPT_URL;
     let av = memoria && memoria.quem === quem && memoria.dia === dia ? memoria.av : daqui || !tem ? guardados : [];
-    const minhas = memoria && memoria.quem === quem && memoria.dia === dia, segura = tem && (Carrega.aberta() || !porTras && !(minhas && Date.now() - buscouEm < 12e4)), solta = segura ? Carrega.abrir('', { sempre: true }) : () => {};
-    situacao = !tem ? 'falhou' : segura || !situacao ? 'carrega' : situacao; lista = filtrar(av); desenharAvisos();
+    const minhas = memoria && memoria.quem === quem && memoria.dia === dia, salvou = Carrega.salvando(), primeira = !minhas && !porTras, gira = !salvou && !porTras && !(minhas && situacao === 'ok' && Date.now() - buscouEm < 12e4);
+    const solta = tem && (salvou || primeira) ? Carrega.abrir('Atualizando os avisos', { modo: salvou ? 'cartao' : 'logo', sempre: true }) : () => {};
+    situacao = !tem ? 'falhou' : gira || !situacao ? 'carrega' : situacao; lista = filtrar(av);
+    if (situacao === 'carrega') { velhos = false; clearTimeout(esperaVelhos); esperaVelhos = setTimeout(() => { velhos = true; if (situacao === 'carrega') desenharAvisos(); }, 5000); }
+    desenharAvisos();
     if (!tem) return;
     let certo = false;
     try {
@@ -165,10 +170,10 @@
     return cartao(x.av, `<a class="av-linha av-grupo${u ? ' urgente' : ''}" role="button" tabindex="0" data-grupo="${x.k}" aria-expanded="${ab}">${pontaE(u, DO_ASSUNTO[x.k])}<span class="txt"><b>${ASSUNTOS[x.k]}: ${x.av.length} avisos</b><small${ab ? ' hidden' : ''}>${esc(App.trocarNomes(x.av.map(curto).join(', ')))}</small></span>${pontaD(u, x.k, ab ? '▲' : '▼')}</a>` + (ab ? '<div class="av-dentro">' + x.av.map(a => umAviso(a)).join('') + '</div>' : ''));
   }
   function pintar() {
-    const l = linhas(), ver = todos ? l.length : Math.min(mostra, l.length), resto = l.length - ver, urgResto = l.slice(ver).filter(temUrg).length;
-    const st = { carrega: '⏳ Carregando…', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
-    $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (lista.length ? '<span class="av-n">' + lista.length + '</span>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
-      (lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : situacao === 'carrega' ? 'Buscando os avisos na planilha…' : 'Sem avisos guardados.') + '</p>') + l.slice(0, ver).map(umaLinha).join('') +
+    const gira = situacao === 'carrega', l = gira && !velhos ? [] : linhas(), ver = todos ? l.length : Math.min(mostra, l.length), resto = l.length - ver, urgResto = l.slice(ver).filter(temUrg).length;
+    const st = { carrega: '', ok: '✓ Atualizado', falhou: '✕ Não atualizou' }[situacao];
+    $('avisos').innerHTML = '<div class="av-cab"><b>Avisos</b>' + (l.length ? '<span class="av-n">' + lista.length + '</span>' : '') + '<small class="av-st ' + situacao + '" role="status">' + st + '</small></div>' +
+      (gira ? '<p class="av-busca"><i class="roda" aria-hidden="true"></i>Buscando os avisos</p>' : lista.length ? '' : '<p class="av-vazio">' + (situacao === 'ok' ? 'Nenhum aviso agora.' : 'Sem avisos guardados.') + '</p>') + l.slice(0, ver).map(umaLinha).join('') +
       (resto > 0 || todos && l.length > mostra ? '<button type="button" class="av-mais" aria-expanded="' + todos + '">' + (todos ? '▲ Ver menos' : 'Ver todos os ' + lista.length + ' avisos' + (urgResto ? ' (⚠ mais ' + urgResto + (urgResto === 1 ? ' urgente)' : ' urgentes)') : '')) + '</button>' : '') +
       (situacao === 'falhou' && navigator.onLine ? '<button type="button" class="av-mais" data-denovo>↻ Tentar de novo</button>' : '');
   }
