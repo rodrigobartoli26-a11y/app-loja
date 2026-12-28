@@ -85,7 +85,7 @@ function historico_(dataTxt) {
     txt: 'Rodou ' + r[3] + ': ' + num(r[4]) + ' balde(s), ' + num(r[5]) + ' discos' + (Number(r[8]) ? ' + ' + num(r[8]) + ' mini' : ''), sub: '' }));
   const mc = {};
   aba('Massas', 7).forEach(r => { if (!ehDia(r[0])) return; const k = r[6] || hora(r[0]) + r[1];
-    (mc[k] = mc[k] || { o: ord(r[0]), hora: hora(r[0]), quem: r[1], l: [] }).l.push(r[2] + ': tem ' + num(r[4])); });
+    (mc[k] = mc[k] || { o: ord(r[0]), hora: hora(r[0]), quem: r[1], l: [] }).l.push(r[2] + ': tem ' + massaTxt_(r[2], r[4])); });
   Object.keys(mc).forEach(k => massas.push({ o: mc[k].o, del: ['massas', k], hora: mc[k].hora, quem: mc[k].quem, txt: 'Contagem das massas', sub: mc[k].l.join('\n') }));
   grupo('massas', 'Massas', massas);
 

@@ -174,6 +174,9 @@ const CAIXA_FECHADA = { 'Ovo': 12 };
 function pedirTxt_(item, q) { const c = CAIXA_FECHADA[item], n = Number(q) / c; return c && Number(q) > 0 ? String(Math.round(n * 100) / 100).replace('.', ',') + (n === 1 ? ' caixa' : ' caixas') + ' (' + q + ' cartelas)' : String(q); }
 const HORTI_ABA = 'Hortifruti pedidos'; // Data | Quem | Fornecedor | Item | Tem agora | Pedir | Status | Enviado em | ID
 const MASSAS_ABA = 'Massas';            // Data | Quem | Item | Rodei hoje | Tem agora | Consumo do dia | ID
+// Massas em 1 pacote (igual a CONFIG.MASSA_PACOTE no app). A aba guarda em massas; a equipe conta em pacotes.
+function massaPacote_(item) { return /integral|mini/i.test(item) ? 10 : 30; }
+function massaTxt_(item, q) { const p = Math.round(Number(q) / massaPacote_(item) * 100) / 100; return String(p).replace('.', ',') + (p === 1 ? ' pacote' : ' pacotes') + ' (' + q + ' massas)'; }
 const RODADAS_ABA = 'Rodadas de massa'; // Data | Registrado por | Quem rodou | Massa | Baldes | Discos | Discos por balde | ID
 const RODADAS_CAB = ['Data', 'Registrado por', 'Quem rodou', 'Massa', 'Baldes', 'Discos', 'Discos por balde', 'ID', 'Discos Mini'];
 // Tradicional e Mini saem do mesmo balde: Discos por balde = (Discos + Discos Mini) / Baldes. Integral: outro balde (pode ser fração).

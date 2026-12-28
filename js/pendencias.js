@@ -1,4 +1,4 @@
-// Tela Pendências: equipe registra (o quê, tipo, urgente, foto opcional); a Gestão vê todas as abertas (urgentes primeiro, dias aberta); a equipe só vê o que ela mesma lançou;
+// Tela Pendências: equipe registra (o quê, tipo, urgente, foto opcional); a Gestão vê todas as abertas (urgentes primeiro, dias aberta); a equipe vê as que as colegas lançaram, para não repetir (as da Gestão não);
 // só a Gestão marca como resolvida (com observação) e muda o urgente; cada pessoa corrige ou exclui o que lançou.
 // Registrar e resolver passam pela fila offline; mudar uma que já existe precisa de internet.
 (function () {
@@ -50,7 +50,7 @@
     const id = await Fila.adicionar('pendencia', dados);
     // Aparece na lista na hora (mesmo sem internet), até a planilha devolver.
     const locais = JSON.parse(localStorage.getItem('pendLocal') || '[]');
-    locais.push({ id, aberta: dados.quando, quem: dados.quem, oque, tipo, urgente, status: 'Aberta', local: true });
+    locais.push({ id, aberta: dados.quando, quem: dados.quem, oque, tipo, urgente, status: 'Aberta', local: true, daGestao: App.ehDono() });
     localStorage.setItem('pendLocal', JSON.stringify(locais.slice(-50)));
     App.toast(urgente ? '✓ Registrada. Urgente: a Gestão recebe e-mail agora.' : '✓ Pendência registrada.');
     limpar(); desenhar();
@@ -63,8 +63,7 @@
     const ids = new Set(lista.abertas.map(p => p.id).concat(lista.resolvidas.map(p => p.id)));
     const locais = JSON.parse(localStorage.getItem('pendLocal') || '[]').filter(p => !ids.has(p.id));
     localStorage.setItem('pendLocal', JSON.stringify(locais));
-    return [...locais, ...lista.abertas].filter(p => !resolvidasAqui.includes(p.id) && (App.ehGestao() || p.lembrete || p.quem === App.usuario())) // celular da loja: a lista guardada pode ser de outra pessoa
-     
+    return [...locais, ...lista.abertas].filter(p => !resolvidasAqui.includes(p.id) && (App.ehGestao() || p.lembrete || p.quem === App.usuario() || p.daGestao === false)) // celular da loja: a lista guardada pode ser da Gestão
       .sort((a, b) => (b.urgente - a.urgente) || String(a.aberta).localeCompare(String(b.aberta)));
   }
   const verFoto = p => p.foto && /^https:\/\/(drive|docs)\.google\.com\//.test(p.foto) ? `<a class="btn-link" href="${esc(p.foto)}" target="_blank" rel="noopener">📷 ver foto</a>` : '';
@@ -96,10 +95,10 @@
     const ab = abertas(), obs = {}, foco = (document.activeElement || {}).dataset;
     $('pAbertas').querySelectorAll('[data-obs]').forEach(x => { if (x.value) obs[x.dataset.obs] = x.value; }); // a lista se atualiza sozinha: não perder o que está sendo escrito
     const focoObs = foco && foco.obs;
-    const gestao = App.ehGestao(), lemb = gestao ? [] : ab.filter(p => p.lembrete), minhas = gestao ? [] : ab.filter(p => !p.lembrete), bloco = (t, l) => l.length ? `<h2 class="secao">${t}</h2><div class="cartao pd-lista">${l.map(linha).join('')}</div>` : '';
-    $('pTitAbertas').hidden = !gestao; document.querySelector('#tela-pendencias .resolvidas').hidden = !gestao;
+    const gestao = App.ehGestao(), lemb = gestao ? [] : ab.filter(p => p.lembrete), todas = gestao ? [] : ab.filter(p => !p.lembrete), bloco = (t, l) => l.length ? `<h2 class="secao">${t}</h2><div class="cartao pd-lista">${l.map(linha).join('')}</div>` : '';
+    $('pVeja').hidden = gestao || !todas.length; $('pTitAbertas').hidden = !gestao; document.querySelector('#tela-pendencias .resolvidas').hidden = !gestao;
     $('pTitAbertas').textContent = `Abertas (${ab.length})`;
-    $('pAbertas').innerHTML = !gestao ? bloco('Lembretes', lemb) + bloco('Lançadas por você', minhas) : ab.length ? `<div class="cartao pd-lista">${ab.map(linha).join('')}</div>` : '<p class="info">✓ Nada pendente agora.</p>';
+    $('pAbertas').innerHTML = !gestao ? bloco('Lembretes', lemb) + (bloco('Já registradas (' + todas.length + ')', todas) || '<p class="info">Nenhuma registrada ainda.</p>') : ab.length ? `<div class="cartao pd-lista">${ab.map(linha).join('')}</div>` : '<p class="info">✓ Nada pendente agora.</p>';
     $('pAbertas').querySelectorAll('[data-obs]').forEach(x => { x.value = obs[x.dataset.obs] || ''; if (x.dataset.obs === focoObs) x.focus(); });
     lembretes();
     $('pResolvidas').innerHTML = lista.resolvidas.length ? lista.resolvidas.map(cartao).join('') : '<p class="info">Nenhuma ainda.</p>';
