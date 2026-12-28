@@ -57,7 +57,7 @@ window.CONFIG = {
       { t: 'Mesas e cadeiras guardadas dentro do quiosque' },
       { t: 'Unidade fechada (cadeado, lona, porta)', foto: true }
     ] },
-    // Limpeza do dia (0 = domingo). Exemplos do manual; ajustar quando o Rodrigo mandar a lista.
+    // Limpeza do dia (0 = domingo). Mudou aqui, mude também LIMPEZAS_PADRAO em apps-script/Rotinas.gs. Exemplos do manual; ajustar quando o Rodrigo mandar a lista.
     limpezas: {
       0: [{ t: 'Limpeza do depósito', foto: true }],
       1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
@@ -69,5 +69,5 @@ window.CONFIG = {
   TROCO_MINIMO: 350,    // meta: quanto deve ficar no caixa para o dia seguinte (R$)
   TROCO_PISO: 250,      // menos que isso o app não deixa fechar (a não ser que não tenha isso na gaveta)
   FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
-  VERSAO: '0.99.3'
+  VERSAO: '0.100.1'
 };

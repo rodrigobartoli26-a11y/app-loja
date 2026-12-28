@@ -63,7 +63,7 @@
     App.comPin(acao, dados).then(j => { if (!j.ok && !j.sessao) voltar(j.erro || 'Não consegui marcar.'); }, e => voltar(App.motivo(e) + '. O aviso voltou para a tela. Tente de novo.'));
   }
   const peso = a => a.pin ? 0 : a.tipo !== 'critico' ? 4 : a.naLinha || a.ir === 'fechamento' ? 1 : a.itens ? 2 : 3;
-  const filtrar = av => { const gestao = App.ehGestao(), deHoje = localStorage.getItem('avisosDia') === new Date().toDateString(); return av.filter(a => !a.feito && (deHoje || !a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && (!a.dono || App.ehDono()) && !tirados.has(marcaDe(a))).sort((a, b) => peso(a) - peso(b)); };
+  const filtrar = av => { const gestao = App.ehGestao(), deHoje = localStorage.getItem('avisosDia') === new Date().toDateString(); return av.filter(a => !a.feito && (deHoje || !a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && !(a.semDono && App.ehDono()) && (!a.dono || App.ehDono()) && !tirados.has(marcaDe(a))).sort((a, b) => peso(a) - peso(b)); };
   // Abrindo o app: a logo segura até os avisos chegarem. Depois, aparecem os que já tem e a atualização vai por trás, sem mostrar nada.
   // Círculo só quando não há nenhum aviso de hoje para mostrar; passou de 5 segundos: mostra os antigos embaixo dele.
   let velhos = false, esperaVelhos, jaAbriu = '';
@@ -157,7 +157,7 @@
   const cartao = (av, html) => '<div class="av-cx' + (av.some(a => a.tipo === 'critico') ? ' urgente' : '') + '">' + html + '</div>';
   function umAviso(a, k) {
     const u = a.tipo === 'critico';
-    return a.itens || a.contas || a.pix || a.precos || a.diferencas || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(k)}
+    return a.itens || a.contas || a.pix || a.precos || a.diferencas || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' + (a.aba ? ' data-checklist="' + esc(a.aba) + '"' : '') : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(k)}
         <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b>${embaixo(u, a.sub)}</span>${SETA}</a>`;
   }
   const grupoAberto = x => grupoAb === x.k || !!aberto && x.av.some(a => chaveDe(a) === aberto);
