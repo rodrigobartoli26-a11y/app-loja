@@ -218,11 +218,11 @@
     if (fo.estado === 'offline') return '⚠ Sem internet: digite no Resultado, em ✏ Corrigir números.';
     if (fo.estado === 'erro' || fo.estado === 'nada') return '⚠ Não consegui ler. Tire outra foto mais de perto ou digite no Resultado, em ✏ Corrigir números.';
     const df = dataFoto(k), d = df && df !== st.data ? ' · ⛔ FOTO DO DIA ' + dm(df) : '';
-    const conf = fo.res.confere === false ? ' · ⚠ a soma não bateu, confira' : '';
-    if (k === 'degust') return '✓ Lido: crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abDegust) ? ' · ⚠ não li a ABERTURA do caixa: toque em ✏ Corrigir números e digite' : ', ABERTURA do caixa ' + reais(num(st.abDegust))) + (nTickets() ? ', ' + nTickets() + ' tickets' : ' · ⚠ não li os TICKETS (TC-Total Cupom)') + conf + d;
-    if (k === 'getnet') return '✓ Lido: crédito ' + reais(v.credito || 0) + ', débito ' + reais(v.debito || 0) + (v.vale ? ', vale refeição/alimentação ' + reais(v.vale) : ' · não teve vale refeição/alimentação') + conf + d;
-    if (k === 'c6') return '✓ Lido: Pix ' + reais(v.pix || 0) + conf + (fo.res.cartao ? ' · ⚠ tem cartão no C6, confira' : '') + d;
-    return '✓ Lido: delivery ' + reais(v.delivery || 0) + d;
+    const errado = fo.res.confere === false, ok = errado ? '⚠ A SOMA NÃO BATEU. Tire outra foto ou confira no papel. Li: ' : '✓ Lido: ';
+    if (k === 'degust') return ok + 'crédito ' + reais(num(st.sis.credito)) + ', débito ' + reais(num(st.sis.debito)) + ', dinheiro ' + reais(num(st.sis.dinheiro)) + ', pix ' + reais(num(st.sis.pix)) + (vazio(st.abDegust) ? ' · ⚠ não li a ABERTURA do caixa: toque em ✏ Corrigir números e digite' : ', ABERTURA do caixa ' + reais(num(st.abDegust))) + (nTickets() ? ', ' + nTickets() + ' tickets' : ' · ⚠ não li os TICKETS (TC-Total Cupom)') + d;
+    if (k === 'getnet') return ok + 'crédito ' + reais(v.credito || 0) + ', débito ' + reais(v.debito || 0) + (v.vale ? ', vale refeição/alimentação ' + reais(v.vale) : ' · não teve vale refeição/alimentação') + d;
+    if (k === 'c6') return ok + 'Pix ' + reais(v.pix || 0) + (fo.res.cartao ? ' · ⚠ tem cartão no C6, confira' : '') + d;
+    return ok + 'delivery ' + reais(v.delivery || 0) + d;
   }
 
   // ---------- Tela ----------
@@ -508,6 +508,8 @@
     od.forEach(k => alertas.push('foto ' + NOMES[k] + ' parece ser do dia ' + dataFoto(k).split('-').reverse().join('/')));
     if (FOTOS.some(f => st.fotos[f.k]) && !Object.keys(st.fotos).some(dataFoto)) alertas.push('data das fotos não conferida (o app não conseguiu ler)');
     const semLer = Object.keys(st.fotos).filter(k => (st.fotos[k].res || {}).naoReconhecida);
+    const semSoma = Object.keys(st.fotos).filter(k => (st.fotos[k].res || {}).confere === false);
+    if (semSoma.length) alertas.push('a soma da foto ' + semSoma.map(k => DE[k]).join(', ') + ' não bateu: confira os valores');
     if (semLer.length) alertas.push('o app não confirmou a foto ' + semLer.map(k => DE[k]).join(', ') + ': confira os valores');
     if (c.saidas) alertas.push('saída de ' + reais(c.saidas) + ': ' + st.just.trim());
     const imagem = desenhar(c);
