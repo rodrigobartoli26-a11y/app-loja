@@ -16,7 +16,8 @@
     ['taxas', 'Taxas', 'Usadas em Vendas e no DRE.'],
     ['caixa', 'Caixa', ''],
     ['checklists', 'Checklists', 'Toque num item para mudar.'],
-    ['horarios', 'Horários dos avisos', 'Toque para mudar a hora e os dias.']
+    ['horarios', 'Horários dos avisos', 'Toque para mudar a hora e os dias.'],
+    ['teste', 'Modo teste', 'Ligado: fecha o caixa sem o envelope em mãos e mostra a faixa de teste para todos.']
   ];
   const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   let painel = '', dados = null, pedido = 0, ocupado = false, busca = '', item = null, chk = null, lista = 'abertura', dia = 1, mudou = false;
@@ -37,7 +38,7 @@
     $('ajSair').hidden = !!p; $('ajVoltar').hidden = !p; $('ajVoltar').textContent = item ? '◀ ' + p[1] : '◀ Ajustes';
     $('ajMenu').hidden = !!p; $('eqSenhas').hidden = painel !== 'senhas'; $('eqLista').hidden = painel !== 'equipe'; $('ajCorpo').hidden = !p || painel === 'senhas' || painel === 'equipe';
     if (!p) { $('ajMenu').className = gradeDe(PAINEIS.length); $('ajMenu').innerHTML = PAINEIS.map(x => '<button type="button" class="botao" data-p="' + x[0] + '">' + icone(x[0]) + '<b>' + x[1] + '</b></button>').join(''); return; }
-    const f = { produtos, fornecedores, metas: () => porcento('metas'), taxas: () => porcento('taxas'), caixa, checklists, horarios }[painel];
+    const f = { produtos, fornecedores, metas: () => porcento('metas'), taxas: () => porcento('taxas'), caixa, checklists, horarios, teste: testeP }[painel];
     if (f) $('ajCorpo').innerHTML = ['produtos', 'fornecedores', 'metas', 'taxas'].includes(painel) && !dados ? '' : f();
   }
 
@@ -90,6 +91,7 @@
     return form((q === 'metas' ? '<div class="aj-campo total"><label for="ajTudo">Meta total sem embalagens<small>% das vendas. Mude aqui e o app divide entre as categorias, pelo peso que cada uma tem hoje</small></label><input id="ajTudo" class="campo" inputmode="decimal" autocomplete="off" value="' + pct(semEmb(l.map(x => x.p))) + '"></div>' : '') + l.map((x, i) => campo('ajP' + i, esc(nomeP(x)), pct(x.p), '%')).join('') + (q === 'metas' ? '<p class="nota forte">Total: <span id="ajTotal">' + pct(l.reduce((s, x) => s + x.p, 0)) + '</span>%, com embalagens</p>' : ''));
   }
   /* ---------- Caixa e horários ---------- */
+  const testeP = () => form('<label for="ajTeste">O app está em teste?</label><select id="ajTeste" class="campo"><option value="sim">Sim, é teste</option><option value="nao"' + (aj().modoTeste ? '' : ' selected') + '>Não, a loja já usa de verdade</option></select>');
   const caixa = () => form(campo('ajMeta', 'Troco que deve ficar', txt(aj().trocoMinimo), 'meta, em R$') + campo('ajPiso', 'Mínimo para fechar', txt(aj().trocoPiso), 'com menos, o app não fecha') + campo('ajTol', 'Avisar diferença a partir de', txt(aj().tolerancia), 'R$') + campo('ajJust', 'Exigir explicação a partir de', txt(aj().justifica), 'R$'));
   // Rotinas: hora com fração (20.5 = 20h30); null = não cobra. Regras em Rotinas.gs.
   const ROTS = [['abertura', 'Checklist de abertura'], ['horti', 'Hortifruti'], ['massas', 'Massas'], ['fechamento', 'Checklist de fechamento'], ['caixa', 'Fechamento de caixa'], ['limpeza', 'Limpeza do dia']];
@@ -214,6 +216,7 @@
       const n = { trocoMinimo: v('ajMeta'), trocoPiso: v('ajPiso'), tolerancia: v('ajTol'), justifica: v('ajJust') }, a = aj(); if (Object.values(n).some(x => !(x >= 0))) return ruim('Confira os números.'); if (n.trocoPiso > n.trocoMinimo) return ruim('O mínimo não pode ser maior que a meta.');
       if (await confirmar('Caixa', [['Troco que deve ficar', a.trocoMinimo, n.trocoMinimo], ['Mínimo para fechar', a.trocoPiso, n.trocoPiso], ['Avisar diferença', a.tolerancia, n.tolerancia], ['Exigir explicação', a.justifica, n.justifica]].map(x => [x[0], 'R$ ' + txt(x[1]), 'R$ ' + txt(x[2])]))) noApp({ op: 'ajustes', ajustes: n });
     }
+    if (painel === 'teste') { const s = $('ajTeste').value === 'sim'; if (await confirmar('Modo teste', [['Modo teste', aj().modoTeste ? 'Ligado' : 'Desligado', s ? 'Ligado' : 'Desligado']])) noApp({ op: 'ajustes', ajustes: { modoTeste: s } }); return; }
     if (painel === 'horarios') {
       if (item.rot === 'uso') { const d = $('ajUso').value; if (await confirmar(item.nome, [['Começa em', dmUso(aj().inicioUso) || 'sem data', dmUso(d) || 'sem data']])) noApp({ op: 'ajustes', ajustes: { inicioUso: d } }); return; }
       if (item.rot === 'sup') { const s = $('ajSup').value === 'sim'; if (await confirmar(item.nome, [['Manda direto', aj().supHorti ? 'Sim' : 'Não', s ? 'Sim' : 'Não']])) noApp({ op: 'ajustes', ajustes: { supHorti: s } }); return; }

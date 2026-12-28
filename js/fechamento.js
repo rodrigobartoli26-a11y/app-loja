@@ -132,6 +132,8 @@
   // res: { envelope: valor na hora da foto, lido, reconhecida, lacre, soma (null = não sabe contar), notas }
   const semZero = t => String(t || '').replace(/^0+/, ''), somaTxt = r => reais(r.soma) + (r.notas ? ' (' + r.notas + ')' : '');
   const temEnvelope = c => c.envelope > 0.004;
+  // Modo teste (Ajustes): fecha sem a foto do envelope ou com ela errada. O envelope fica esperando a conferência, então não entra na lista de depósito.
+  const teste = () => !!(CONFIG.AJUSTES || {}).modoTeste;
   async function fotoEnvelope(f) {
     let fo; try { fo = { dataUrl: await lerArquivo(f), estado: 'lendo', res: { envelope: contas().envelope } }; } catch (e) { return App.toast('⚠ ' + e.message); }
     st.fotos.dinheiro = fo; st.pedeOk = false; delete st.recusa.dinheiro; tela();
@@ -167,8 +169,9 @@
   function envFalta(c) {
     if (!temEnvelope(c)) return [];
     const r = (st.fotos.dinheiro || {}).res;
+    if (!r && teste() && !st.corrige) return ['teste, sem foto do envelope'];
     if (!r) return Math.abs(c.envelope - st.envAntes) > 0.004 ? ['o valor mudou na correção e não teve foto nova'] : undefined;
-    const p = envProblemas(c); return r.lido && r.soma === null ? p.concat('valor das notas não identificado na foto; o esperado é ' + reais(c.envNotas)) : p;
+    const p = envProblemas(c); if (teste()) p.unshift('teste'); return r.lido && r.soma === null ? p.concat('valor das notas não identificado na foto; o esperado é ' + reais(c.envNotas)) : p;
   }
   const lacreVai = c => !temEnvelope(c) ? '' : st.fotos.dinheiro ? st.fotos.dinheiro.res.lacre || '' : st.lacre;
   function limparLidos(k, v) {
@@ -305,9 +308,9 @@
     const fo = st.fotos.dinheiro, r = (fo || {}).res || {}, p = envProblemas(c), v = reais(c.envelope).replace(' ', '\u00a0');
     $('fcDinCartao').hidden = !temEnvelope(c);
     t('fcDinDica', 'Coloque ' + v + ' no envelope transparente e feche com o lacre. Na foto têm que aparecer o número do lacre e as notas em leque, com só um número de cada nota à vista.');
-    t('fcDinEst', !fo ? (st.corrige ? '✓ Foto já enviada. Se o envelope mudou, tire outra.' : '') : fo.estado === 'lendo' ? '⏳ Conferindo o envelope…' :
-      envMudou(c) ? '⚠ O envelope era ' + reais(r.envelope) + ' na foto e agora é ' + reais(c.envelope) + '. Tire outra foto.' :
-      p.length ? '⛔ Problema na foto: ' + p.join('; ') + '.' + (st.pedeOk ? ' A Gestão vai ser avisada.' : ' Tire outra foto.') :
+    t('fcDinEst', !fo ? (teste() && !st.corrige ? 'Modo teste: pode fechar sem esta foto.' : st.corrige ? '✓ Foto já enviada. Se o envelope mudou, tire outra.' : '') : fo.estado === 'lendo' ? '⏳ Conferindo o envelope…' :
+      envMudou(c) ? '⚠ O envelope era ' + reais(r.envelope) + ' na foto e agora é ' + reais(c.envelope) + (teste() ? '. Modo teste: pode fechar assim mesmo.' : '. Tire outra foto.') :
+      p.length ? '⛔ Problema na foto: ' + p.join('; ') + '.' + (st.pedeOk ? ' A Gestão vai ser avisada.' : teste() ? ' Modo teste: pode fechar assim mesmo.' : ' Tire outra foto.') :
       '✓ Lacre ' + r.lacre + (r.soma === null ? '. As notas serão conferidas pela Gestão.' : ' · ✓ notas somam ' + somaTxt(r)));
     const b = $('fcPedeOk'); b.hidden = !p.length || envMudou(c) || !(st.pedeOk || st.envTent >= 2 || fo.estado === 'offline'); b.setAttribute('aria-pressed', st.pedeOk);
   }
@@ -443,9 +446,9 @@
     if (st.mov === 'Sim' && !c.saidas && !c.acrescimos) erro('o valor da saída ou da entrada (se não teve, toque no botão para fechar)', ['[data-c="saidas"]', '[data-c="acrescimos"]']);
     if (st.mov === 'Sim' && (c.saidas || c.acrescimos) && !st.just.trim()) erro('justificar a saída/entrada', '#fcJust');
     if (!c.contado) erro('contar o dinheiro da gaveta', '[data-cedq="hoje"]');
-    if (!st.corrige && c.envelope > 0.004 && !st.fotos.dinheiro) erro('a foto do envelope', cartaoFoto('dinheiro'));
-    if (envMudou(c) && c.envelope > 0.004) erro('outra foto do envelope, porque o valor mudou', cartaoFoto('dinheiro'));
-    const pe = temEnvelope(c) && !envMudou(c) && !st.pedeOk ? envProblemas(c) : [];
+    if (!teste() && !st.corrige && c.envelope > 0.004 && !st.fotos.dinheiro) erro('a foto do envelope', cartaoFoto('dinheiro'));
+    if (!teste() && envMudou(c) && c.envelope > 0.004) erro('outra foto do envelope, porque o valor mudou', cartaoFoto('dinheiro'));
+    const pe = !teste() && temEnvelope(c) && !envMudou(c) && !st.pedeOk ? envProblemas(c) : [];
     if (pe.length) erro('uma foto certa do envelope: ' + pe.join('; '), cartaoFoto('dinheiro'));
     if (poucoTroco(c)) erro('deixar no caixa pelo menos ' + reais(Math.min(PISO(), c.contado)) + ' (está ficando só ' + reais(c.seguinte) + ')',
       Object.keys(st.manual).filter(n => (n === 'moedas' ? num(st.amanha[n]) < num(st.hoje[n]) : st.amanha[n] < (Number(st.hoje[n]) || 0))).map(n => n === 'moedas' ? '[data-moedas="amanha"]' : '[data-cedq="amanha"][data-n="' + n + '"]'));
@@ -500,7 +503,7 @@
       if (!await App.confirmar((c.diferenca < 0 ? '▼ FALTOU ' : '▲ SOBROU ') + reais(Math.abs(c.diferenca)) + '\n\nTem certeza que quer ' + (st.corrige ? 'enviar assim' : 'fechar o caixa assim') + '? Conte o dinheiro de novo antes.\n\n' + resumo, sim, 'Voltar', '⚠ DIFERENÇA NO CAIXA')) return;
     } else if (!await App.confirmar('Tem certeza que quer ' + (st.corrige ? 'enviar a correção do caixa de ' : 'fechar o caixa de ') + dia + '? ' + resumo, sim)) return;
     if (!temEnvelope(c)) delete st.fotos.dinheiro; // tirou a foto e depois a contagem mudou: não vai nada no envelope
-    const alertas = [];
+    const alertas = teste() ? ['TESTE'] : [];
     if (Math.abs(c.diferenca) >= (CONFIG.FECH_TOLERANCIA || 20)) alertas.push(difTxt(c.diferenca) + ' no total');
     if (retro()) alertas.push('fechado em ' + dm(hojeISO()) + ' com data retroativa');
     const limpo = s => String(s).replace(/\s*[|\n]+\s*/g, ' ').trim();
@@ -517,7 +520,7 @@
     const ced = x => { const o = {}; NOTAS.forEach(n => { if (x[n]) o[n] = x[n]; }); if (num(x.moedas)) o.moedas = virgula(num(x.moedas)); return o; };
     const dados = { quem: App.usuario(), data: st.data, abertura: c.abertura, contado: c.contado, acrescimos: c.acrescimos, saidas: c.saidas, justificativa: st.mov === 'Sim' ? st.just.trim() : '',
       refVendas: c.refVendas, sistema: c.sis, real: c.real, totalSistema: c.totalSistema, totalReal: c.totalReal, diferenca: c.diferenca, delivery: c.delivery,
-      totalDia: c.totalDia, envelope: c.envelope, lacre: lacreVai(c), tickets: nTickets(), envFalta: envFalta(c), seguinte: c.seguinte, cedulasHoje: ced(st.hoje), cedulasAmanha: ced(st.amanha), alertas, obs: st.obs.trim(),
+      totalDia: c.totalDia, envelope: c.envelope, lacre: lacreVai(c), tickets: nTickets(), envFalta: envFalta(c), teste: teste(), seguinte: c.seguinte, cedulasHoje: ced(st.hoje), cedulasAmanha: ced(st.amanha), alertas, obs: st.obs.trim(),
       fotos: Object.keys(st.fotos).map(k => ({ tipo: k, dataUrl: st.fotos[k].dataUrl })), imagem, totalTexto };
     const r2 = o => { Object.keys(o).forEach(k => { if (typeof o[k] === 'number') o[k] = Math.round(o[k] * 100) / 100; else if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) r2(o[k]); }); return o; };
     r2(dados);

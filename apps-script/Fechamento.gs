@@ -74,7 +74,7 @@ const envFoto_ = t => { const f = String(t).match(/dinheiro: (https:\/\/\S+)/g);
 function emailEnvelope_(d, r) {
   const dia = String(d.data).split('-').reverse().join('/'), v = 'R$ ' + (Number(r[23]) || 0).toFixed(2).replace('.', ',');
   try {
-    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Conferência de envelope: caixa de ' + dia.slice(0, 5) + ' (' + v + ')', [
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), (d.teste ? '[TESTE] ' : '') + 'Conferência de envelope: caixa de ' + dia.slice(0, 5) + ' (' + v + ')', [
       'O envelope do caixa de ' + dia + ' precisa ser conferido pela Gestão.', '',
       'Valor esperado: ' + v, 'Lacre: ' + (lacreLimpo_(r[FECH_LACRE]) || 'não identificado'), 'Fechamento feito por: ' + r[1], 'Motivo da conferência: ' + envEspera_(r), 'Foto: ' + (envFoto_(r[29]) || 'não enviada'), '',
       'Procedimento:', '1. Comparar o número do lacre com o da foto.', '2. Verificar se a emenda do envelope está intacta.', '3. Contar o dinheiro.', '4. Registrar a conferência no app, no aviso da tela inicial, pelo botão "Conferido".', '',

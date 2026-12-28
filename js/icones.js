@@ -31,7 +31,7 @@
   };
   // Nome da tarefa ou do painel → desenho.
   const DE = { financeiro: 'dinheiro', fechamento: 'dinheiro', banco: 'dinheiro', rotina: 'prancheta', checklists: 'prancheta', compras: 'carrinho', pedido: 'carrinho', entregas: 'caminhao', recebimento: 'foto', loja: 'loja', estoque: 'caixa', deposito: 'caixa', embalagens: 'sacola', contagem: 'contar', hortifruti: 'folha', descarte: 'lixo', pendencias: 'chave', historico: 'relogio', outros: 'mais',
-    senhas: 'cadeado', equipe: 'pessoas', produtos: 'caixa', fornecedores: 'caminhao', metas: 'alvo', taxas: 'porcento', horarios: 'sino', vendas: 'grafico', resultado: 'calendario', bancos: 'banco' };
+    senhas: 'cadeado', equipe: 'pessoas', produtos: 'caixa', fornecedores: 'caminhao', metas: 'alvo', taxas: 'porcento', horarios: 'sino', teste: 'alvo', vendas: 'grafico', resultado: 'calendario', bancos: 'banco' };
   window.icone = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (DES[DE[k] || k] || DES.lista) + '</svg>';
   // Grade de botões igual à da tela inicial: três por linha, ou dois quando com três sobraria buraco.
   window.gradeDe = n => 'grade menu' + (n % 3 ? ' dois' : '');

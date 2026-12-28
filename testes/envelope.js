@@ -38,6 +38,10 @@ assert(F.l[2][35] === 40 && /Tickets 0 → 40/.test(F.l[2][32]) && JSON.parse(ro
 fecha('5-a', '2026-12-24', 0, '');
 assert.deepStrictEqual(JSON.parse(roda('JSON.stringify(dadosFechamento_().lacres)')), [{ d: '2026-12-22', n: '0012345' }, { d: '2026-12-23', n: '0012346' }]);
 
+// Modo teste: ligado de fábrica; fica esperando a conferência (não entra no depósito) e o e-mail diz TESTE
+assert.strictEqual(roda('AJ_PADRAO.modoTeste'), true); { const n = mails.length; fecha('t-a', '2026-12-25', 80, '', { teste: true, envFalta: ['teste, sem foto do envelope'] });
+  assert(/^Esperando OK: teste/.test(F.l[F.l.length - 1][34]) && mails.length === n + 1 && /^\[TESTE\] /.test(mails[n][1])); F.l.pop(); mails.pop(); }
+
 // A foto é mesmo do envelope?
 const foto = t => { g.t = t; return JSON.parse(roda('JSON.stringify(lerEnvelope_(t))')); };
 assert.deepStrictEqual(foto('LACRE 0012345\nBANCO CENTRAL DO BRASIL\n50 REAIS'), { ok: true, tipo: 'envelope', reconhecida: true, lacre: '0012345', soma: null });
