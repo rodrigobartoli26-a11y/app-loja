@@ -116,8 +116,9 @@ function equipeAdm_(d) {
     const c = d.checklists || {}, novo = { abertura: lista(c.abertura), fechamento: lista(c.fechamento), limpezas: {} };
     if (!novo.abertura || !novo.fechamento) return { ok: false, erro: 'A lista não pode ficar vazia.' };
     for (let k = 0; k < 7; k++) { const l = lista((c.limpezas || {})[k], true); if (l.length) novo.limpezas[k] = l; }
+    novo.limpezasDesde = limpezasDesde_(novo.limpezas); // Rotinas.gs
     const txt = JSON.stringify(novo); if (Utilities.newBlob(txt).getBytes().length > 8500) return { ok: false, erro: 'As listas ficaram grandes demais. Encurte alguns textos.' };
-    props.setProperty('CHECKLISTS', txt);
+    props.setProperty('CHECKLISTS', txt); gravarHorarios_(); // o widget precisa saber os dias que têm limpeza
     return dadosEquipe_(true);
   }
   const p = d.id ? todos.find(x => x.id === String(d.id)) : null;
