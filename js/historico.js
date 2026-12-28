@@ -79,7 +79,7 @@
     descarte: 'Sai da lista de descartes.',
     horti: 'A contagem sai e o que ainda não foi enviado ao fornecedor também.',
     hortiPedido: 'Não vai ser enviado ao fornecedor. A contagem continua.',
-    rodada: 'Sai da conta de discos por balde.',
+    rodada: 'Sai da conta de rendimento por balde.',
     massas: 'Volta a valer a contagem de massas anterior.',
     pendencia: 'Sai das pendências, aberta ou resolvida.',
     pedido: 'Sai de Entregas. O fornecedor não é avisado pelo app.'

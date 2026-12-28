@@ -174,11 +174,11 @@ const CAIXA_FECHADA = { 'Ovo': 12 };
 function pedirTxt_(item, q) { const c = CAIXA_FECHADA[item], n = Number(q) / c; return c && Number(q) > 0 ? String(Math.round(n * 100) / 100).replace('.', ',') + (n === 1 ? ' caixa' : ' caixas') + ' (' + q + ' cartelas)' : String(q); }
 const HORTI_ABA = 'Hortifruti pedidos'; // Data | Quem | Fornecedor | Item | Tem agora | Pedir | Status | Enviado em | ID
 const MASSAS_ABA = 'Massas';            // Data | Quem | Item | Rodei hoje | Tem agora | Consumo do dia | ID
-// Massas em 1 pacote (igual a CONFIG.MASSA_PACOTE no app). A aba guarda em massas; a equipe conta em pacotes.
+// Massas em 1 pacote (igual a CONFIG.MASSA_PACOTE no app). As abas Massas e Rodadas guardam em massas; a equipe conta em pacotes, e o mínimo e o alvo do Cadastro são em pacotes.
 function massaPacote_(item) { return /integral|mini/i.test(item) ? 10 : 30; }
 function massaTxt_(item, q) { const p = Math.round(Number(q) / massaPacote_(item) * 100) / 100; return String(p).replace('.', ',') + (p === 1 ? ' pacote' : ' pacotes') + ' (' + q + ' massas)'; }
-const RODADAS_ABA = 'Rodadas de massa'; // Data | Registrado por | Quem rodou | Massa | Baldes | Discos | Discos por balde | ID
-const RODADAS_CAB = ['Data', 'Registrado por', 'Quem rodou', 'Massa', 'Baldes', 'Discos', 'Discos por balde', 'ID', 'Discos Mini'];
+const RODADAS_ABA = 'Rodadas de massa'; // Data | Registrado por | Quem rodou | Massa | Baldes | Massas | Massas por balde | ID
+const RODADAS_CAB = ['Data', 'Registrado por', 'Quem rodou', 'Massa', 'Baldes', 'Massas', 'Massas por balde', 'ID', 'Massas Mini'];
 // Tradicional e Mini saem do mesmo balde: Discos por balde = (Discos + Discos Mini) / Baldes. Integral: outro balde (pode ser fração).
 
 function aba_(ss, nome, cab) {
@@ -237,7 +237,8 @@ function dadosApp2_() {
   }));
   const massas = cad.filter(r => r[0] && String(r[2]) === 'Interno' && /^Massa/i.test(r[0])).map(r => {
     const c = (consumo[r[0]] || []).slice(-14);
-    return { item: String(r[0]), min: Number(r[3]) || 0, alvo: Number(r[4]) || 0,
+    const pc = massaPacote_(String(r[0]));
+    return { item: String(r[0]), min: (Number(r[3]) || 0) * pc, alvo: (Number(r[4]) || 0) * pc, // para o app vai em massas
       ultima: ultM[r[0]] ? ultM[r[0]].q : null, ultimaData: ultM[r[0]] ? dt(ultM[r[0]].d) : '',
       consumoMedio: c.length ? Math.round(c.reduce((a, b) => a + b, 0) / c.length) : null, dias: c.length };
   });
@@ -328,7 +329,7 @@ function gravarMassas_(id, d) {
   });
   if (rod.length) {
     const sr = aba_(ss, RODADAS_ABA, RODADAS_CAB);
-    if (!sr.getRange(1, 9).getValue()) sr.getRange(1, 9).setValue('Discos Mini').setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF');
+    if (!sr.getRange(1, 9).getValue()) sr.getRange(1, 9).setValue('Massas Mini').setFontWeight('bold').setBackground('#272B12').setFontColor('#FFFFFF');
     sr.getRange(sr.getLastRow() + 1, 1, rod.length, 9).setValues(rod);
   }
   return { ok: true };
@@ -382,9 +383,9 @@ function avisosGerais_() {
     if (shR) {
       const rr = rendTrad_(shR), base = rr.slice(-60);
       const B = base.reduce((a, r) => a + r.b, 0), media = B ? base.reduce((a, r) => a + r.d, 0) / B : 80;
-      const ref = base.length >= 5 ? media : 80, lim = Date.now() - 2 * 864e5;
+      const pct = x => (x / 30).toFixed(1).replace('.', ','), ref = base.length >= 5 ? media : 80, lim = Date.now() - 2 * 864e5;
       rr.filter(r => r.data instanceof Date && r.data.getTime() >= lim && r.d / r.b < ref * 0.9).forEach(r =>
-        av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: Math.round(r.d / r.b) + ' discos por balde (normal ' + Math.round(ref) + ')', gestao: true, ciente: [ciChave_('massa', [r.data.getTime(), r.quem])] }));
+        av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: pct(r.d / r.b) + ' pacotes de 30 por balde (normal ' + pct(ref) + ')', gestao: true, ciente: [ciChave_('massa', [r.data.getTime(), r.quem])] }));
     }
   } catch (e) { falhou = true; console.error(e); }
   [avisosRotina_, avisosGabriel_, avisosPedidos_, avisosContas_, avisosHorti_, avisosFechamento_, avisosEmbalagens_, avisosEnvelope_, avisosLigacoes_].forEach(fn => junta(fn));
