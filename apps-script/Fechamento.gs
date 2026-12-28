@@ -125,6 +125,7 @@ function lacreDoTexto_(texto, valor) {
 function lacresUsados_(ss, vals) { return vals.filter(r => lacreLimpo_(r[FECH_LACRE])).map(r => ({ d: diaFech_(ss, r), n: lacreLimpo_(r[FECH_LACRE]) })); }
 
 // De onde é o relatório, pelas palavras que só ele tem. Ganha quem tiver mais sinais; empate fica com o esperado. '' = não reconheceu.
+// Dois papéis na mesma foto (Getnet ao lado do C6): vale o esperado se ele aparecer com pelo menos 2 sinais.
 // O Degust também escreve "IFOOD" na lista de pagamentos, por isso só "iFood" não basta.
 const FECH_SINAIS = {
   degust: [/NUMERARIO/, /FUNDO\s*INICIAL/, /RES(ULTADO|\.)?\s*OPERACIONAL/, /DATA\s*ABERTURA/, /FATURAMENTO\s*BRUTO/, /DEGUST|LINX/],
@@ -137,7 +138,7 @@ function fechOrigem_(esperado, texto) {
   Object.keys(FECH_SINAIS).forEach(k => { n[k] = FECH_SINAIS[k].filter(re => re.test(u)).length; });
   const max = Math.max.apply(null, Object.keys(n).map(k => n[k]));
   if (!max) return '';
-  return n[esperado] === max ? esperado : Object.keys(n).find(k => n[k] === max);
+  return n[esperado] === max || n[esperado] >= 2 ? esperado : Object.keys(n).find(k => n[k] === max);
 }
 
 // O OCR às vezes troca ponto por vírgula ou põe espaço no meio do valor ("R$ 1,308, 20", "R$ 1 308,20").
@@ -213,7 +214,9 @@ function fechTickets_(L, U) {
 
 // Separado para poder testar sem o Google.
 function analisarFechamento_(tipo, texto) {
-  const L = String(texto || '').split(/\r?\n/), U = L.map(fechSem_);
+  // Getnet e C6 na mesma foto: o leitor intercala as linhas dos dois papéis. No C6 todo valor tem "R$"; na Getnet nenhum tem. É isso que separa um do outro.
+  const junto = (tipo === 'getnet' || tipo === 'c6') && fechOrigem_('getnet', texto) === 'getnet' && fechOrigem_('c6', texto) === 'c6';
+  const L = String(texto || '').split(/\r?\n/).map(l => !junto ? l : tipo === 'getnet' ? l.replace(/R\$.*$/, '') : /R\$/.test(l) ? l : l.replace(FECH_DIN, '')), U = L.map(fechSem_);
   const achar = (re, de) => { for (let i = de || 0; i < U.length; i++) if (re.test(U[i])) return i; return -1; };
   const r = { valores: {}, lido: false };
   if (tipo === 'degust') {
@@ -221,7 +224,8 @@ function analisarFechamento_(tipo, texto) {
     const iD = achar(/DATA\s*ABERTURA/); if (iD >= 0) r.data = fechData_(L[iD]);
     const iR = achar(/RES\.?\s*OPERACIONAL/); if (iR >= 0) r.valores.totalSistema = fechDepois_(L, iR);
     const tk = fechTickets_(L, U); if (tk !== null) r.valores.tickets = tk;
-    const ini = Math.max(0, achar(/NUMERARIO/));
+    // O título "CONTAGEM DE NUMERARIOS" às vezes sai depois dos nomes: a tabela começa no que vier primeiro, sempre depois do resultado operacional.
+    const ini = Math.max(0, Math.min.apply(null, [/NUMERARIO/, /TIPO\s*PAGTO/, /^\s*DINHEIRO\b/].map(re => achar(re, Math.max(0, iR))).filter(i => i >= 0).concat(U.length)));
     const tab = fechTabelaDegust_(L, U, ini, r.valores.totalSistema);
     if (tab) {
       r.valores.totalSistema = tab.total;
@@ -238,14 +242,20 @@ function analisarFechamento_(tipo, texto) {
       r.confere = Math.abs(soma - r.valores.totalSistema) < 0.05;
     }
   } else if (tipo === 'getnet') {
-    let modo = '', achou = false; const tot = { credito: 0, debito: 0, vale: 0, pix: 0 };
+    let modo = '', achou = false, titulo = false, dobrou = false; const tot = { credito: 0, debito: 0, vale: 0, pix: 0 };
     for (let i = 0; i < U.length; i++) {
       const u = U[i];
       if (/VOUCHER|REFEICAO|ALIMENTACAO|ALELO|SODEXO|PLUXEE|TICKET(?!\s*MEDIO)/.test(u) && !/SUB\s*TOTAL/.test(u)) modo = 'vale';
-      else if (/^\s*CREDITO\b/.test(u)) modo = 'credito';
-      else if (/^\s*DEBITO\b/.test(u)) modo = 'debito';
+      else if (/^[^A-Z]*CREDITO\b/.test(u)) modo = 'credito'; // risco de caneta do lado vira "/CREDITO"
+      else if (/^[^A-Z]*DEBITO\b/.test(u)) modo = 'debito';
       else if (/^\s*PIX\b/.test(u)) modo = 'pix';
-      if (/SUB\s*TOTAL/.test(u) && modo) { const v = fechDepois_(L, i, true); if (v !== null) { tot[modo] += v; achou = true; } }
+      if (/VOUCHER|REFEICAO|ALIMENTACAO|SODEXO|PLUXEE|TICKET(?!\s*MEDIO)|^[^A-Z]*(CREDITO|DEBITO)\b|^\s*PIX\b/.test(u)) titulo = true;
+      if (/SUB\s*TOTAL/.test(u) && modo) {
+        let v = fechDepois_(L, i, true);
+        // Sujeira ou linhas do outro papel no meio: segue até o próximo título.
+        for (let k = i + 3; v === null && k < U.length && !U.slice(i + 1, k + 1).some(x => /^[^A-Z]*(CREDITO|DEBITO|SUB\s*TOTAL|TOTAL)\b|^\s*PIX\b/.test(x)); k++) { const x = fechValores_(L[k]); if (x.length) v = x[x.length - 1]; }
+        if (v !== null) { tot[modo] += v; achou = true; if (!titulo) dobrou = true; titulo = false; }
+      }
     }
     Object.keys(tot).forEach(k => tot[k] = Math.round(tot[k] * 100) / 100);
     r.valores = tot; r.lido = achou;
@@ -254,6 +264,7 @@ function analisarFechamento_(tipo, texto) {
       r.valores.totalGeral = fechDepois_(L, iG, true);
       r.confere = Math.abs(tot.credito + tot.debito + tot.vale + tot.pix - r.valores.totalGeral) < 0.05;
     }
+    if (dobrou) r.confere = false; // dois subtotais sem um título entre eles: o total geral fecha, mas crédito e débito podem estar trocados
     const iDe = achar(/\bDE\s*:/); r.data = fechData_(iDe >= 0 ? L[iDe] : L.join(' '));
   } else if (tipo === 'c6') {
     // O mesmo total sai em até 3 linhas ("Total", "Total:", "Total VENDA:"): vale o que mais se repete, e avisa se não baterem.
@@ -262,7 +273,7 @@ function analisarFechamento_(tipo, texto) {
     const op = Object.keys(votos).sort((a, b) => votos[b] - votos[a]);
     if (op.length) { r.valores.pix = Number(op[0]); r.lido = true; r.confere = op.length === 1; }
     r.data = fechData_(L.join(' '));
-    r.cartao = /CREDITO|DEBITO/.test(U.join(' ')); // C6 com venda de cartão: avisa para conferir
+    r.cartao = !junto && /CREDITO|DEBITO/.test(U.join(' ')); // C6 com venda de cartão: avisa para conferir
   } else if (tipo === 'ifood') {
     let i = -1; for (let k = U.length - 1; k >= 0; k--) if (/TOTAL\s*FATURADO/.test(U[k])) { i = k; break; }
     if (i >= 0) {

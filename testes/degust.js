@@ -32,4 +32,18 @@ assert.strictEqual(tk(t20.replace('Cupom....\n102', 'Cupom....')), 102, 'não le
 assert.strictEqual(tk(t20.replace('30.00', '')), 102, 'não leu o ticket médio: vale o número');
 assert.strictEqual(tk(t20.replace('\n102\n', '\n162\n')), undefined, 'os dois não batem: a pessoa digita');
 assert.strictEqual(tk(t20.replace(/TC-[\s\S]*/, '')), undefined, 'foto cortada');
+// O título da tabela saiu depois dos nomes, e a foto cortou os tickets
+r = le(t24.replace('*** CONTAGEM DE NUMERARIOS ***\nTipo Pagto Sistema % Manual\nDINHEIRO\nDEBITO\nCREDITO\nPIX\nIFOOD ONLI\n10,00\n% ', 'Tipo Pagto Sistema\nDINHEIRO\nDEBITO\nCREDITO\nPIX\n*** CONTAGEM DE NUMERARIOS ***\n% Manual % 10,00 ')
+  .replace('22,00\n0,00 0,00 150,00', '22,00\nIFOOD ONLI\n0,00 0,00 150,00').replace(/TC-[\s\S]*/, ''));
+const sem = Object.assign({}, v24); delete sem.tickets; assert.deepStrictEqual([r.confere, semVale(r)], [true, sem]);
+
+// Getnet e C6 na mesma foto: linhas intercaladas, risco de caneta ("/CREDITO") e sujeira ("==")
+const gc = 'Getnet\nVia Estabelecimento\nFECHAMENTO FINAL\nDE: 27/12/26 00:00:00\nELO / ALELO\nQTDE\nVALOR\nCREDITO\nCR A VISTA\n2\n40,00\nSUB TOTAL\n2\n40,00\nDEBITO\nDB ELO\n7\n200,00\nSUB TOTAL\n7\n200,00\nTOTAL\n9\n240,00\nGoPay\nRelatorio Totais\n27/DEZ./2026 22:00\n' +
+  'MASTERCARD\nQTDE\nVALOR\n* PIX C6 BANK *\n/CREDITO\nA VISTA\n11\nSUB TOTAL\n11\n==\n250,00\nVENDA\nQtd\nValor\n250,00\nOUTROS\n17\nDEBITO\nHASTERCARD\n16\n400,00\nTotal\n17\nR$ 500,50 R$ 500,50\nSUB TOTAL\n16\n400,00\nTotal:\n17\nR$ 500,50\n27\nTOTAL\n650,00\nTotal VENDA:\n77\nR$ 500,50\n54\nTOTAL GERAL\n890,00';
+const le2 = (k, t) => { g.k = k; g.t = t; return JSON.parse(vm.runInContext('JSON.stringify(Object.assign({ de: fechOrigem_(k, t) }, analisarFechamento_(k, t)))', g)); };
+r = le2('getnet', gc); assert.deepStrictEqual([r.de, r.confere, r.data, r.valores], ['getnet', true, '2026-12-27', { credito: 290, debito: 600, vale: 0, pix: 0, totalGeral: 890 }]);
+r = le2('c6', gc); assert.deepStrictEqual([r.de, r.confere, r.data, r.cartao, r.valores], ['c6', true, '2026-12-27', false, { pix: 500.5 }]);
+r = le2('getnet', gc.replace('/CREDITO\n', '')); assert.strictEqual(r.confere, false, 'sem o título, crédito e débito podem estar trocados');
+assert.strictEqual(le2('c6', gc.replace(/GoPay[\s\S]*/, '')).de, 'getnet', 'só a Getnet no lugar do C6 continua recusada');
+assert.strictEqual(le2('getnet', t24).de, 'degust');
 console.log('Degust OK');
