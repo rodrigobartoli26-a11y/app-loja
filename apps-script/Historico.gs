@@ -80,9 +80,9 @@ function historico_(dataTxt) {
   grupo('hortifruti', 'Hortifruti', Object.keys(ho).map(k => { const h = ho[k];
     return { o: h.o, del: ['horti', k], hora: h.hora, quem: h.quem, txt: 'Contagem – ' + (h.st || ''), sub: h.l.join('\n') }; }));
 
-  // Massas: Rodadas (Data | Registrado por | Quem rodou | Massa | Baldes | Discos | ... | Discos Mini) + contagem (Data | Quem | Item | Rodei | Tem agora)
+  // Massas: Rodadas (Data | Registrado por | Quem rodou | Massa | Baldes | Massas | ... | Massas Mini) + contagem (Data | Quem | Item | Rodei | Tem agora)
   const massas = aba('Rodadas de massa', 9).filter(r => ehDia(r[0])).map(r => ({ o: ord(r[0]), del: ['rodada', excRodadaChave_(r)], hora: hora(r[0]), quem: r[2] || r[1],
-    txt: 'Rodou ' + r[3] + ': ' + num(r[4]) + ' balde(s), ' + num(r[5]) + ' discos' + (Number(r[8]) ? ' + ' + num(r[8]) + ' mini' : ''), sub: '' }));
+    txt: 'Rodou ' + r[3] + ': ' + num(r[4]) + (Number(r[4]) > 1 ? ' baldes, ' : ' balde, ') + massaTxt_(r[3], Number(r[5]) || 0) + (Number(r[8]) ? ' + Mini: ' + massaTxt_('mini', Number(r[8])) : ''), sub: '' }));
   const mc = {};
   aba('Massas', 7).forEach(r => { if (!ehDia(r[0])) return; const k = r[6] || hora(r[0]) + r[1];
     (mc[k] = mc[k] || { o: ord(r[0]), hora: hora(r[0]), quem: r[1], l: [] }).l.push(r[2] + ': tem ' + massaTxt_(r[2], r[4])); });

@@ -38,3 +38,10 @@ abas.Baixas.l.length = 1; assert(grava('c2', { Sal: 8, Leite: 40, Queijo: 12.5, 
 a = avisos()[0]; assert(X.length === 3 && mails.length === 1 && /^Contagem semanal feita/.test(a.titulo) && !a.diferencas);
 Date.now = agora; assert.strictEqual(vm.runInContext("massaTxt_('Massa Tradicional', 300) + massaTxt_('Massa Integral', 10) + massaTxt_('Massa Tradicional Mini', 25)", g), '10 pacotes (300 massas)1 pacote (10 massas)2,5 pacotes (25 massas)');
 console.log('Contagem.gs OK');
+// Massas: o mínimo do Cadastro é em pacotes e vai para o app em massas; o rendimento aparece em pacotes.
+g.linhaM = ['Massa Tradicional', 'pacote 30un', 'Interno', 5, 16]; abas.Cadastro.l.push(g.linhaM);
+let ms = vm.runInContext('dadosApp2_()', g).massas; assert.deepStrictEqual(ms.map(m => [m.item, m.min]), [['Massa Integral', 10], ['Massa Tradicional', 150]]);
+g.d = { quem: 'Ana', linhas: [{ item: 'Massa Tradicional', rodei: 300, tem: 300 }], rodadas: [{ quem: 'Ana', massa: 'Massa Tradicional', baldes: 5, discos: 300, mini: 20 }] };
+assert(vm.runInContext("gravarMassas_('m1', d)", g).ok); assert.strictEqual(abas['Rodadas de massa'].l[1][6], 64);
+assert.strictEqual(vm.runInContext("rendTrad_(ss.getSheetByName(RODADAS_ABA))[0].d", g), 320);
+console.log('Massas OK');

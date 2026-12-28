@@ -19,7 +19,7 @@
   let modo = 'peso', info = { n: 1, kgEmb: 0, un: '', nomeUn: 'unidade', emb: 'pacote' };
   // Nome do que se conta, para ficar escrito ao lado do número ("1 bandeja", "3 latas").
   // Primeiro pelo nome do item (pacote com várias unidades e hortifruti); senão, a embalagem do Cadastro ("pote 200g" → pote).
-  const NOMES = [[/^alface/i, 'pé'], [/^r[uú]cula/i, 'maço'], [/^banana.*penca/i, 'penca'], [/^morango.*bandeja/i, 'bandeja'], [/^tomate$/i, 'tomate'], [/^massa /i, 'disco'], [/^ovo/i, 'ovo']];
+  const NOMES = [[/^alface/i, 'pé'], [/^r[uú]cula/i, 'maço'], [/^banana.*penca/i, 'penca'], [/^morango.*bandeja/i, 'bandeja'], [/^tomate$/i, 'tomate'], [/^massa /i, 'massa'], [/^ovo/i, 'ovo']];
   const DENTRO = [[/coca|fanta|guaran/i, 'lata'], [/^[aá]gua (c\/|mineral)|h2o/i, 'garrafa'], [/^tampa/i, 'tampa'], [/^copo/i, 'copo'], [/^cone/i, 'cone'], [/^(delivery|emb)/i, 'embalagem'], [/^etiqueta/i, 'etiqueta'],
     [/^guardanapo/i, 'guardanapo'], [/^papel forro/i, 'folha'], [/^saco/i, 'saco'], [/^canudo/i, 'canudo'], [/^luva/i, 'luva'], [/^esponja/i, 'esponja']];
   function nomeUn(nome, un, n) {
