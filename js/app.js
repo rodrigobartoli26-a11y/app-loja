@@ -69,6 +69,7 @@
     CONFIG.AJUSTES = (q && q.ajustes) || {};
     const a = CONFIG.AJUSTES, por = (k, onde) => { if (a[k] != null) CONFIG[onde] = a[k]; };
     por('tolerancia', 'FECH_TOLERANCIA'); por('trocoMinimo', 'TROCO_MINIMO'); por('trocoPiso', 'TROCO_PISO'); por('justifica', 'FECH_JUSTIFICA'); por('prazos', 'PRAZO_ENTREGA'); por('entregaDias', 'ENTREGA_DIAS');
+    $('barraTeste').hidden = !a.modoTeste;
     if (a.checklists) { const C = CONFIG.CHECKLISTS; C.abertura.itens = a.checklists.abertura; C.fechamento.itens = a.checklists.fechamento; C.limpezas = a.checklists.limpezas || {}; }
   }
   usarEquipe();
