@@ -1,4 +1,4 @@
-// Tela Pendências: equipe registra (o quê, tipo, urgente, foto opcional); a Gestão vê todas as abertas (urgentes primeiro, dias aberta); a equipe vê as que as colegas lançaram, para não repetir (as da Gestão não);
+// Tela Pendências: equipe registra (o quê, tipo, urgente, foto opcional); a Gestão vê todas as abertas (urgentes primeiro, dias aberta); a equipe vê todas as abertas também, para não repetir;
 // só a Gestão marca como resolvida (com observação) e muda o urgente; cada pessoa corrige ou exclui o que lançou.
 // Registrar e resolver passam pela fila offline; mudar uma que já existe precisa de internet.
 (function () {
@@ -50,7 +50,7 @@
     const id = await Fila.adicionar('pendencia', dados);
     // Aparece na lista na hora (mesmo sem internet), até a planilha devolver.
     const locais = JSON.parse(localStorage.getItem('pendLocal') || '[]');
-    locais.push({ id, aberta: dados.quando, quem: dados.quem, oque, tipo, urgente, status: 'Aberta', local: true, daGestao: App.ehDono() });
+    locais.push({ id, aberta: dados.quando, quem: dados.quem, oque, tipo, urgente, status: 'Aberta', local: true });
     localStorage.setItem('pendLocal', JSON.stringify(locais.slice(-50)));
     App.toast(urgente ? '✓ Registrada. Urgente: a Gestão recebe e-mail agora.' : '✓ Pendência registrada.');
     limpar(); desenhar();
@@ -63,7 +63,7 @@
     const ids = new Set(lista.abertas.map(p => p.id).concat(lista.resolvidas.map(p => p.id)));
     const locais = JSON.parse(localStorage.getItem('pendLocal') || '[]').filter(p => !ids.has(p.id));
     localStorage.setItem('pendLocal', JSON.stringify(locais));
-    return [...locais, ...lista.abertas].filter(p => !resolvidasAqui.includes(p.id) && (App.ehGestao() || p.lembrete || p.quem === App.usuario() || p.daGestao === false)) // celular da loja: a lista guardada pode ser da Gestão
+    return [...locais, ...lista.abertas].filter(p => !resolvidasAqui.includes(p.id))
       .sort((a, b) => (b.urgente - a.urgente) || String(a.aberta).localeCompare(String(b.aberta)));
   }
   const verFoto = p => p.foto && /^https:\/\/(drive|docs)\.google\.com\//.test(p.foto) ? `<a class="btn-link" href="${esc(p.foto)}" target="_blank" rel="noopener">📷 ver foto</a>` : '';

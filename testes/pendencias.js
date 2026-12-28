@@ -25,11 +25,11 @@ r = vai('ana', 'excluir', 'a'); assert(r.ok && !r.abertas.some(p => p.id === 'a'
 assert.deepStrictEqual([X[1][0], X[1][2], X[1][3]], ['2030-01-10', 'Ana', 'Pendência: Torneira pia']);
 assert(!vai('ana', 'excluir', 'a').ok && X.length === 2, 'duas vezes não repete');
 assert(vai('rod', 'excluir', 'b').ok && P.length === 2, 'Gestão exclui qualquer uma');
-// A equipe vê as abertas da equipe (as da Gestão não), as resolvidas só dela, e não recebe aviso das pendências; a Gestão vê tudo.
+// A equipe vê as abertas da equipe (também as da Gestão), as resolvidas só dela, e não recebe aviso das pendências; a Gestão vê tudo.
 P.splice(1, 9, linha('a', 'Ana'), linha('b', 'Bia'), linha('c', 'Bia', 'Resolvida'), linha('d', 'Rodrigo'));
 abas['Lembretes'] = aba([['ID'], ['l1', 'Caixa de gordura', 'Todo mês', '2020-01-10', 'Sim', 'Rodrigo', '', 'Não'], ['l2', 'Segredo', 'Todo mês', '2020-01-10', 'Sim', 'Rodrigo', '', 'Sim']]);
 const ve = t => { g.d = { token: t, que: 'pendencias' }; const j = vm.runInContext('lerComPin_(d)', g); return [j.abertas.map(p => p.oque).sort().join(), j.resolvidas.length]; };
-assert.deepStrictEqual([ve('ana'), ve('sup'), ve('rod')], [['Caixa de gordura,Item a,Item b', 0], ['Caixa de gordura,Item a,Item b,Item d', 1], ['Caixa de gordura,Item a,Item b,Item d', 1]]);
+assert.deepStrictEqual([ve('ana'), ve('sup'), ve('rod')], [['Caixa de gordura,Item a,Item b,Item d', 0], ['Caixa de gordura,Item a,Item b,Item d', 1], ['Caixa de gordura,Item a,Item b,Item d', 1]]);
 const av = papel => { g.papel = papel; return vm.runInContext('avisos_ = () => avisoPendencias_(); avisosPara_({ papel })', g).map(a => a.titulo).join(); };
 assert.deepStrictEqual([av('Equipe'), av('Gestão')], ['Lembrete: Caixa de gordura', '4 pendências abertas']);
 console.log('Pendencias.gs OK');
