@@ -17,6 +17,8 @@ window.CONFIG = {
   ],
   // Massa Tradicional: referência inicial de discos por balde (o app passa a usar a média real).
   DISCOS_POR_BALDE: 80,
+  // Quantas massas vêm em 1 pacote. A contagem é em pacotes; a planilha guarda em massas. Mudou aqui, mude em apps-script/ApiApp.gs (massaPacote_).
+  MASSA_PACOTE: { trad: 30, integral: 10, mini: 10 },
   MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
   // Checklists (do Manual de Rotinas Operacionais da franquia). foto: true = precisa de foto.
   // Listas de partida. As mudadas em Ajustes › Checklists (guardadas na planilha) entram no lugar destas.
@@ -69,5 +71,5 @@ window.CONFIG = {
   TROCO_MINIMO: 350,    // meta: quanto deve ficar no caixa para o dia seguinte (R$)
   TROCO_PISO: 250,      // menos que isso o app não deixa fechar (a não ser que não tenha isso na gaveta)
   FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
-  VERSAO: '0.98.0'
+  VERSAO: '0.99.0'
 };

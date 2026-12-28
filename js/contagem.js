@@ -96,7 +96,12 @@
     App.toast(navigator.onLine ? '✓ Contagem enviada. O pedido já vai ser atualizado.' : '✓ Guardada no celular. Vai sozinha quando voltar a internet.');
     location.hash = '#inicio';
   };
-  const resumoContagem = v => { const n = Object.keys(v).length, z = Object.keys(v).filter(i => !Number(v[i])); return '• ' + n + (n === 1 ? ' item contado' : ' itens contados') + (z.length ? '\n• Zerados (' + z.length + '): ' + z.slice(0, 4).map(App.nome).join(', ') + (z.length > 4 ? ' e mais ' + (z.length - 4) : '') : '\n• Nenhum zerado'); };
+  const resumoContagem = v => { const n = Object.keys(v).length, z = Object.keys(v).filter(i => !Number(v[i])); return '• ' + n + (n === 1 ? ' item contado' : ' itens contados') + (z.length ? '\n• Zerados (' + z.length + '): ' + z.slice(0, 4).map(App.nome).join(', ') + (z.length > 4 ? ' e mais ' + (z.length - 4) : '') : '\n• Nenhum zerado') + diferentes(v); };
+  // Para contar de novo antes de enviar. A lista completa vai para a Gestão.
+  function diferentes(v) {
+    const d = dados.itens.filter(i => i.esperado != null && v[i.item] != null && Math.abs(v[i.item] - i.esperado) >= 0.01); if (!d.length) return '\n• Tudo que tinha esperado deu igual';
+    return '\n\n⚠ Diferente do esperado (' + d.length + '). Confira antes de enviar:\n' + d.slice(0, 8).map(i => '• ' + App.nome(i.item) + ': esperado ' + fmt(i.esperado) + ', contado ' + fmt(v[i.item])).join('\n') + (d.length > 8 ? '\n• e mais ' + (d.length - 8) : '');
+  }
   // A planilha recebeu a contagem e devolveu o que comprar: vira imagem e vai por e-mail para a Gestão.
   document.addEventListener('respondido', e => {
     const x = e.detail; if (x.acao !== 'contagem' || !x.j.lista || !x.j.lista.length) return;

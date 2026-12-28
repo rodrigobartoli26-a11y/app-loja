@@ -130,7 +130,7 @@
   }
   // Gestão: uma linha por assunto; o toque mostra os avisos dela. Assunto com um aviso só mostra o próprio aviso.
   const ASSUNTOS = { pagar: 'Pagar', compras: 'Compras e entregas', dinheiro: 'Dinheiro da loja', loja: 'Loja' }, DO_ASSUNTO = { pagar: 'financeiro', compras: 'entregas', dinheiro: 'financeiro', loja: 'loja' };
-  const assunto = a => a.pin || a.rotina || a.itens ? '' : a.contas || a.pix ? 'pagar' : a.banco || a.envelope || a.aprova || a.abertos || a.ligacao ? 'dinheiro' : a.precos || ['entregas', 'pedido', 'embalagens', 'recebimento'].includes(a.ir) || /^Hortifruti aguardando/.test(a.titulo) ? 'compras' : 'loja';
+  const assunto = a => a.pin || a.rotina || a.itens ? '' : a.contas || a.pix ? 'pagar' : a.banco || a.envelope || a.aprova || a.abertos || a.ligacao ? 'dinheiro' : a.precos || !a.diferencas && ['entregas', 'pedido', 'embalagens', 'recebimento'].includes(a.ir) || /^Hortifruti aguardando/.test(a.titulo) ? 'compras' : 'loja';
   const curto = a => a.pix ? a.pix.forn : a.contas ? a.titulo.replace(/^Contas a pagar: /, '') : a.titulo.replace(/^(.*?) – pedido de .* não chegou$/, '$1 atrasado').replace(/^Conferir recebimento: /, 'conferir ').replace(/^Preço subiu.*/, 'preço subiu');
   let grupoAb = '';
   function linhas() {
@@ -148,7 +148,7 @@
   // A letra do app chega depois (às vezes em partes) e muda a altura.
   if (document.fonts && document.fonts.ready) { const medir = () => { if (!$('tela-inicio').hidden) desenharAvisos(); }; document.fonts.ready.then(medir); document.fonts.addEventListener('loadingdone', medir); }
   // k = desenho do cartão. Sem k: aviso dentro de um assunto aberto, em linha simples.
-  const iconeDe = a => a.itens ? 'estoque' : a.contas || a.pix || a.banco || a.envelope || a.aprova || a.abertos ? 'financeiro' : a.precos ? 'compras' : a.rotina ? 'rotina' : a.ir;
+  const iconeDe = a => a.itens ? 'estoque' : a.contas || a.pix || a.banco || a.envelope || a.aprova || a.abertos ? 'financeiro' : a.precos ? 'compras' : a.diferencas ? 'contagem' : a.rotina ? 'rotina' : a.ir;
   const pontaE = k => '<span class="av-ico" aria-hidden="true">' + (k !== undefined ? desenho(k) : '•') + '</span>';
   // Uma seta só, à direita; vira para baixo quando o aviso está aberto (css, aria-expanded).
   const SETA = '<span class="av-ir" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.500 2.500L11 8l-5.500 5.500"/></svg></span>';
@@ -157,7 +157,7 @@
   const cartao = (av, html) => '<div class="av-cx' + (av.some(a => a.tipo === 'critico') ? ' urgente' : '') + '">' + html + '</div>';
   function umAviso(a, k) {
     const u = a.tipo === 'critico';
-    return a.itens || a.contas || a.pix || a.precos || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(k)}
+    return a.itens || a.contas || a.pix || a.precos || a.diferencas || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(k)}
         <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b>${embaixo(u, a.sub)}</span>${SETA}</a>`;
   }
   const grupoAberto = x => grupoAb === x.k || !!aberto && x.av.some(a => chaveDe(a) === aberto);
@@ -186,6 +186,11 @@
     return '<div class="av-contas">' + a.precos.map(p => '<div><span>' + esc(p.n) + '<small>' + esc(p.forn) + ', ' + p.d.slice(8, 10) + '/' + p.d.slice(5, 7) + '</small><small>Antes: ' + reais(p.de) + (p.antes ? ' (' + esc(p.antes) + ')' : '') + '</small></span><b>' +
       reais(p.para) + '<small>' + (p.un ? 'por ' + esc(p.un) : '') + '</small><small>▲ ' + p.sobe + '%</small></b></div>').join('') + '</div>';
   }
+  // Contagem semanal: o que deu diferente do esperado e a conta de onde saiu o esperado.
+  function listaDiferencas(a) {
+    return '<p class="nota">' + esc(a.sub.split('. ')[0]) + '</p><div class="av-contas">' + a.diferencas.map(x => '<div><span>' + esc(App.nome(x.n)) + '<small>' + esc(App.detalhe(x.n)) + '</small><small>Tinha ' + qt(x.antes) + ', entrou ' + qt(x.entrou) + ', saiu ' + qt(x.saiu) + '</small></span><b>' +
+      (x.dif > 0 ? '▲ sobrou ' : '▼ faltou ') + qt(Math.abs(x.dif)) + '<small>Esperado ' + qt(x.esp) + '</small><small>Contado ' + qt(x.tem) + '</small></b></div>').join('') + '</div>';
+  }
   // Envelope em dúvida: a Gestão compara com a foto, completa o lacre se faltar e marca "Conferido".
   function aprovar(a) {
     const x = a.aprova;
@@ -205,14 +210,15 @@
   function informa(a, i, k) {
     const ab = aberto === chaveDe(a), u = a.tipo === 'critico';
     return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}${a.itens ? ' nomes' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}">${pontaE(k)}
-        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b>${embaixo(u, a.sub, ab && (a.itens || a.precos))}</span>${SETA}</a>` +
+        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b>${embaixo(u, a.sub, ab && (a.itens || a.precos || a.diferencas))}</span>${SETA}</a>` +
       (ab && a.itens ? '<div class="av-itens"><div class="cab"><span>Item</span><span>Tem</span><span>Mínimo</span></div>' + a.itens.map(x => '<div><span>' + esc(App.nome(x.n)) + ' <small>' + esc(App.detalhe(x.n)) + '</small></span><b>' + (x.tem > 0 ? '▼ ' + qt(x.tem) : '✕ acabou') + '</b><span>' + qt(x.min) + '</span></div>').join('') + '</div>' : '') +
       (ab && a.contas ? listaContas(a) : '') +
       (ab && a.pix ? HortiPix.html(a.pix, a.hoje) : '') +
       (ab && a.precos ? listaPrecos(a) : '') +
+      (ab && a.diferencas ? listaDiferencas(a) : '') +
       (ab && a.marca ? '<div class="av-acoes"><button type="button" class="btn-acao forte" data-marca="' + esc(a.marca) + '" data-nome="' + esc(a.titulo) + '">✓ Marcar como feito</button></div>' : '') +
       (ab && a.aprova ? aprovar(a) : '') + (ab && a.banco ? Guardado.lote(a.banco) : '') + (ab && a.abertos ? Guardado.html(a.abertos) : '') + (ab && a.envelope ? '<p class="av-env">Ao enviar para depósito, os envelopes saem desta lista. A baixa vem quando o depósito aparece no extrato do C6. Em "Estou ciente", ele volta quando completar mais R$ 1.000.</p>' : '') +
-      (ab && a.ciente ? '<div class="av-acoes">' + (a.ir ? '<a class="btn-acao" href="#' + esc(a.ir) + '">▶ Ver</a>' : '') + '<button type="button" class="btn-acao forte" data-ciente="' + i + '">✓ Estou ciente</button></div>' : '');
+      (ab && a.ciente ? '<div class="av-acoes">' + (a.ir ? '<a class="btn-acao" href="#' + esc(a.ir) + '">▶ ' + (a.diferencas ? 'Abrir o pedido' : 'Ver') + '</a>' : '') + '<button type="button" class="btn-acao forte" data-ciente="' + i + '">✓ Estou ciente</button></div>' : '');
   }
   // Alerta antigo, sem tarefa: qualquer pessoa marca, e some para todos até o próximo dia.
   let marcando = false;

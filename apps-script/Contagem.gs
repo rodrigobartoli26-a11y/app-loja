@@ -3,7 +3,8 @@
  * "Esperado" = última contagem (aba Contagem) − baixas + entradas (aba Baixas) desde a data da contagem (Consumo!B4).
  * Gravar: usa processarContagem_ do Código.gs (mesmo caminho do app antigo: Contagem, Histórico, Pedido, e-mail).
  */
-function dadosContagem_() {
+// ate: conta as baixas e entradas só até essa hora (contagem guardada sem internet que chega depois).
+function dadosContagem_(ate) {
   const ss = planilha_();
   const cad = ss.getSheetByName('Cadastro');
   const linhas = cad.getRange('A2:AA301').getValues().filter(r => r[0]);
@@ -42,16 +43,17 @@ function dadosContagem_() {
   const col = ss.getSheetByName('Contagem');
   if (col) col.getRange('A2:E400').getValues().forEach(r => { if (r[1] !== '' && r[3] !== '') ult[r[1]] = Number(r[3]) || 0; });
   const desde = ss.getSheetByName('Consumo').getRange('B4').getValue();
-  const mov = {};
+  const ent = {}, sai = {};
   if (desde instanceof Date) linhas_(ss.getSheetByName('Baixas'), 5).forEach(r => {
-    if (!(r[0] instanceof Date) || r[0] < desde) return;
+    if (!(r[0] instanceof Date) || r[0] < desde || (ate && r[0] > ate)) return;
     const q = Number(r[3]) || 0;
-    if (r[4] === 'Entrada') mov[r[2]] = (mov[r[2]] || 0) + q;
-    else if (r[4] === 'Baixa') mov[r[2]] = (mov[r[2]] || 0) - q;
+    if (r[4] === 'Entrada') ent[r[2]] = (ent[r[2]] || 0) + q;
+    else if (r[4] === 'Baixa') sai[r[2]] = (sai[r[2]] || 0) + q;
   });
   itens.forEach(it => {
     if (ult[it.item] === undefined) { it.esperado = null; return; }
-    it.esperado = Math.max(0, Math.round((ult[it.item] + (mov[it.item] || 0)) * 100) / 100);
+    it.antes = ult[it.item]; it.entrou = ent[it.item] || 0; it.saiu = sai[it.item] || 0;
+    it.esperado = Math.max(0, Math.round((it.antes + it.entrou - it.saiu) * 100) / 100);
     delete it.i;
   });
   return { ok: true, itens: itens, itensDeposito: itensDeposito, outrosDeposito: outrosDeposito, desde: desde instanceof Date ? desde.toISOString() : '',
@@ -66,16 +68,50 @@ function gravarContagem_(id, d) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('CONT_' + id)) return { ok: true, repetido: true, lista: d.lista ? listaParaImagem_(id) : undefined };
   if (typeof processarContagem_ !== 'function') return { ok: false, erro: 'Falta o processarContagem_ no Código.gs' };
-  const nv = { 'Quem está contando?': [d.quem || ''] };
+  const ss = planilha_(), nv = { 'Quem está contando?': [d.quem || ''] };
   Object.keys(d.valores || {}).forEach(k => { nv[k] = [String(d.valores[k])]; });
   CONTAGEM_PELO_APP = !!d.lista;
+  const q = new Date(d.quando || Date.now()), quando = isNaN(q) ? new Date() : q; // guardada sem internet: vale a hora em que contou
+  // Antes de gravar, porque o "esperado" sai da contagem anterior. Se falhar, a contagem segue sem o aviso.
+  try { guardarDiferencas_(ss, id, d, quando); } catch (e) { console.error(e); }
   // A data da contagem (Consumo!B4) é a última coisa gravada. Se ela mudou, só o e-mail falhou: segue, senão o reenvio fecharia a semana duas vezes.
-  const ss = planilha_(), data = () => Number(ss.getSheetByName('Consumo').getRange('B4').getValue()), antes = data();
+  const data = () => Number(ss.getSheetByName('Consumo').getRange('B4').getValue()), antes = data();
   try { processarContagem_(ss, nv); } catch (e) { if (data() === antes) throw e; console.error(e); }
   props.setProperty('CONT_' + id, '1');
-  const q = new Date(d.quando || Date.now()); // guardada sem internet: vale a hora em que contou
-  props.setProperty('CONT_ULTIMA', JSON.stringify({ id: String(id), quando: (isNaN(q) ? new Date() : q).getTime(), quem: String(d.quem || ''), n: Object.keys(d.valores || {}).length }));
+  props.setProperty('CONT_ULTIMA', JSON.stringify({ id: String(id), quando: quando.getTime(), quem: String(d.quem || ''), n: Object.keys(d.valores || {}).length }));
+  try { emailDiferencas_(ss, id, d.quem, quando); } catch (e) { console.error(e); }
   return { ok: true, lista: d.lista ? listaParaImagem_(id) : undefined };
+}
+
+/* ---------- O que deu diferente do esperado (Rodrigo, 27/12: "tem que dar igual") ----------
+ * Uma linha por item na aba "Diferenças da contagem". Vai um e-mail no fim da contagem e o aviso da tela inicial mostra a lista. */
+const CDIF_ABA = 'Diferenças da contagem';
+const CDIF_CAB = ['Data', 'Quem contou', 'Item', 'Esperado', 'Contado', 'Diferença', 'Contagem anterior', 'Entrou', 'Saiu', 'ID'];
+function guardarDiferencas_(ss, id, d, quando) {
+  const props = PropertiesService.getScriptProperties(), v = d.valores || {};
+  if (props.getProperty('CONT_DIF') === String(id)) return; // reenvio: a contagem anterior pode já ter sido trocada por esta
+  const novas = dadosContagem_(quando).itens.filter(i => i.esperado != null && v[i.item] !== undefined && Math.abs(Number(v[i.item]) - i.esperado) >= 0.01)
+    .map(i => { const c = Number(v[i.item]); return [quando, d.quem || '', i.item, i.esperado, c, Math.round((c - i.esperado) * 100) / 100, i.antes, i.entrou, i.saiu, String(id)]; });
+  if (novas.length) { const sh = aba_(ss, CDIF_ABA, CDIF_CAB); sh.getRange(sh.getLastRow() + 1, 1, novas.length, CDIF_CAB.length).setValues(novas); }
+  props.setProperty('CONT_DIF', String(id));
+}
+// Diferenças de uma contagem, a maior primeiro (em proporção ao esperado).
+function diferencas_(ss, id) {
+  const sh = ss.getSheetByName(CDIF_ABA); if (!sh) return [];
+  const peso = x => Math.abs(x.dif) / Math.max(x.esp, 1);
+  return linhas_(sh, CDIF_CAB.length).filter(r => String(r[9]) === String(id))
+    .map(r => ({ n: String(r[2]), esp: Number(r[3]) || 0, tem: Number(r[4]) || 0, dif: Number(r[5]) || 0, antes: Number(r[6]) || 0, entrou: Number(r[7]) || 0, saiu: Number(r[8]) || 0 })).sort((a, b) => peso(b) - peso(a));
+}
+function emailDiferencas_(ss, id, quem, quando) {
+  const l = diferencas_(ss, id); if (!l.length) return;
+  const nome = nomesApp_(), num = n => String(Math.round(n * 100) / 100).replace('.', ','), seguro = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const sinal = x => (x.dif > 0 ? '▲ sobrou ' : '▼ faltou ') + num(Math.abs(x.dif)), conta = x => 'tinha ' + num(x.antes) + ', entrou ' + num(x.entrou) + ', saiu ' + num(x.saiu);
+  const titulo = 'Contagem semanal: ' + l.length + (l.length === 1 ? ' item diferente' : ' itens diferentes') + ' do esperado';
+  const texto = 'Contagem de ' + (quem || '?') + ', ' + Utilities.formatDate(quando, ss.getSpreadsheetTimeZone(), "dd/MM 'às' HH:mm") + '.';
+  const c = 'padding:8px;border-bottom:1px solid #888;', t = 'padding:8px;background:#222;color:#fff;';
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), titulo, texto + '\n\n' + l.map(x => '• ' + nome(x.n) + ': esperado ' + num(x.esp) + ', contado ' + num(x.tem) + ' (' + sinal(x) + '; ' + conta(x) + ')').join('\n'), {
+    htmlBody: '<p style="font-size:16px">' + seguro(texto) + '</p><table style="border-collapse:collapse;font-size:16px;color:#000"><tr>' + ['Item', 'Esperado', 'Contado', 'Diferença'].map(h => '<th align="left" style="' + t + '">' + h + '</th>').join('') + '</tr>' +
+      l.map(x => '<tr><td style="' + c + '"><b>' + seguro(nome(x.n)) + '</b><br><small>' + conta(x) + '</small></td><td style="' + c + '">' + num(x.esp) + '</td><td style="' + c + '"><b>' + num(x.tem) + '</b></td><td style="' + c + '"><b>' + sinal(x) + '</b></td></tr>').join('') + '</table>' });
 }
 // O que comprar depois da contagem, por fornecedor. Se a imagem desta contagem já foi, não manda de novo.
 function listaParaImagem_(id) {
@@ -112,10 +148,15 @@ function enviarEmailLista_(assunto, texto, dataUrl, nome) {
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(), assunto, texto, op);
 }
 // Aviso da Gestão: a contagem semanal foi feita. Fica por 3 dias ou até tocar em "Estou ciente"; contagem nova traz outro aviso.
-const CONT_AVISO_DIAS = 3;
+// Com diferença para conferir, fica 7 dias e abre com a lista dos itens.
+const CONT_AVISO_DIAS = 3, CONT_DIF_DIAS = 7;
 function avisosContagem_(ss) {
   const c = JSON.parse(PropertiesService.getScriptProperties().getProperty('CONT_ULTIMA') || 'null');
-  if (!c || Date.now() - c.quando > CONT_AVISO_DIAS * 864e5) return [];
-  return [{ icone: 'C', titulo: 'Contagem semanal feita' + (c.quem ? ' por ' + c.quem : ''), sub: Utilities.formatDate(new Date(c.quando), ss.getSpreadsheetTimeZone(), "dd/MM 'às' HH:mm") + ', ' + c.n + (c.n === 1 ? ' item' : ' itens') + '. Já dá para fazer o pedido.',
+  if (!c || Date.now() - c.quando > CONT_DIF_DIAS * 864e5) return [];
+  const dif = diferencas_(ss, c.id), n = dif.length, hora = Utilities.formatDate(new Date(c.quando), ss.getSpreadsheetTimeZone(), "dd/MM 'às' HH:mm");
+  if (n) return [{ icone: 'C', titulo: 'Contagem semanal: ' + n + (n === 1 ? ' item diferente' : ' itens diferentes'), sub: hora + (c.quem ? ', por ' + c.quem : '') + '. ' + dif.map(x => x.n).join(', '),
+    diferencas: dif, ir: 'pedido', gestao: true, ciente: [ciChave_('contagem', [c.id])] }];
+  if (Date.now() - c.quando > CONT_AVISO_DIAS * 864e5) return [];
+  return [{ icone: 'C', titulo: 'Contagem semanal feita' + (c.quem ? ' por ' + c.quem : ''), sub: hora + ', ' + c.n + (c.n === 1 ? ' item' : ' itens') + '. Tudo que tinha esperado deu igual. Já dá para fazer o pedido.',
     ir: 'pedido', gestao: true, ciente: [ciChave_('contagem', [c.id])] }];
 }

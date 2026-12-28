@@ -10,7 +10,7 @@ const g = vm.createContext({ console, Date, SpreadsheetApp: { flush() {} }, Util
 fs.readdirSync(pasta).filter(f => f.endsWith('.gs')).forEach(f => vm.runInContext(fs.readFileSync(path.join(pasta, f), 'utf8'), g, { filename: f }));
 g.ss = { getSheetByName: n => abas[n] || null, getSpreadsheetTimeZone: () => 'UTC' };
 g.gente = { sup: { nome: 'Sup', papel: 'Supervisora' }, rod: { nome: 'Rodrigo', papel: 'Gestão' } };
-vm.runInContext(`planilha_ = () => ss; pessoaDoToken_ = t => gente[t] || null; hoje_ = (s, d) => d ? d.toISOString().slice(0, 10) : '2026-12-26';`, g);
+vm.runInContext(`planilha_ = () => ss; pessoaDoToken_ = t => gente[t] || null; pessoas_ = () => Object.values(gente); hoje_ = (s, d) => d ? d.toISOString().slice(0, 10) : '2026-12-26';`, g);
 const f = (n, d) => { g.d = d; return JSON.parse(JSON.stringify(vm.runInContext(n, g))); }, ler = t => f('lerComPin_(d)', { token: t, que: 'rotina' });
 assert(ler('sup').sessao && ler('x').sessao, 'só a Gestão');
 let r = ler('rod'); assert.deepStrictEqual(r.itens.map(x => [x.id, x.proxima, x.abrir]), [['gord', '', ''], ['email-1', '2026-12-20', 'https://mail.google.com/x'], ['sem', '2026-12-28', '#pedido']]);

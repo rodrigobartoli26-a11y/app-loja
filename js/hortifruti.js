@@ -231,6 +231,11 @@
   // Passo 2: conte a geladeira agora (tudo, já com o que rodou hoje).
   // Rendimento e média não aparecem para a equipe: ficam na aba "Rodadas de massa" e no aviso da Gestão.
   const tipoM = m => /integral/i.test(m.item) ? 'integral' : /mini/i.test(m.item) ? 'mini' : /tradicional/i.test(m.item) ? 'trad' : 'outra';
+  // A contagem é por pacote (CONFIG.MASSA_PACOTE); para a planilha vai em massas.
+  const cada = m => (CONFIG.MASSA_PACOTE || {})[tipoM(m)] || 1;
+  const emPacotes = (n, c) => fmt(n / c) + (n / c === 1 ? ' pacote' : ' pacotes');
+  const conta = (n, t) => { const c = (CONFIG.MASSA_PACOTE || {})[t]; return n > 0 && c ? '= ' + emPacotes(n, c) + ' de ' + c : ''; }; // o que rodou, em pacotes
+  const txtTem = (n, m) => emPacotes(n, cada(m)) + ' (' + fmt(n) + ' massas)';
   const FRACOES = [['¼', 0.25], ['⅓', 1 / 3], ['½', 0.5], ['¾', 0.75], ['1', 1]];
   let rodou = null, integral = {};                     // integral: { quem, balde, discos }
   const rodOk = r => r.quem && r.baldes > 0 && (r.trad > 0 || r.mini > 0);
@@ -246,7 +251,7 @@
     $('mRodLista').innerHTML = rodadas.map((r, i) => `<div class="rodada">
       <select class="campo" data-rod="${i}" data-campo="quem" aria-label="Quem rodou">${opQuem(r.quem)}</select>
       ${campo('Baldes (Tradicional e Mini juntas)', `data-rod="${i}" data-campo="baldes"`, r.baldes)}
-      <div class="dois">${campo('Discos de Tradicional', `data-rod="${i}" data-campo="trad"`, r.trad)}${campo('Discos de Mini', `data-rod="${i}" data-campo="mini"`, r.mini)}</div>
+      <div class="dois">${['trad', 'mini'].map(t => '<div>' + campo(t === 'trad' ? 'Discos de Tradicional' : 'Discos de Mini', `data-rod="${i}" data-campo="${t}"`, r[t]) + `<small class="nota" data-conta="${t}">${conta(r[t], t)}</small></div>`).join('')}</div>
       ${rodadas.length > 1 ? `<button type="button" class="btn-link" data-rod-tirar="${i}">Tirar esta pessoa</button>` : ''}</div>`).join('');
     const tem = !!(dados && dados.massas.some(m => tipoM(m) === 'integral'));
     $('mIntegral').hidden = !tem;
@@ -255,7 +260,7 @@
       `<button type="button" class="opcao" data-fr="${v}" aria-pressed="${(integral.balde || 0) === v}">${t}</button>`).join('');
     $('mIntResto').hidden = !(integral.balde > 0);
     $('mIntQuem').innerHTML = opQuem(integral.quem);
-    $('mIntDiscos').value = fmt(integral.discos);
+    $('mIntDiscos').value = fmt(integral.discos); $('mIntConta').textContent = conta(integral.discos, 'integral');
   }
   $('mRodou').addEventListener('click', e => {
     const b = e.target.closest('.opcao'); if (!b) return;
@@ -265,12 +270,13 @@
     desenharRod();
   });
   $('mRodLista').addEventListener('change', e => { const s = e.target.closest('select[data-rod]'); if (s) rodadas[s.dataset.rod].quem = s.value; });
-  $('mRodLista').addEventListener('input', e => { const i = e.target.closest('input[data-rod]'); if (i) rodadas[i.dataset.rod][i.dataset.campo] = num(i.value); });
+  $('mRodLista').addEventListener('input', e => { const i = e.target.closest('input[data-rod]'); if (!i) return; const c = i.dataset.campo, v = num(i.value); rodadas[i.dataset.rod][c] = v;
+    const n = c !== 'baldes' && i.closest('.stepper').parentNode.querySelector('[data-conta]'); if (n) n.textContent = conta(v, c); });
   $('mRodLista').addEventListener('click', e => { const b = e.target.closest('[data-rod-tirar]'); if (b) { rodadas.splice(Number(b.dataset.rodTirar), 1); desenharRod(); } });
   $('mRodMais').onclick = () => { rodadas.push({}); desenharRod(); };
   $('mIntFracao').addEventListener('click', e => { const b = e.target.closest('[data-fr]'); if (b) { integral.balde = Number(b.dataset.fr); desenharRod(); } });
   $('mIntQuem').onchange = () => { integral.quem = $('mIntQuem').value; };
-  $('mIntDiscos').oninput = () => { integral.discos = num($('mIntDiscos').value); };
+  $('mIntDiscos').oninput = () => { integral.discos = num($('mIntDiscos').value); $('mIntConta').textContent = conta(integral.discos, 'integral'); };
 
   function rodeiDe(m) {
     if (!rodou) return 0;
@@ -281,8 +287,8 @@
     const v = massa[m.item] || {};
     if (v.tem == null) return '';
     const c = m.ultima == null || m.ultima === '' ? null : Number(m.ultima) + rodeiDe(m) - v.tem;
-    if (c != null && c < 0) return '<small class="nota forte">⚠ Tem mais do que ontem + o que rodou hoje. Confira a contagem.</small>';
-    if (v.tem < m.min) return `<small class="nota forte">⚠ Abaixo do mínimo (${fmt(m.min)}).</small>`;
+    if (c != null && c <= -cada(m)) return '<small class="nota forte">⚠ Tem mais do que ontem + o que rodou hoje. Confira a contagem.</small>';
+    if (v.tem < m.min) return `<small class="nota forte">⚠ Abaixo do mínimo (${emPacotes(m.min, cada(m))}).</small>`;
     return '';
   }
   function desenharM() {
@@ -290,16 +296,17 @@
     $('mLista').innerHTML = dados.massas.map(m => {
       const v = massa[m.item] || {};
       return `<div class="cartao" data-card="${esc(m.item)}">
-        <div class="cartao-topo"><b>${esc(App.nome(m.item))}</b></div>
-        <div class="stepper"><span class="rot">Discos na geladeira agora</span><input class="campo num" inputmode="numeric" data-massa="${esc(m.item)}" value="${fmt(v.tem)}" placeholder="?"></div>
+        <div class="cartao-topo"><b>${esc(App.nome(m.item))}</b><small>pacote com ${cada(m)}</small></div>
+        <div class="stepper"><span class="rot">Pacotes na geladeira agora</span><input class="campo num" inputmode="decimal" data-massa="${esc(m.item)}" value="${v.tem == null ? '' : fmt(v.tem / cada(m))}" placeholder="?"></div>
+        <small class="nota" data-total="${esc(m.item)}">${v.tem == null ? '' : '= ' + fmt(v.tem) + ' massas'}</small>
         <div class="alerta-massa" data-alerta="${esc(m.item)}">${alertaMassa(m)}</div></div>`;
     }).join('');
     mostrarFalta(guias.M);
   }
   $('mLista').addEventListener('input', e => {
     const i = e.target.closest('input[data-massa]'); if (!i) return;
-    const it = i.dataset.massa; massa[it] = { tem: num(i.value) };
-    const m = dados.massas.find(x => x.item === it);
+    const it = i.dataset.massa, m = dados.massas.find(x => x.item === it), p = num(i.value); massa[it] = { tem: p == null || p < 0 ? null : Math.round(p * cada(m)) };
+    const tot = i.closest('.cartao').querySelector('[data-total]'); tot.textContent = massa[it].tem == null ? '' : '= ' + fmt(massa[it].tem) + ' massas';
     const box = [...document.querySelectorAll('.alerta-massa')].find(x => x.dataset.alerta === it);
     if (m && box) box.innerHTML = alertaMassa(m);
     mostrarFalta(guias.M);
@@ -317,7 +324,7 @@
     }
     if (guias.M.faltam().length) { guias.M.on = false; return irFalta(guias.M); }
     erroM('');
-    if (!await App.confirmar('Tem certeza que quer enviar a contagem das massas?\n\nNa geladeira agora:\n' + dados.massas.map(m => '• ' + App.nome(m.item) + ': ' + fmt(massa[m.item].tem)).join('\n'), '✓ Enviar', 'Voltar')) return;
+    if (!await App.confirmar('Tem certeza que quer enviar a contagem das massas?\n\nNa geladeira agora:\n' + dados.massas.map(m => '• ' + App.nome(m.item) + ': ' + txtTem(massa[m.item].tem, m)).join('\n'), '✓ Enviar', 'Voltar')) return;
     const nomeDe = t => (dados.massas.find(m => tipoM(m) === t) || {}).item || '';
     const linhas = dados.massas.map(m => ({ item: m.item, rodei: rodeiDe(m), tem: massa[m.item].tem }));
     const rod = !rodou ? [] : rodadas.filter(rodOk).map(r => ({ quem: r.quem, massa: nomeDe('trad') || 'Massa Tradicional', baldes: r.baldes, discos: r.trad || 0, mini: r.mini || 0 }));

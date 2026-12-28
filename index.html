@@ -398,12 +398,13 @@
             <div id="mIntResto" hidden>
               <select id="mIntQuem" class="campo" aria-label="Quem rodou a Integral"></select>
               <div class="stepper"><span class="rot">Discos de Integral</span><input id="mIntDiscos" class="campo num" inputmode="numeric" placeholder="0"></div>
+              <small id="mIntConta" class="nota"></small>
             </div>
           </div>
         </div>
       </div>
       <b class="passo">2. Conte a geladeira agora</b>
-      <p class="dica">Conte tudo que tem, já com o que rodou hoje.</p>
+      <p class="dica">Conte em pacotes tudo que tem, já com o que rodou hoje. Pacote aberto conta 0,5.</p>
       <div id="mLista"></div>
       <button id="mProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
       <button id="mEnviar" class="btn-principal" type="button">Enviar contagem das massas</button>
@@ -453,6 +454,7 @@
       <button id="pCancelar" class="btn-link" type="button">Voltar</button>
     </form>
     <p id="pInfo" class="info"></p>
+    <p id="pVeja" class="dica" style="margin-top:8px" hidden>Antes de registrar, veja se já está na lista.</p>
     <h2 class="secao" id="pTitAbertas">Abertas</h2>
     <div id="pAbertas"></div>
     <div id="pLembretes" hidden>

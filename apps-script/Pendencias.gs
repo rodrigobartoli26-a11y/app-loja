@@ -1,6 +1,6 @@
 /**
  * Pendências do quiosque (manual, botão "Pendências"): equipe registra conserto, falta ou aviso;
- * a equipe só registra e vê o que ela mesma lançou (Rodrigo, 26/12); só a Gestão marca como resolvida e muda o urgente; cada pessoa corrige ou exclui o que lançou. Aba "Pendências" na Planilha de Compras.
+ * a equipe registra e vê as abertas de todas as colegas, para não repetir (Rodrigo, 27/12), menos as que a Gestão lançou; só a Gestão marca como resolvida e muda o urgente; cada pessoa corrige ou exclui o que lançou. Aba "Pendências" na Planilha de Compras.
  * Colunas: ID | Aberta em | Quem | O quê | Tipo | Urgente | Foto | Status | Resolvida em | Resolvida por | Obs
  */
 const PEND_ABA = 'Pendências';
@@ -58,9 +58,12 @@ function pendenciaMudar_(d) {
 }
 
 // Lista para o app: abertas (urgentes primeiro, mais antigas primeiro) + 15 últimas resolvidas.
-// p = pessoa do PIN. Equipe: só o que a própria pessoa lançou e os lembretes de todos. Os lembretes "Só Gestão" ficam em Minha rotina (Rotina.gs), nunca aqui.
+// p = pessoa do PIN. Equipe: as abertas lançadas pela equipe (as da Gestão não), as resolvidas da própria pessoa e os lembretes de todos. Os lembretes "Só Gestão" ficam em Minha rotina (Rotina.gs), nunca aqui.
 function listaPendencias_(p) {
-  const vejo = r => !p || p.papel !== 'Equipe' || String(r[2]).trim() === p.nome;
+  // Lançada pela Gestão: pelo nome na aba Equipe. O primeiro nome também vale, porque o nome pode ter mudado depois ("Rodrigo" e "Rodrigo Bartoli").
+  const gente = pessoas_(), prim = t => String(t).trim().split(/\s+/)[0].toLowerCase();
+  const daGestao = q => { const n = String(q).trim(), eu = gente.find(x => x.nome === n); return eu ? eu.papel === 'Gestão' : gente.some(x => x.papel === 'Gestão' && prim(x.nome) === prim(n)); };
+  const vejo = r => !p || p.papel !== 'Equipe' || String(r[2]).trim() === p.nome || r[7] === 'Aberta' && !daGestao(r[2]);
   const sh = planilha_().getSheetByName(PEND_ABA);
   const lemb = lembretes_().filter(l => !l.soGestao), hoje = hoje_(planilha_());
   const vencidos = lemb.filter(l => l.proxima <= hoje).map(l => ({ id: l.id + '|' + l.proxima, lembrete: l.id, aberta: l.proxima + 'T12:00:00.000Z', quem: '', oque: l.oque,
@@ -68,7 +71,7 @@ function listaPendencias_(p) {
   if (!sh) return { ok: true, abertas: vencidos, resolvidas: [], lembretes: lemb };
   const iso = v => v instanceof Date ? v.toISOString() : '';
   const todas = linhas_(sh, 11).filter(r => r[0] && vejo(r)).map(r => ({
-    id: r[0], aberta: iso(r[1]), quem: r[2], oque: r[3], tipo: r[4], urgente: r[5] === 'Sim', foto: r[6],
+    id: r[0], aberta: iso(r[1]), quem: r[2], oque: r[3], tipo: r[4], urgente: r[5] === 'Sim', foto: r[6], daGestao: daGestao(r[2]),
     status: r[7], resolvida: iso(r[8]), por: r[9], obs: r[10] }));
   const abertas = todas.filter(p => p.status === 'Aberta').concat(vencidos)
     .sort((a, b) => (b.urgente - a.urgente) || a.aberta.localeCompare(b.aberta));
