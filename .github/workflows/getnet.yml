@@ -1,6 +1,6 @@
 name: Getnet
 
-# Todo dia perto das 9h, e à mão. No horário só guarda as cópias no Drive (simular), até a primeira gravação ser conferida. O registro é público: os robôs só imprimem contagens.
+# Todo dia perto das 9h, e à mão. No horário grava na planilha (1ª gravação conferida em 28/12/2026: 27/12 bateu nos centavos). O registro é público: os robôs só imprimem contagens.
 # Secrets: GETNET_HOST, GETNET_PORTA, GETNET_USUARIO, GETNET_SENHA e, para simular ou gravar, ROBO_CHAVE.
 
 on:
@@ -33,7 +33,7 @@ jobs:
       - run: pip install --quiet paramiko==5.1.0 requests==2.34.2
       - name: Rodar
         env:
-          MODO: ${{ inputs.modo || 'simular' }}
+          MODO: ${{ inputs.modo || 'gravar' }}
           GETNET_HOST: ${{ secrets.GETNET_HOST }}
           GETNET_PORTA: ${{ secrets.GETNET_PORTA }}
           GETNET_USUARIO: ${{ secrets.GETNET_USUARIO }}
