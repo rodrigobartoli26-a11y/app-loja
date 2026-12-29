@@ -20,7 +20,7 @@ que preenche a planilha "Gestão do mês". A tela Financeiro › Conferência mo
 
 ## Getnet
 1. Workflow "Getnet", modo *testar conexão*: mostra a digital do servidor. Copiar para `DIGITAL` em `getnet/robo.py`.
-2. Modo *simular*, conferir as contagens, depois *gravar*. O horário diário (9h07) está em *simular*; depois da primeira gravação conferida, trocar para `'gravar'` em `getnet.yml`.
+2. Modo *simular*, conferir as contagens, depois *gravar*. O horário diário (9h07) está em *gravar* desde 28/12/2026, em `getnet.yml`.
 
 A caixa postal da Getnet esvazia depois do download. O robô guarda cada arquivo no Drive da loja (02 - Entrada › Getnet arquivos)
 assim que baixa, mesmo no modo *simular*, e faz a conta com as cópias. Nunca baixar por outro caminho sem guardar.
