@@ -1,0 +1,139 @@
+﻿<#
+Robô do Santander: lê saldo e extrato pela API "Saldo e Extrato v2". SÓ CONSULTA: não existe aqui nenhuma chamada que mova dinheiro.
+Roda no computador do dono (Windows), porque usa o certificado A1 instalado nele. A chave do certificado não é exportada nem copiada.
+As credenciais ficam em %LOCALAPPDATA%\RoboSantander, cifradas pelo Windows para este usuário. Nunca no repositório, no chat ou em log.
+Na tela só aparecem contagens.
+
+  robo.ps1 configurar -Ambiente sandbox     escolhe o certificado e guarda o Client ID e o Client Secret
+  robo.ps1 testar     -Ambiente sandbox     conecta, lista as contas, lê saldo e extrato, e não grava nada
+#>
+param(
+  [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar')][string]$Modo,
+  [ValidateSet('sandbox', 'producao')][string]$Ambiente = 'sandbox',
+  [ValidateRange(1, 365)][int]$Dias = 10
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+$BANCO = '90400888000142' # CNPJ do Santander (público)
+$HOSTS = @{ sandbox = 'https://trust-sandbox.api.santander.com.br'; producao = 'https://trust-open.api.santander.com.br' }
+$PAGINAS_MAX = 200
+
+function Parar([string]$texto) { Write-Host "ERRO: $texto"; exit 1 }
+function Pasta { Join-Path $env:LOCALAPPDATA 'RoboSantander' }
+function ArquivoConfig([string]$amb) { Join-Path (Pasta) "$amb.json" }
+
+# Só certificado de empresa ou pessoa da ICP-Brasil, com a chave neste computador e dentro da validade.
+function Certificados {
+  @(Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.HasPrivateKey -and $_.Issuer -like '*ICP-Brasil*' -and $_.NotAfter -gt (Get-Date) } | Sort-Object NotAfter -Descending)
+}
+
+function Configurar {
+  $l = Certificados
+  if (-not $l.Count) { Parar 'não achei o certificado A1 instalado neste usuário do Windows.' }
+  for ($i = 0; $i -lt $l.Count; $i++) { Write-Host ("{0}) {1}, vence em {2:dd/MM/yyyy}" -f ($i + 1), $l[$i].GetNameInfo('SimpleName', $false), $l[$i].NotAfter) }
+  $n = 0
+  if (-not [int]::TryParse((Read-Host 'Número do certificado da loja'), [ref]$n) -or $n -lt 1 -or $n -gt $l.Count) { Parar 'número fora da lista.' }
+  $id = Read-Host 'Cole o Client ID' -AsSecureString
+  $segredo = Read-Host 'Cole o Client Secret' -AsSecureString
+  if (-not $id.Length -or -not $segredo.Length) { Parar 'faltou o Client ID ou o Client Secret.' }
+  New-Item -ItemType Directory -Force (Pasta) | Out-Null
+  @{ certificado = $l[$n - 1].Thumbprint; id = (ConvertFrom-SecureString $id); segredo = (ConvertFrom-SecureString $segredo) } |
+    ConvertTo-Json | Set-Content -Encoding UTF8 (ArquivoConfig $Ambiente)
+  Write-Host "Guardado neste computador ($Ambiente)."
+}
+
+function Abrir([string]$cifrado) { (New-Object Net.NetworkCredential('', (ConvertTo-SecureString $cifrado))).Password }
+
+# Repete só o que pode ser passageiro. A mensagem nunca traz o corpo da resposta.
+function Pedir([hashtable]$p, [string]$oque) {
+  for ($i = 1; ; $i++) {
+    try { return Invoke-RestMethod @p -TimeoutSec 60 }
+    catch {
+      $cod = 0; if ($_.Exception.Response) { $cod = [int]$_.Exception.Response.StatusCode }
+      if ($i -lt 3 -and ($cod -eq 0 -or $cod -eq 429 -or $cod -ge 500)) { Start-Sleep -Seconds (3 * $i); continue }
+      throw "$oque (código $cod)"
+    }
+  }
+}
+
+function Conectar([string]$base, $cfg, $cert) {
+  $id = Abrir $cfg.id
+  $t = Pedir @{ Method = 'Post'; Uri = "$base/auth/oauth/v2/token"; Certificate = $cert; ContentType = 'application/x-www-form-urlencoded'
+    Body = @{ client_id = $id; client_secret = (Abrir $cfg.segredo); grant_type = 'client_credentials' } } 'o banco recusou a conexão'
+  if (-not $t.access_token) { throw 'o banco não devolveu a autorização' }
+  @{ Base = $base; Cert = $cert; Cab = @{ Authorization = "Bearer $($t.access_token)"; 'X-Application-Key' = $id } }
+}
+
+function Ler($c, [string]$caminho, [hashtable]$q, [string]$oque) {
+  $s = ($q.GetEnumerator() | ForEach-Object { $_.Key + '=' + [Uri]::EscapeDataString([string]$_.Value) }) -join '&'
+  Pedir @{ Method = 'Get'; Uri = ($c.Base + '/bank_account_information/v2' + $caminho + $(if ($s) { "?$s" })); Certificate = $c.Cert; Headers = $c.Cab } $oque
+}
+
+# _offset é o número da página, a partir de 1.
+function LerPaginas($c, [string]$caminho, [hashtable]$q, [string]$oque) {
+  $tudo = New-Object Collections.ArrayList
+  for ($pag = 1; $pag -le $PAGINAS_MAX; $pag++) {
+    $r = Ler $c $caminho ($q + @{ _limit = 50; _offset = $pag }) $oque
+    foreach ($x in @($r._content)) { if ($null -ne $x) { [void]$tudo.Add($x) } }
+    if ("$($r._pageable._moreElements)" -ne 'True') { return , $tudo.ToArray() }
+  }
+  throw "$oque (páginas demais)"
+}
+
+# O manual escreve /banks/banks/ em saldo e extrato e /banks/ em contas. Vale o que responder: 404 no primeiro tenta o outro.
+function NoCaminho([scriptblock]$ler) {
+  try { & $ler "/banks/$BANCO" } catch { if ("$_" -notlike '*código 404*') { throw }; & $ler "/banks/banks/$BANCO" }
+}
+
+# Valor em centavos, com sinal. Tipo desconhecido para tudo: melhor faltar do que lançar errado.
+function Movimento($x) {
+  $v = [decimal]0
+  if (-not [decimal]::TryParse([Convert]::ToString($x.amount, [Globalization.CultureInfo]::InvariantCulture), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$v)) { throw 'valor fora do formato no extrato' }
+  $cent = [math]::Abs($v) * 100
+  if ($cent -ne [math]::Truncate($cent)) { throw 'valor fora do formato no extrato' }
+  switch -Regex ("$($x.creditDebitType)") { '^CREDITO$' { $sinal = 1; break } '^DEBITO$' { $sinal = -1; break } default { throw 'tipo de lançamento desconhecido no extrato' } }
+  $d = $x.transactionDate; if ($d -is [datetime]) { $d = $d.ToString('yyyy-MM-dd') }
+  if ("$d" -notmatch '^(\d{4}-\d{2}-\d{2})') { throw 'data fora do formato no extrato' }
+  @{ id = [string]$x.transactionId; dia = $Matches[1]; centavos = [long]($sinal * $cent); nome = [string]$x.transactionName }
+}
+
+# Até 90 dias por pedido. O mesmo lançamento não pode entrar duas vezes na junção dos pedidos.
+function Extrato($c, [string]$agencia, [string]$conta, [datetime]$ini, [datetime]$fim) {
+  $tudo = New-Object Collections.ArrayList
+  while ($ini -le $fim) {
+    $ate = $ini.AddDays(88); if ($ate -gt $fim) { $ate = $fim }
+    $q = @{ branch_code = $agencia; account_number = $conta; dateInitial = $ini.ToString('yyyy-MM-dd'); dateFinal = $ate.ToString('yyyy-MM-dd') }
+    foreach ($x in (NoCaminho { param($b) LerPaginas $c "$b/statements" $q 'não consegui ler o extrato' })) { [void]$tudo.Add((Movimento $x)) }
+    $ini = $ate.AddDays(1)
+  }
+  , $tudo.ToArray()
+}
+
+function Testar {
+  $arq = ArquivoConfig $Ambiente
+  if (-not (Test-Path $arq)) { Parar "falta configurar: robo.ps1 configurar -Ambiente $Ambiente" }
+  $cfg = Get-Content -Raw -Encoding UTF8 $arq | ConvertFrom-Json
+  $cert = Certificados | Where-Object { $_.Thumbprint -eq $cfg.certificado } | Select-Object -First 1
+  if (-not $cert) { Parar 'o certificado escolhido não está mais instalado ou venceu.' }
+  try {
+    $c = Conectar $HOSTS[$Ambiente] $cfg $cert
+    Write-Host 'Conexão: OK'
+    $contas = LerPaginas $c "/banks/$BANCO/accounts" @{} 'não consegui ler as contas'
+    Write-Host "Contas: $($contas.Count)"
+    $hoje = (Get-Date).Date; $saldos = 0; $movs = 0
+    foreach ($k in $contas) {
+      $ag = ([string]$k.branchCode).PadLeft(4, '0'); $num = ([string]$k.number).PadLeft(12, '0')
+      $s = NoCaminho { param($b) Ler $c "$b/balances/$ag.$num" @{} 'não consegui ler o saldo' }
+      if ($null -ne $s.availableAmount) { $saldos++ }
+      $movs += (Extrato $c $ag $num $hoje.AddDays(1 - $Dias) $hoje).Count
+    }
+    Write-Host "Saldos lidos: $saldos"
+    Write-Host "Lançamentos lidos ($Dias dias): $movs"
+    Write-Host 'Nada foi gravado.'
+  } catch { Parar "$($_.Exception.Message)." }
+}
+
+if ($env:ROBO_SANTANDER_SO_FUNCOES) { return } # testes
+if ($Modo -eq 'configurar') { Configurar } else { Testar }
