@@ -1,0 +1,111 @@
+"""Robô do Santander (PowerShell) contra um banco de mentira. Só roda onde houver pwsh (PWSH=caminho)."""
+import json
+import os
+import shutil
+import subprocess
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+PWSH = os.environ.get("PWSH") or shutil.which("pwsh")
+ROBO = Path(__file__).resolve().parent.parent / "santander" / "robo.ps1"
+
+
+def mov(i, tipo="CREDITO", valor=10.25, dia="2026-01-02"):
+    return {"transactionId": str(i), "creditDebitType": tipo, "transactionName": "TESTE", "amount": valor, "transactionDate": dia}
+
+
+class Banco(BaseHTTPRequestHandler):
+    pedidos, movs, dobrado, falhas = [], [], False, 0
+
+    def log_message(self, *a):
+        pass
+
+    def responder(self, cod, corpo):
+        b = json.dumps(corpo).encode()
+        self.send_response(cod)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_POST(self):
+        f = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
+        ok = f == {"client_id": ["id&1"], "client_secret": ["s+=2"], "grant_type": ["client_credentials"]}
+        self.responder(200 if ok else 401, {"access_token": "tok"} if ok else {"segredo": "NAO-MOSTRAR"})
+
+    def do_GET(self):
+        u, C = urlparse(self.path), type(self)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        C.pedidos.append((u.path, q))
+        if self.headers["Authorization"] != "Bearer tok" or self.headers["X-Application-Key"] != "id&1":
+            return self.responder(401, {})
+        if C.falhas:
+            C.falhas -= 1
+            return self.responder(503, {})
+        if not u.path.endswith("/accounts") and ("/banks/banks/" in u.path) != C.dobrado:
+            return self.responder(404, {})
+        if u.path.endswith("/statements"):
+            l = [m for m in C.movs if q["dateInitial"] <= m["transactionDate"] <= q["dateFinal"]]
+            p = int(q["_offset"])
+            return self.responder(200, {"_pageable": {"_moreElements": len(l) > p * 50}, "_content": l[(p - 1) * 50:p * 50]})
+        self.responder(200, {"_pageable": {"_moreElements": False}, "_content": [{"branchCode": "1", "number": "10331607"}]})
+
+
+@unittest.skipUnless(PWSH, "sem pwsh")
+class Santander(unittest.TestCase):
+    def setUp(self):
+        Banco.pedidos, Banco.movs, Banco.dobrado, Banco.falhas = [], [], False, 0
+        self.srv = HTTPServer(("127.0.0.1", 0), Banco)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+
+    def ps(self, codigo, segredo="s+=2"):
+        pre = ("$env:ROBO_SANTANDER_SO_FUNCOES='1'; . '%s' testar\n"
+               "function Abrir($x) { $x }; function Start-Sleep {}\n"
+               "$k = [Security.Cryptography.RSA]::Create(2048)\n"
+               "$cert = [Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=t', $k, 'SHA256', [Security.Cryptography.RSASignaturePadding]::Pkcs1).CreateSelfSigned([DateTimeOffset]::Now, [DateTimeOffset]::Now.AddDays(1))\n"
+               "try { $c = Conectar 'http://127.0.0.1:%d' @{ id = 'id&1'; segredo = '%s' } $cert\n%s\n} catch { \"FALHOU: $($_.Exception.Message)\" }"
+               % (ROBO, self.srv.server_port, segredo, codigo))
+        r = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-Command", pre], capture_output=True, text=True, timeout=60,
+                           env={**os.environ, "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT": "1"})
+        return (r.stdout + r.stderr).strip()
+
+    EXTRATO = "$m = Extrato $c '0001' '000010331607' ([datetime]'2026-01-01') ([datetime]'%s'); \"$($m.Count) $(($m | ForEach-Object { $_.centavos } | Measure-Object -Sum).Sum)\""
+
+    def test_extrato_com_paginas_e_periodos(self):
+        Banco.movs = [mov(i) for i in range(120)] + [mov("d", "DEBITO", 0.1, "2026-03-31"), mov("e", "DEBITO", 1234.56, "2026-12-31")]
+        self.assertEqual(self.ps(self.EXTRATO % "2026-12-31"), "122 %d" % (120 * 1025 - 10 - 123456))
+        p = [q for c, q in Banco.pedidos if c.endswith("/statements") and q["_offset"] == "1"]
+        self.assertEqual(p[0]["dateInitial"], "2026-01-01")
+        self.assertEqual(p[-1]["dateFinal"], "2026-12-31")
+        self.assertEqual(len(p), 5)
+
+    def test_outro_caminho_e_vazio(self):
+        Banco.dobrado = True
+        Banco.movs = [mov(1)]
+        self.assertEqual(self.ps(self.EXTRATO % "2026-01-05"), "1 1025")
+        Banco.movs = []
+        self.assertTrue(self.ps(self.EXTRATO % "2026-01-05").startswith("0"))
+
+    def test_repete_falha_passageira(self):
+        Banco.falhas, Banco.movs = 2, [mov(1)]
+        self.assertEqual(self.ps(self.EXTRATO % "2026-01-05"), "1 1025")
+
+    def test_duvida_para_tudo(self):
+        for m in (mov(1, "OUTRO"), mov(1, valor="1,5"), mov(1, valor=1.234)):
+            Banco.movs = [m]
+            self.assertIn("FALHOU", self.ps(self.EXTRATO % "2026-01-05"))
+
+    def test_recusa_nao_mostra_resposta(self):
+        s = self.ps("'x'", segredo="errado")
+        self.assertIn("código 401", s)
+        self.assertNotIn("NAO-MOSTRAR", s)
+        self.assertNotIn("errado", s)
+
+
+if __name__ == "__main__":
+    unittest.main()

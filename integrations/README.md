@@ -16,7 +16,6 @@ que preenche a planilha "Gestão do mês". A tela Financeiro › Conferência mo
 | `ROBO_CHAVE` | todos: texto inventado, 30 caracteres ou mais. Depois de cadastrar ou trocar, rodar "Apps Script (publicar)" |
 | `GETNET_HOST`, `GETNET_PORTA`, `GETNET_USUARIO`, `GETNET_SENHA` | getnet/ (caixa postal por SFTP) |
 | `IFOOD_CLIENT_ID`, `IFOOD_CLIENT_SECRET`, `IFOOD_MERCHANT_ID` | ifood/ (aplicativo de produção, depois da homologação) |
-| `SANTANDER_*`, `GOOGLE_SA_JSON` | santander/ (ainda esqueleto) |
 
 ## Getnet
 1. Workflow "Getnet", modo *testar conexão*: mostra a digital do servidor. Copiar para `DIGITAL` em `getnet/robo.py`.
@@ -31,5 +30,11 @@ Layout V10 (400 posições). Só o crédito, o débito e o vale: o Pix da loja �
 O módulo Financial exige homologação do iFood e aprovação da loja no Portal do Parceiro. Até lá, o mesmo leitor aceita o Excel de
 conciliação do Portal: `python integrations/ifood/financeiro.py --arquivo novembro.xlsx dezembro.xlsx` (precisa de `openpyxl`).
 
+## Santander
+Só consulta (API "Saldo e Extrato v2"). Não roda no GitHub: roda no Windows do dono, com o certificado A1 instalado lá.
+A chave do certificado não é exportada. Client ID e Client Secret ficam cifrados pelo Windows em `%LOCALAPPDATA%\RoboSantander`.
+`robo.ps1 configurar -Ambiente sandbox`, depois `robo.ps1 testar -Ambiente sandbox`. Por enquanto só testa: ainda não grava na planilha.
+
 ## Testes
+Os do Santander só rodam com PowerShell 7 (`pwsh` no PATH ou `PWSH=caminho`); sem ele, são pulados.
 `python -m unittest discover -s integrations/testes` e `node testes/robo.js`
