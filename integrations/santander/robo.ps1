@@ -48,14 +48,17 @@ function Configurar {
 
 function Abrir([string]$cifrado) { (New-Object Net.NetworkCredential('', (ConvertTo-SecureString $cifrado))).Password.Trim() }
 
-# Repete só o que pode ser passageiro. A mensagem nunca traz o corpo da resposta.
+# Repete só o que pode ser passageiro. Em Produção a mensagem não traz o corpo da resposta; no Sandbox (dados fictícios) traz, para achar o erro.
 function Pedir([hashtable]$p, [string]$oque) {
   for ($i = 1; ; $i++) {
     try { return Invoke-RestMethod @p -TimeoutSec 60 }
     catch {
       $cod = 0; if ($_.Exception.Response) { $cod = [int]$_.Exception.Response.StatusCode }
       if ($i -lt 3 -and ($cod -eq 0 -or $cod -eq 429 -or $cod -ge 500)) { Start-Sleep -Seconds (3 * $i); continue }
-      throw "$oque (código $cod)"
+      $extra = ''
+      if ($cod -eq 0) { $extra = ": $($_.Exception.Message)" }
+      elseif ($Ambiente -eq 'sandbox' -and $_.ErrorDetails.Message) { $extra = ': ' + ($_.ErrorDetails.Message -replace '\s+', ' '); if ($extra.Length -gt 300) { $extra = $extra.Substring(0, 300) } }
+      throw "$oque (código $cod)$extra"
     }
   }
 }
@@ -75,9 +78,15 @@ function Ler($c, [string]$caminho, [hashtable]$q, [string]$oque) {
 
 # _offset é o número da página, a partir de 1.
 function LerPaginas($c, [string]$caminho, [hashtable]$q, [string]$oque) {
-  $tudo = New-Object Collections.ArrayList
+  $tudo = New-Object Collections.ArrayList; $antes = ''
   for ($pag = 1; $pag -le $PAGINAS_MAX; $pag++) {
     $r = Ler $c $caminho ($q + @{ _limit = 50; _offset = $pag }) $oque
+    $agora = ConvertTo-Json @($r._content) -Depth 5 -Compress
+    if ($pag -gt 1 -and $agora -eq $antes) {
+      if ($Ambiente -eq 'sandbox') { return , $tudo.ToArray() } # o exemplo fixo devolve sempre a mesma página
+      throw "$oque (página repetida)"
+    }
+    $antes = $agora
     foreach ($x in @($r._content)) { if ($null -ne $x) { [void]$tudo.Add($x) } }
     if ("$($r._pageable._moreElements)" -ne 'True') { return , $tudo.ToArray() }
   }
@@ -95,7 +104,7 @@ function Movimento($x) {
   if (-not [decimal]::TryParse([Convert]::ToString($x.amount, [Globalization.CultureInfo]::InvariantCulture), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$v)) { throw 'valor fora do formato no extrato' }
   $cent = [math]::Abs($v) * 100
   if ($cent -ne [math]::Truncate($cent)) { throw 'valor fora do formato no extrato' }
-  switch -Regex ("$($x.creditDebitType)") { '^CREDITO$' { $sinal = 1; break } '^DEBITO$' { $sinal = -1; break } default { throw 'tipo de lançamento desconhecido no extrato' } }
+  switch -Regex ("$($x.creditDebitType)") { '^(CR[EÉ]DITO|CREDIT|C)$' { $sinal = 1; break } '^(D[EÉ]BITO|DEBIT|D)$' { $sinal = -1; break } default { throw "tipo de lançamento desconhecido no extrato: $($x.creditDebitType)" } }
   $d = $x.transactionDate; if ($d -is [datetime]) { $d = $d.ToString('yyyy-MM-dd') }
   if ("$d" -notmatch '^(\d{4}-\d{2}-\d{2})') { throw 'data fora do formato no extrato' }
   @{ id = [string]$x.transactionId; dia = $Matches[1]; centavos = [long]($sinal * $cent); nome = [string]$x.transactionName }

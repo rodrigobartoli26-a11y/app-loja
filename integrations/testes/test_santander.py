@@ -20,7 +20,7 @@ def mov(i, tipo="CREDITO", valor=10.25, dia="2026-01-02"):
 
 
 class Banco(BaseHTTPRequestHandler):
-    pedidos, movs, dobrado, falhas = [], [], False, 0
+    pedidos, movs, dobrado, falhas, fixo = [], [], False, 0, False
 
     def log_message(self, *a):
         pass
@@ -52,26 +52,27 @@ class Banco(BaseHTTPRequestHandler):
         if u.path.endswith("/statements"):
             l = [m for m in C.movs if q["dateInitial"] <= m["transactionDate"] <= q["dateFinal"]]
             p = int(q["_offset"])
-            return self.responder(200, {"_pageable": {"_moreElements": len(l) > p * 50}, "_content": l[(p - 1) * 50:p * 50]})
+            return self.responder(200, {"_pageable": {"_moreElements": C.fixo or len(l) > p * 50}, "_content": l if C.fixo else l[(p - 1) * 50:p * 50]})
         self.responder(200, {"_pageable": {"_moreElements": False}, "_content": [{"branchCode": "1", "number": "10331607"}]})
 
 
 @unittest.skipUnless(PWSH, "sem pwsh")
 class Santander(unittest.TestCase):
     def setUp(self):
-        Banco.pedidos, Banco.movs, Banco.dobrado, Banco.falhas = [], [], False, 0
+        Banco.pedidos, Banco.movs, Banco.dobrado, Banco.falhas, Banco.fixo = [], [], False, 0, False
         self.srv = HTTPServer(("127.0.0.1", 0), Banco)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.addCleanup(self.srv.server_close)
         self.addCleanup(self.srv.shutdown)
 
-    def ps(self, codigo, segredo="s+=2"):
+    def ps(self, codigo, segredo="s+=2", amb="producao"):
         pre = ("$env:ROBO_SANTANDER_SO_FUNCOES='1'; . '%s' testar\n"
                "function Abrir($x) { $x }; function Start-Sleep {}\n"
                "$k = [Security.Cryptography.RSA]::Create(2048)\n"
                "$cert = [Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=t', $k, 'SHA256', [Security.Cryptography.RSASignaturePadding]::Pkcs1).CreateSelfSigned([DateTimeOffset]::Now, [DateTimeOffset]::Now.AddDays(1))\n"
+               "$Ambiente = '%s'\n"
                "try { $c = Conectar 'http://127.0.0.1:%d' @{ id = 'id&1'; segredo = '%s' } $cert\n%s\n} catch { \"FALHOU: $($_.Exception.Message)\" }"
-               % (ROBO, self.srv.server_port, segredo, codigo))
+               % (ROBO, amb, self.srv.server_port, segredo, codigo))
         r = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-Command", pre], capture_output=True, text=True, timeout=60,
                            env={**os.environ, "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT": "1"})
         return (r.stdout + r.stderr).strip()
@@ -108,10 +109,15 @@ class Santander(unittest.TestCase):
         self.assertNotIn("NAO-MOSTRAR", s)
         self.assertNotIn("errado", s)
 
+    def test_pagina_repetida(self):
+        Banco.fixo, Banco.movs = True, [mov(1)]
+        self.assertEqual(self.ps(self.EXTRATO % "2026-01-05", amb="sandbox"), "1 1025")
+        self.assertIn("repetida", self.ps(self.EXTRATO % "2026-01-05"))
+
     def test_conferir_mostra_e_testar_so_conta(self):
         hoje = date.today().isoformat()
         Banco.movs = [mov(1, "DEBITO", 1234.5, hoje)]
-        pre = ("function ArquivoConfig { '%s' }; function Certificados { @($cert) }; $HOSTS['sandbox'] = $c.Base; $Dias = 5\n"
+        pre = ("function ArquivoConfig { '%s' }; function Certificados { @($cert) }; $HOSTS[$Ambiente] = $c.Base; $Dias = 5\n"
                "@{ certificado = $cert.Thumbprint; id = 'id&1'; segredo = 's+=2' } | ConvertTo-Json | Set-Content (ArquivoConfig)\n")
         with tempfile.TemporaryDirectory() as d:
             pre = pre % (Path(d) / "c.json")
