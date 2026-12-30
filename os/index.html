@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Instalar o botão da OS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#17181a;font:18px/1.45 system-ui,sans-serif}
+header{background:#ffb62c;padding:14px 16px;font-size:23px;font-weight:700}main{max-width:620px;margin:auto;padding:16px 16px 48px}
+ol{list-style:none;margin:0;padding:0;counter-reset:n}li{counter-increment:n;padding:16px 0;border-bottom:1px solid #b9b8b4}li b::before{content:counter(n) ". "}
+a.g{display:block;margin-top:10px;padding:15px;border-radius:10px;background:#17181a;color:#fff;font-weight:700;font-size:19px;text-align:center;text-decoration:none}
+p{margin:6px 0}[hidden]{display:none!important}
+</style></head><body><header>Instalar o botão da OS</header><main>
+<div id="fora"><p>Isto funciona no navegador Firefox. O Chrome do celular não aceita esse tipo de botão.</p><ol>
+<li><b>Instale o Firefox</b><a class="g" href="https://play.google.com/store/apps/details?id=org.mozilla.firefox">Abrir a Play Store</a></li>
+<li><b>Continue por lá</b><p>Volte aqui e toque no botão. Esta página abre no Firefox com os próximos passos.</p><a class="g" id="ff" href="#">Abrir no Firefox</a></li></ol></div>
+<div id="dentro" hidden><p>Faça uma vez só, nesta ordem.</p><ol>
+<li><b>Extensão</b><p>Toque em Adicionar ao Firefox e confirme. Depois volte para esta página.</p><a class="g" href="https://addons.mozilla.org/addon/violentmonkey/">Abrir a extensão Violentmonkey</a></li>
+<li><b>Preenchimento da OS</b><p>Na tela que abrir, toque em Instalar. Depois volte para esta página.</p><a class="g" href="preencher-os.user.js">Instalar o preenchimento</a></li>
+<li><b>Cadastros</b><p>Abra a intranet. A tela Ordem de serviço aparece por cima. Cole os cadastros que você copiou na sua página e toque em Guardar.</p><a class="g" href="https://www.intranetmall.com/shoppingdailha4/">Abrir a intranet</a></li>
+<li><b>Atalho na tela do celular</b><p>Ainda na intranet, toque nos três pontinhos do Firefox e em Adicionar à tela inicial.</p></li></ol></div>
+<script>
+const f=/Firefox/.test(navigator.userAgent);fora.hidden=f;dentro.hidden=!f;
+ff.href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=org.mozilla.firefox;S.browser_fallback_url='+encodeURIComponent('https://play.google.com/store/apps/details?id=org.mozilla.firefox')+';end';
+</script></main></body></html>
