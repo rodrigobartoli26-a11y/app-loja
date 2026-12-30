@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Vendas do shopping
 // @namespace    app-loja
-// @version      1.0.0
+// @version      1.0.1
 // @description  Preenche vendas e tickets da semana com a aba Shopping da planilha. Nunca envia.
 // @match        https://vendasweb.sacavalcante.com.br/*
 // @grant        GM_xmlhttpRequest
@@ -80,10 +80,19 @@ b{display:block;font-size:19px}div div{margin-top:6px}a{color:#ffb62c}button{mar
       mostra(av.length ? 'Atenção: falta conferir' : postos.length ? 'Semana preenchida' : 'Nada para preencher', [...postos, ...av, postos.length ? 'Nada foi enviado. Confira e clique em Enviar.' : ''].filter(Boolean), av.length);
     } catch (e) { mostra('Não preenchi', [e.message], true); } finally { ocupado = false; }
   }
-  // O site troca de semana sem recarregar: preenche sozinho uma vez a cada tabela nova com campo vazio.
+  // Fora da tela de vendas o quadro também aparece, para dar para ver que está ligado.
+  const logado = () => !D.querySelector('input[type=password]');
+  function espera() {
+    B.hidden = false;
+    B.innerHTML = logado() ? '<b>Vendas do shopping</b><div>Para preencher a semana, abra Informar Vendas.</div><button>Abrir Informar Vendas</button>' : '<b>Vendas do shopping</b><div>Faça o login. Depois eu preencho a semana.</div>';
+    const b = B.querySelector('button'); if (b) b.onclick = () => { location.href = location.origin + '/?FillGIS'; };
+  }
+  // O site troca de semana sem recarregar: preenche sozinho uma vez a cada tabela nova.
   let vista = null;
-  setInterval(() => {
-    const t = campos()[0]; if (!t) { if (!ocupado) B.hidden = true; vista = null; return; }
-    if (t !== vista && D.readyState === 'complete') { vista = t; preenche(); }
-  }, 1000);
+  const olha = () => {
+    if (ocupado || D.readyState !== 'complete') return;
+    const t = campos()[0] || null;
+    if (t && t !== vista) { vista = t; preenche(); } else if (!t && vista !== 'fora') { vista = 'fora'; espera(); }
+  };
+  setInterval(olha, 1000);
 })();
