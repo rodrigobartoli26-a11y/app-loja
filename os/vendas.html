@@ -1,17 +1,90 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Instalar o preenchimento das vendas</title>
+<title>Botão Preencher vendas</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#fff;color:#17181a;font:18px/1.45 system-ui,sans-serif}
 header{background:#ffb62c;padding:14px 16px;font-size:23px;font-weight:700}main{max-width:620px;margin:auto;padding:16px 16px 48px}
-ol{list-style:none;margin:0;padding:0;counter-reset:n}li{counter-increment:n;padding:16px 0;border-bottom:1px solid #b9b8b4}li b::before{content:counter(n) ". "}
+h2{font-size:21px;margin:28px 0 0}ol{list-style:none;margin:0;padding:0;counter-reset:n}li{counter-increment:n;padding:14px 0;border-bottom:1px solid #b9b8b4}li b::before{content:counter(n) ". "}
 a.g{display:block;margin-top:10px;padding:15px;border-radius:10px;background:#17181a;color:#fff;font-weight:700;font-size:19px;text-align:center;text-decoration:none}
-p{margin:6px 0}[hidden]{display:none!important}
+a#fav{background:#ffb62c;color:#17181a;border:3px solid #17181a;cursor:grab}p{margin:6px 0}[hidden]{display:none!important}
 </style></head><body><header>Preencher as vendas do shopping</header><main>
-<p>Abra esta página no <strong>Edge do computador</strong>. É uma vez só, nesta ordem.</p><ol>
-<li><b>Extensão</b><p>Clique em Obter e confirme.</p><a class="g" href="https://microsoftedge.microsoft.com/addons/detail/iikmkjmpaadaobahmlepeloendndfphd" target="_blank" rel="noopener">Abrir a extensão Tampermonkey</a></li>
-<li><b>Permissão</b><p>Clique na peça de quebra-cabeça do Edge, ao lado da barra de endereço, e em Gerenciar extensões. No Tampermonkey, abra Detalhes e ligue Permitir scripts de usuário. Se essa opção não aparecer, ligue o Modo de desenvolvedor na lista de extensões.</p></li>
-<li><b>Preenchimento</b><p>Na tela que abrir, clique em Instalar. Se aparecer só um texto com código, copie o endereço da página, abra o painel do Tampermonkey, Utilitários, cole em Importar do URL e clique em Instalar.</p><a class="g" href="preencher-vendas.user.js">Instalar o preenchimento</a></li></ol>
-<p style="margin-top:20px"><strong>Toda semana:</strong> entre no site do shopping e abra Informar Vendas. A semana aparece preenchida. Confira e clique em Enviar.</p>
-<a class="g" href="https://vendasweb.sacavalcante.com.br/?FillGIS" target="_blank" rel="noopener">Abrir o site do shopping</a>
-</main></body></html>
+<h2>Instalar (uma vez só, no Edge do computador)</h2><ol>
+<li><b>Mostre a barra de favoritos</b><p>Se ela não estiver aparecendo, aperte Ctrl + Shift + B.</p></li>
+<li><b>Arraste o botão amarelo para a barra de favoritos</b><p>Segure o clique em cima dele, leve até a barra, no alto da tela, e solte.</p><a class="g" id="fav" href="#">Preencher vendas</a><p id="av" role="status" hidden><strong>Aqui não é para clicar: arraste até a barra de favoritos.</strong></p></li></ol>
+<h2>Toda semana</h2><ol>
+<li><b>Entre no site do shopping e abra Informar Vendas</b><a class="g" href="https://vendasweb.sacavalcante.com.br/?FillGIS" target="_blank" rel="noopener">Abrir o site do shopping</a></li>
+<li><b>Clique em Preencher vendas, na barra de favoritos</b><p>Abre um quadro com o botão Abrir a planilha. A célula certa já vem marcada: aperte Ctrl + C.</p></li>
+<li><b>Volte para o site do shopping</b><p>A semana é preenchida. Se o Edge perguntar sobre a área de transferência, clique em Permitir.</p></li>
+<li><b>Confira e clique em Enviar</b><p>O botão nunca envia nada.</p></li></ol>
+</main>
+<script>
+// Código do favorito. Lê só o que foi copiado da célula F1 da aba Shopping; sem senha e sem chave.
+// Só escreve em campo vazio. Não toca no login, no código de segurança, no disquete nem em "Enviar".
+function favorito() {
+  const D = document, SITE = 'https://vendasweb.sacavalcante.com.br', velho = D.getElementById('mc-vendas');
+  if (location.origin !== SITE) { if (confirm('Este botão funciona no site do shopping. Abrir agora?')) location.href = SITE + '/?FillGIS'; return; }
+  if (velho) { velho.tenta(true); return; }
+  const CEL = 'https://docs.google.com/spreadsheets/d/1Ui7kbS8aNVQDwkAy8V61WlotzT_YbaBAKirG1Pg976o/edit#gid=777106&range=F1';
+  const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const reais = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const cx = D.createElement('div'); cx.id = 'mc-vendas'; const R = cx.attachShadow({ mode: 'open' });
+  R.innerHTML = `<style>:host{all:initial}.b{position:fixed;right:20px;bottom:20px;width:400px;max-width:calc(100vw - 40px);max-height:80vh;overflow:auto;z-index:2147483647;background:#17181a;color:#fff;border:3px solid #ffb62c;border-radius:14px;padding:14px 16px;font:17px/1.45 system-ui,sans-serif}
+b{display:block;font-size:19px}div div{margin-top:6px}button{margin:12px 8px 0 0;min-height:42px;border-radius:10px;border:2px solid #ffb62c;background:#ffb62c;color:#17181a;font:700 16px system-ui,sans-serif;padding:6px 14px;cursor:pointer}button.s{background:#17181a;color:#fff}
+input{display:block;width:100%;margin-top:12px;min-height:42px;border-radius:10px;border:2px solid #fff;background:#fff;color:#17181a;font:16px system-ui,sans-serif;padding:6px 10px}</style><div class="b" role="status"></div>`;
+  const B = R.querySelector('.b'); D.documentElement.append(cx);
+  const mostra = (titulo, linhas, copiar) => {
+    B.innerHTML = `<b>${esc(titulo)}</b>${linhas.map(x => `<div>${esc(x)}</div>`).join('')}${copiar ? '<input aria-label="Cole aqui" placeholder="Ou cole aqui com Ctrl + V"><button class="p">Abrir a planilha</button>' : ''}<button class="s f">Fechar</button>`;
+    B.querySelector('.f').onclick = () => { cx.remove(); removeEventListener('focus', volta); };
+    if (copiar) {
+      B.querySelector('.p').onclick = () => { open(CEL, '_blank', 'noopener'); };
+      B.querySelector('input').oninput = e => { const M = le(e.target.value); if (M) preenche(M); else { e.target.value = ''; e.target.placeholder = 'Não é a célula da planilha. Tente de novo.'; } };
+    }
+  };
+  const hoje = () => new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' });
+  // "... · gerado dd/mm/aaaa · dd/mm/aaaa=centavos;tickets | ..."; só vale o copiado hoje.
+  function le(txt) {
+    const g = /COPIE ESTA CÉLULA.*gerado (\d\d\/\d\d\/\d{4})/.exec(txt || ''); if (!g || g[1] !== hoje()) return null;
+    const M = {}; for (const m of txt.matchAll(/(\d\d\/\d\d\/\d{4})=(\d*);(\d*)/g)) M[m[1]] = { v: m[2] === '' ? null : Number(m[2]) / 100, t: m[3] === '' ? null : Number(m[3]) };
+    return M;
+  }
+  const campos = () => [...D.querySelectorAll('input[id^=vda01]')].filter(e => /^vda01\d\d$/.test(e.id));
+  function mesAno() {
+    const t = (D.body.innerText.match(/\b[A-Za-zç]{3}-\d{4}\b/g) || []).find(x => MES.includes(x.slice(0, 3).toLowerCase()));
+    return t ? String(MES.indexOf(t.slice(0, 3).toLowerCase()) + 1).padStart(2, '0') + '/' + t.slice(4) : null;
+  }
+  const atual = id => { const h = D.getElementById('hidden_' + id), x = h ? h.value : ''; return x === '' ? null : Number(x); };
+  function escreve(id, v) {
+    const e = D.getElementById(id); e.focus(); e.value = id.startsWith('vda') ? v.toFixed(2).replace('.', ',') : String(v);
+    for (const t of ['input', 'change']) e.dispatchEvent(new Event(t, { bubbles: true }));
+    e.blur(); return atual(id) === v;
+  }
+  function preenche(M) {
+    const mm = mesAno(); if (!campos().length || !mm) return mostra('Abra Informar Vendas', ['Não achei os campos da semana nesta tela.']);
+    const postos = [], falta = [], dif = [], erro = [];
+    for (const c of campos()) {
+      const dd = c.id.slice(-2), d = M[dd + '/' + mm] || {}, f = [], p = [];
+      for (const [id, v, nome, txt] of [[c.id, d.v, 'vendas', x => 'R$ ' + reais(x)], ['tic01' + dd, d.t, 'tickets', x => x + ' tickets']]) {
+        if (!D.getElementById(id)) continue; const a = atual(id);
+        if (a !== null) { if (v != null && Math.abs(a - v) > 0.004) dif.push(`Dia ${dd}: no site está ${txt(a)}, na planilha ${txt(v)}. Não mexi.`); }
+        else if (v == null) f.push(nome); else if (escreve(id, v)) p.push(txt(v)); else erro.push(`Dia ${dd}: digite ${nome} à mão.`);
+      }
+      if (p.length) postos.push(`✓ Dia ${dd}: ${p.join(', ')}`); if (f.length) falta.push(`Dia ${dd}: falta ${f.join(' e ')} na planilha.`);
+    }
+    const av = [...falta, ...dif, ...erro].map(x => '⚠ ' + x);
+    mostra(av.length ? 'Atenção: falta conferir' : postos.length ? 'Semana preenchida' : 'Nada para preencher', [...postos, ...av, falta.length ? 'Complete na planilha, copie a célula de novo e volte aqui.' : '', postos.length ? 'Nada foi enviado. Confira e clique em Enviar.' : ''].filter(Boolean), falta.length > 0);
+  }
+  const pede = () => campos().length ? mostra('Copie da planilha', ['1. Clique em Abrir a planilha.', '2. A célula certa já vem marcada: aperte Ctrl + C.', '3. Volte para esta aba.'], true)
+    : mostra('Abra Informar Vendas', ['Depois clique de novo em Preencher vendas.']);
+  let ultimo = '';
+  cx.tenta = async clicou => {
+    let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) { /* sem permissão: fica o campo para colar */ }
+    const M = campos().length ? le(t) : null;
+    if (M && (clicou || t !== ultimo)) { ultimo = t; preenche(M); } else if (clicou && !M) pede();
+  };
+  const volta = () => cx.tenta(false); addEventListener('focus', volta);
+  pede(); cx.tenta(true);
+}
+const F = document.getElementById('fav'); F.href = 'javascript:' + encodeURIComponent('(' + favorito + ')()');
+F.onclick = e => { e.preventDefault(); document.getElementById('av').hidden = false; };
+</script></body></html>
