@@ -2,13 +2,14 @@
 Robô do Santander: lê saldo e extrato pela API "Saldo e Extrato v2". SÓ CONSULTA: não existe aqui nenhuma chamada que mova dinheiro.
 Roda no computador do dono (Windows), porque usa o certificado A1 instalado nele. A chave do certificado não é exportada nem copiada.
 As credenciais ficam em %LOCALAPPDATA%\RoboSantander, cifradas pelo Windows para este usuário. Nunca no repositório, no chat ou em log.
-Na tela só aparecem contagens.
+No modo testar só aparecem contagens. O modo conferir mostra saldo e lançamentos na tela deste computador e não guarda nada.
 
   robo.ps1 configurar -Ambiente sandbox     escolhe o certificado e guarda o Client ID e o Client Secret
   robo.ps1 testar     -Ambiente sandbox     conecta, lista as contas, lê saldo e extrato, e não grava nada
+  robo.ps1 conferir   -Ambiente producao    o mesmo, mostrando os valores para comparar com o extrato
 #>
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar')][string]$Modo,
+  [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar', 'conferir')][string]$Modo,
   [ValidateSet('sandbox', 'producao')][string]$Ambiente = 'sandbox',
   [ValidateRange(1, 365)][int]$Dias = 10
 )
@@ -33,10 +34,11 @@ function Configurar {
   $l = Certificados
   if (-not $l.Count) { Parar 'não achei o certificado A1 instalado neste usuário do Windows.' }
   for ($i = 0; $i -lt $l.Count; $i++) { Write-Host ("{0}) {1}, vence em {2:dd/MM/yyyy}" -f ($i + 1), $l[$i].GetNameInfo('SimpleName', $false), $l[$i].NotAfter) }
-  $n = 0
-  if (-not [int]::TryParse((Read-Host 'Número do certificado da loja'), [ref]$n) -or $n -lt 1 -or $n -gt $l.Count) { Parar 'número fora da lista.' }
-  $id = Read-Host 'Cole o Client ID' -AsSecureString
-  $segredo = Read-Host 'Cole o Client Secret' -AsSecureString
+  $n = 1
+  if ($l.Count -gt 1 -and -not [int]::TryParse((Read-Host 'Número do certificado da loja'), [ref]$n)) { Parar 'número fora da lista.' }
+  if ($n -lt 1 -or $n -gt $l.Count) { Parar 'número fora da lista.' }
+  $id = Read-Host 'Cole o Client ID (botão direito do mouse) e aperte Enter' -AsSecureString
+  $segredo = Read-Host 'Cole o Client Secret (botão direito do mouse) e aperte Enter' -AsSecureString
   if (-not $id.Length -or -not $segredo.Length) { Parar 'faltou o Client ID ou o Client Secret.' }
   New-Item -ItemType Directory -Force (Pasta) | Out-Null
   @{ certificado = $l[$n - 1].Thumbprint; id = (ConvertFrom-SecureString $id); segredo = (ConvertFrom-SecureString $segredo) } |
@@ -44,7 +46,7 @@ function Configurar {
   Write-Host "Guardado neste computador ($Ambiente)."
 }
 
-function Abrir([string]$cifrado) { (New-Object Net.NetworkCredential('', (ConvertTo-SecureString $cifrado))).Password }
+function Abrir([string]$cifrado) { (New-Object Net.NetworkCredential('', (ConvertTo-SecureString $cifrado))).Password.Trim() }
 
 # Repete só o que pode ser passageiro. A mensagem nunca traz o corpo da resposta.
 function Pedir([hashtable]$p, [string]$oque) {
@@ -111,7 +113,10 @@ function Extrato($c, [string]$agencia, [string]$conta, [datetime]$ini, [datetime
   , $tudo.ToArray()
 }
 
-function Testar {
+$FMT = New-Object Globalization.NumberFormatInfo; $FMT.NumberDecimalSeparator = ','; $FMT.NumberGroupSeparator = '.'; $FMT.NumberNegativePattern = 1
+function Reais([long]$centavos) { ([decimal]$centavos / 100).ToString('N2', $FMT) }
+
+function Testar([bool]$mostrar) {
   $arq = ArquivoConfig $Ambiente
   if (-not (Test-Path $arq)) { Parar "falta configurar: robo.ps1 configurar -Ambiente $Ambiente" }
   $cfg = Get-Content -Raw -Encoding UTF8 $arq | ConvertFrom-Json
@@ -127,7 +132,13 @@ function Testar {
       $ag = ([string]$k.branchCode).PadLeft(4, '0'); $num = ([string]$k.number).PadLeft(12, '0')
       $s = NoCaminho { param($b) Ler $c "$b/balances/$ag.$num" @{} 'não consegui ler o saldo' }
       if ($null -ne $s.availableAmount) { $saldos++ }
-      $movs += (Extrato $c $ag $num $hoje.AddDays(1 - $Dias) $hoje).Count
+      $l = Extrato $c $ag $num $hoje.AddDays(1 - $Dias) $hoje
+      $movs += $l.Count
+      if ($mostrar) {
+        Write-Host "`nConta final $($num.Substring(8)): saldo disponível R$ $($s.availableAmount)"
+        foreach ($m in ($l | Sort-Object { $_.dia })) { Write-Host "  $($m.dia.Substring(8))/$($m.dia.Substring(5, 2))  $((Reais $m.centavos).PadLeft(12))  $($m.nome)" }
+        Write-Host ''
+      }
     }
     Write-Host "Saldos lidos: $saldos"
     Write-Host "Lançamentos lidos ($Dias dias): $movs"
@@ -136,4 +147,4 @@ function Testar {
 }
 
 if ($env:ROBO_SANTANDER_SO_FUNCOES) { return } # testes
-if ($Modo -eq 'configurar') { Configurar } else { Testar }
+if ($Modo -eq 'configurar') { Configurar } else { Testar ($Modo -eq 'conferir') }

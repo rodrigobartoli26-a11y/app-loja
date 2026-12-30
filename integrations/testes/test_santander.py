@@ -3,8 +3,10 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import unittest
+from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -105,6 +107,18 @@ class Santander(unittest.TestCase):
         self.assertIn("código 401", s)
         self.assertNotIn("NAO-MOSTRAR", s)
         self.assertNotIn("errado", s)
+
+    def test_conferir_mostra_e_testar_so_conta(self):
+        hoje = date.today().isoformat()
+        Banco.movs = [mov(1, "DEBITO", 1234.5, hoje)]
+        pre = ("function ArquivoConfig { '%s' }; function Certificados { @($cert) }; $HOSTS['sandbox'] = $c.Base; $Dias = 5\n"
+               "@{ certificado = $cert.Thumbprint; id = 'id&1'; segredo = 's+=2' } | ConvertTo-Json | Set-Content (ArquivoConfig)\n")
+        with tempfile.TemporaryDirectory() as d:
+            pre = pre % (Path(d) / "c.json")
+            s = self.ps(pre + "Testar $true")
+            self.assertIn("-1.234,50", s)
+            self.assertIn("Lançamentos lidos (5 dias): 1", s)
+            self.assertNotIn("1.234,50", self.ps(pre + "Testar $false"))
 
 
 if __name__ == "__main__":
