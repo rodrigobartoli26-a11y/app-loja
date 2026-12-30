@@ -7,9 +7,10 @@ No modo testar só aparecem contagens. O modo conferir mostra saldo e lançament
   robo.ps1 configurar -Ambiente sandbox     escolhe o certificado e guarda o Client ID e o Client Secret
   robo.ps1 testar     -Ambiente sandbox     conecta, lista as contas, lê saldo e extrato, e não grava nada
   robo.ps1 conferir   -Ambiente producao    o mesmo, mostrando os valores para comparar com o extrato
+  robo.ps1 procurar                         só no Sandbox: mostra quais endereços da API existem lá
 #>
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar', 'conferir')][string]$Modo,
+  [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar', 'conferir', 'procurar')][string]$Modo,
   [ValidateSet('sandbox', 'producao')][string]$Ambiente = 'sandbox',
   [ValidateRange(1, 365)][int]$Dias = 10
 )
@@ -126,13 +127,8 @@ $FMT = New-Object Globalization.NumberFormatInfo; $FMT.NumberDecimalSeparator = 
 function Reais([long]$centavos) { ([decimal]$centavos / 100).ToString('N2', $FMT) }
 
 function Testar([bool]$mostrar) {
-  $arq = ArquivoConfig $Ambiente
-  if (-not (Test-Path $arq)) { Parar "falta configurar: robo.ps1 configurar -Ambiente $Ambiente" }
-  $cfg = Get-Content -Raw -Encoding UTF8 $arq | ConvertFrom-Json
-  $cert = Certificados | Where-Object { $_.Thumbprint -eq $cfg.certificado } | Select-Object -First 1
-  if (-not $cert) { Parar 'o certificado escolhido não está mais instalado ou venceu.' }
   try {
-    $c = Conectar $HOSTS[$Ambiente] $cfg $cert
+    $c = Acesso
     Write-Host 'Conexão: OK'
     $contas = LerPaginas $c "/banks/$BANCO/accounts" @{} 'não consegui ler as contas'
     Write-Host "Contas: $($contas.Count)"
@@ -155,5 +151,43 @@ function Testar([bool]$mostrar) {
   } catch { Parar "$($_.Exception.Message)." }
 }
 
+function Acesso {
+  $arq = ArquivoConfig $Ambiente
+  if (-not (Test-Path $arq)) { Parar "falta configurar: robo.ps1 configurar -Ambiente $Ambiente" }
+  $cfg = Get-Content -Raw -Encoding UTF8 $arq | ConvertFrom-Json
+  $cert = Certificados | Where-Object { $_.Thumbprint -eq $cfg.certificado } | Select-Object -First 1
+  if (-not $cert) { Parar 'o certificado escolhido não está mais instalado ou venceu.' }
+  Conectar $HOSTS[$Ambiente] $cfg $cert
+}
+
+# O gateway do Sandbox respondeu 404 no endereço do manual (30/12/2026). Uma passada por todas as formas conhecidas, com dados fictícios.
+function Procurar {
+  if ($Ambiente -ne 'sandbox') { Parar 'procurar é só para o Sandbox.' }
+  try { $c = Acesso } catch { Parar "$($_.Exception.Message)." }
+  Write-Host "Conexão: OK`n"
+  $hoje = (Get-Date).Date; $ini = $hoje.AddDays(-29).ToString('yyyy-MM-dd'); $fim = $hoje.ToString('yyyy-MM-dd'); $achou = 0
+  foreach ($v in 'v2', 'v1') {
+    foreach ($b in 'banks', 'banks/banks') {
+      $ag = '0001'; $num = '000100200300' # conta de exemplo do manual
+      foreach ($o in 'contas', 'saldo', 'extrato', 'extrato-v1') {
+        if ($o -eq 'extrato-v1' -and $v -ne 'v1') { continue }
+        $fimUrl = switch ($o) {
+          'contas' { 'accounts?_limit=50&_offset=1' }
+          'saldo' { "balances/$ag.$num" }
+          'extrato' { "statements?branch_code=$ag&account_number=$num&dateInitial=$ini&dateFinal=$fim&_limit=50&_offset=1" }
+          'extrato-v1' { "statements/$ag.${num}?initialDate=$ini&finalDate=$fim&_limit=50&_offset=1" }
+        }
+        $r = $null
+        try { $r = Pedir @{ Method = 'Get'; Uri = "$($c.Base)/bank_account_information/$v/$b/$BANCO/$fimUrl"; Certificate = $c.Cert; Headers = $c.Cab } 'erro'; $txt = 'OK ' + (ConvertTo-Json $r -Depth 6 -Compress); $achou++ }
+        catch { $txt = $_.Exception.Message; if ($txt -like '*Unable to identify proxy*') { $txt = 'não existe no Sandbox' } }
+        if ($txt.Length -gt 220) { $txt = $txt.Substring(0, 220) + '...' }
+        Write-Host "$v $b ${o}: $txt"
+        if ($o -eq 'contas' -and $r) { $k = @($r._content)[0]; if ($k.branchCode -and $k.number) { $ag = ([string]$k.branchCode).PadLeft(4, '0'); $num = ([string]$k.number).PadLeft(12, '0') } }
+      }
+    }
+  }
+  Write-Host "`nFim da busca. Endereços que responderam: $achou. Nada foi gravado."
+}
+
 if ($env:ROBO_SANTANDER_SO_FUNCOES) { return } # testes
-if ($Modo -eq 'configurar') { Configurar } else { Testar ($Modo -eq 'conferir') }
+if ($Modo -eq 'configurar') { Configurar } elseif ($Modo -eq 'procurar') { Procurar } else { Testar ($Modo -eq 'conferir') }

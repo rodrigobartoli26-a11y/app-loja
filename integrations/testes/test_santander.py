@@ -125,6 +125,12 @@ class Santander(unittest.TestCase):
             self.assertIn("-1.234,50", s)
             self.assertIn("Lançamentos lidos (5 dias): 1", s)
             self.assertNotIn("1.234,50", self.ps(pre + "Testar $false"))
+            s = self.ps(pre + "Procurar", amb="sandbox")
+            self.assertIn("v2 banks contas: OK", s)
+            self.assertIn("v2 banks extrato: OK", s)
+            self.assertIn("v2 banks/banks extrato: erro (código 404)", s)
+            self.assertIn("Fim da busca", s)
+            self.assertIn("só para o Sandbox", self.ps(pre + "Procurar"))
 
 
 if __name__ == "__main__":
