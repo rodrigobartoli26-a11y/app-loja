@@ -63,4 +63,23 @@ assert.strictEqual(cop({ fazer: 'listar' }, 'z'.repeat(40)).motivo, 'chave');
 
 g.r = { chave: 'y'.repeat(40), dados: {} }; assert.strictEqual(vm.runInContext('robo_(r).motivo', g), 'chave');
 g.r = { dados: {} }; assert.strictEqual(vm.runInContext('robo_(r).motivo', g), 'chave');
+
+// Santander: chave própria e o que caiu no banco.
+const B = (d, f, i, caiu = '') => { const l = L(d, f, ''); l[5] = caiu; l[8] = i; return l; }, CH2 = 'b'.repeat(64), sha = crypto.createHash('sha256').update(CH2).digest('hex');
+const fonteGs = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Robo.gs'), 'utf8'), lerDepois = fs.readFileSync;
+fs.readFileSync = (a, e) => String(a).endsWith('Robo.gs') ? fonteGs.replace(/RB_SANTANDER_SHA256 = '[0-9a-f]*'/, "RB_SANTANDER_SHA256 = '" + sha + "'") : lerDepois(a, e);
+const banco = (g, dias, mais, chave = CH2) => { g.r = { chave, dados: { fonte: 'santander', dias, gravar: true, ...mais } }; return JSON.parse(vm.runInContext('lgRobo_=()=>{}; JSON.stringify(robo_(r))', g)); };
+// 10/01/2030 é quinta. Sexta 11 paga a quinta; segunda 14 paga sexta a domingo.
+const pgs = [{ d: '2030-01-10', credito: 1, debito: 1 }, { d: '2030-01-11', credito: 9000, debito: 5000 }, { d: '2030-01-14', credito: 30010, debito: 9000 }];
+g = mundo([B('2030-01-10', 'Crédito', 95), B('2030-01-11', 'Crédito', 100), B('2030-01-12', 'Crédito', 100), B('2030-01-13', 'Crédito', 100), B('2030-01-10', 'Débito', 50, 48), B('2030-01-11', 'Débito', 50), B('2030-01-12', 'Débito', 50), B('2030-01-13', 'Débito', 50)]);
+s = g.abas['Conciliação'];
+r = banco(g, pgs, { gravar: false }); assert.deepStrictEqual([r.gravados, s.v(4, 6)], [4, ''], 'simular não grava');
+r = banco(g, pgs); assert.deepStrictEqual([4, 5, 6, 7].map(l => s.v(l, 6)), [90, 100, 100, 100.1], 'um dia: o que caiu; vários: o esperado e os centavos no último');
+assert.deepStrictEqual([r.gravados, r.manuais, r.naoFecha, s.v(8, 6), s.v(9, 6)], [4, 1, 1, 48, ''], 'manual fica; soma que não fecha não é escrita');
+assert.deepStrictEqual(r.avisos, [{ d: '2030-01-14', forma: 'Débito', de: '2030-01-11', ate: '2030-01-13', caiu: 90, esperado: 150 }]);
+r = banco(g, pgs); assert.deepStrictEqual([r.gravados, r.iguais], [0, 4], 'rodar de novo não muda nada');
+assert.strictEqual(banco(g, pgs, {}, CHAVE).motivo, 'chave', 'a chave do GitHub não serve para o banco');
+g.r = { chave: CH2, dados: { fonte: 'getnet', dias: [] } }; assert.strictEqual(vm.runInContext('robo_(r).motivo', g), 'chave', 'a chave do banco não serve para a Getnet');
+g.r = { chave: CH2, arquivos: { fazer: 'listar' }, dados: { fonte: 'santander' } }; assert.strictEqual(vm.runInContext('robo_(r).motivo', g), 'chave', 'nem para os arquivos');
+fs.readFileSync = lerDepois;
 console.log('Robo.gs OK');

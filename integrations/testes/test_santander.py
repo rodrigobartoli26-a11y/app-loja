@@ -1,4 +1,5 @@
 """Robô do Santander (PowerShell) contra um banco de mentira. Só roda onde houver pwsh (PWSH=caminho)."""
+import hashlib
 import json
 import os
 import shutil
@@ -6,7 +7,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -35,6 +36,10 @@ class Banco(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_POST(self):
+        if self.path == "/exec":
+            type(self).recebido = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            return self.responder(200, {"ok": True, "gravados": 2, "iguais": 0, "manuais": 0, "semLinha": 0, "naoFecha": 1,
+                                        "avisos": [{"d": "x", "forma": "Débito", "de": "a", "ate": "b", "caiu": 1, "esperado": 2}]})
         f = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
         ok = f == {"client_id": ["id&1"], "client_secret": ["s+=2"], "grant_type": ["client_credentials"]}
         self.responder(200 if ok else 401, {"access_token": "tok"} if ok else {"segredo": "NAO-MOSTRAR"})
@@ -152,6 +157,39 @@ class Santander(unittest.TestCase):
             self.assertIn("v2 banks/banks extrato: erro (código 404)", s)
             self.assertIn("Fim da busca", s)
             self.assertIn("só para o Sandbox", self.ps(pre + "Procurar"))
+
+    def test_enviar(self):
+        def dia(n):
+            return (date.today() - timedelta(days=n)).isoformat()
+
+        def m(nome, valor, n, tipo="CREDITO"):
+            return {**mov(nome, tipo, valor, dia(n)), "transactionName": nome}
+        Banco.movs = [m("ANTECIPACAO GETNET", 100.1, 2), m("ANTECIPACAO CREDENCIADORA", 5, 2), m("PAGAMENTO CARTAO DE DEBITO", 20, 2), m("PAGAMENTO CARTAO DE DEBITO", 30, 2),
+                      m("PIX RECEBIDO", 7, 2), m("COMPRA CARTAO DEB", 9, 2, "DEBITO"), m("ANTECIPACAO GETNET", 50, 0), m("PAGAMENTO CARTAO DE DEBITO", 1, 1)]
+        pre = ("function Pasta { '%s' }; function Certificados { @($cert) }; $HOSTS[$Ambiente] = $c.Base; $PLANILHA = $c.Base + '/exec'; $Dias = 5\n"
+               "@{ certificado = $cert.Thumbprint; id = 'id&1'; segredo = 's+=2' } | ConvertTo-Json | Set-Content (ArquivoConfig $Ambiente)\n"
+               "function Abrir($x) { if ($x.Length -lt 20) { $x } else { (New-Object Net.NetworkCredential('', (ConvertTo-SecureString $x))).Password } }\n")
+        with tempfile.TemporaryDirectory() as d:
+            pre = pre % d
+            self.assertIn("falta criar a chave", self.ps(pre + "Enviar $false"))
+            a, b = self.ps(pre + "Chave"), self.ps(pre + "Chave")
+            self.assertRegex(a, r"^Resumo da chave: [0-9a-f]{64}$")
+            self.assertEqual(a, b)
+            s = self.ps(pre + "Enviar $true")
+            self.assertIn("Gravados: 2", s)
+            self.assertIn("Conferir Débito", s)
+            r = Banco.recebido
+            self.assertEqual(hashlib.sha256(r["chave"].encode()).hexdigest(), a[-64:])
+            self.assertNotIn(r["chave"], s)
+            self.assertEqual(r["dados"], {"fonte": "santander", "gravar": True, "dias": [
+                {"d": dia(2), "credito": 10010, "debito": 5500}, {"d": dia(1), "credito": 0, "debito": 100}]})
+            Banco.movs = Banco.movs[-1:]  # um dia só continua sendo lista
+            self.assertIn("Nada foi gravado", self.ps(pre + "Enviar $false"))
+            self.assertEqual(len(Banco.recebido["dados"]["dias"]), 1)
+            self.assertIs(Banco.recebido["dados"]["gravar"], False)
+            Banco.movs = [m("CREDITO CARTAO NOVO", 1, 1)]
+            self.assertIn("nome novo", self.ps(pre + "Enviar $true"))
+            self.assertIn("só a Produção", self.ps(pre + "Enviar $true", amb="sandbox"))
 
 
 if __name__ == "__main__":

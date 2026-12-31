@@ -7,20 +7,27 @@ No modo testar só aparecem contagens. O modo conferir mostra saldo e lançament
   robo.ps1 configurar -Ambiente sandbox     escolhe o certificado e guarda o Client ID e o Client Secret
   robo.ps1 testar     -Ambiente sandbox     conecta, lista as contas, lê saldo e extrato, e não grava nada
   robo.ps1 conferir   -Ambiente producao    o mesmo, mostrando os valores para comparar com o extrato
+  robo.ps1 chave                            cria a chave de envio para a planilha; mostra só o resumo dela, que vai em apps-script/Robo.gs
+  robo.ps1 simular    -Ambiente producao    soma o que caiu dos cartões e pergunta à planilha o que mudaria, sem gravar
+  robo.ps1 gravar     -Ambiente producao    o mesmo, gravando na aba Conciliação, coluna "Caiu no banco"
+  robo.ps1 agendar    -Ambiente producao    liga o gravar todo dia, no Agendador de Tarefas do Windows
   robo.ps1 procurar                         só no Sandbox: mostra quais endereços da API existem lá
 #>
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar', 'conferir', 'procurar')][string]$Modo,
+  [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar', 'conferir', 'procurar', 'chave', 'simular', 'gravar', 'agendar')][string]$Modo,
   [ValidateSet('sandbox', 'producao')][string]$Ambiente = 'sandbox',
-  [ValidateRange(1, 365)][int]$Dias = 10
+  [ValidateRange(1, 365)][int]$Dias = 15,
+  [ValidateSet('santander', 'c6')][string]$De = 'santander' # c6: pelo Open Finance autorizado no Santander; só testar e conferir
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$BANCO = '90400888000142' # CNPJ do Santander (público)
+$BANCO = @{ santander = '90400888000142'; c6 = '31872495000172' }[$De] # CNPJ (público)
 $HOSTS = @{ sandbox = 'https://trust-sandbox.api.santander.com.br'; producao = 'https://trust-open.api.santander.com.br' }
 $PAGINAS_MAX = 200
+$PLANILHA = 'https://script.google.com/macros/s/AKfycbyHOTsVpwnB407xRNBbvOQob1DrZDnt0VKkJ5_3icWq4SAIfDkKiLAjpFwpDjKaXf-B/exec' # o mesmo endereço público de js/config.js
+$HORA = '09:30'
 $script:VERSAO = 'v2' # o Sandbox só tem a v1 (visto em 31/12/2026)
 
 function Parar([string]$texto) { Write-Host "ERRO: $texto"; exit 1 }
@@ -59,7 +66,7 @@ function Pedir([hashtable]$p, [string]$oque) {
       if ($i -lt 3 -and ($cod -eq 0 -or $cod -eq 429 -or $cod -ge 500)) { Start-Sleep -Seconds (3 * $i); continue }
       $extra = ''
       if ($cod -eq 0) { $extra = ": $($_.Exception.Message)" }
-      elseif ($Ambiente -eq 'sandbox' -and $_.ErrorDetails.Message) { $extra = ': ' + ($_.ErrorDetails.Message -replace '\s+', ' '); if ($extra.Length -gt 300) { $extra = $extra.Substring(0, 300) } }
+      elseif (($Ambiente -eq 'sandbox' -or $De -eq 'c6') -and $_.ErrorDetails.Message) { $extra = ': ' + ($_.ErrorDetails.Message -replace '\s+', ' '); if ($extra.Length -gt 300) { $extra = $extra.Substring(0, 300) } }
       throw "$oque (código $cod)$extra"
     }
   }
@@ -154,6 +161,7 @@ function Testar([bool]$mostrar) {
     Write-Host 'Conexão: OK'
     $contas = Contas $c
     Write-Host "Contas: $($contas.Count)"
+    if ($De -eq 'c6' -and $contas.Count) { Write-Host "Campos da conta: $((@($contas)[0].PSObject.Properties.Name) -join ', ')" }
     $hoje = (Get-Date).Date; $saldos = 0; $movs = 0
     foreach ($k in $contas) {
       $ag = ([string]$k.branchCode).PadLeft(4, '0'); $num = ([string]$k.number).PadLeft(12, '0')
@@ -211,5 +219,87 @@ function Procurar {
   Write-Host "`nFim da busca. Endereços que responderam: $achou. Nada foi gravado."
 }
 
+function ArquivoChave { Join-Path (Pasta) 'chave.json' }
+
+# Criada aqui e cifrada pelo Windows. Só o resumo sai deste computador.
+function Chave {
+  if (-not (Test-Path (ArquivoChave))) {
+    $b = New-Object byte[] 32; $g = [Security.Cryptography.RandomNumberGenerator]::Create(); $g.GetBytes($b)
+    $nova = -join ($b | ForEach-Object { $_.ToString('x2') })
+    New-Item -ItemType Directory -Force (Pasta) | Out-Null
+    @{ chave = (ConvertFrom-SecureString (ConvertTo-SecureString $nova -AsPlainText -Force)) } | ConvertTo-Json | Set-Content -Encoding UTF8 (ArquivoChave)
+  }
+  $h = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes((LerChave)))
+  Write-Host "Resumo da chave: $(-join ($h | ForEach-Object { $_.ToString('x2') }))"
+}
+
+function LerChave {
+  if (-not (Test-Path (ArquivoChave))) { throw 'falta criar a chave: robo.ps1 chave' }
+  Abrir (Get-Content -Raw -Encoding UTF8 (ArquivoChave) | ConvertFrom-Json).chave
+}
+
+# Só entradas. ANTECIPACAO CREDENCIADORA é o vale, que na planilha anda junto com o débito (visto em 29/12/2026).
+# Entrada de cartão com nome novo para tudo: melhor faltar do que somar na forma errada.
+function Forma([string]$nome) {
+  switch -Regex ($nome) {
+    '^ANTECIPACAO GETNET|^PAGAMENTO CARTAO DE CREDITO' { return 'credito' }
+    '^ANTECIPACAO CREDENCIADORA|^PAGAMENTO CARTAO DE DEBITO' { return 'debito' }
+    'ANTECIPACAO|CARTAO|GETNET|CREDENCIADORA' { throw "entrada de cartão com nome novo no extrato: $nome" }
+  }
+  ''
+}
+
+# O dia de hoje fica de fora: ainda pode cair mais.
+function CaiuPorDia($movs, [string]$hoje) {
+  $por = @{}
+  foreach ($m in $movs) {
+    if ($m.centavos -le 0 -or $m.dia -ge $hoje) { continue }
+    $f = Forma $m.nome; if (-not $f) { continue }
+    if (-not $por[$m.dia]) { $por[$m.dia] = @{ d = $m.dia; credito = [long]0; debito = [long]0 } }
+    $por[$m.dia][$f] += $m.centavos
+  }
+  , @($por.Keys | Sort-Object | ForEach-Object { $por[$_] })
+}
+
+function Enviar([bool]$gravar) {
+  try {
+    if ($Ambiente -ne 'producao') { throw 'só a Produção vai para a planilha' }
+    if ($De -ne 'santander') { throw 'só o Santander vai para a planilha' }
+    $chave = LerChave
+    $c = Acesso; $hoje = (Get-Date).Date; $movs = @()
+    foreach ($k in (Contas $c)) { $movs += Extrato $c ([string]$k.branchCode).PadLeft(4, '0') ([string]$k.number).PadLeft(12, '0') $hoje.AddDays(1 - $Dias) $hoje }
+    $lista = CaiuPorDia $movs $hoje.ToString('yyyy-MM-dd')
+    foreach ($x in $lista) { Write-Host "  $($x.d.Substring(8))/$($x.d.Substring(5, 2))  crédito $((Reais $x.credito).PadLeft(10))  débito $((Reais $x.debito).PadLeft(10))" }
+    $corpo = ConvertTo-Json @{ acao = 'robo'; chave = $chave; dados = @{ fonte = 'santander'; gravar = $gravar; dias = $lista } } -Depth 6 -Compress
+    $r = Pedir @{ Method = 'Post'; Uri = $PLANILHA; ContentType = 'text/plain; charset=utf-8'; Body = [Text.Encoding]::UTF8.GetBytes($corpo) } 'a planilha não respondeu'
+    if ($r.ok -ne $true) { throw "a planilha recusou ($($r.motivo))" }
+    Write-Host "$(if ($gravar) { 'Gravados' } else { 'Seriam gravados' }): $($r.gravados) | já certos: $($r.iguais) | escritos à mão, não mexi: $($r.manuais) | sem fechamento: $($r.semLinha) | não fecham: $($r.naoFecha)"
+    foreach ($a in $r.avisos) { Write-Host "  Conferir $($a.forma), vendas de $($a.de) a $($a.ate): caiu $($a.caiu), esperado $($a.esperado)" }
+    if (-not $gravar) { Write-Host 'Nada foi gravado.' }
+  } catch { Parar "$($_.Exception.Message)." }
+}
+
+# Copia o robô para a pasta dele, para a tarefa não depender da pasta Downloads. Roda com o usuário conectado; se o computador estava desligado, roda quando ligar.
+function Agendar {
+  try {
+    if ($Ambiente -ne 'producao') { throw 'só a Produção é agendada' }
+    [void](LerChave)
+    $destino = Join-Path (Pasta) 'robo.ps1'
+    if ($PSCommandPath -ne $destino) { Copy-Item $PSCommandPath $destino -Force }
+    $registro = Join-Path (Pasta) 'ultima-vez.txt'
+    $acao = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"& '$destino' gravar -Ambiente producao *> '$registro'`""
+    $regras = New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
+    Register-ScheduledTask -TaskName 'Robo Santander' -Action $acao -Trigger (New-ScheduledTaskTrigger -Daily -At $HORA) -Settings $regras -Force | Out-Null
+    Write-Host "Agendado: todo dia às $HORA."
+  } catch { Parar "$($_.Exception.Message)." }
+}
+
 if ($env:ROBO_SANTANDER_SO_FUNCOES) { return } # testes
-if ($Modo -eq 'configurar') { Configurar } elseif ($Modo -eq 'procurar') { Procurar } else { Testar ($Modo -eq 'conferir') }
+switch ($Modo) {
+  'configurar' { Configurar }
+  'procurar' { Procurar }
+  'chave' { Chave }
+  'agendar' { Agendar }
+  { $_ -in 'simular', 'gravar' } { Enviar ($Modo -eq 'gravar') }
+  default { Testar ($Modo -eq 'conferir') }
+}

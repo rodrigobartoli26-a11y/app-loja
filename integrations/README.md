@@ -34,7 +34,9 @@ conciliação do Portal: `python integrations/ifood/financeiro.py --arquivo nove
 Só consulta (API "Saldo e Extrato v2"). Não roda no GitHub: roda no Windows do dono, com o certificado A1 instalado lá.
 A chave do certificado não é exportada. Client ID e Client Secret ficam cifrados pelo Windows em `%LOCALAPPDATA%\RoboSantander`.
 `robo.ps1 configurar -Ambiente sandbox`, depois `robo.ps1 testar -Ambiente sandbox`. `conferir` faz o mesmo e mostra os valores na tela, para comparar com o extrato.
-`teste-sandbox.cmd` faz `configurar` (só na primeira vez) e `conferir` no Sandbox, que só tem a v1 da API (o robô tenta a v2 e, se não existir, usa a v1); `primeiro-uso.cmd`, em Produção. Ainda não grava na planilha.
+`teste-sandbox.cmd` faz `configurar` (só na primeira vez) e `conferir` no Sandbox, que só tem a v1 da API (o robô tenta a v2 e, se não existir, usa a v1); `primeiro-uso.cmd`, em Produção. 
+Para gravar: `chave` (uma vez; o resumo mostrado vai em `RB_SANTANDER_SHA256`, em `apps-script/Robo.gs`), `simular`, `gravar` e `agendar` (todo dia, no Agendador de Tarefas), sempre com `-Ambiente producao`.
+Preenche a coluna "Caiu no banco" da Conciliação (crédito e débito). Valor escrito à mão não muda.
 
 ## Testes
 Os do Santander só rodam com PowerShell 7 (`pwsh` no PATH ou `PWSH=caminho`); sem ele, são pulados.
