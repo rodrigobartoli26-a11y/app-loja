@@ -22,7 +22,7 @@ def mov(i, tipo="CREDITO", valor=10.25, dia="2026-01-02"):
 
 class Banco(BaseHTTPRequestHandler):
     pedidos, movs, dobrado, falhas, fixo = [], [], False, 0, False
-    v1 = False
+    v1 = troca = False
 
     def log_message(self, *a):
         pass
@@ -67,6 +67,8 @@ class Banco(BaseHTTPRequestHandler):
         if u.path.endswith("/statements"):
             l = [m for m in C.movs if q["dateInitial"] <= m["transactionDate"] <= q["dateFinal"]]
             p = int(q["_offset"])
+            if C.troca and p == 2:
+                l = l[:50] + l[49:-1]
             return self.responder(200, {"_pageable": {"_moreElements": C.fixo or len(l) > p * 50}, "_content": l if C.fixo else l[(p - 1) * 50:p * 50]})
         self.responder(200, {"_pageable": {"_moreElements": False}, "_content": [{"branchCode": "1", "number": "10331607"}]})
 
@@ -163,7 +165,7 @@ class Santander(unittest.TestCase):
             return (date.today() - timedelta(days=n)).isoformat()
 
         def m(nome, valor, n, tipo="CREDITO"):
-            return {**mov(nome, tipo, valor, dia(n)), "transactionName": nome}
+            return {**mov(f"{nome} {valor}", tipo, valor, dia(n)), "transactionName": nome}
         Banco.movs = [m("ANTECIPACAO GETNET", 100.1, 2), m("ANTECIPACAO CREDENCIADORA", 5, 2), m("PAGAMENTO CARTAO DE DEBITO", 20, 2), m("PAGAMENTO CARTAO DE DEBITO", 30, 2),
                       m("PIX RECEBIDO", 7, 2), m("COMPRA CARTAO DEB", 9, 2, "DEBITO"), m("ANTECIPACAO GETNET", 50, 0), m("PAGAMENTO CARTAO DE DEBITO", 1, 1)]
         pre = ("function Pasta { '%s' }; function Certificados { @($cert) }; $HOSTS[$Ambiente] = $c.Base; $PLANILHA = $c.Base + '/exec'; $Dias = 5\n"
@@ -194,7 +196,7 @@ class Santander(unittest.TestCase):
     def test_c6_pelo_codigo_da_conta(self):
         hoje = date.today().isoformat()
         x = {**mov(1, valor=30.5, dia=hoje), "type": "PIX", "transactionName": "FULANO", "partieCnpjCpf": "123"}
-        Banco.movs = [x, {**x, "amount": 1000, "partieCnpjCpf": "59.000.000/0001-64"}, {**x, "amount": 12, "creditDebitType": "DEBITO"}, {**x, "amount": 4, "type": "TED"}]
+        Banco.movs = [x, {**x, "transactionId": "2", "amount": 1000, "partieCnpjCpf": "59.000.000/0001-64"}, {**x, "transactionId": "3", "amount": 12, "creditDebitType": "DEBITO"}, {**x, "transactionId": "4", "amount": 4, "type": "TED"}]
         s = self.ps("function Acesso { $c }; function Contas { , @([pscustomobject]@{ branchCode = '1'; number = '2'; accountId = 'ab-c'; companyCnpj = '31872495000172' }) }; $De = 'c6'; Testar $true")
         self.assertIn("Pix de clientes 30,50 (1) | da própria empresa 1.000,00 | outras entradas 4,00 | saídas -12,00", s)
         self.assertIn("PIX entrada 2", s)
@@ -216,6 +218,17 @@ class Santander(unittest.TestCase):
         self.assertRegex(d["saidas"][0]["id"], "^[0-9a-f]{16}$")
         self.assertNotIn("FULANO", s)
         self.assertIn("podem ser agendados", self.ps("$De = 'c6'; Agendar"))
+
+    def test_repetidos_entre_paginas(self):
+        dois = [mov(i) for i in range(30)] + [mov(100 + i, dia="2026-01-03") for i in range(30)]
+        Banco.movs, Banco.troca = dois, True
+        self.addCleanup(setattr, Banco, "troca", False)
+        self.assertEqual(self.ps(self.EXTRATO % "2026-01-05"), "60 %d" % (60 * 1025))
+        Banco.pedidos = []
+        self.assertEqual(self.ps(self.EXTRATO.replace("'%s')", "'%s') 'conta'") % "2026-01-05"), "60 %d" % (60 * 1025))
+        self.assertEqual(len([q for c, q in Banco.pedidos if c.endswith("/statements")]), 5)
+        Banco.movs = [mov(i) for i in range(60)]
+        self.assertIn("repetiu", self.ps(self.EXTRATO % "2026-01-05"))
 
     def test_acentos(self):
         s = self.ps("$l1 = [Text.Encoding]::GetEncoding(28591); foreach ($t in 'ITAÚ', 'JOÃO', 'SA') { (Acentos $t) -ceq $t; (Acentos ($l1.GetString([Text.Encoding]::UTF8.GetBytes($t)))) -ceq $t }")

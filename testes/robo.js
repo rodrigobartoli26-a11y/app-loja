@@ -91,7 +91,7 @@ const sd = (n, v, nome, pf = false) => ({ id: ('' + n).repeat(16), d: '2030-01-1
 const ss6 = [sd(1, 15050, 'DISTRIBUIDORA RR'), sd(2, 7000, 'ARMAZEM MATEUS SA'), sd(3, 8000, 'C A DE QUEIROZ'), sd(4, 3000, 'ARMAZEM MATEUS SA'), sd(5, 10000, '', true), sd(6, 10000, 'DISTRIBUIDORA RR')];
 r = pagou(ss6, false); assert.deepStrictEqual([r.novos, novaAba.getLastRow()], [6, 1], 'simular não grava');
 assert.deepStrictEqual(r.linhas.map(x => x.situacao), ['Soma de duas contas?', 'Já baixada', 'Mesmo valor, outro nome', 'Não achei a conta', 'Pessoa física', 'Dar baixa?']);
-r = pagou(ss6); assert.deepStrictEqual([r.novos, novaAba.getLastRow(), novaAba.v(2, 3), novaAba.v(6, 2)], [6, 7, 150.5, 'Pessoa física']);
+r = pagou([...ss6, ss6[0]]); assert.deepStrictEqual([r.novos, novaAba.getLastRow(), novaAba.v(2, 3), novaAba.v(6, 2)], [6, 7, 150.5, 'Pessoa física']);
 r = pagou(ss6); assert.deepStrictEqual([r.novos, r.repetidos, novaAba.getLastRow()], [0, 6, 7], 'não duplica');
 r = pagou([{ ...sd(7, 8000, 'Pagamento Boleto BANCO SICOOB S.A.'), tipo: 'BOLETO' }], false); assert.deepStrictEqual([r.linhas[0].situacao, r.linhas[0].conta], ['Dar baixa?', 'Caixa Mix NF 3'], 'boleto: só valor e data');
 assert.strictEqual(pagou([{ ...ss6[0], id: '=1' }]).motivo, 'dados'); assert.strictEqual(pagou(ss6, true, CHAVE).motivo, 'chave');

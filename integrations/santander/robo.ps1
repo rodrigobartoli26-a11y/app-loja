@@ -145,9 +145,10 @@ function Movimento($x) {
 # Até 90 dias por pedido. O mesmo lançamento não pode entrar duas vezes na junção dos pedidos.
 # O C6 só responde pelo código interno da conta (accountId), visto em 31/12/2026.
 function Extrato($c, [string]$agencia, [string]$conta, [datetime]$ini, [datetime]$fim, [string]$codigo = '') {
-  $tudo = New-Object Collections.ArrayList
+  # O C6 (via Santander) repete e pula lançamentos entre uma página e outra: um dia por vez cabe em uma página.
+  $tudo = New-Object Collections.ArrayList; $passo = $(if ($codigo) { 0 } else { 88 })
   while ($ini -le $fim) {
-    $ate = $ini.AddDays(88); if ($ate -gt $fim) { $ate = $fim }
+    $ate = $ini.AddDays($passo); if ($ate -gt $fim) { $ate = $fim }
     if ($script:VERSAO -eq 'v1') {
       $q = @{ initialDate = $ini.ToString('yyyy-MM-dd'); finalDate = $ate.ToString('yyyy-MM-dd') }
       foreach ($x in (LerPaginas $c "/banks/$BANCO/statements/$agencia.$conta" $q 'não consegui ler o extrato')) { [void]$tudo.Add((Movimento $x)) }
@@ -155,7 +156,13 @@ function Extrato($c, [string]$agencia, [string]$conta, [datetime]$ini, [datetime
     }
     $q = @{ branch_code = $agencia; account_number = $conta; dateInitial = $ini.ToString('yyyy-MM-dd'); dateFinal = $ate.ToString('yyyy-MM-dd') }
     if ($codigo) { $q.Remove('branch_code'); $q.Remove('account_number'); $q.account_id = $codigo }
-    foreach ($x in (NoCaminho { param($b) LerPaginas $c "$b/statements" $q 'não consegui ler o extrato' })) { [void]$tudo.Add((Movimento $x)) }
+    $l = @(NoCaminho { param($b) LerPaginas $c "$b/statements" $q 'não consegui ler o extrato' } | ForEach-Object { $_ } | Where-Object { $null -ne $_ })
+    $ids = @($l | ForEach-Object { [string]$_.transactionId } | Where-Object { $_ })
+    if (@($ids | Sort-Object -Unique -CaseSensitive).Count -lt $ids.Count) { # repetiu: outro pode ter ficado de fora
+      if ($ate -eq $ini) { throw "o banco repetiu lançamentos de $($ini.ToString('dd/MM')); tente mais tarde" }
+      $passo = 0; continue
+    }
+    foreach ($x in $l) { [void]$tudo.Add((Movimento $x)) }
     $ini = $ate.AddDays(1)
   }
   , $tudo.ToArray()
@@ -339,6 +346,7 @@ function SaldosPorDia($c, [string]$qual, [datetime]$hoje) {
 function Centavos($x) { [long][math]::Round([decimal]::Parse([Convert]::ToString($x, [Globalization.CultureInfo]::InvariantCulture), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture) * 100) }
 
 function EnviarSaldos([string]$chave, [bool]$gravar) {
+  if ((Get-Date).Hour -ge 21) { throw 'depois das 21h o C6 data os Pix no dia seguinte; rode de manhã' }
   $c = Acesso; $hoje = (Get-Date).Date
   $s = SaldosPorDia $c 'santander' $hoje; $c6 = SaldosPorDia $c 'c6' $hoje
   foreach ($d in $s.Keys) { Write-Host "  fim de $($d.Substring(8))/$($d.Substring(5, 2))  Santander $((Reais $s[$d]).PadLeft(10))  C6 $((Reais $c6[$d]).PadLeft(10))" }
