@@ -89,14 +89,19 @@ function TestarDda {
   Write-Host 'Conexão do DDA: OK'
   $ini = (Get-Date).Date.AddDays(-5); $fim = (Get-Date).Date.AddDays($Frente)
   $area = Areas $c | Select-Object -First 1
-  $l = $null
+  $l = @(); $motivo = ''
   try {
     if (-not $area) { $area = CriarArea $c $conta $false }
     $l = Boletos $c $area.id $ini $fim
+    if (-not $l.Count) { $motivo = 'nenhum boleto encontrado' }
   } catch {
     if ($area.bankSlipPaymentsActive -eq $true) { throw }
-    Write-Host "`nSó com a consulta, o banco respondeu: $($_.Exception.Message)"
+    $motivo = $_.Exception.Message
+  }
+  if ($motivo -and $area.bankSlipPaymentsActive -ne $true) {
+    Write-Host "`nSó com a consulta, o banco respondeu: $motivo"
     Write-Host 'O manual do banco diz que o DDA pede também o pagamento de boletos ligado.'
+    Write-Host 'Se o DDA ainda não estiver ativado no Santander, ligar não adianta: ative primeiro.'
     Write-Host 'Se ligar: este robô continua sem saber pagar, mas a chave guardada neste computador teria essa permissão. Pix e TED ficam desligados.'
     if ((Read-Host 'Digite SIM para ligar, ou Enter para parar') -ne 'SIM') { Write-Host 'Parei aqui. Nada foi ligado.'; return }
     if ($area.id) { [void](Hub $c 'Delete' "/$($area.id)" $null 'não consegui trocar a área de trabalho') }
