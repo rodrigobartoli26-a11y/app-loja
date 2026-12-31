@@ -10,12 +10,13 @@ function pcCerto_(d) {
     /^[0-9a-f]{16}$/.test(x.id) && ['PIX', 'BOLETO', 'OUTRO'].indexOf(x.tipo) >= 0 && typeof x.pf === 'boolean' && typeof x.nome === 'string' && x.nome.length <= 120);
 }
 
+// Boleto: o extrato só traz o banco que emitiu, nunca o fornecedor; vale o valor e a data.
 // Devolve [situação, conta]. contas = [{ oque, valor, venc, pago }]
 function pcAchar_(s, contas) {
   if (s.pf) return ['Pessoa física', ''];
   const dist = c => { const r = c.pago || c.venc; return r ? Math.abs(Date.parse(r) - Date.parse(s.d)) / 864e5 : PC_PERTO; };
   const comuns = ['ltda', 'comercio', 'distribuidora', 'servicos', 'industria', 'alimentos', 'nota', 'boleto', 'para', 'enviado'];
-  const pal = t => normal_(t).split(' ').filter(w => (w.length > 3 || w === 'rr') && comuns.indexOf(w) < 0), meu = pal(s.nome), nomeOk = c => pal(c.oque).some(w => meu.indexOf(w) >= 0);
+  const pal = t => normal_(t).split(' ').filter(w => (w.length > 3 || w === 'rr') && comuns.indexOf(w) < 0), meu = pal(s.nome), nomeOk = c => s.tipo === 'BOLETO' || pal(c.oque).some(w => meu.indexOf(w) >= 0);
   const perto = contas.filter(c => dist(c) <= PC_PERTO).sort((a, b) => dist(a) - dist(b)), v = s.v / 100, igual = (a, b) => Math.abs(a - b) < 0.005;
   const l = perto.filter(c => igual(c.valor, v)), certas = l.filter(nomeOk), curto = c => c.oque.slice(0, 80);
   if (certas.length) { // a baixada no mesmo dia vale mais; várias em aberto: a pessoa escolhe
@@ -25,7 +26,7 @@ function pcAchar_(s, contas) {
     return ['Já baixada em outro dia', curto(certas[0])];
   }
   if (l.length) return ['Mesmo valor, outro nome', l.slice(0, 3).map(curto).join(' OU ')];
-  const f = perto.filter(nomeOk);
+  const f = s.tipo === 'BOLETO' ? [] : perto.filter(nomeOk);
   for (let i = 0; i < f.length; i++) for (let j = i + 1; j < f.length; j++) if (igual(f[i].valor + f[j].valor, v)) return [f[i].pago === s.d && f[j].pago === s.d ? 'Já baixada (duas contas)' : 'Soma de duas contas?', curto(f[i]) + ' + ' + curto(f[j])];
   return ['Não achei a conta', ''];
 }

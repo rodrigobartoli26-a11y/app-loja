@@ -17,13 +17,14 @@ param(
   [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar', 'conferir', 'procurar', 'chave', 'simular', 'gravar', 'agendar')][string]$Modo,
   [ValidateSet('sandbox', 'producao')][string]$Ambiente = 'sandbox',
   [ValidateRange(1, 365)][int]$Dias = 15,
-  [ValidateSet('santander', 'c6')][string]$De = 'santander' # c6: pelo Open Finance autorizado no Santander; simular e gravar mandam os pagamentos
+  [ValidateSet('santander', 'c6', 'saldos')][string]$De = 'santander' # c6: pelo Open Finance autorizado no Santander; simular e gravar mandam os pagamentos. saldos: o dos dois bancos no fim de ontem
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$BANCO = @{ santander = '90400888000142'; c6 = '31872495000172' }[$De] # CNPJ (público)
+$BANCOS = @{ santander = '90400888000142'; c6 = '31872495000172' } # CNPJ (público)
+$BANCO = $BANCOS[$(if ($De -eq 'c6') { 'c6' } else { 'santander' })]
 $HOSTS = @{ sandbox = 'https://trust-sandbox.api.santander.com.br'; producao = 'https://trust-open.api.santander.com.br' }
 $PAGINAS_MAX = 200
 $PLANILHA = 'https://script.google.com/macros/s/AKfycbyHOTsVpwnB407xRNBbvOQob1DrZDnt0VKkJ5_3icWq4SAIfDkKiLAjpFwpDjKaXf-B/exec' # o mesmo endereço público de js/config.js
@@ -121,6 +122,12 @@ function Contas($c) {
   , $l
 }
 
+# O PowerShell 5.1 lê UTF-8 como Latin-1 quando o banco não diz o formato ("ITAÃ" no lugar de "ITAÚ"). Só troca se o texto refeito for UTF-8 de verdade.
+function Acentos([string]$t) {
+  if ($t -notmatch '[\u00C2-\u00F4][\u0080-\u00BF]' -or $t -match '[^\u0000-\u00FF]') { return $t }
+  try { (New-Object Text.UTF8Encoding($false, $true)).GetString([Text.Encoding]::GetEncoding(28591).GetBytes($t)) } catch { $t }
+}
+
 # Valor em centavos, com sinal. Tipo desconhecido para tudo: melhor faltar do que lançar errado.
 function Movimento($x) {
   $v = [decimal]0
@@ -132,7 +139,7 @@ function Movimento($x) {
   if ("$d" -match '^(\d{4}-\d{2}-\d{2})') { $dia = $Matches[1] }
   elseif ("$d" -match '^(\d{2})[/-](\d{2})[/-](\d{4})') { $dia = "$($Matches[3])-$($Matches[2])-$($Matches[1])" } # v1
   else { throw 'data fora do formato no extrato' }
-  @{ id = [string]$x.transactionId; dia = $dia; centavos = [long]($sinal * $cent); nome = [string]$x.transactionName; tipo = [string]$x.type; pessoa = [string]$x.partiePersonType; outro = ([string]$x.partieCnpjCpf -replace '\D', '') }
+  @{ id = [string]$x.transactionId; dia = $dia; centavos = [long]($sinal * $cent); nome = (Acentos ([string]$x.transactionName)); tipo = [string]$x.type; pessoa = [string]$x.partiePersonType; outro = ([string]$x.partieCnpjCpf -replace '\D', '') }
 }
 
 # Até 90 dias por pedido. O mesmo lançamento não pode entrar duas vezes na junção dos pedidos.
@@ -308,6 +315,38 @@ function EnviarPagamentos([string]$chave, [bool]$gravar) {
   if (-not $gravar) { Write-Host 'Nada foi gravado.' }
 }
 
+# Saldo do fim de cada dia = saldo de agora menos o que se moveu depois. ContaMax é a aplicação automática do próprio saldo: não conta como movimento.
+function SaldosPorDia($c, [string]$qual, [datetime]$hoje) {
+  $script:De = $qual; $script:BANCO = $BANCOS[$qual]
+  $v = [long]0; $movs = @()
+  foreach ($k in (Contas $c)) {
+    $ag = ([string]$k.branchCode).PadLeft(4, '0'); $num = ([string]$k.number).PadLeft(12, '0'); $cod = ''; $q = "$ag.$num"
+    if ($qual -eq 'c6') { $cod = [string]$k.accountId; $q = [Uri]::EscapeDataString($cod) }
+    $s = NoCaminho { param($b) Ler $c "$b/balances/$q" @{} 'não consegui ler o saldo' }
+    if ($null -eq $s.availableAmount) { throw 'o banco não devolveu o saldo' }
+    $v += Centavos $s.availableAmount
+    Write-Host "  ${qual}: disponível $($s.availableAmount) | bloqueado $($s.blockedAmount) | aplicado automático $($s.automaticallyInvestedAmount)"
+    $movs += Extrato $c $ag $num $hoje.AddDays(1 - $Dias) $hoje $cod
+  }
+  $fim = [ordered]@{}
+  for ($i = 0; $i -lt $Dias; $i++) {
+    $d = $hoje.AddDays(-$i).ToString('yyyy-MM-dd'); $fim[$d] = $v
+    foreach ($m in $movs) { if ($m.dia -eq $d -and $m.nome -notlike '*CONTAMAX*') { $v -= $m.centavos } }
+  }
+  $fim
+}
+
+function Centavos($x) { [long][math]::Round([decimal]::Parse([Convert]::ToString($x, [Globalization.CultureInfo]::InvariantCulture), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture) * 100) }
+
+function EnviarSaldos([string]$chave, [bool]$gravar) {
+  $c = Acesso; $hoje = (Get-Date).Date
+  $s = SaldosPorDia $c 'santander' $hoje; $c6 = SaldosPorDia $c 'c6' $hoje
+  foreach ($d in $s.Keys) { Write-Host "  fim de $($d.Substring(8))/$($d.Substring(5, 2))  Santander $((Reais $s[$d]).PadLeft(10))  C6 $((Reais $c6[$d]).PadLeft(10))" }
+  $ontem = $hoje.AddDays(-1).ToString('yyyy-MM-dd')
+  $r = Mandar @{ acao = 'robo'; chave = $chave; dados = @{ fonte = 'saldos'; gravar = $gravar; dia = $ontem; santander = $s[$ontem]; c6 = $c6[$ontem] } }
+  Write-Host "Saldo do fim de ${ontem}: $(Reais ($s[$ontem] + $c6[$ontem])). $(if (-not $r.novo) { 'A planilha já tem saldo desse dia ou depois: não mexi.' } elseif ($gravar) { 'Gravado.' } else { 'Nada foi gravado.' })"
+}
+
 function Mandar($oque) {
   $corpo = ConvertTo-Json $oque -Depth 6 -Compress
   $r = Pedir @{ Method = 'Post'; Uri = $PLANILHA; ContentType = 'text/plain; charset=utf-8'; Body = [Text.Encoding]::UTF8.GetBytes($corpo) } 'a planilha não respondeu'
@@ -320,6 +359,7 @@ function Enviar([bool]$gravar) {
     if ($Ambiente -ne 'producao') { throw 'só a Produção vai para a planilha' }
     $chave = LerChave
     if ($De -eq 'c6') { EnviarPagamentos $chave $gravar; return }
+    if ($De -eq 'saldos') { EnviarSaldos $chave $gravar; return }
     $c = Acesso; $hoje = (Get-Date).Date; $movs = @()
     foreach ($k in (Contas $c)) { $movs += Extrato $c ([string]$k.branchCode).PadLeft(4, '0') ([string]$k.number).PadLeft(12, '0') $hoje.AddDays(1 - $Dias) $hoje }
     $lista = CaiuPorDia $movs $hoje.ToString('yyyy-MM-dd')

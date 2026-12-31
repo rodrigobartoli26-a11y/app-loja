@@ -81,6 +81,19 @@ function caixaSaldo_(d) {
   return dadosCaixa_();
 }
 
+// Saldo do fim de um dia lido pelo robô do computador do dono (Robo.gs, fonte 'saldos', em centavos). Só anda para a frente: o digitado no mesmo dia ou depois vale mais.
+const cxCerto_ = d => !!d && typeof d.dia === 'string' && ISO_.test(d.dia) && [d.c6, d.santander].every(v => Number.isInteger(v) && Math.abs(v) < 1e9);
+function cxRobo_(d, hoje, gravar) {
+  if (d.dia >= hoje || d.dia < vdDia_(hoje, -5)) return { ok: false, motivo: 'dia' };
+  const g = SpreadsheetApp.openById(GS_ID), R = gsRegras_(g), sh = g.getSheetByName('Regras'), s = R('Saldo em conta'), dia = R('Data do saldo'), antes = gsIso_(g, dia.v), novo = antes < d.dia;
+  if (gravar && novo) {
+    const br = v => (v / 100).toFixed(2).replace('.', ',');
+    sh.getRange(s.lin, 2, 1, 2).setValues([[(d.c6 + d.santander) / 100, 'C6 ' + br(d.c6) + ' + Santander ' + br(d.santander) + '. Lido nos bancos pelo robô. A reserva da Stone não entra.']]);
+    sh.getRange(dia.lin, 2).setValue(dataLanc_(g, d.dia));
+  }
+  return { ok: true, novo: novo, antes: antes };
+}
+
 // Valor de conta fixa mudado em Contas a pagar: vale também na previsão. Linha com fórmula (impostos pela venda) ou que junta duas contas fica como está.
 function cxValorFixa_(nome, v) {
   const sh = SpreadsheetApp.openById(GS_ID).getSheetByName('Contas fixas'), livre = gsLivre_(sh, 4); if (livre <= 4) return;

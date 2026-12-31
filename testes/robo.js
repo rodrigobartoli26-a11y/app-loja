@@ -93,6 +93,14 @@ r = pagou(ss6, false); assert.deepStrictEqual([r.novos, novaAba.getLastRow()], [
 assert.deepStrictEqual(r.linhas.map(x => x.situacao), ['Soma de duas contas?', 'Já baixada', 'Mesmo valor, outro nome', 'Não achei a conta', 'Pessoa física', 'Dar baixa?']);
 r = pagou(ss6); assert.deepStrictEqual([r.novos, novaAba.getLastRow(), novaAba.v(2, 3), novaAba.v(6, 2)], [6, 7, 150.5, 'Pessoa física']);
 r = pagou(ss6); assert.deepStrictEqual([r.novos, r.repetidos, novaAba.getLastRow()], [0, 6, 7], 'não duplica');
+r = pagou([{ ...sd(7, 8000, 'Pagamento Boleto BANCO SICOOB S.A.'), tipo: 'BOLETO' }], false); assert.deepStrictEqual([r.linhas[0].situacao, r.linhas[0].conta], ['Dar baixa?', 'Caixa Mix NF 3'], 'boleto: só valor e data');
 assert.strictEqual(pagou([{ ...ss6[0], id: '=1' }]).motivo, 'dados'); assert.strictEqual(pagou(ss6, true, CHAVE).motivo, 'chave');
+// Saldo dos bancos no fim do dia.
+const reg = aba([]); g.abas.Regras = reg; g.diaSaldo = iso('2030-01-17'); vm.runInContext("gsRegras_=()=>n=>n==='Saldo em conta'?{lin:5}:{lin:6,v:diaSaldo}", g);
+const saldo = (dia, gravar = true, c6 = 12345) => { g.r = { chave: CH2, dados: { fonte: 'saldos', dia, c6, santander: -2000, gravar } }; return JSON.parse(vm.runInContext('JSON.stringify(robo_(r))', g)); };
+assert.deepStrictEqual([saldo('2030-01-19', false).novo, reg.v(5, 2)], [true, '']);
+saldo('2030-01-19'); assert.deepStrictEqual([reg.v(5, 2), reg.v(6, 2).toISOString().slice(0, 10)], [103.45, '2030-01-19']); assert(/^C6 123,45 \+ Santander -20,00\. Lido/.test(reg.v(5, 3)));
+g.diaSaldo = iso('2030-01-19'); assert.strictEqual(saldo('2030-01-19', true, 1).novo, false); assert.strictEqual(reg.v(5, 2), 103.45, 'o mesmo dia não muda');
+assert.deepStrictEqual([saldo('2030-01-20').motivo, saldo('2030-01-01').motivo, saldo('2030-01-19', true, 1.5).motivo], ['dia', 'dia', 'dados']);
 fs.readFileSync = lerDepois;
 console.log('Robo.gs OK');
