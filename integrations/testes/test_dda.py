@@ -49,7 +49,10 @@ class Banco(BaseHTTPRequestHandler):
         assert u.path == HUB + "/w1/authorized_direct_debits", u.path
         q = parse_qs(u.query)
         assert q["_limit"] == ["200"] and "initialDueDate" in q and "finalDueDate" in q
-        self.responder(200, {"_content": [BOLETO] if q["_PageNumber"] == [C.pagina] else []})
+        if q["_PageNumber"] == [C.pagina]:
+            return self.responder(200, {"_content": [BOLETO]})
+        self.responder(404, {"_errorCode": "30000", "_message": "404 NOT_FOUND", "_details": "Resource failed",
+                             "_errors": [{"_code": "70805", "_message": "Boletos não encontrados"}]})
 
 
 @unittest.skipUnless(PWSH, "sem pwsh")
@@ -81,13 +84,21 @@ class Dda(unittest.TestCase):
         self.assertEqual(len(Banco.criadas), 1)  # a segunda vez usa a mesma área
         self.assertEqual([k for k, v in Banco.criadas[0].items() if v is True], ["bankSlipAvailableActive"])
 
+    def test_sem_boletos_nao_pede_pagamento(self):
+        Banco.pagina = "nenhuma"
+        s = self.ps("SIM")
+        self.assertIn("Boletos em aberto: 0", s)
+        self.assertIn("não achou boletos", s)
+        self.assertIn("chave: desligado", s)
+        self.assertEqual(len(Banco.criadas), 1)
+
     def test_pagamento_so_com_sim(self):
         Banco.exige = True
         s = self.ps()
         self.assertIn("Parei aqui", s)
         self.assertNotIn("NAO-MOSTRAR", s)
         self.assertEqual(len(Banco.criadas), 1)
-        s = self.ps("SIM")
+        s = self.ps("sim")
         self.assertIn("MATEUS", s)
         self.assertIn("chave: LIGADO", s)
         self.assertEqual({k for k, v in Banco.criadas[-1].items() if v is True}, {"bankSlipAvailableActive", "bankSlipPaymentsActive"})
