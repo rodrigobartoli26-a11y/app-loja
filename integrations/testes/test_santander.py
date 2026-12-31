@@ -23,6 +23,7 @@ def mov(i, tipo="CREDITO", valor=10.25, dia="2026-01-02"):
 class Banco(BaseHTTPRequestHandler):
     pedidos, movs, dobrado, falhas, fixo = [], [], False, 0, False
     v1 = troca = False
+    por_banco, envios = None, []
 
     def log_message(self, *a):
         pass
@@ -38,6 +39,7 @@ class Banco(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/exec":
             type(self).recebido = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            self.envios.append(self.recebido)
             return self.responder(200, {"ok": True, "gravados": 2, "iguais": 0, "manuais": 0, "semLinha": 0, "naoFecha": 1,
                                         "avisos": [{"d": "x", "forma": "Débito", "de": "a", "ate": "b", "caiu": 1, "esperado": 2}]})
         f = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
@@ -65,12 +67,12 @@ class Banco(BaseHTTPRequestHandler):
         if not C.v1 and not u.path.endswith("/accounts") and ("/banks/banks/" in u.path) != C.dobrado:
             return self.responder(404, {})
         if u.path.endswith("/statements"):
-            l = [m for m in C.movs if q["dateInitial"] <= m["transactionDate"] <= q["dateFinal"]]
+            l = [m for m in (C.por_banco[u.path.split("/")[-2]] if C.por_banco else C.movs) if q["dateInitial"] <= m["transactionDate"] <= q["dateFinal"]]
             p = int(q["_offset"])
             if C.troca and p == 2:
                 l = l[:50] + l[49:-1]
             return self.responder(200, {"_pageable": {"_moreElements": C.fixo or len(l) > p * 50}, "_content": l if C.fixo else l[(p - 1) * 50:p * 50]})
-        self.responder(200, {"_pageable": {"_moreElements": False}, "_content": [{"branchCode": "1", "number": "10331607"}]})
+        self.responder(200, {"_pageable": {"_moreElements": False}, "_content": [{"branchCode": "1", "number": "10331607", "accountId": "x"}], "availableAmount": 500.1})
 
 
 @unittest.skipUnless(PWSH, "sem pwsh")
@@ -217,7 +219,7 @@ class Santander(unittest.TestCase):
         self.assertEqual([(q["v"], q["tipo"], q["pf"], q["nome"]) for q in d["saidas"]], [(2050, "BOLETO", False, "FORNECEDOR X"), (2050, "PIX", True, "")])
         self.assertRegex(d["saidas"][0]["id"], "^[0-9a-f]{16}$")
         self.assertNotIn("FULANO", s)
-        self.assertIn("podem ser agendados", self.ps("$De = 'c6'; Agendar"))
+        self.assertIn("pode ser agendada", self.ps("Agendar", amb="sandbox"))
 
     def test_repetidos_entre_paginas(self):
         dois = [mov(i) for i in range(30)] + [mov(100 + i, dia="2026-01-03") for i in range(30)]
@@ -234,14 +236,36 @@ class Santander(unittest.TestCase):
         s = self.ps("$l1 = [Text.Encoding]::GetEncoding(28591); foreach ($t in 'ITAÚ', 'JOÃO', 'SA') { (Acentos $t) -ceq $t; (Acentos ($l1.GetString([Text.Encoding]::UTF8.GetBytes($t)))) -ceq $t }")
         self.assertEqual(s.split(), ["True"] * 6)
 
-    def test_saldos(self):
-        hoje, ontem = date.today(), date.today() - timedelta(days=1)
-        Banco.movs = [mov(1, valor=100, dia=hoje.isoformat()), {**mov(2, "DEBITO", 30, hoje.isoformat()), "transactionName": "APLICACAO CONTAMAX"}, mov(3, "DEBITO", 5.5, ontem.isoformat())]
-        s = self.ps("function Acesso { $c }; function LerChave { 'k' }; function NoCaminho { @{ availableAmount = 500.1 } }; function LerPaginas($c, $a) { if ($a -like '*statements*') { , @(%s) } else { , @(@{ branchCode = '1'; number = '2'; accountId = 'x' }) } }\n"
-                    "function Extrato { , @(@{ dia = '%s'; centavos = 10000; nome = 'A' }, @{ dia = '%s'; centavos = -3000; nome = 'APLICACAO CONTAMAX' }, @{ dia = '%s'; centavos = -550; nome = 'B' }) }\n"
-                    "$De = 'saldos'; $Dias = 3; $PLANILHA = $c.Base + '/exec'; Enviar $true" % ("", hoje, hoje, ontem))
-        self.assertEqual(Banco.recebido["dados"], {"fonte": "saldos", "gravar": True, "dia": ontem.isoformat(), "santander": 40010, "c6": 40010}, s)
-        self.assertIn("405,60", s)
+    def test_tudo(self):
+        hoje, ontem = date.today().isoformat(), (date.today() - timedelta(days=1)).isoformat()
+        cnpj = "59000000000164"
+        santander = [{**mov("a", valor=100, dia=ontem), "transactionName": "ANTECIPACAO GETNET"}, {**mov("b", valor=30, dia=hoje), "transactionName": "PAGAMENTO CARTAO DE DEBITO"},
+                     {**mov("c", "DEBITO", 50, hoje), "transactionName": "APLICACAO CONTAMAX"}]
+        c6 = [{**mov("d", "DEBITO", 20, ontem), "type": "BOLETO"}, {**mov("e", "DEBITO", 5.5, hoje), "type": "BOLETO"}, {**mov("f", valor=8, dia=hoje), "type": "PIX", "partieCnpjCpf": "123"},
+              {**mov("g", valor=40, dia=hoje), "type": "PIX", "partieCnpjCpf": cnpj}]
+        Banco.por_banco = {"90400888000142": santander, "31872495000172": c6}
+        self.addCleanup(setattr, Banco, "por_banco", None)
+        with tempfile.TemporaryDirectory() as d:
+            pre = ("function Pasta { '%s' }; function Acesso { $c }; function LerChave { 'k' }; function Agora { (Get-Date).Date.AddHours(%s) }; $De = '%s'; $PLANILHA = $c.Base + '/exec'; Enviar $%s")
+
+            def rodar(hora, de="tudo", gravar="true"):
+                Banco.pedidos, Banco.envios = [], []
+                return self.ps(pre % (d, hora, de, gravar)), {e["dados"]["fonte"]: e["dados"] for e in Banco.envios}
+            s, e = rodar(9, gravar="false")
+            self.assertEqual(set(e), {"santander", "c6", "saldos"}, s)
+            self.assertFalse(os.path.exists(d + "/ultimo-c6.txt"))
+            s, e = rodar(9)
+            self.assertEqual(e["saldos"], {"fonte": "saldos", "gravar": True, "dia": ontem, "santander": 47010, "c6": 46560}, s)  # 500,10 - 30; 500,10 + 5,50 - 40
+            self.assertEqual([x["v"] for x in e["c6"]["saidas"]], [550, 2000][::-1] if e["c6"]["saidas"][0]["v"] == 2000 else [550, 2000])
+            s, e = rodar(9)
+            self.assertEqual(len([c for c, _ in Banco.pedidos if "31872495000172" in c]), 5, "consultas ao C6 no dia a dia")
+            s, e = rodar(12)
+            self.assertEqual((set(e), "pulei" in s), ({"santander", "c6"}, True), s)
+            self.assertIn("loja fechada", rodar(12, "saldos")[0])
+            Banco.por_banco["90400888000142"] = [{**mov("z", dia=ontem), "transactionName": "CREDITO CARTAO NOVO"}]
+            s, e = rodar(9)
+            self.assertEqual(set(e), {"c6", "saldos"}, "uma parte que falha não impede as outras")
+            self.assertIn("ERRO: cartões", s)
 
 
 if __name__ == "__main__":
