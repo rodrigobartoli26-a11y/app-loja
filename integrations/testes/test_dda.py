@@ -39,13 +39,14 @@ class Banco(BaseHTTPRequestHandler):
         self.responder(201, C.areas[0])
 
     def do_DELETE(self):
-        type(self).areas = []  # a outra área some junto: basta para o teste
+        C = type(self)
+        C.areas = [a for a in C.areas if not self.path.endswith("/" + a["id"])]
         self.responder(204)
 
     def do_GET(self):
         C, u = type(self), urlparse(self.path)
         if u.path == HUB:
-            return self.responder(200, {"_content": [{k: a[k] for k in ("id", "description")} for a in C.areas] if "_offset=0" not in u.query else []})
+            return self.responder(200, {"content": [{k: a[k] for k in ("id", "description")} for a in C.areas]})
         for a in C.areas:
             if u.path == HUB + "/" + a["id"]:
                 return self.responder(200, a)
@@ -127,6 +128,15 @@ class Dda(unittest.TestCase):
         self.assertIn("Áreas 'Meu Crepe DDA': 2", s)
         self.assertEqual(s.count("sem datas: erro"), 2)
         self.assertEqual((Banco.criadas, len(Banco.areas)), ([], 2))
+
+    def test_limpar_deixa_uma_so_de_consulta(self):
+        Banco.areas = [{"id": i, "description": d, "bankSlipPaymentsActive": f} for i, d, f in (
+            ("w1", "Meu Crepe DDA", True), ("w2", "Meu Crepe DDA", False), ("w3", "Meu Crepe DDA", False), ("w4", "outra", True))]
+        self.assertIn("Ficaram 1 áreas. Com pagamento de boletos ligado: 0", self.ps(codigo="Limpar"))
+        self.assertEqual([a["id"] for a in Banco.areas], ["w2", "w4"])
+        Banco.areas = [{"id": "w1", "description": "Meu Crepe DDA", "bankSlipPaymentsActive": True}]
+        self.assertIn("FALHOU: não achei uma área só de consulta", self.ps(codigo="Limpar"))
+        self.assertEqual(len(Banco.areas), 1)
 
     def test_desfazer(self):
         Banco.areas = [{"id": "w1", "description": "Meu Crepe DDA"}, {"id": "outra", "description": "x"}]
