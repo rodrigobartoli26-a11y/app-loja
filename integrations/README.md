@@ -37,6 +37,7 @@ A chave do certificado não é exportada. Client ID e Client Secret ficam cifrad
 `teste-sandbox.cmd` faz `configurar` (só na primeira vez) e `conferir` no Sandbox, que só tem a v1 da API (o robô tenta a v2 e, se não existir, usa a v1); `primeiro-uso.cmd`, em Produção. 
 Para gravar: `chave` (uma vez; o resumo mostrado vai em `RB_SANTANDER_SHA256`, em `apps-script/Robo.gs`), `simular`, `gravar` e `agendar` (todo dia, no Agendador de Tarefas), sempre com `-Ambiente producao`.
 Preenche a coluna "Caiu no banco" da Conciliação (crédito e débito). Valor escrito à mão não muda.
+Com `-De c6`, `simular` e `gravar` mandam os pagamentos do C6 para a aba "Pagamentos C6" (Lançamentos pendentes), com a conta que parece ser. Não dá baixa.
 
 ## Testes
 Os do Santander só rodam com PowerShell 7 (`pwsh` no PATH ou `PWSH=caminho`); sem ele, são pulados.

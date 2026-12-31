@@ -5,7 +5,7 @@
  *  - Extratos: "Repasse iFood" esperado. O "Real" continua vindo do extrato do banco.
  * Nunca muda o que foi escrito à mão: só preenche célula vazia, ou atualiza o que o próprio robô escreveu (a nota da célula diz o valor dele).
  * Entrada: ROBO_CHAVE (GitHub Secret). Aqui só existe o resumo dela (RoboChave.gs, criado na publicação). Sem ele, tudo é recusado.
- * O robô do Santander tem chave própria, criada no computador do dono; aqui fica só o resumo dela, e ela só serve para a fonte 'santander'.
+ * O robô do Santander tem chave própria, criada no computador do dono; aqui fica só o resumo dela, e ela só serve para as fontes 'santander' e 'c6' (pagamentos, PagamentosC6.gs).
  * O registro do GitHub é público: a resposta para o GitHub só tem contagens (e, em roboArquivos_, o arquivo que o próprio robô guardou; ele nunca imprime).
  */
 const RB_SANTANDER_SHA256 = ''; // vazio = bloqueado
@@ -58,14 +58,15 @@ function roboArquivos_(a) {
 }
 
 function robo_(r) {
-  const doBanco = !!(r.dados && r.dados.fonte === 'santander' && !r.arquivos);
+  const doBanco = !!(r.dados && (r.dados.fonte === 'santander' || r.dados.fonte === 'c6') && !r.arquivos);
   if (!roboPode_(r.chave, doBanco ? RB_SANTANDER_SHA256 : rbChaveGit_())) return { ok: false, motivo: 'chave' };
   if (r.arquivos) return roboArquivos_(r.arquivos);
-  const d = r.dados; if (!roboCerto_(d)) return { ok: false, motivo: 'dados' };
+  const d = r.dados; if (!(d && d.fonte === 'c6' ? pcCerto_(d) : roboCerto_(d))) return { ok: false, motivo: 'dados' };
   const gravar = d.gravar === true, out = { ok: true, gravados: 0, iguais: 0, manuais: 0, semLinha: 0, faltaVale: 0, repasses: 0, repassesManuais: 0 };
   const lock = LockService.getUserLock(); // a mesma trava de Conciliacao.gs
   if (!lock.tryLock(30000)) return { ok: false, motivo: 'ocupado' };
   try {
+    if (d.fonte === 'c6') return pcReceber_(d.saidas, hoje_(planilha_()), gravar); // PagamentosC6.gs
     const ss = planilha_(), hoje = hoje_(ss), g = SpreadsheetApp.openById(GS_ID), mes = gsIso_(g, gsRegras_(g)('Mês do DRE').v).slice(0, 7);
     if (gravar && mes) { ccGravar_(g, ss, hoje, mes); SpreadsheetApp.flush(); } // cria as linhas dos dias novos, como ao abrir a Conferência
     if (doBanco) { rbBanco_(g, d.dias, gravar, out); if (gravar) lgRobo_('Santander (cartões que caíram)'); return out; }
