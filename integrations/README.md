@@ -40,6 +40,10 @@ Preenche a coluna "Caiu no banco" da Conciliação (crédito e débito). Valor e
 Com `-De c6`, `simular` e `gravar` mandam os pagamentos do C6 para a aba "Pagamentos C6" (Lançamentos pendentes), com a conta que parece ser. Não dá baixa.
 Com `-De saldos`, mandam o saldo dos dois bancos no fim de ontem para Regras ("Saldo em conta"), sem trocar um dia igual ou mais novo.
 
+### Teste do DDA
+`dda-testar.cmd` lista na tela os boletos em aberto no CNPJ. Usa outra aplicação do portal, só do DDA, com o acesso em `dda.json`. Não tem chamada de pagamento e não grava na planilha.
+Tenta primeiro só a consulta; se o banco exigir o pagamento de boletos ligado, só liga com um SIM digitado. `dda-desfazer.cmd` apaga a área de trabalho no banco e o acesso no computador.
+
 ## Testes
 Os do Santander só rodam com PowerShell 7 (`pwsh` no PATH ou `PWSH=caminho`); sem ele, são pulados.
 `python -m unittest discover -s integrations/testes` e `node testes/robo.js`
