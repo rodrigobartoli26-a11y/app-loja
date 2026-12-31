@@ -189,7 +189,10 @@ function Testar([bool]$mostrar) {
       $movs += $l.Count
       if ($mostrar) {
         Write-Host "`nConta final $($num.Substring(8)): saldo disponível R$ $($s.availableAmount)"
-        if ($De -eq 'c6') { ResumoC6 $l ([string]$k.companyCnpj -replace '\D', ''); continue }
+        if ($De -eq 'c6') {
+          ResumoC6 $l ([regex]::Match($c.Cert.GetNameInfo('SimpleName', $false), '\d{14}$').Value) # CNPJ da loja, do próprio certificado; o companyCnpj da conta não é o dela
+          continue
+        }
         foreach ($m in ($l | Sort-Object { $_.dia })) { Write-Host "  $($m.dia.Substring(8))/$($m.dia.Substring(5, 2))  $((Reais $m.centavos).PadLeft(12))  $($m.nome)" }
         Write-Host ''
       }
