@@ -5,9 +5,10 @@ O banco pede uma "área de trabalho" (workspace). Primeiro tenta só com a consu
 
   dda.ps1 testar      guarda o acesso (na primeira vez), cria a área e lista os boletos; não grava nada na planilha
   dda.ps1 olhar       mostra as áreas do DDA e tenta a consulta de vários jeitos; não pergunta, não cria e não apaga nada
+  dda.ps1 limpar      deixa no banco uma área só, de consulta, e apaga as repetidas (inclusive a que tem pagamento ligado)
   dda.ps1 desfazer    apaga no banco a área criada aqui e apaga o acesso deste computador
 #>
-param([ValidateSet('testar', 'olhar', 'desfazer')][string]$Acao = 'testar', [ValidateRange(1, 180)][int]$Frente = 60)
+param([ValidateSet('testar', 'olhar', 'limpar', 'desfazer')][string]$Acao = 'testar', [ValidateRange(1, 180)][int]$Frente = 60)
 $antes = $env:ROBO_SANTANDER_SO_FUNCOES
 $env:ROBO_SANTANDER_SO_FUNCOES = '1'
 . (Join-Path $PSScriptRoot 'robo.ps1') testar -Ambiente producao
@@ -35,23 +36,12 @@ function Hub($c, [string]$metodo, [string]$caminho, $corpo, [string]$oque) {
   }
 }
 
-# O banco devolveu lista vazia com _offset=0 mesmo havendo áreas: junta o que vier de cada forma de pedir.
-function TodasAreas($c, [bool]$mostrar) {
-  $achadas = @{}; $falhas = @(); $formas = @('', '?_limit=50&_offset=0', '?_limit=50&_offset=1', '?_limit=50&_pageNumber=1')
-  foreach ($q in $formas) {
-    try { $r = Hub $c 'Get' $q $null 'não consegui ler as áreas de trabalho' }
-    catch { $falhas += $_.Exception.Message; if ($mostrar) { Write-Host "  lista '$q': $($_.Exception.Message)" }; continue }
-    $itens = @(@($r._content; $r.content; $r | Where-Object { $_.id }) | Where-Object { $_.id })
-    if ($mostrar) { Write-Host "  lista '$q': $($itens.Count) áreas; campos: $(@($r | Select-Object -First 1 | ForEach-Object { $_.PSObject.Properties.Name }) -join ', ')" }
-    foreach ($a in $itens) { $achadas["$($a.id)"] = $a }
-  }
-  if ($falhas.Count -eq $formas.Count) { throw $falhas[0] }
-  $achadas.Values
-}
+# O manual mostra "_content"; o banco, na prática, manda a lista de áreas em "content".
+function Itens($r) { @($r._content; $r.content) | Where-Object { $_ } }
 
 # A lista pode vir sem as permissões: busca o detalhe de cada área.
 function Areas($c, [bool]$mostrar = $false) {
-  foreach ($a in (TodasAreas $c $mostrar)) {
+  foreach ($a in @(Itens (Hub $c 'Get' '?_limit=50&_offset=0' $null 'não consegui ler as áreas de trabalho'))) {
     try { $a = Hub $c 'Get' "/$($a.id)" $null 'não consegui ler a área' } catch { Write-Host "  $($_.Exception.Message)" }
     if ($mostrar) { Write-Host "  área '$($a.description)' tipo $($a.type) situação $($a.status) DDA $($a.bankSlipAvailableActive) boletos $($a.bankSlipPaymentsActive)" }
     if ("$($a.description)".Trim() -eq $NOME) { $a }
@@ -72,7 +62,7 @@ function CriarArea($c, $conta, [bool]$boleto) {
 function Pagina($c, [string]$caminho) {
   try { $r = Hub $c 'Get' $caminho $null 'não consegui ler os boletos' }
   catch { if ("$($_.Exception.Message)" -match '\(código 404\).*\b70805\b') { return }; throw }
-  $r._content | Where-Object { $_ }
+  Itens $r
 }
 
 # A primeira página é 1 ou 0? O manual não diz: página 1 vazia, tenta a 0.
@@ -101,7 +91,7 @@ function Diagnostico($c, $area) {
       @('30 dias, origem própria', "$base$datas&titleSituation=ALL&titleOrigin=OWN"),
       @('30 dias, página minúscula', "_limit=50&_pageNumber=1$datas"),
       @('sem datas', $base))) {
-    try { $l = @((Hub $c 'Get' "/$($area.id)/authorized_direct_debits?$($t[1])" $null 'erro')._content | Where-Object { $_ }); $res = "$($l.Count) boletos" }
+    try { $l = @(Itens (Hub $c 'Get' "/$($area.id)/authorized_direct_debits?$($t[1])" $null 'erro')); $res = "$($l.Count) boletos" }
     catch { $l = @(); $res = $_.Exception.Message }
     Write-Host "  $($t[0]): $res"
     if ($l.Count) { return , $l }
@@ -168,6 +158,17 @@ function Olhar {
   foreach ($a in $l) { $b = Diagnostico $c $a; if ($b.Count) { Mostrar $b; return } }
 }
 
+function Limpar {
+  $script:SoDda = $true
+  $c = Acesso
+  $l = @(Areas $c)
+  $fica = @($l | Where-Object { $_.bankSlipPaymentsActive -eq $false })[0]
+  if (-not $fica) { throw 'não achei uma área só de consulta para manter; nada foi apagado' }
+  foreach ($a in $l) { if ($a.id -ne $fica.id) { [void](Hub $c 'Delete' "/$($a.id)" $null 'o banco não apagou a área de trabalho') } }
+  $l = @(Areas $c)
+  Write-Host "Ficaram $($l.Count) áreas. Com pagamento de boletos ligado: $(@($l | Where-Object { $_.bankSlipPaymentsActive -ne $false }).Count)"
+}
+
 function Desfazer {
   $script:SoDda = $true
   $c = Acesso; $n = 0
@@ -179,4 +180,4 @@ function Desfazer {
 }
 
 if ($env:DDA_SO_FUNCOES) { return } # testes
-try { if ($Acao -eq 'desfazer') { Desfazer } elseif ($Acao -eq 'olhar') { Olhar } else { TestarDda } } catch { Parar "$($_.Exception.Message)" }
+try { if ($Acao -eq 'desfazer') { Desfazer } elseif ($Acao -eq 'olhar') { Olhar } elseif ($Acao -eq 'limpar') { Limpar } else { TestarDda } } catch { Parar "$($_.Exception.Message)" }
