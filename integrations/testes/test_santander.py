@@ -191,6 +191,14 @@ class Santander(unittest.TestCase):
             self.assertIn("nome novo", self.ps(pre + "Enviar $true"))
             self.assertIn("só a Produção", self.ps(pre + "Enviar $true", amb="sandbox"))
 
+    def test_procurar_c6_nao_mostra_valor(self):
+        Banco.movs = [mov(1, valor=987.65, dia=date.today().isoformat())]
+        s = self.ps("function Acesso { $c }; ProcurarC6")
+        self.assertIn("extrato conta: OK, lançamentos: 1, campos: transactionId", s)
+        self.assertIn("extrato /accountId: ", s)
+        self.assertIn("Fim da busca", s)
+        self.assertNotIn("987", s)
+
 
 if __name__ == "__main__":
     unittest.main()
