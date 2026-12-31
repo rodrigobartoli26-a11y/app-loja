@@ -45,7 +45,10 @@ class Banco(BaseHTTPRequestHandler):
     def do_GET(self):
         C, u = type(self), urlparse(self.path)
         if u.path == HUB:
-            return self.responder(200, {"_content": C.areas})
+            return self.responder(200, {"_content": [{k: a[k] for k in ("id", "description")} for a in C.areas]})
+        for a in C.areas:
+            if u.path == HUB + "/" + a["id"]:
+                return self.responder(200, a)
         assert u.path == HUB + "/w1/authorized_direct_debits", u.path
         q = parse_qs(u.query)
         if q.get("titleOrigin") == [C.origem]:
@@ -116,6 +119,14 @@ class Dda(unittest.TestCase):
         self.assertIn("MATEUS", s)
         self.assertIn("chave: LIGADO", s)
         self.assertEqual({k for k, v in Banco.criadas[-1].items() if v is True}, {"bankSlipAvailableActive", "bankSlipPaymentsActive"})
+
+    def test_olhar_nao_muda_nada(self):
+        Banco.pagina = "nenhuma"
+        Banco.areas = [{"id": i, "description": "Meu Crepe DDA", "bankSlipPaymentsActive": f} for i, f in (("w1", True), ("w1", False))]
+        s = self.ps("SIM", "Olhar")
+        self.assertIn("Áreas 'Meu Crepe DDA': 2", s)
+        self.assertEqual(s.count("sem datas: erro"), 2)
+        self.assertEqual((Banco.criadas, len(Banco.areas)), ([], 2))
 
     def test_desfazer(self):
         Banco.areas = [{"id": "w1", "description": "Meu Crepe DDA"}, {"id": "outra", "description": "x"}]

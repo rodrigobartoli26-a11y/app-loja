@@ -4,9 +4,10 @@ Usa outra aplicação do portal (DDA), separada da de saldo e extrato, guardada 
 O banco pede uma "área de trabalho" (workspace). Primeiro tenta só com a consulta; ligar também o pagamento de boletos só depois de um SIM digitado.
 
   dda.ps1 testar      guarda o acesso (na primeira vez), cria a área e lista os boletos; não grava nada na planilha
+  dda.ps1 olhar       mostra as áreas do DDA e tenta a consulta de vários jeitos; não pergunta, não cria e não apaga nada
   dda.ps1 desfazer    apaga no banco a área criada aqui e apaga o acesso deste computador
 #>
-param([ValidateSet('testar', 'desfazer')][string]$Acao = 'testar', [ValidateRange(1, 180)][int]$Frente = 60)
+param([ValidateSet('testar', 'olhar', 'desfazer')][string]$Acao = 'testar', [ValidateRange(1, 180)][int]$Frente = 60)
 $antes = $env:ROBO_SANTANDER_SO_FUNCOES
 $env:ROBO_SANTANDER_SO_FUNCOES = '1'
 . (Join-Path $PSScriptRoot 'robo.ps1') testar -Ambiente producao
@@ -34,7 +35,11 @@ function Hub($c, [string]$metodo, [string]$caminho, $corpo, [string]$oque) {
   }
 }
 
-function Areas($c) { @((Hub $c 'Get' '?_limit=50&_offset=0' $null 'não consegui ler as áreas de trabalho')._content | Where-Object { $_ -and $_.description -eq $NOME }) }
+# A lista do banco pode vir sem as permissões: busca o detalhe de cada área.
+function Areas($c) {
+  $l = @((Hub $c 'Get' '?_limit=50&_offset=0' $null 'não consegui ler as áreas de trabalho')._content | Where-Object { $_ -and $_.description -eq $NOME })
+  foreach ($a in $l) { try { Hub $c 'Get' "/$($a.id)" $null 'não consegui ler a área' } catch { Write-Host "  $($_.Exception.Message)"; $a } }
+}
 
 # Tudo o que move dinheiro vai escrito como desligado. $boleto só é verdadeiro depois do SIM.
 function CriarArea($c, $conta, [bool]$boleto) {
@@ -110,7 +115,8 @@ function TestarDda {
   $c = Acesso
   Write-Host 'Conexão do DDA: OK'
   $ini = (Get-Date).Date.AddDays(-5); $fim = (Get-Date).Date.AddDays($Frente)
-  $area = Areas $c | Select-Object -First 1
+  # Se sobrou mais de uma, vale a que já tem a permissão.
+  $area = @(Areas $c | Sort-Object { $_.bankSlipPaymentsActive -ne $true })[0]
   $l = @(); $motivo = ''
   try {
     if (-not $area) { $area = CriarArea $c $conta $false }
@@ -137,6 +143,14 @@ function TestarDda {
   Write-Host 'Nada foi gravado na planilha.'
 }
 
+function Olhar {
+  $script:SoDda = $true
+  $c = Acesso
+  $l = @(Areas $c)
+  Write-Host "Áreas '$NOME': $($l.Count)"
+  foreach ($a in $l) { $b = Diagnostico $c $a; if ($b.Count) { Mostrar $b; return } }
+}
+
 function Desfazer {
   $script:SoDda = $true
   $c = Acesso; $n = 0
@@ -146,4 +160,4 @@ function Desfazer {
 }
 
 if ($env:DDA_SO_FUNCOES) { return } # testes
-try { if ($Acao -eq 'desfazer') { Desfazer } else { TestarDda } } catch { Parar "$($_.Exception.Message)" }
+try { if ($Acao -eq 'desfazer') { Desfazer } elseif ($Acao -eq 'olhar') { Olhar } else { TestarDda } } catch { Parar "$($_.Exception.Message)" }
