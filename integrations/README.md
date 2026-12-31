@@ -38,6 +38,7 @@ A chave do certificado não é exportada. Client ID e Client Secret ficam cifrad
 Para gravar: `chave` (uma vez; o resumo mostrado vai em `RB_SANTANDER_SHA256`, em `apps-script/Robo.gs`), `simular`, `gravar` e `agendar` (todo dia, no Agendador de Tarefas), sempre com `-Ambiente producao`.
 Preenche a coluna "Caiu no banco" da Conciliação (crédito e débito). Valor escrito à mão não muda.
 Com `-De c6`, `simular` e `gravar` mandam os pagamentos do C6 para a aba "Pagamentos C6" (Lançamentos pendentes), com a conta que parece ser. Não dá baixa.
+Com `-De saldos`, mandam o saldo dos dois bancos no fim de ontem para Regras ("Saldo em conta"), sem trocar um dia igual ou mais novo.
 
 ## Testes
 Os do Santander só rodam com PowerShell 7 (`pwsh` no PATH ou `PWSH=caminho`); sem ele, são pulados.

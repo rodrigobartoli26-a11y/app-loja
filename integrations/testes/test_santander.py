@@ -217,6 +217,19 @@ class Santander(unittest.TestCase):
         self.assertNotIn("FULANO", s)
         self.assertIn("podem ser agendados", self.ps("$De = 'c6'; Agendar"))
 
+    def test_acentos(self):
+        s = self.ps("$l1 = [Text.Encoding]::GetEncoding(28591); foreach ($t in 'ITAÚ', 'JOÃO', 'SA') { (Acentos $t) -ceq $t; (Acentos ($l1.GetString([Text.Encoding]::UTF8.GetBytes($t)))) -ceq $t }")
+        self.assertEqual(s.split(), ["True"] * 6)
+
+    def test_saldos(self):
+        hoje, ontem = date.today(), date.today() - timedelta(days=1)
+        Banco.movs = [mov(1, valor=100, dia=hoje.isoformat()), {**mov(2, "DEBITO", 30, hoje.isoformat()), "transactionName": "APLICACAO CONTAMAX"}, mov(3, "DEBITO", 5.5, ontem.isoformat())]
+        s = self.ps("function Acesso { $c }; function LerChave { 'k' }; function NoCaminho { @{ availableAmount = 500.1 } }; function LerPaginas($c, $a) { if ($a -like '*statements*') { , @(%s) } else { , @(@{ branchCode = '1'; number = '2'; accountId = 'x' }) } }\n"
+                    "function Extrato { , @(@{ dia = '%s'; centavos = 10000; nome = 'A' }, @{ dia = '%s'; centavos = -3000; nome = 'APLICACAO CONTAMAX' }, @{ dia = '%s'; centavos = -550; nome = 'B' }) }\n"
+                    "$De = 'saldos'; $Dias = 3; $PLANILHA = $c.Base + '/exec'; Enviar $true" % ("", hoje, hoje, ontem))
+        self.assertEqual(Banco.recebido["dados"], {"fonte": "saldos", "gravar": True, "dia": ontem.isoformat(), "santander": 40010, "c6": 40010}, s)
+        self.assertIn("405,60", s)
+
 
 if __name__ == "__main__":
     unittest.main()
