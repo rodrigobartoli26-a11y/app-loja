@@ -35,10 +35,27 @@ function Hub($c, [string]$metodo, [string]$caminho, $corpo, [string]$oque) {
   }
 }
 
-# A lista do banco pode vir sem as permissões: busca o detalhe de cada área.
-function Areas($c) {
-  $l = @((Hub $c 'Get' '?_limit=50&_offset=0' $null 'não consegui ler as áreas de trabalho')._content | Where-Object { $_ -and $_.description -eq $NOME })
-  foreach ($a in $l) { try { Hub $c 'Get' "/$($a.id)" $null 'não consegui ler a área' } catch { Write-Host "  $($_.Exception.Message)"; $a } }
+# O banco devolveu lista vazia com _offset=0 mesmo havendo áreas: junta o que vier de cada forma de pedir.
+function TodasAreas($c, [bool]$mostrar) {
+  $achadas = @{}; $falhas = @(); $formas = @('', '?_limit=50&_offset=0', '?_limit=50&_offset=1', '?_limit=50&_pageNumber=1')
+  foreach ($q in $formas) {
+    try { $r = Hub $c 'Get' $q $null 'não consegui ler as áreas de trabalho' }
+    catch { $falhas += $_.Exception.Message; if ($mostrar) { Write-Host "  lista '$q': $($_.Exception.Message)" }; continue }
+    $itens = @(@($r._content; $r.content; $r | Where-Object { $_.id }) | Where-Object { $_.id })
+    if ($mostrar) { Write-Host "  lista '$q': $($itens.Count) áreas; campos: $(@($r | Select-Object -First 1 | ForEach-Object { $_.PSObject.Properties.Name }) -join ', ')" }
+    foreach ($a in $itens) { $achadas["$($a.id)"] = $a }
+  }
+  if ($falhas.Count -eq $formas.Count) { throw $falhas[0] }
+  $achadas.Values
+}
+
+# A lista pode vir sem as permissões: busca o detalhe de cada área.
+function Areas($c, [bool]$mostrar = $false) {
+  foreach ($a in (TodasAreas $c $mostrar)) {
+    try { $a = Hub $c 'Get' "/$($a.id)" $null 'não consegui ler a área' } catch { Write-Host "  $($_.Exception.Message)" }
+    if ($mostrar) { Write-Host "  área '$($a.description)' tipo $($a.type) situação $($a.status) DDA $($a.bankSlipAvailableActive) boletos $($a.bankSlipPaymentsActive)" }
+    if ("$($a.description)".Trim() -eq $NOME) { $a }
+  }
 }
 
 # Tudo o que move dinheiro vai escrito como desligado. $boleto só é verdadeiro depois do SIM.
@@ -146,7 +163,7 @@ function TestarDda {
 function Olhar {
   $script:SoDda = $true
   $c = Acesso
-  $l = @(Areas $c)
+  $l = @(Areas $c $true)
   Write-Host "Áreas '$NOME': $($l.Count)"
   foreach ($a in $l) { $b = Diagnostico $c $a; if ($b.Count) { Mostrar $b; return } }
 }
@@ -154,7 +171,9 @@ function Olhar {
 function Desfazer {
   $script:SoDda = $true
   $c = Acesso; $n = 0
-  foreach ($a in (Areas $c)) { [void](Hub $c 'Delete' "/$($a.id)" $null 'o banco não apagou a área de trabalho'); $n++ }
+  $l = @(Areas $c)
+  if (-not $l.Count) { throw 'não achei nenhuma área no banco; o acesso guardado aqui não foi apagado' }
+  foreach ($a in $l) { [void](Hub $c 'Delete' "/$($a.id)" $null 'o banco não apagou a área de trabalho'); $n++ }
   Remove-Item (ArquivoConfig 'producao')
   Write-Host "Áreas apagadas no banco: $n. Acesso do DDA apagado deste computador."
 }
