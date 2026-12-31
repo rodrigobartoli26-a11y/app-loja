@@ -85,7 +85,7 @@ class Santander(unittest.TestCase):
         pre = ("$env:ROBO_SANTANDER_SO_FUNCOES='1'; . '%s' testar\n"
                "function Abrir($x) { $x }; function Start-Sleep {}\n"
                "$k = [Security.Cryptography.RSA]::Create(2048)\n"
-               "$cert = [Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=t', $k, 'SHA256', [Security.Cryptography.RSASignaturePadding]::Pkcs1).CreateSelfSigned([DateTimeOffset]::Now, [DateTimeOffset]::Now.AddDays(1))\n"
+               "$cert = [Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=LOJA:59000000000164', $k, 'SHA256', [Security.Cryptography.RSASignaturePadding]::Pkcs1).CreateSelfSigned([DateTimeOffset]::Now, [DateTimeOffset]::Now.AddDays(1))\n"
                "$Ambiente = '%s'\n"
                "try { $c = Conectar 'http://127.0.0.1:%d' @{ id = 'id&1'; segredo = '%s' } $cert\n%s\n} catch { \"FALHOU: $($_.Exception.Message)\" }"
                % (ROBO, amb, self.srv.server_port, segredo, codigo))
@@ -195,7 +195,7 @@ class Santander(unittest.TestCase):
         hoje = date.today().isoformat()
         x = {**mov(1, valor=30.5, dia=hoje), "type": "PIX", "transactionName": "FULANO", "partieCnpjCpf": "123"}
         Banco.movs = [x, {**x, "amount": 1000, "partieCnpjCpf": "59.000.000/0001-64"}, {**x, "amount": 12, "creditDebitType": "DEBITO"}, {**x, "amount": 4, "type": "TED"}]
-        s = self.ps("function Acesso { $c }; function Contas { , @([pscustomobject]@{ branchCode = '1'; number = '2'; accountId = 'ab-c'; companyCnpj = '59000000000164' }) }; $De = 'c6'; Testar $true")
+        s = self.ps("function Acesso { $c }; function Contas { , @([pscustomobject]@{ branchCode = '1'; number = '2'; accountId = 'ab-c'; companyCnpj = '31872495000172' }) }; $De = 'c6'; Testar $true")
         self.assertIn("Pix de clientes 30,50 (1) | da própria empresa 1.000,00 | outras entradas 4,00 | saídas -12,00", s)
         self.assertIn("PIX entrada 2", s)
         self.assertNotIn("FULANO", s)
