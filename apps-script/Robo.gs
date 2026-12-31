@@ -8,7 +8,7 @@
  * O robô do Santander tem chave própria, criada no computador do dono; aqui fica só o resumo dela, e ela só serve para as fontes 'santander' e 'c6' (pagamentos, PagamentosC6.gs).
  * O registro do GitHub é público: a resposta para o GitHub só tem contagens (e, em roboArquivos_, o arquivo que o próprio robô guardou; ele nunca imprime).
  */
-const RB_SANTANDER_SHA256 = ''; // vazio = bloqueado
+const RB_SANTANDER_SHA256 = '144ba59fd7de6e54a7a17d8e1c009b00b22454f88f4169f4970d3ed151de2bd8'; // vazio = bloqueado
 const RB_MAX = 200; // dias ou repasses por envio
 
 const rbChaveGit_ = () => typeof ROBO_CHAVE_SHA256 === 'undefined' ? '' : ROBO_CHAVE_SHA256;
