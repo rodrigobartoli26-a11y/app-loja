@@ -84,13 +84,18 @@ class Dda(unittest.TestCase):
         self.assertEqual(len(Banco.criadas), 1)  # a segunda vez usa a mesma área
         self.assertEqual([k for k, v in Banco.criadas[0].items() if v is True], ["bankSlipAvailableActive"])
 
-    def test_sem_boletos_nao_pede_pagamento(self):
+    def test_sem_boletos(self):
         Banco.pagina = "nenhuma"
-        s = self.ps("SIM")
+        s = self.ps()
+        self.assertIn("nenhum boleto encontrado", s)
+        self.assertIn("Parei aqui", s)
+        self.assertEqual([a["bankSlipPaymentsActive"] for a in Banco.areas], [False])
+        s = self.ps("sim")
         self.assertIn("Boletos em aberto: 0", s)
         self.assertIn("não achou boletos", s)
-        self.assertIn("chave: desligado", s)
-        self.assertEqual(len(Banco.criadas), 1)
+        self.assertIn("chave: LIGADO", s)
+        self.assertNotIn("Digite", self.ps())  # já ligado: não pergunta de novo
+        self.assertEqual(len(Banco.criadas), 2)
 
     def test_pagamento_so_com_sim(self):
         Banco.exige = True
