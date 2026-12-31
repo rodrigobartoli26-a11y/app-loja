@@ -10,14 +10,14 @@ No modo testar só aparecem contagens. O modo conferir mostra saldo e lançament
   robo.ps1 chave                            cria a chave de envio para a planilha; mostra só o resumo dela, que vai em apps-script/Robo.gs
   robo.ps1 simular    -Ambiente producao    soma o que caiu dos cartões e pergunta à planilha o que mudaria, sem gravar
   robo.ps1 gravar     -Ambiente producao    o mesmo, gravando na aba Conciliação, coluna "Caiu no banco"
-  robo.ps1 agendar    -Ambiente producao    liga o gravar todo dia, no Agendador de Tarefas do Windows
+  robo.ps1 agendar    -Ambiente producao    liga o gravar -De tudo todo dia, no Agendador de Tarefas do Windows
   robo.ps1 procurar                         só no Sandbox: mostra quais endereços da API existem lá
 #>
 param(
   [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar', 'conferir', 'procurar', 'chave', 'simular', 'gravar', 'agendar')][string]$Modo,
   [ValidateSet('sandbox', 'producao')][string]$Ambiente = 'sandbox',
   [ValidateRange(1, 365)][int]$Dias = 15,
-  [ValidateSet('santander', 'c6', 'saldos')][string]$De = 'santander' # c6: pelo Open Finance autorizado no Santander; simular e gravar mandam os pagamentos. saldos: o dos dois bancos no fim de ontem
+  [ValidateSet('santander', 'c6', 'saldos', 'tudo')][string]$De = 'santander' # c6: pelo Open Finance autorizado no Santander; simular e gravar mandam os pagamentos. saldos: o dos dois bancos no fim de ontem. tudo: os três com uma leitura só de cada banco
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -28,7 +28,7 @@ $BANCO = $BANCOS[$(if ($De -eq 'c6') { 'c6' } else { 'santander' })]
 $HOSTS = @{ sandbox = 'https://trust-sandbox.api.santander.com.br'; producao = 'https://trust-open.api.santander.com.br' }
 $PAGINAS_MAX = 200
 $PLANILHA = 'https://script.google.com/macros/s/AKfycbyHOTsVpwnB407xRNBbvOQob1DrZDnt0VKkJ5_3icWq4SAIfDkKiLAjpFwpDjKaXf-B/exec' # o mesmo endereço público de js/config.js
-$HORA = '09:30'
+$HORA = '09:30'; $ABRE = 10 # a loja abre às 10h
 $script:VERSAO = 'v2' # o Sandbox só tem a v1 (visto em 31/12/2026)
 
 function Parar([string]$texto) { Write-Host "ERRO: $texto"; exit 1 }
@@ -311,48 +311,68 @@ function Pagamentos($movs, [string]$empresa) {
   , @($l | Where-Object { $_ })
 }
 
-function EnviarPagamentos([string]$chave, [bool]$gravar) {
-  $c = Acesso; $hoje = (Get-Date).Date; $movs = @()
-  foreach ($k in (Contas $c)) { $movs += Extrato $c '' '' $hoje.AddDays(1 - $Dias) $hoje ([string]$k.accountId) }
-  $lista = Pagamentos $movs ([regex]::Match($c.Cert.GetNameInfo('SimpleName', $false), '\d{14}$').Value)
+# Uma leitura de cada banco serve para tudo: o C6, por ser outro banco, tem limite de 240 consultas por mês e gasta uma por dia de extrato.
+function LerBanco($c, [string]$qual, [datetime]$hoje, [int]$n) {
+  $script:BANCO = $BANCOS[$qual]; $r = @{ saldo = [long]0; movs = @(); empresa = [regex]::Match($c.Cert.GetNameInfo('SimpleName', $false), '\d{14}$').Value }
+  foreach ($k in (Contas $c)) {
+    $ag = ([string]$k.branchCode).PadLeft(4, '0'); $num = ([string]$k.number).PadLeft(12, '0'); $cod = ''; $q = "$ag.$num"
+    if ($qual -eq 'c6') { $cod = [string]$k.accountId; $q = [Uri]::EscapeDataString($cod) }
+    if ($De -in 'saldos', 'tudo' -and $null -ne $r.saldo) {
+      try { $r.saldo += Centavos (NoCaminho { param($b) Ler $c "$b/balances/$q" @{} 'não consegui ler o saldo' }).availableAmount } catch { $r.saldo = $null }
+    }
+    $r.movs += Extrato $c $ag $num $hoje.AddDays(1 - $n) $hoje $cod
+  }
+  $r
+}
+
+function Centavos($x) {
+  if ($null -eq $x) { throw 'o banco não devolveu o saldo' }
+  [long][math]::Round([decimal]::Parse([Convert]::ToString($x, [Globalization.CultureInfo]::InvariantCulture), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture) * 100)
+}
+
+function EnviarCartoes([string]$chave, [bool]$gravar, $b, [datetime]$hoje) {
+  $lista = CaiuPorDia $b.movs $hoje.ToString('yyyy-MM-dd')
+  foreach ($x in $lista) { Write-Host "  $($x.d.Substring(8))/$($x.d.Substring(5, 2))  crédito $((Reais $x.credito).PadLeft(10))  débito $((Reais $x.debito).PadLeft(10))" }
+  $r = Mandar @{ acao = 'robo'; chave = $chave; dados = @{ fonte = 'santander'; gravar = $gravar; dias = $lista } }
+  Write-Host "$(if ($gravar) { 'Gravados' } else { 'Seriam gravados' }): $($r.gravados) | já certos: $($r.iguais) | escritos à mão, não mexi: $($r.manuais) | sem fechamento: $($r.semLinha) | não fecham: $($r.naoFecha)"
+  foreach ($a in $r.avisos) { Write-Host "  Conferir $($a.forma), vendas de $($a.de) a $($a.ate): caiu $($a.caiu), esperado $($a.esperado)" }
+}
+
+function EnviarPagamentos([string]$chave, [bool]$gravar, $b) {
+  $lista = Pagamentos $b.movs $b.empresa
   foreach ($x in $lista) { Write-Host "  $($x.d.Substring(8))/$($x.d.Substring(5, 2))  $((Reais $x.v).PadLeft(10))  $($x.tipo)  $(if ($x.pf) { 'pessoa física' } else { $x.nome })" }
   $r = Mandar @{ acao = 'robo'; chave = $chave; dados = @{ fonte = 'c6'; gravar = $gravar; saidas = $lista } }
   Write-Host "$(if ($gravar) { 'Gravados' } else { 'Seriam gravados' }): $($r.novos) | já estavam: $($r.repetidos)"
   foreach ($a in $r.linhas) { Write-Host "  $($a.d.Substring(8))/$($a.d.Substring(5, 2))  $($a.v)  $($a.situacao)  $($a.conta)" }
-  if (-not $gravar) { Write-Host 'Nada foi gravado.' }
 }
 
-# Saldo do fim de cada dia = saldo de agora menos o que se moveu depois. ContaMax é a aplicação automática do próprio saldo: não conta como movimento.
-function SaldosPorDia($c, [string]$qual, [datetime]$hoje) {
-  $script:De = $qual; $script:BANCO = $BANCOS[$qual]
-  $v = [long]0; $movs = @()
-  foreach ($k in (Contas $c)) {
-    $ag = ([string]$k.branchCode).PadLeft(4, '0'); $num = ([string]$k.number).PadLeft(12, '0'); $cod = ''; $q = "$ag.$num"
-    if ($qual -eq 'c6') { $cod = [string]$k.accountId; $q = [Uri]::EscapeDataString($cod) }
-    $s = NoCaminho { param($b) Ler $c "$b/balances/$q" @{} 'não consegui ler o saldo' }
-    if ($null -eq $s.availableAmount) { throw 'o banco não devolveu o saldo' }
-    $v += Centavos $s.availableAmount
-    Write-Host "  ${qual}: disponível $($s.availableAmount) | bloqueado $($s.blockedAmount) | aplicado automático $($s.automaticallyInvestedAmount)"
-    $movs += Extrato $c $ag $num $hoje.AddDays(1 - $Dias) $hoje $cod
+# Fim de ontem = disponível agora menos o que se moveu hoje. ContaMax é a aplicação do próprio saldo: não conta.
+# No C6, Pix recebido com a data de hoje antes de a loja abrir é venda de ontem depois das 21h (o banco usa a hora de Londres): fica no saldo de ontem.
+function FimDeOntem($b, [string]$dia, [bool]$c6) {
+  if ($null -eq $b.saldo) { throw 'não consegui ler o saldo' }
+  $v = $b.saldo
+  foreach ($m in $b.movs) {
+    if ($m.dia -ne $dia -or $m.nome -like '*CONTAMAX*' -or ($c6 -and $m.tipo -eq 'PIX' -and $m.centavos -gt 0 -and $m.outro -ne $b.empresa)) { continue }
+    $v -= $m.centavos
   }
-  $fim = [ordered]@{}
-  for ($i = 0; $i -lt $Dias; $i++) {
-    $d = $hoje.AddDays(-$i).ToString('yyyy-MM-dd'); $fim[$d] = $v
-    foreach ($m in $movs) { if ($m.dia -eq $d -and $m.nome -notlike '*CONTAMAX*') { $v -= $m.centavos } }
-  }
-  $fim
+  $v
 }
 
-function Centavos($x) { [long][math]::Round([decimal]::Parse([Convert]::ToString($x, [Globalization.CultureInfo]::InvariantCulture), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture) * 100) }
+function EnviarSaldos([string]$chave, [bool]$gravar, $sant, $c6, [datetime]$hoje) {
+  $dia = $hoje.ToString('yyyy-MM-dd'); $ontem = $hoje.AddDays(-1).ToString('yyyy-MM-dd')
+  $s = FimDeOntem $sant $dia $false; $x = FimDeOntem $c6 $dia $true
+  Write-Host "  fim de ontem: Santander $(Reais $s) | C6 $(Reais $x) | total $(Reais ($s + $x))"
+  $r = Mandar @{ acao = 'robo'; chave = $chave; dados = @{ fonte = 'saldos'; gravar = $gravar; dia = $ontem; santander = $s; c6 = $x } }
+  Write-Host "$(if (-not $r.novo) { 'A planilha já tem saldo desse dia ou depois: não mexi.' } elseif ($gravar) { 'Saldo gravado.' } else { 'O saldo seria gravado.' })"
+}
 
-function EnviarSaldos([string]$chave, [bool]$gravar) {
-  if ((Get-Date).Hour -ge 21) { throw 'depois das 21h o C6 data os Pix no dia seguinte; rode de manhã' }
-  $c = Acesso; $hoje = (Get-Date).Date
-  $s = SaldosPorDia $c 'santander' $hoje; $c6 = SaldosPorDia $c 'c6' $hoje
-  foreach ($d in $s.Keys) { Write-Host "  fim de $($d.Substring(8))/$($d.Substring(5, 2))  Santander $((Reais $s[$d]).PadLeft(10))  C6 $((Reais $c6[$d]).PadLeft(10))" }
-  $ontem = $hoje.AddDays(-1).ToString('yyyy-MM-dd')
-  $r = Mandar @{ acao = 'robo'; chave = $chave; dados = @{ fonte = 'saldos'; gravar = $gravar; dia = $ontem; santander = $s[$ontem]; c6 = $c6[$ontem] } }
-  Write-Host "Saldo do fim de ${ontem}: $(Reais ($s[$ontem] + $c6[$ontem])). $(if (-not $r.novo) { 'A planilha já tem saldo desse dia ou depois: não mexi.' } elseif ($gravar) { 'Gravado.' } else { 'Nada foi gravado.' })"
+function Agora { Get-Date }
+function ArquivoC6 { Join-Path (Pasta) 'ultimo-c6.txt' }
+# Dias do C6 a ler: desde a última vez que deu certo, com um de folga. No dia a dia são 3, ou seja, 5 consultas.
+function DiasC6([datetime]$hoje) {
+  $u = [datetime]::MinValue
+  if (-not (Test-Path (ArquivoC6)) -or -not [datetime]::TryParseExact((Get-Content -Raw (ArquivoC6)).Trim(), 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$u)) { return 7 }
+  [math]::Max(3, [math]::Min(15, ($hoje - $u).Days + 2))
 }
 
 function Mandar($oque) {
@@ -362,32 +382,36 @@ function Mandar($oque) {
   $r
 }
 
+# Uma parte que falha não impede as outras.
 function Enviar([bool]$gravar) {
+  $erros = @()
   try {
     if ($Ambiente -ne 'producao') { throw 'só a Produção vai para a planilha' }
-    $chave = LerChave
-    if ($De -eq 'c6') { EnviarPagamentos $chave $gravar; return }
-    if ($De -eq 'saldos') { EnviarSaldos $chave $gravar; return }
-    $c = Acesso; $hoje = (Get-Date).Date; $movs = @()
-    foreach ($k in (Contas $c)) { $movs += Extrato $c ([string]$k.branchCode).PadLeft(4, '0') ([string]$k.number).PadLeft(12, '0') $hoje.AddDays(1 - $Dias) $hoje }
-    $lista = CaiuPorDia $movs $hoje.ToString('yyyy-MM-dd')
-    foreach ($x in $lista) { Write-Host "  $($x.d.Substring(8))/$($x.d.Substring(5, 2))  crédito $((Reais $x.credito).PadLeft(10))  débito $((Reais $x.debito).PadLeft(10))" }
-    $r = Mandar @{ acao = 'robo'; chave = $chave; dados = @{ fonte = 'santander'; gravar = $gravar; dias = $lista } }
-    Write-Host "$(if ($gravar) { 'Gravados' } else { 'Seriam gravados' }): $($r.gravados) | já certos: $($r.iguais) | escritos à mão, não mexi: $($r.manuais) | sem fechamento: $($r.semLinha) | não fecham: $($r.naoFecha)"
-    foreach ($a in $r.avisos) { Write-Host "  Conferir $($a.forma), vendas de $($a.de) a $($a.ate): caiu $($a.caiu), esperado $($a.esperado)" }
+    $chave = LerChave; $agora = Agora; $hoje = $agora.Date; $cedo = $agora.Hour -lt $ABRE
+    if ($De -eq 'saldos' -and -not $cedo) { throw "o saldo só sai certo antes das ${ABRE}h, com a loja fechada" }
+    $c = Acesso; $sant = $null; $c6 = $null
+    if ($De -ne 'c6') { try { $sant = LerBanco $c 'santander' $hoje $(if ($De -eq 'saldos') { 1 } else { $Dias }) } catch { $erros += "Santander: $($_.Exception.Message)" } }
+    if ($De -ne 'santander') { try { $c6 = LerBanco $c 'c6' $hoje $(if ($De -eq 'saldos') { 1 } elseif ($De -eq 'tudo') { DiasC6 $hoje } else { $Dias }) } catch { $erros += "C6: $($_.Exception.Message)" } }
+    if ($sant -and $De -ne 'saldos') { try { EnviarCartoes $chave $gravar $sant $hoje } catch { $erros += "cartões: $($_.Exception.Message)" } }
+    if ($c6 -and $De -ne 'saldos') {
+      try { EnviarPagamentos $chave $gravar $c6; if ($gravar -and $De -eq 'tudo') { Set-Content -Encoding ASCII (ArquivoC6) $hoje.ToString('yyyy-MM-dd') } } catch { $erros += "pagamentos: $($_.Exception.Message)" }
+    }
+    if ($sant -and $c6 -and $cedo) { try { EnviarSaldos $chave $gravar $sant $c6 $hoje } catch { $erros += "saldo: $($_.Exception.Message)" } }
+    elseif ($De -eq 'tudo' -and -not $cedo) { Write-Host "Saldo: pulei, porque já passou das ${ABRE}h." }
     if (-not $gravar) { Write-Host 'Nada foi gravado.' }
-  } catch { Parar "$($_.Exception.Message)." }
+  } catch { $erros += $_.Exception.Message }
+  if ($erros.Count) { Parar "$($erros -join '; ')." }
 }
 
 # Copia o robô para a pasta dele, para a tarefa não depender da pasta Downloads. Roda com o usuário conectado; se o computador estava desligado, roda quando ligar.
 function Agendar {
   try {
-    if ($Ambiente -ne 'producao' -or $De -ne 'santander') { throw 'só os cartões do Santander, em Produção, podem ser agendados' }
+    if ($Ambiente -ne 'producao') { throw 'só a Produção pode ser agendada' }
     [void](LerChave)
     $destino = Join-Path (Pasta) 'robo.ps1'
     if ($PSCommandPath -ne $destino) { Copy-Item $PSCommandPath $destino -Force }
     $registro = Join-Path (Pasta) 'ultima-vez.txt'
-    $acao = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"& '$destino' gravar -Ambiente producao *> '$registro'`""
+    $acao = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"& '$destino' gravar -Ambiente producao -De tudo *> '$registro'`""
     $regras = New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
     Register-ScheduledTask -TaskName 'Robo Santander' -Action $acao -Trigger (New-ScheduledTaskTrigger -Daily -At $HORA) -Settings $regras -Force | Out-Null
     Write-Host "Agendado: todo dia às $HORA."

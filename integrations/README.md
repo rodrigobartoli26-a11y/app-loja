@@ -35,10 +35,11 @@ Só consulta (API "Saldo e Extrato v2"). Não roda no GitHub: roda no Windows do
 A chave do certificado não é exportada. Client ID e Client Secret ficam cifrados pelo Windows em `%LOCALAPPDATA%\RoboSantander`.
 `robo.ps1 configurar -Ambiente sandbox`, depois `robo.ps1 testar -Ambiente sandbox`. `conferir` faz o mesmo e mostra os valores na tela, para comparar com o extrato.
 `teste-sandbox.cmd` faz `configurar` (só na primeira vez) e `conferir` no Sandbox, que só tem a v1 da API (o robô tenta a v2 e, se não existir, usa a v1); `primeiro-uso.cmd`, em Produção. 
-Para gravar: `chave` (uma vez; o resumo mostrado vai em `RB_SANTANDER_SHA256`, em `apps-script/Robo.gs`), `simular`, `gravar` e `agendar` (todo dia, no Agendador de Tarefas), sempre com `-Ambiente producao`.
+Para gravar: `chave` (uma vez; o resumo mostrado vai em `RB_SANTANDER_SHA256`, em `apps-script/Robo.gs`), `simular`, `gravar` e `agendar` (todo dia às 9h30, com `-De tudo`, no Agendador de Tarefas), sempre com `-Ambiente producao`.
 Preenche a coluna "Caiu no banco" da Conciliação (crédito e débito). Valor escrito à mão não muda.
 Com `-De c6`, `simular` e `gravar` mandam os pagamentos do C6 para a aba "Pagamentos C6" (Lançamentos pendentes), com a conta que parece ser. Não dá baixa.
-Com `-De saldos`, mandam o saldo dos dois bancos no fim de ontem para Regras ("Saldo em conta"), sem trocar um dia igual ou mais novo.
+Com `-De saldos`, mandam o saldo dos dois bancos no fim de ontem para Regras ("Saldo em conta"), sem trocar um dia igual ou mais novo; só antes das 10h, com a loja fechada.
+Com `-De tudo`, fazem os três lendo cada banco uma vez (5 consultas por dia ao C6, que tem limite de 240 por mês).
 
 ### Teste do DDA
 `dda-testar.cmd` lista na tela os boletos em aberto no CNPJ. Usa outra aplicação do portal, só do DDA, com o acesso em `dda.json`. Não tem chamada de pagamento e não grava na planilha.
