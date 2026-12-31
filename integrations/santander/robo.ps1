@@ -17,7 +17,7 @@ param(
   [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar', 'conferir', 'procurar', 'chave', 'simular', 'gravar', 'agendar')][string]$Modo,
   [ValidateSet('sandbox', 'producao')][string]$Ambiente = 'sandbox',
   [ValidateRange(1, 365)][int]$Dias = 15,
-  [ValidateSet('santander', 'c6')][string]$De = 'santander' # c6: pelo Open Finance autorizado no Santander; só testar e conferir
+  [ValidateSet('santander', 'c6')][string]$De = 'santander' # c6: pelo Open Finance autorizado no Santander; simular e gravar mandam os pagamentos
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -132,7 +132,7 @@ function Movimento($x) {
   if ("$d" -match '^(\d{4}-\d{2}-\d{2})') { $dia = $Matches[1] }
   elseif ("$d" -match '^(\d{2})[/-](\d{2})[/-](\d{4})') { $dia = "$($Matches[3])-$($Matches[2])-$($Matches[1])" } # v1
   else { throw 'data fora do formato no extrato' }
-  @{ id = [string]$x.transactionId; dia = $dia; centavos = [long]($sinal * $cent); nome = [string]$x.transactionName; tipo = [string]$x.type; outro = ([string]$x.partieCnpjCpf -replace '\D', '') }
+  @{ id = [string]$x.transactionId; dia = $dia; centavos = [long]($sinal * $cent); nome = [string]$x.transactionName; tipo = [string]$x.type; pessoa = [string]$x.partiePersonType; outro = ([string]$x.partieCnpjCpf -replace '\D', '') }
 }
 
 # Até 90 dias por pedido. O mesmo lançamento não pode entrar duas vezes na junção dos pedidos.
@@ -283,18 +283,48 @@ function CaiuPorDia($movs, [string]$hoje) {
   , @($por.Keys | Sort-Object | ForEach-Object { $por[$_] })
 }
 
+# Saídas do C6: dia, valor, tipo e favorecido. Pessoa física vai sem nome; dinheiro para a própria empresa não vai.
+function Pagamentos($movs, [string]$empresa) {
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $l = foreach ($m in $movs) {
+    if ($m.centavos -ge 0 -or ($empresa -and $m.outro -eq $empresa)) { continue }
+    if (-not $m.id) { throw 'pagamento sem código no extrato' }
+    $pf = $m.pessoa -like '*NATURAL*' -or $m.outro.Length -eq 11
+    $nome = ($m.nome -replace '\s+', ' ').Trim(); if ($nome.Length -gt 120) { $nome = $nome.Substring(0, 120) }
+    $h = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($m.id)) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })
+    @{ id = $h; d = $m.dia; v = -$m.centavos; tipo = $(if ($m.tipo -in 'PIX', 'BOLETO') { $m.tipo } else { 'OUTRO' }); pf = [bool]$pf; nome = $(if ($pf) { '' } else { $nome }) }
+  }
+  , @($l | Where-Object { $_ })
+}
+
+function EnviarPagamentos([string]$chave, [bool]$gravar) {
+  $c = Acesso; $hoje = (Get-Date).Date; $movs = @()
+  foreach ($k in (Contas $c)) { $movs += Extrato $c '' '' $hoje.AddDays(1 - $Dias) $hoje ([string]$k.accountId) }
+  $lista = Pagamentos $movs ([regex]::Match($c.Cert.GetNameInfo('SimpleName', $false), '\d{14}$').Value)
+  foreach ($x in $lista) { Write-Host "  $($x.d.Substring(8))/$($x.d.Substring(5, 2))  $((Reais $x.v).PadLeft(10))  $($x.tipo)  $(if ($x.pf) { 'pessoa física' } else { $x.nome })" }
+  $r = Mandar @{ acao = 'robo'; chave = $chave; dados = @{ fonte = 'c6'; gravar = $gravar; saidas = $lista } }
+  Write-Host "$(if ($gravar) { 'Gravados' } else { 'Seriam gravados' }): $($r.novos) | já estavam: $($r.repetidos)"
+  foreach ($a in $r.linhas) { Write-Host "  $($a.d.Substring(8))/$($a.d.Substring(5, 2))  $($a.v)  $($a.situacao)  $($a.conta)" }
+  if (-not $gravar) { Write-Host 'Nada foi gravado.' }
+}
+
+function Mandar($oque) {
+  $corpo = ConvertTo-Json $oque -Depth 6 -Compress
+  $r = Pedir @{ Method = 'Post'; Uri = $PLANILHA; ContentType = 'text/plain; charset=utf-8'; Body = [Text.Encoding]::UTF8.GetBytes($corpo) } 'a planilha não respondeu'
+  if ($r.ok -ne $true) { throw "a planilha recusou ($($r.motivo))" }
+  $r
+}
+
 function Enviar([bool]$gravar) {
   try {
     if ($Ambiente -ne 'producao') { throw 'só a Produção vai para a planilha' }
-    if ($De -ne 'santander') { throw 'só o Santander vai para a planilha' }
     $chave = LerChave
+    if ($De -eq 'c6') { EnviarPagamentos $chave $gravar; return }
     $c = Acesso; $hoje = (Get-Date).Date; $movs = @()
     foreach ($k in (Contas $c)) { $movs += Extrato $c ([string]$k.branchCode).PadLeft(4, '0') ([string]$k.number).PadLeft(12, '0') $hoje.AddDays(1 - $Dias) $hoje }
     $lista = CaiuPorDia $movs $hoje.ToString('yyyy-MM-dd')
     foreach ($x in $lista) { Write-Host "  $($x.d.Substring(8))/$($x.d.Substring(5, 2))  crédito $((Reais $x.credito).PadLeft(10))  débito $((Reais $x.debito).PadLeft(10))" }
-    $corpo = ConvertTo-Json @{ acao = 'robo'; chave = $chave; dados = @{ fonte = 'santander'; gravar = $gravar; dias = $lista } } -Depth 6 -Compress
-    $r = Pedir @{ Method = 'Post'; Uri = $PLANILHA; ContentType = 'text/plain; charset=utf-8'; Body = [Text.Encoding]::UTF8.GetBytes($corpo) } 'a planilha não respondeu'
-    if ($r.ok -ne $true) { throw "a planilha recusou ($($r.motivo))" }
+    $r = Mandar @{ acao = 'robo'; chave = $chave; dados = @{ fonte = 'santander'; gravar = $gravar; dias = $lista } }
     Write-Host "$(if ($gravar) { 'Gravados' } else { 'Seriam gravados' }): $($r.gravados) | já certos: $($r.iguais) | escritos à mão, não mexi: $($r.manuais) | sem fechamento: $($r.semLinha) | não fecham: $($r.naoFecha)"
     foreach ($a in $r.avisos) { Write-Host "  Conferir $($a.forma), vendas de $($a.de) a $($a.ate): caiu $($a.caiu), esperado $($a.esperado)" }
     if (-not $gravar) { Write-Host 'Nada foi gravado.' }
@@ -304,7 +334,7 @@ function Enviar([bool]$gravar) {
 # Copia o robô para a pasta dele, para a tarefa não depender da pasta Downloads. Roda com o usuário conectado; se o computador estava desligado, roda quando ligar.
 function Agendar {
   try {
-    if ($Ambiente -ne 'producao') { throw 'só a Produção é agendada' }
+    if ($Ambiente -ne 'producao' -or $De -ne 'santander') { throw 'só os cartões do Santander, em Produção, podem ser agendados' }
     [void](LerChave)
     $destino = Join-Path (Pasta) 'robo.ps1'
     if ($PSCommandPath -ne $destino) { Copy-Item $PSCommandPath $destino -Force }

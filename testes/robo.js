@@ -81,5 +81,18 @@ r = banco(g, pgs); assert.deepStrictEqual([r.gravados, r.iguais], [0, 4], 'rodar
 assert.strictEqual(banco(g, pgs, {}, CHAVE).motivo, 'chave', 'a chave do GitHub não serve para o banco');
 g.r = { chave: CH2, dados: { fonte: 'getnet', dias: [] } }; assert.strictEqual(vm.runInContext('robo_(r).motivo', g), 'chave', 'a chave do banco não serve para a Getnet');
 g.r = { chave: CH2, arquivos: { fazer: 'listar' }, dados: { fonte: 'santander' } }; assert.strictEqual(vm.runInContext('robo_(r).motivo', g), 'chave', 'nem para os arquivos');
+// Pagamentos do C6: só sugere, não dá baixa.
+const cta = (oque, valor, venc, pago = '') => ({ oque, valor, venc, pago, chave: 'x' });
+g.lista = [cta('RR NF 1', 100, '2030-01-09'), cta('RR NF 2', 50.5, '2030-01-12'), cta('Mateus NF 9', 70, '2030-01-10', '2030-01-10'), cta('Caixa Mix NF 3', 80, '2030-01-15'), cta('Mateus NF 8', 30, '2030-03-01')];
+const novaAba = aba([]); novaAba.getLastRow = () => { let n = 1; while (novaAba.v(n + 1, 1) !== '') n++; return n; };
+const rg = novaAba.getRange; novaAba.getRange = (...a) => { const q = rg(...a); q.setNumberFormat = () => q; return q; }; g.pc = null; g.novaAba = novaAba;
+vm.runInContext("abaContas_=()=>({ lanc: { getSheetByName: () => pc, getSpreadsheetTimeZone: () => 'UTC' }, cp: {} }); contas_=()=>lista; fixas_=()=>({ abertas: [], pagas: [] }); aba_=()=>{ pc = novaAba; return pc; };", g);
+const sd = (n, v, nome, pf = false) => ({ id: ('' + n).repeat(16), d: '2030-01-10', v, tipo: 'PIX', pf, nome }), pagou = (saidas, gravar = true, chave = CH2) => { g.r = { chave, dados: { fonte: 'c6', saidas, gravar } }; return JSON.parse(vm.runInContext('JSON.stringify(robo_(r))', g)); };
+const ss6 = [sd(1, 15050, 'DISTRIBUIDORA RR'), sd(2, 7000, 'ARMAZEM MATEUS SA'), sd(3, 8000, 'C A DE QUEIROZ'), sd(4, 3000, 'ARMAZEM MATEUS SA'), sd(5, 10000, '', true), sd(6, 10000, 'DISTRIBUIDORA RR')];
+r = pagou(ss6, false); assert.deepStrictEqual([r.novos, novaAba.getLastRow()], [6, 1], 'simular não grava');
+assert.deepStrictEqual(r.linhas.map(x => x.situacao), ['Soma de duas contas?', 'Já baixada', 'Mesmo valor, outro nome', 'Não achei a conta', 'Pessoa física', 'Dar baixa?']);
+r = pagou(ss6); assert.deepStrictEqual([r.novos, novaAba.getLastRow(), novaAba.v(2, 3), novaAba.v(6, 2)], [6, 7, 150.5, 'Pessoa física']);
+r = pagou(ss6); assert.deepStrictEqual([r.novos, r.repetidos, novaAba.getLastRow()], [0, 6, 7], 'não duplica');
+assert.strictEqual(pagou([{ ...ss6[0], id: '=1' }]).motivo, 'dados'); assert.strictEqual(pagou(ss6, true, CHAVE).motivo, 'chave');
 fs.readFileSync = lerDepois;
 console.log('Robo.gs OK');

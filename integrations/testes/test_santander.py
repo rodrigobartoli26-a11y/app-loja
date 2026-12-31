@@ -204,6 +204,19 @@ class Santander(unittest.TestCase):
         self.assertEqual(q["account_id"], "ab-c")
         self.assertNotIn("branch_code", q)
 
+    def test_pagamentos_c6(self):
+        hoje = date.today().isoformat()
+        x = {**mov(1, "DEBITO", 20.5, hoje), "type": "BOLETO", "transactionName": "FORNECEDOR  X", "partieCnpjCpf": "11222333000144", "partiePersonType": "PESSOA_JURIDICA"}
+        Banco.movs = [x, {**x, "transactionId": "2", "type": "PIX", "transactionName": "FULANO", "partieCnpjCpf": "", "partiePersonType": "PESSOA_NATURAL"},
+                      {**x, "transactionId": "3", "partieCnpjCpf": "59000000000164"}, {**x, "transactionId": "4", "creditDebitType": "CREDITO"}]
+        s = self.ps("function Acesso { $c }; function LerChave { 'k' }; function Contas { , @([pscustomobject]@{ accountId = 'ab-c' }) }; $De = 'c6'; $PLANILHA = $c.Base + '/exec'; Enviar $false")
+        self.assertIn("Nada foi gravado", s)
+        d = Banco.recebido["dados"]
+        self.assertEqual([(q["v"], q["tipo"], q["pf"], q["nome"]) for q in d["saidas"]], [(2050, "BOLETO", False, "FORNECEDOR X"), (2050, "PIX", True, "")])
+        self.assertRegex(d["saidas"][0]["id"], "^[0-9a-f]{16}$")
+        self.assertNotIn("FULANO", s)
+        self.assertIn("podem ser agendados", self.ps("$De = 'c6'; Agendar"))
+
 
 if __name__ == "__main__":
     unittest.main()
