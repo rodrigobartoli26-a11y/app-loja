@@ -36,6 +36,7 @@ function pcReceber_(lista, hoje, gravar) {
   const sh = gravar ? aba_(x.lanc, PC_ABA, PC_CAB) : x.lanc.getSheetByName(PC_ABA), ja = {}; if (sh) linhas_(sh, PC_CAB.length).forEach((r, i) => { ja[r[6]] = i + 2; });
   const out = { ok: true, novos: 0, repetidos: 0, linhas: [] }, novas = [];
   lista.slice().sort((a, b) => a.d.localeCompare(b.d)).forEach(s => {
+    if (ja[s.id] === -1) return; // o mesmo pagamento duas vezes no envio
     const a = pcAchar_(s, contas); out.linhas.push({ d: s.d, v: s.v / 100, situacao: a[0], conta: a[1] });
     if (ja[s.id]) { out.repetidos++; if (gravar) sh.getRange(ja[s.id], 5, 1, 2).setValues([a]); return; }
     ja[s.id] = -1; out.novos++;
