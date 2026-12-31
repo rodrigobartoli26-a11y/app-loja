@@ -65,6 +65,28 @@ function Boletos($c, [string]$id, [datetime]$ini, [datetime]$fim) {
   throw 'boletos demais'
 }
 
+# A lista voltou vazia, mas o app do banco mostra boletos: tenta outras formas da mesma consulta (só leitura) e diz o que cada uma respondeu.
+function Diagnostico($c, $area) {
+  Write-Host "`nÁrea: situação $($area.status), DDA $($area.bankSlipAvailableActive), boletos $($area.bankSlipPaymentsActive), criada $($area.creationDate)"
+  $h = (Get-Date).Date; $f = 'yyyy-MM-dd'
+  $datas = "&initialDueDate=$($h.ToString($f))&finalDueDate=$($h.AddDays(30).ToString($f))"
+  $base = '_limit=200&_PageNumber=1'
+  foreach ($t in @(
+      @('30 dias, sem filtro', "$base$datas"),
+      @('30 dias, todos em aberto', "$base$datas&titleSituation=ALL"),
+      @('30 dias, a vencer', "$base$datas&titleSituation=OPEN_TO_EXPIRE"),
+      @('30 dias, origem todas', "$base$datas&titleSituation=ALL&titleOrigin=ALL"),
+      @('30 dias, origem própria', "$base$datas&titleSituation=ALL&titleOrigin=OWN"),
+      @('30 dias, página minúscula', "_limit=50&_pageNumber=1$datas"),
+      @('sem datas', $base))) {
+    try { $l = @((Hub $c 'Get' "/$($area.id)/authorized_direct_debits?$($t[1])" $null 'erro')._content | Where-Object { $_ }); $res = "$($l.Count) boletos" }
+    catch { $l = @(); $res = $_.Exception.Message }
+    Write-Host "  $($t[0]): $res"
+    if ($l.Count) { return , $l }
+  }
+  return , @()
+}
+
 function Mostrar($l) {
   Write-Host "`nBoletos em aberto: $($l.Count)"
   foreach ($b in ($l | Sort-Object { "$($_.dueDate)" })) {
@@ -108,6 +130,7 @@ function TestarDda {
     $area = CriarArea $c $conta $true
     $l = Boletos $c $area.id $ini $fim
   }
+  if (-not $l.Count) { $l = Diagnostico $c $area }
   Mostrar $l
   if (-not $l.Count) { Write-Host "O banco aceitou a consulta, mas não achou boletos de $($ini.ToString('dd/MM')) a $($fim.ToString('dd/MM')). Confira se o DDA está ativado no Santander." }
   Write-Host "`nPagamento de boletos nesta chave: $(if ($area.bankSlipPaymentsActive -eq $true) { 'LIGADO' } else { 'desligado' })"
