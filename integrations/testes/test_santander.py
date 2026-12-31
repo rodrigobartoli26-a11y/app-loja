@@ -21,6 +21,7 @@ def mov(i, tipo="CREDITO", valor=10.25, dia="2026-01-02"):
 
 class Banco(BaseHTTPRequestHandler):
     pedidos, movs, dobrado, falhas, fixo = [], [], False, 0, False
+    v1 = False
 
     def log_message(self, *a):
         pass
@@ -47,7 +48,16 @@ class Banco(BaseHTTPRequestHandler):
         if C.falhas:
             C.falhas -= 1
             return self.responder(503, {})
-        if not u.path.endswith("/accounts") and ("/banks/banks/" in u.path) != C.dobrado:
+        if C.v1:
+            if "/v1/banks/9" not in u.path or u.path.endswith("/statements"):
+                return self.responder(404, {})
+            if "/statements/0001.000010331607" in u.path:
+                assert {"initialDate", "finalDate"} <= set(q)
+                p = int(q["_offset"])
+                return self.responder(200, {"_pageable": {"totalPages": "2"}, "_content": C.movs[p - 1:p]})
+        elif "/v1/" in u.path:
+            return self.responder(404, {})
+        if not C.v1 and not u.path.endswith("/accounts") and ("/banks/banks/" in u.path) != C.dobrado:
             return self.responder(404, {})
         if u.path.endswith("/statements"):
             l = [m for m in C.movs if q["dateInitial"] <= m["transactionDate"] <= q["dateFinal"]]
@@ -60,6 +70,7 @@ class Banco(BaseHTTPRequestHandler):
 class Santander(unittest.TestCase):
     def setUp(self):
         Banco.pedidos, Banco.movs, Banco.dobrado, Banco.falhas, Banco.fixo = [], [], False, 0, False
+        Banco.v1 = False
         self.srv = HTTPServer(("127.0.0.1", 0), Banco)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.addCleanup(self.srv.server_close)
@@ -113,6 +124,16 @@ class Santander(unittest.TestCase):
         Banco.fixo, Banco.movs = True, [mov(1)]
         self.assertEqual(self.ps(self.EXTRATO % "2026-01-05", amb="sandbox"), "1 1025")
         self.assertIn("repetida", self.ps(self.EXTRATO % "2026-01-05"))
+
+    def test_sandbox_v1(self):
+        Banco.v1 = True
+        Banco.movs = [{"creditDebitType": "DEBITO", "transactionName": "A", "amount": "-0.1", "transactionDate": "05/01/2026"},
+                      {"creditDebitType": "CREDITO", "transactionName": "B", "amount": "2.5", "transactionDate": "06-01-2026"}]
+        s = self.ps("$k = Contas $c; \"contas $($k.Count)\"; " + self.EXTRATO % "2026-01-10" + "; ($m | ForEach-Object { $_.dia }) -join ' '", amb="sandbox")
+        self.assertIn("Versão da API: v1", s)
+        self.assertIn("contas 1", s)
+        self.assertIn("2 240", s)
+        self.assertIn("2026-01-05 2026-01-06", s)
 
     def test_conferir_mostra_e_testar_so_conta(self):
         hoje = date.today().isoformat()

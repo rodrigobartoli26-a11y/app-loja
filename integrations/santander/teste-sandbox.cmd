@@ -4,6 +4,6 @@ if exist "%LOCALAPPDATA%\RoboSantander\sandbox.json" goto testar
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0robo.ps1" configurar -Ambiente sandbox
 if errorlevel 1 goto fim
 :testar
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0robo.ps1" procurar -Ambiente sandbox
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0robo.ps1" conferir -Ambiente sandbox -Dias 30
 :fim
 pause

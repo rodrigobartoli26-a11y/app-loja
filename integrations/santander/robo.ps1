@@ -21,6 +21,7 @@ $ProgressPreference = 'SilentlyContinue'
 $BANCO = '90400888000142' # CNPJ do Santander (público)
 $HOSTS = @{ sandbox = 'https://trust-sandbox.api.santander.com.br'; producao = 'https://trust-open.api.santander.com.br' }
 $PAGINAS_MAX = 200
+$script:VERSAO = 'v2' # o Sandbox só tem a v1 (visto em 31/12/2026)
 
 function Parar([string]$texto) { Write-Host "ERRO: $texto"; exit 1 }
 function Pasta { Join-Path $env:LOCALAPPDATA 'RoboSantander' }
@@ -74,7 +75,7 @@ function Conectar([string]$base, $cfg, $cert) {
 
 function Ler($c, [string]$caminho, [hashtable]$q, [string]$oque) {
   $s = ($q.GetEnumerator() | ForEach-Object { $_.Key + '=' + [Uri]::EscapeDataString([string]$_.Value) }) -join '&'
-  Pedir @{ Method = 'Get'; Uri = ($c.Base + '/bank_account_information/v2' + $caminho + $(if ($s) { "?$s" })); Certificate = $c.Cert; Headers = $c.Cab } $oque
+  Pedir @{ Method = 'Get'; Uri = ($c.Base + "/bank_account_information/$script:VERSAO" + $caminho + $(if ($s) { "?$s" })); Certificate = $c.Cert; Headers = $c.Cab } $oque
 }
 
 # _offset é o número da página, a partir de 1.
@@ -89,7 +90,9 @@ function LerPaginas($c, [string]$caminho, [hashtable]$q, [string]$oque) {
     }
     $antes = $agora
     foreach ($x in @($r._content)) { if ($null -ne $x) { [void]$tudo.Add($x) } }
-    if ("$($r._pageable._moreElements)" -ne 'True') { return , $tudo.ToArray() }
+    $mais = $r._pageable._moreElements
+    if ($null -eq $mais) { $mais = $pag -lt [int]$r._pageable.totalPages } # v1
+    if ("$mais" -ne 'True') { return , $tudo.ToArray() }
   }
   throw "$oque (páginas demais)"
 }
@@ -97,6 +100,18 @@ function LerPaginas($c, [string]$caminho, [hashtable]$q, [string]$oque) {
 # O manual escreve /banks/banks/ em saldo e extrato e /banks/ em contas. Vale o que responder: 404 no primeiro tenta o outro.
 function NoCaminho([scriptblock]$ler) {
   try { & $ler "/banks/$BANCO" } catch { if ("$_" -notlike '*código 404*') { throw }; & $ler "/banks/banks/$BANCO" }
+}
+
+# v2 primeiro; se ela não existir neste ambiente (404), v1.
+function Contas($c) {
+  try { $l = LerPaginas $c "/banks/$BANCO/accounts" @{} 'não consegui ler as contas' }
+  catch {
+    if ("$_" -notlike '*código 404*') { throw }
+    $script:VERSAO = 'v1'
+    $l = LerPaginas $c "/banks/$BANCO/accounts" @{} 'não consegui ler as contas'
+  }
+  Write-Host "Versão da API: $script:VERSAO"
+  , $l
 }
 
 # Valor em centavos, com sinal. Tipo desconhecido para tudo: melhor faltar do que lançar errado.
@@ -107,8 +122,10 @@ function Movimento($x) {
   if ($cent -ne [math]::Truncate($cent)) { throw 'valor fora do formato no extrato' }
   switch -Regex ("$($x.creditDebitType)") { '^(CR[EÉ]DITO|CREDIT|C)$' { $sinal = 1; break } '^(D[EÉ]BITO|DEBIT|D)$' { $sinal = -1; break } default { throw "tipo de lançamento desconhecido no extrato: $($x.creditDebitType)" } }
   $d = $x.transactionDate; if ($d -is [datetime]) { $d = $d.ToString('yyyy-MM-dd') }
-  if ("$d" -notmatch '^(\d{4}-\d{2}-\d{2})') { throw 'data fora do formato no extrato' }
-  @{ id = [string]$x.transactionId; dia = $Matches[1]; centavos = [long]($sinal * $cent); nome = [string]$x.transactionName }
+  if ("$d" -match '^(\d{4}-\d{2}-\d{2})') { $dia = $Matches[1] }
+  elseif ("$d" -match '^(\d{2})[/-](\d{2})[/-](\d{4})') { $dia = "$($Matches[3])-$($Matches[2])-$($Matches[1])" } # v1
+  else { throw 'data fora do formato no extrato' }
+  @{ id = [string]$x.transactionId; dia = $dia; centavos = [long]($sinal * $cent); nome = [string]$x.transactionName }
 }
 
 # Até 90 dias por pedido. O mesmo lançamento não pode entrar duas vezes na junção dos pedidos.
@@ -116,6 +133,11 @@ function Extrato($c, [string]$agencia, [string]$conta, [datetime]$ini, [datetime
   $tudo = New-Object Collections.ArrayList
   while ($ini -le $fim) {
     $ate = $ini.AddDays(88); if ($ate -gt $fim) { $ate = $fim }
+    if ($script:VERSAO -eq 'v1') {
+      $q = @{ initialDate = $ini.ToString('yyyy-MM-dd'); finalDate = $ate.ToString('yyyy-MM-dd') }
+      foreach ($x in (LerPaginas $c "/banks/$BANCO/statements/$agencia.$conta" $q 'não consegui ler o extrato')) { [void]$tudo.Add((Movimento $x)) }
+      $ini = $ate.AddDays(1); continue
+    }
     $q = @{ branch_code = $agencia; account_number = $conta; dateInitial = $ini.ToString('yyyy-MM-dd'); dateFinal = $ate.ToString('yyyy-MM-dd') }
     foreach ($x in (NoCaminho { param($b) LerPaginas $c "$b/statements" $q 'não consegui ler o extrato' })) { [void]$tudo.Add((Movimento $x)) }
     $ini = $ate.AddDays(1)
@@ -130,7 +152,7 @@ function Testar([bool]$mostrar) {
   try {
     $c = Acesso
     Write-Host 'Conexão: OK'
-    $contas = LerPaginas $c "/banks/$BANCO/accounts" @{} 'não consegui ler as contas'
+    $contas = Contas $c
     Write-Host "Contas: $($contas.Count)"
     $hoje = (Get-Date).Date; $saldos = 0; $movs = 0
     foreach ($k in $contas) {
