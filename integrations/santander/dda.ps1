@@ -46,12 +46,19 @@ function CriarArea($c, $conta, [bool]$boleto) {
   } 'o banco não criou a área de trabalho'
 }
 
+# Sem boletos na página pedida, o banco responde 404 com o código 70805: é lista vazia, não recusa.
+function Pagina($c, [string]$caminho) {
+  try { $r = Hub $c 'Get' $caminho $null 'não consegui ler os boletos' }
+  catch { if ("$($_.Exception.Message)" -match '\(código 404\).*\b70805\b') { return }; throw }
+  $r._content | Where-Object { $_ }
+}
+
 # A primeira página é 1 ou 0? O manual não diz: página 1 vazia, tenta a 0.
 function Boletos($c, [string]$id, [datetime]$ini, [datetime]$fim) {
   $tudo = @(); $q = "/$id/authorized_direct_debits?_limit=200&initialDueDate=$($ini.ToString('yyyy-MM-dd'))&finalDueDate=$($fim.ToString('yyyy-MM-dd'))&titleSituation=ALL&_PageNumber="
   for ($pag = 1; $pag -le 20; $pag++) {
-    $l = @((Hub $c 'Get' "$q$pag" $null 'não consegui ler os boletos')._content | Where-Object { $_ })
-    if ($pag -eq 1 -and -not $l.Count) { return , @((Hub $c 'Get' "${q}0" $null 'não consegui ler os boletos')._content | Where-Object { $_ }) }
+    $l = @(Pagina $c "$q$pag")
+    if ($pag -eq 1 -and -not $l.Count) { return , @(Pagina $c "${q}0") }
     $tudo += $l
     if ($l.Count -lt 200) { return , $tudo }
   }
@@ -91,12 +98,13 @@ function TestarDda {
     Write-Host "`nSó com a consulta, o banco respondeu: $($_.Exception.Message)"
     Write-Host 'O manual do banco diz que o DDA pede também o pagamento de boletos ligado.'
     Write-Host 'Se ligar: este robô continua sem saber pagar, mas a chave guardada neste computador teria essa permissão. Pix e TED ficam desligados.'
-    if ((Read-Host 'Digite SIM para ligar, ou Enter para parar') -cne 'SIM') { Write-Host 'Parei aqui. Nada foi ligado.'; return }
+    if ((Read-Host 'Digite SIM para ligar, ou Enter para parar') -ne 'SIM') { Write-Host 'Parei aqui. Nada foi ligado.'; return }
     if ($area.id) { [void](Hub $c 'Delete' "/$($area.id)" $null 'não consegui trocar a área de trabalho') }
     $area = CriarArea $c $conta $true
     $l = Boletos $c $area.id $ini $fim
   }
   Mostrar $l
+  if (-not $l.Count) { Write-Host "O banco aceitou a consulta, mas não achou boletos de $($ini.ToString('dd/MM')) a $($fim.ToString('dd/MM')). Confira se o DDA está ativado no Santander." }
   Write-Host "`nPagamento de boletos nesta chave: $(if ($area.bankSlipPaymentsActive -eq $true) { 'LIGADO' } else { 'desligado' })"
   Write-Host 'Nada foi gravado na planilha.'
 }
