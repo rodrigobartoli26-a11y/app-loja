@@ -191,13 +191,18 @@ class Santander(unittest.TestCase):
             self.assertIn("nome novo", self.ps(pre + "Enviar $true"))
             self.assertIn("só a Produção", self.ps(pre + "Enviar $true", amb="sandbox"))
 
-    def test_procurar_c6_nao_mostra_valor(self):
-        Banco.movs = [mov(1, valor=987.65, dia=date.today().isoformat())]
-        s = self.ps("function Acesso { $c }; ProcurarC6")
-        self.assertIn("extrato conta: OK, lançamentos: 1, campos: transactionId", s)
-        self.assertIn("extrato /accountId: ", s)
-        self.assertIn("Fim da busca", s)
-        self.assertNotIn("987", s)
+    def test_c6_pelo_codigo_da_conta(self):
+        hoje = date.today().isoformat()
+        x = {**mov(1, valor=30.5, dia=hoje), "type": "PIX", "transactionName": "FULANO", "partieCnpjCpf": "123"}
+        Banco.movs = [x, {**x, "amount": 1000, "partieCnpjCpf": "59.000.000/0001-64"}, {**x, "amount": 12, "creditDebitType": "DEBITO"}, {**x, "amount": 4, "type": "TED"}]
+        s = self.ps("function Acesso { $c }; function Contas { , @([pscustomobject]@{ branchCode = '1'; number = '2'; accountId = 'ab-c'; companyCnpj = '59000000000164' }) }; $De = 'c6'; Testar $true")
+        self.assertIn("Pix de clientes 30,50 (1) | da própria empresa 1.000,00 | outras entradas 4,00 | saídas -12,00", s)
+        self.assertIn("PIX entrada 2", s)
+        self.assertNotIn("FULANO", s)
+        self.assertTrue(any(c.endswith("/balances/ab-c") for c, _ in Banco.pedidos))
+        q = [q for c, q in Banco.pedidos if c.endswith("/statements")][0]
+        self.assertEqual(q["account_id"], "ab-c")
+        self.assertNotIn("branch_code", q)
 
 
 if __name__ == "__main__":

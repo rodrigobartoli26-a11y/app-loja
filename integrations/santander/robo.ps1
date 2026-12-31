@@ -11,7 +11,7 @@ No modo testar só aparecem contagens. O modo conferir mostra saldo e lançament
   robo.ps1 simular    -Ambiente producao    soma o que caiu dos cartões e pergunta à planilha o que mudaria, sem gravar
   robo.ps1 gravar     -Ambiente producao    o mesmo, gravando na aba Conciliação, coluna "Caiu no banco"
   robo.ps1 agendar    -Ambiente producao    liga o gravar todo dia, no Agendador de Tarefas do Windows
-  robo.ps1 procurar                         só no Sandbox: mostra quais endereços da API existem lá (com -De c6 -Ambiente producao, o formato que o C6 aceita)
+  robo.ps1 procurar                         só no Sandbox: mostra quais endereços da API existem lá
 #>
 param(
   [Parameter(Mandatory = $true)][ValidateSet('configurar', 'testar', 'conferir', 'procurar', 'chave', 'simular', 'gravar', 'agendar')][string]$Modo,
@@ -132,11 +132,12 @@ function Movimento($x) {
   if ("$d" -match '^(\d{4}-\d{2}-\d{2})') { $dia = $Matches[1] }
   elseif ("$d" -match '^(\d{2})[/-](\d{2})[/-](\d{4})') { $dia = "$($Matches[3])-$($Matches[2])-$($Matches[1])" } # v1
   else { throw 'data fora do formato no extrato' }
-  @{ id = [string]$x.transactionId; dia = $dia; centavos = [long]($sinal * $cent); nome = [string]$x.transactionName }
+  @{ id = [string]$x.transactionId; dia = $dia; centavos = [long]($sinal * $cent); nome = [string]$x.transactionName; tipo = [string]$x.type; outro = ([string]$x.partieCnpjCpf -replace '\D', '') }
 }
 
 # Até 90 dias por pedido. O mesmo lançamento não pode entrar duas vezes na junção dos pedidos.
-function Extrato($c, [string]$agencia, [string]$conta, [datetime]$ini, [datetime]$fim) {
+# O C6 só responde pelo código interno da conta (accountId), visto em 31/12/2026.
+function Extrato($c, [string]$agencia, [string]$conta, [datetime]$ini, [datetime]$fim, [string]$codigo = '') {
   $tudo = New-Object Collections.ArrayList
   while ($ini -le $fim) {
     $ate = $ini.AddDays(88); if ($ate -gt $fim) { $ate = $fim }
@@ -146,6 +147,7 @@ function Extrato($c, [string]$agencia, [string]$conta, [datetime]$ini, [datetime
       $ini = $ate.AddDays(1); continue
     }
     $q = @{ branch_code = $agencia; account_number = $conta; dateInitial = $ini.ToString('yyyy-MM-dd'); dateFinal = $ate.ToString('yyyy-MM-dd') }
+    if ($codigo) { $q.Remove('branch_code'); $q.Remove('account_number'); $q.account_id = $codigo }
     foreach ($x in (NoCaminho { param($b) LerPaginas $c "$b/statements" $q 'não consegui ler o extrato' })) { [void]$tudo.Add((Movimento $x)) }
     $ini = $ate.AddDays(1)
   }
@@ -154,6 +156,21 @@ function Extrato($c, [string]$agencia, [string]$conta, [datetime]$ini, [datetime
 
 $FMT = New-Object Globalization.NumberFormatInfo; $FMT.NumberDecimalSeparator = ','; $FMT.NumberGroupSeparator = '.'; $FMT.NumberNegativePattern = 1
 function Reais([long]$centavos) { ([decimal]$centavos / 100).ToString('N2', $FMT) }
+
+# Por dia, sem nome de cliente. Dinheiro da própria empresa (Santander para C6) fica separado: não é venda.
+function ResumoC6($movs, [string]$empresa) {
+  foreach ($g in ($movs | Group-Object { $_.dia } | Sort-Object Name)) {
+    $v = @{ pix = [long]0; proprio = [long]0; entrou = [long]0; saiu = [long]0 }; $n = 0
+    foreach ($m in $g.Group) {
+      if ($m.centavos -lt 0) { $v.saiu += $m.centavos }
+      elseif ($empresa -and $m.outro -eq $empresa) { $v.proprio += $m.centavos }
+      elseif ($m.tipo -eq 'PIX') { $v.pix += $m.centavos; $n++ }
+      else { $v.entrou += $m.centavos }
+    }
+    Write-Host "  $($g.Name.Substring(8))/$($g.Name.Substring(5, 2))  Pix de clientes $(Reais $v.pix) ($n) | da própria empresa $(Reais $v.proprio) | outras entradas $(Reais $v.entrou) | saídas $(Reais $v.saiu)"
+  }
+  Write-Host "  Tipos: $(($movs | Group-Object { $_.tipo + $(if ($_.centavos -lt 0) { ' saída' } else { ' entrada' }) } | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+}
 
 function Testar([bool]$mostrar) {
   try {
@@ -165,12 +182,14 @@ function Testar([bool]$mostrar) {
     $hoje = (Get-Date).Date; $saldos = 0; $movs = 0
     foreach ($k in $contas) {
       $ag = ([string]$k.branchCode).PadLeft(4, '0'); $num = ([string]$k.number).PadLeft(12, '0')
-      $s = NoCaminho { param($b) Ler $c "$b/balances/$ag.$num" @{} 'não consegui ler o saldo' }
+      $cod = ''; $q = "$ag.$num"; if ($De -eq 'c6') { $cod = [string]$k.accountId; $q = [Uri]::EscapeDataString($cod) }
+      $s = NoCaminho { param($b) Ler $c "$b/balances/$q" @{} 'não consegui ler o saldo' }
       if ($null -ne $s.availableAmount) { $saldos++ }
-      $l = Extrato $c $ag $num $hoje.AddDays(1 - $Dias) $hoje
+      $l = Extrato $c $ag $num $hoje.AddDays(1 - $Dias) $hoje $cod
       $movs += $l.Count
       if ($mostrar) {
         Write-Host "`nConta final $($num.Substring(8)): saldo disponível R$ $($s.availableAmount)"
+        if ($De -eq 'c6') { ResumoC6 $l ([string]$k.companyCnpj -replace '\D', ''); continue }
         foreach ($m in ($l | Sort-Object { $_.dia })) { Write-Host "  $($m.dia.Substring(8))/$($m.dia.Substring(5, 2))  $((Reais $m.centavos).PadLeft(12))  $($m.nome)" }
         Write-Host ''
       }
@@ -217,29 +236,6 @@ function Procurar {
     }
   }
   Write-Host "`nFim da busca. Endereços que responderam: $achou. Nada foi gravado."
-}
-
-# C6 (31/12/2026): a conta aparece, mas o saldo no formato do Santander dá 408. Uma passada pelas formas possíveis, só consulta.
-# Mostra só o nome dos campos e quantos lançamentos vieram, nunca valores.
-function ProcurarC6 {
-  try { $c = Acesso; $k = @(Contas $c)[0] } catch { Parar "$($_.Exception.Message)." }
-  if (-not $k) { Parar 'o C6 não aparece.' }
-  $ag = ([string]$k.branchCode).PadLeft(4, '0'); $n = [string]$k.number; $n12 = $n.PadLeft(12, '0'); $nd = ($n + $k.checkDigit).PadLeft(12, '0'); $id = [Uri]::EscapeDataString([string]$k.accountId)
-  $hoje = (Get-Date).Date; $per = "dateInitial=$($hoje.AddDays(-4).ToString('yyyy-MM-dd'))&dateFinal=$($hoje.ToString('yyyy-MM-dd'))&_limit=50&_offset=1"
-  $formas = [ordered]@{
-    'saldo accountId' = "balances/$id"; 'saldo agencia.conta' = "balances/$ag.$n12"; 'saldo agencia.conta+digito' = "balances/$ag.$nd"
-    'extrato conta' = "statements?branch_code=$ag&account_number=$n12&$per"; 'extrato conta+digito' = "statements?branch_code=$ag&account_number=$nd&$per"
-    'extrato account_id' = "statements?account_id=$id&$per"; 'extrato accountId' = "statements?accountId=$id&$per"; 'extrato /accountId' = "statements/${id}?$per"
-  }
-  foreach ($f in $formas.Keys) {
-    try {
-      $r = Pedir @{ Method = 'Get'; Uri = "$($c.Base)/bank_account_information/$script:VERSAO/banks/$BANCO/$($formas[$f])"; Certificate = $c.Cert; Headers = $c.Cab } 'erro'
-      $txt = 'OK, campos: ' + ($r.PSObject.Properties.Name -join ', ')
-      if ($r.PSObject.Properties.Name -contains '_content') { $l = @($r._content | Where-Object { $null -ne $_ }); $txt = "OK, lançamentos: $($l.Count)"; if ($l.Count) { $txt += ', campos: ' + ($l[0].PSObject.Properties.Name -join ', ') } }
-    } catch { $txt = $_.Exception.Message }
-    Write-Host "${f}: $txt"
-  }
-  Write-Host 'Fim da busca. Nada foi gravado.'
 }
 
 function ArquivoChave { Join-Path (Pasta) 'chave.json' }
@@ -320,7 +316,7 @@ function Agendar {
 if ($env:ROBO_SANTANDER_SO_FUNCOES) { return } # testes
 switch ($Modo) {
   'configurar' { Configurar }
-  'procurar' { if ($De -eq 'c6') { ProcurarC6 } else { Procurar } }
+  'procurar' { Procurar }
   'chave' { Chave }
   'agendar' { Agendar }
   { $_ -in 'simular', 'gravar' } { Enviar ($Modo -eq 'gravar') }
