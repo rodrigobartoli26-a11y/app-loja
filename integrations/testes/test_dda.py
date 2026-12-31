@@ -39,17 +39,17 @@ class Banco(BaseHTTPRequestHandler):
         self.responder(201, C.areas[0])
 
     def do_DELETE(self):
-        type(self).areas = []
+        type(self).areas = []  # a outra área some junto: basta para o teste
         self.responder(204)
 
     def do_GET(self):
         C, u = type(self), urlparse(self.path)
         if u.path == HUB:
-            return self.responder(200, {"_content": [{k: a[k] for k in ("id", "description")} for a in C.areas]})
+            return self.responder(200, {"_content": [{k: a[k] for k in ("id", "description")} for a in C.areas] if "_offset=0" not in u.query else []})
         for a in C.areas:
             if u.path == HUB + "/" + a["id"]:
                 return self.responder(200, a)
-        assert u.path == HUB + "/w1/authorized_direct_debits", u.path
+        assert u.path in (HUB + "/w1/authorized_direct_debits", HUB + "/w2/authorized_direct_debits"), u.path
         q = parse_qs(u.query)
         if q.get("titleOrigin") == [C.origem]:
             return self.responder(200, {"_content": [BOLETO]})
@@ -122,7 +122,7 @@ class Dda(unittest.TestCase):
 
     def test_olhar_nao_muda_nada(self):
         Banco.pagina = "nenhuma"
-        Banco.areas = [{"id": i, "description": "Meu Crepe DDA", "bankSlipPaymentsActive": f} for i, f in (("w1", True), ("w1", False))]
+        Banco.areas = [{"id": i, "description": "Meu Crepe DDA", "bankSlipPaymentsActive": f} for i, f in (("w1", True), ("w2", False))]
         s = self.ps("SIM", "Olhar")
         self.assertIn("Áreas 'Meu Crepe DDA': 2", s)
         self.assertEqual(s.count("sem datas: erro"), 2)
@@ -131,6 +131,7 @@ class Dda(unittest.TestCase):
     def test_desfazer(self):
         Banco.areas = [{"id": "w1", "description": "Meu Crepe DDA"}, {"id": "outra", "description": "x"}]
         self.assertIn("Áreas apagadas no banco: 1", self.ps(codigo="Desfazer"))
+        self.assertIn("FALHOU: não achei nenhuma área", self.ps(codigo="Desfazer"))
 
 
 if __name__ == "__main__":
