@@ -48,8 +48,9 @@ class Banco(BaseHTTPRequestHandler):
             return self.responder(200, {"_content": C.areas})
         assert u.path == HUB + "/w1/authorized_direct_debits", u.path
         q = parse_qs(u.query)
-        assert q["_limit"] == ["200"] and "initialDueDate" in q and "finalDueDate" in q
-        if q["_PageNumber"] == [C.pagina]:
+        if q.get("titleOrigin") == [C.origem]:
+            return self.responder(200, {"_content": [BOLETO]})
+        if q.get("_PageNumber") == [C.pagina]:
             return self.responder(200, {"_content": [BOLETO]})
         self.responder(404, {"_errorCode": "30000", "_message": "404 NOT_FOUND", "_details": "Resource failed",
                              "_errors": [{"_code": "70805", "_message": "Boletos não encontrados"}]})
@@ -58,7 +59,7 @@ class Banco(BaseHTTPRequestHandler):
 @unittest.skipUnless(PWSH, "sem pwsh")
 class Dda(unittest.TestCase):
     def setUp(self):
-        Banco.criadas, Banco.areas, Banco.exige, Banco.pagina = [], [], False, "1"
+        Banco.criadas, Banco.areas, Banco.exige, Banco.pagina, Banco.origem = [], [], False, "1", ""
         self.srv = HTTPServer(("127.0.0.1", 0), Banco)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.addCleanup(self.srv.server_close)
@@ -96,6 +97,14 @@ class Dda(unittest.TestCase):
         self.assertIn("chave: LIGADO", s)
         self.assertNotIn("Digite", self.ps())  # já ligado: não pergunta de novo
         self.assertEqual(len(Banco.criadas), 2)
+
+    def test_diagnostico_acha_por_outro_filtro(self):
+        Banco.pagina, Banco.origem = "nenhuma", "OWN"
+        s = self.ps("sim")
+        self.assertIn("30 dias, sem filtro: erro (código 404)", s)
+        self.assertIn("30 dias, origem própria: 1 boletos", s)
+        self.assertNotIn("sem datas", s)
+        self.assertIn("05/01    2.420,21  MATEUS", s)
 
     def test_pagamento_so_com_sim(self):
         Banco.exige = True
