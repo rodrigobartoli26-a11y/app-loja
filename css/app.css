@@ -760,3 +760,7 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .demora { text-align: center; font-size: 17px; } .busca .demora { margin-top: 26px; } .demora p { margin: 0 0 12px !important; } .demora button { min-height: 50px; padding: 8px 22px; font: inherit; font-size: 18px; font-weight: 800; color: var(--amarelo); background: #000; border: 2px solid var(--amarelo); border-radius: 12px; }
 :is(.abrindo, .salvando, .busca, .demora)[hidden] { display: none; } .toast { z-index: 95; }
 .tela.buscando > :not(.cab-tela, .busca, .segue, .com-segue), .tela.buscando > .com-segue > :not(.segue) { display: none !important; }
+
+/* Contas a pagar: pagamentos que saíram do C6, para confirmar */
+.c6-pg .linha { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 17px; font-weight: 700; line-height: 1.25; } .c6-pg .linha b { white-space: nowrap; } .c6-pg .linha small, .c6-op small { display: block; margin: 0 0 4px; font-weight: 500; }
+.c6-op { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; margin-bottom: 8px; text-align: left; } .c6-op b { white-space: nowrap; }

@@ -82,6 +82,19 @@
       return abre(id, !!grupos[id], esc(x.forn) + (x.forn === 'Eco Frutas' ? ' (hortifruti)' : ''), r[0], r[1]) + (!grupos[id] ? '' : !tem ? '<p class="nota fi-dica">' + (l && x.contas.length ? 'Nenhuma conta do ' + x.forn + ' nessas datas. Escolha "Todas as datas" para ver as outras.' : x.dica) + '</p>' : l ? grupo(l) : HortiPix.html(x, dados.hoje));
     }).join('');
   }
+  // Pagamentos que o robô viu sair do C6 e que parecem ser destas contas (PagamentosC6.gs). Um toque dá a baixa; "Não é" some com a sugestão.
+  function desenharC6() {
+    const l = (dados.c6 || []).map(p => Object.assign({}, p, { l: p.contas.map(k => dados.abertas.find(c => c.chave === k)).filter(Boolean) })).filter(p => p.l.length); if (!l.length) return '';
+    const nome = c => esc(nomeDe(c)[0]) + '<small class="nota">' + esc([nomeDe(c)[1], c.venc ? 'vence ' + dm(c.venc) : ''].filter(Boolean).join(', ')) + '</small>';
+    return '<h2 class="secao">Saiu do C6: confirme</h2>' + l.map(p => '<div class="cartao c6-pg" data-c6="' + esc(p.cod) + '"><div class="linha"><span>' + (p.escolher ? 'Qual destas foi paga?' : p.l.map(nome).join('')) + '</span><b>' + reais(p.v) + '</b></div><p class="nota">' + (p.tipo === 'BOLETO' ? 'Boleto pago' : 'Pago') + ' em ' + dm(p.d) + (p.tipo === 'BOLETO' ? '. Achei pelo valor e pela data.' : '') + '</p>' +
+      (p.escolher ? p.l.map(c => '<button type="button" class="btn-acao c6-op" data-sim="' + esc(c.chave) + '"><span>' + nome(c) + '</span><b>✓ É esta</b></button>').join('') + '<button type="button" class="btn-acao" data-nao>✕ Nenhuma</button>' : '<div class="eq-acoes"><button type="button" class="btn-acao" data-nao>✕ Não é esta</button><button type="button" class="btn-acao forte" data-sim>✓ Confirmar</button></div>') + '</div>').join('');
+  }
+  $('fiC6').addEventListener('click', e => {
+    const b = e.target.closest('[data-sim], [data-nao]'); if (!b || ocupado) return;
+    const p = dados.c6.find(x => x.cod === b.closest('[data-c6]').dataset.c6), sim = b.dataset.sim; if (!p) return;
+    if (sim === undefined) return gravar({ op: 'c6nao', cod: p.cod, chaves: p.contas }, 'Certo, não é essa. A conta continua em aberto.');
+    gravar({ op: 'c6sim', cod: p.cod, chaves: p.escolher ? [sim] : p.contas }, 'Baixa feita em ' + dm(p.d) + '. Errou? Desfaça em "Pagas".');
+  });
   // Faixas de vencimento: começam fechadas. Com filtro, abertas.
   const faixas = l => { const g = [['Vencidas', []], ['Hoje e próximos 7 dias', []], ['Depois', []], ['Sem vencimento', []]]; l.forEach(c => { const n = c.venc ? dias(dados.hoje, c.venc) : null; g[n === null ? 3 : n < 0 ? 0 : n <= 7 ? 1 : 2][1].push(c); }); return g.filter(x => x[1].length); };
   $('fiPer').addEventListener('change', () => { aberta = ''; document.querySelectorAll('.fiDatas').forEach(x => { x.hidden = $('fiPer').value !== 'datas'; }); if (dados) desenhar(); });
@@ -93,7 +106,8 @@
 
   function desenhar() {
     const tem = !!dados; const vistas = tem ? noFiltro(outras()) : [], per = tem ? periodo() : null; $('fiFiltro').hidden = $('fiGeral').hidden = !tem; $('fiRel').hidden = !tem || !dados.abertas.length; $('fiNova').hidden = !tem || !$('fiForm').hidden;
-    if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = $('fiPix').innerHTML = $('fiOutras').innerHTML = ''; return; }
+    if (!tem) { $('fiLista').innerHTML = $('fiGuardadas').innerHTML = $('fiPix').innerHTML = $('fiOutras').innerHTML = $('fiC6').innerHTML = ''; return; }
+    $('fiC6').innerHTML = desenharC6();
     const todas = noFiltro(dados.abertas), semData = per ? totalDe(dados.abertas.filter(c => !c.venc)) : 0;
     $('fiGeral').innerHTML = '<span>' + nomeTotal(per) + '</span><b>' + reais(totalDe(todas)) + '</b><small>' + (todas.length === 1 ? '1 conta' : todas.length + ' contas') + (per ? '' : ', vencidas e a vencer') + (semData ? '. Fora da soma: ' + reais(semData) + ' sem data de vencimento' : '') + '</small>';
     $('fiPix').innerHTML = desenharPix();
@@ -187,7 +201,7 @@
   $('fiCancelar').onclick = fecharForm;
   $('fiForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const oque = $('fiOque').value.trim(), valor = num($('fiValor').value), venc = $('fiVenc').value;
+    const oque = $('fiOque').value.trim(), valor = num($('fiValor').value), venc = $('fiVencto').value;
     if (oque.length < 3) return erro('Escreva o que é a conta.');
     if (!(valor > 0)) return erro('Coloque o valor.');
     erro('');

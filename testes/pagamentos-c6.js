@@ -1,0 +1,35 @@
+// Pagamentos do C6 ligados às contas em aberto (PagamentosC6.gs). Uso: node testes/pagamentos-c6.js
+const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert'), iso = d => new Date(d + 'T00:00:00Z');
+const g = vm.createContext({ console, Date, linhas: [], gravou: {}, pagou: null, fixou: [], Utilities: { formatDate: d => d.toISOString().slice(0, 10) } });
+const pasta = path.join(__dirname, '..', 'apps-script');
+fs.readdirSync(pasta).filter(f => f.endsWith('.gs')).forEach(f => vm.runInContext(fs.readFileSync(path.join(pasta, f), 'utf8'), g, { filename: f }));
+g.lanc = { getSpreadsheetTimeZone: () => 'UTC', getSheetByName: () => ({ getRange: (l, c) => ({ setValue: v => { g.gravou[l + ',' + c] = v; } }) }) };
+vm.runInContext("linhas_=()=>linhas; contas_=()=>lista; fixas_=()=>({abertas:fx}); pagarContas_=(x,l,d,n,como)=>{pagou=[l.map(c=>c.chave),d.data,como];return null}; fixaAcao_=d=>{fixou.push([d.chave,d.data]);return null};", g);
+const pg = (cod, d, nome, v, tipo = 'BOLETO', nao = '') => [iso(d), nome, v, tipo, '', '', cod, nao], ct = (chave, oque, valor, venc, pago = '') => ({ chave, oque, valor, venc, pago, temPgto: !!pago });
+const sug = (linhas, contas) => { g.linhas = linhas; g.lista = contas; return JSON.parse(vm.runInContext("JSON.stringify(pcSugestoes_(lanc,'2030-01-20',lista))", g)).map(s => [s.cod, s.escolher, s.contas]); };
+const A = ct('a', 'Mateus NF 1', 100, '2030-01-15');
+assert.deepStrictEqual(sug([pg('p1', '2030-01-14', 'ITAÚ', 100)], [A]), [['p1', false, ['a']]], 'boleto: valor e data');
+assert.deepStrictEqual(sug([pg('p1', '2030-01-14', 'ITAÚ', 100)], [ct('a', 'Mateus', 100, '2030-01-15', '2030-01-14')]), [], 'já tem baixa');
+assert.deepStrictEqual(sug([pg('p1', '2030-01-14', 'ITAÚ', 100.01)], [A]), [], 'valor diferente');
+assert.deepStrictEqual(sug([pg('p1', '2030-01-01', 'ITAÚ', 100)], [A]), [], 'longe do vencimento');
+assert.deepStrictEqual(sug([pg('p1', '2030-01-14', 'Pix enviado para RR', 100, 'PIX')], [A]), [], 'Pix para outro nome');
+assert.deepStrictEqual(sug([pg('p1', '2030-01-14', 'Pessoa física', 100, 'PIX')], [A]), [], 'pessoa física não é procurada');
+assert.deepStrictEqual(sug([pg('p1', '2030-01-14', 'ITAÚ', 100, 'BOLETO', 'a')], [A]), [], 'a pessoa disse que não é');
+const B = ct('b', 'Caixa Mix B', 100, '2030-01-16');
+assert.deepStrictEqual(sug([pg('p1', '2030-01-14', 'ITAÚ', 100)], [A, B]), [['p1', true, ['a', 'b']]], 'duas iguais: a pessoa escolhe');
+assert.deepStrictEqual(sug([pg('p1', '2030-01-14', 'ITAÚ', 100), pg('p2', '2030-01-14', 'ITAÚ', 100)], [Object.assign({}, A, { pago: '2030-01-14' }), B]), [['p2', false, ['b']]], 'escolheu uma: o outro pagamento fica com a outra');
+const r1 = ct('r1', 'RR NF 1', 60, '2030-01-15'), r2 = ct('r2', 'RR NF 2', 40, '2030-01-15'), rr = [pg('p1', '2030-01-14', 'Pix enviado para DISTRIBUIDORA RR', 100, 'PIX')];
+assert.deepStrictEqual(sug(rr, [r1, r2]), [['p1', false, ['r1', 'r2']]], 'um Pix para duas notas');
+assert.deepStrictEqual(sug(rr, [Object.assign({}, r1, { pago: '2030-01-14' }), r2]), [], 'uma das duas já paga: não sugere');
+const resp = (d, fx = []) => { g.d = d; g.fx = fx; g.pagou = null; g.fixou = []; g.gravou = {}; return vm.runInContext("pcResposta_({lanc:lanc,cp:{}},d,{nome:'Dono'},'2030-01-20','agora')", g); };
+sug(rr, [r1, r2]);
+assert.strictEqual(resp({ op: 'c6sim', cod: 'p1', chaves: ['r1', 'r2'] }), null); assert.deepStrictEqual(JSON.parse(JSON.stringify(g.pagou.slice(0, 2))), [['r1', 'r2'], '2030-01-14'], 'baixa com a data do banco');
+assert.strictEqual(resp({ op: 'c6sim', cod: 'p1', chaves: ['r1', 'x'] }).mudou, true); assert.strictEqual(g.pagou, null, 'conta que sumiu: não grava nada');
+assert.strictEqual(resp({ op: 'c6sim', cod: 'zz', chaves: ['r1'] }).mudou, true);
+assert.strictEqual(resp({ op: 'c6sim', cod: 'p1', chaves: ['fixa|2030-01|LINX'] }, [{ chave: 'fixa|2030-01|LINX' }]), null); assert.deepStrictEqual(JSON.parse(JSON.stringify(g.fixou)), [['fixa|2030-01|LINX', '2030-01-14']]);
+assert.strictEqual(resp({ op: 'c6sim', cod: 'p1', chaves: ['fixa|2030-01|LINX'] }).mudou, true, 'fixa já paga');
+assert.strictEqual(resp({ op: 'c6nao', cod: 'p1', chaves: ['r1', 'r2'] }), null); assert.strictEqual(g.gravou['2,8'], 'r1\nr2');
+// A planilha continua com os mesmos textos.
+g.s = { d: '2030-01-14', v: 10000, tipo: 'BOLETO', nome: 'ITAÚ', pf: false }; g.l2 = [A, B];
+assert.deepStrictEqual(JSON.parse(vm.runInContext('JSON.stringify(pcAchar_(s,l2))', g)), ['Escolher', 'Mateus NF 1 OU Caixa Mix B']);
+console.log('Pagamentos do C6 OK.');

@@ -205,6 +205,7 @@
     <div id="fiMenu" class="grade menu dois"></div>
     <div id="fiContas" hidden>
     <p id="fiInfo" class="info" role="status"></p>
+    <div id="fiC6"></div>
     <div id="fiVenc"></div>
     <div id="fiFiltro" class="fi-filtro" hidden>
       <select id="fiPer" class="campo" aria-label="Quais contas mostrar?"><option value="todas">Todas as datas</option><option value="venc">Vencidas</option><option value="hoje">Vencem hoje</option><option value="sem">Esta semana</option><option value="sem2">Semana que vem</option><option value="mes">Este mês</option><option value="prox">Mês que vem</option><option value="datas">Escolher as datas</option></select>
@@ -221,7 +222,7 @@
     <form id="fiForm" class="cartao destaque" hidden novalidate>
       <label for="fiOque">O que é</label><input id="fiOque" class="campo" maxlength="120" autocomplete="off" placeholder="Ex.: Aluguel de janeiro">
       <label for="fiValor">Valor (R$)</label><input id="fiValor" class="campo num" inputmode="decimal" autocomplete="off" placeholder="0,00">
-      <label for="fiVenc">Vencimento</label><input id="fiVenc" class="campo" type="date" data-vazio>
+      <label for="fiVencto">Vencimento</label><input id="fiVencto" class="campo" type="date" data-vazio>
       <p class="nota">Sem data de vencimento? Deixe em branco.</p>
       <p id="fiErro" class="aviso" role="alert" hidden></p>
       <div class="dois"><button type="button" class="btn-acao" id="fiCancelar">Voltar</button><button type="submit" class="btn-acao forte">✓ Incluir</button></div>
