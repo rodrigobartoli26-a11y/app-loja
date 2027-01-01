@@ -189,7 +189,7 @@
     dados = doRef; if (faltando) { pedido++; faltando = false; App.largar('resultado'); } // voltou para um mês que já tem
     $('rsCorpo').innerHTML = (dados.franquia ? '' : '<p class="aviso">Não consegui abrir a cópia da franquia: faltam as metas, as contas e as vendas antigas.</p>') + (aba === 'R' ? limites(ini, fim) : doMes ? (dados.gestao ? dreGestao(dados.gestao) : dados.franquia ? avisoAntigo(ini) + dre(ini) : '') : resultado(ini, fim));
   }
-  // Relatório em imagem. No DRE do mês vão todas as linhas abertas, mesmo as fechadas na tela.
+  // Relatório em PDF. No DRE do mês vão todas as linhas abertas, mesmo as fechadas na tela.
   $('rsRel').onclick = () => {
     const caixa = document.createElement('div'), antes = abertos, doMes = aba === 'D' && modo === 'M';
     if (doMes) { abertos = { v: true, c: true, a: true, f: true }; GRUPO.forEach(g => { abertos['gv' + g] = true; }); caixa.innerHTML = dados.gestao ? dreGestao(dados.gestao) : dre(periodo()[0]); caixa.querySelectorAll('[data-dre="comp"], [data-dre="prev"], [data-fluxo]').forEach(b => b.remove()); abertos = antes; }

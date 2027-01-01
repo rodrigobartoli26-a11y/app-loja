@@ -1,4 +1,4 @@
-// Relatórios do Financeiro em imagem (Contas, Vendas, CMV e DRE). A imagem é feita do que está na tela, então os números são sempre os mesmos.
+// Relatórios do Financeiro em PDF (Contas, Vendas, CMV, DRE, mês e conferência); a lista do Pix do hortifruti segue em imagem. São feitos do que está na tela, então os números são sempre os mesmos.
 // O celular abre a lista de apps para mandar; nada fica guardado no app.
 (function () {
   const limpo = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
@@ -30,7 +30,7 @@
   // Resultado final: caixa inteira amarela ou vermelha (passou, negativo), como no total do fechamento. As outras linhas só têm a letra colorida.
   function desenhar(titulo, sub, ls, pdf) {
     ls.filter(l => l.caixa).forEach(l => { l.fundo = l.cor === '#A30D12' ? '#C00000' : '#FFB62C'; l.cor = l.fundo === '#C00000' ? '#FFFFFF' : '#000'; });
-    const W = pdf ? 760 : 1080, X = 60, D = W - 60, cv = document.createElement('canvas'), F = (w, n) => w + ' ' + n + 'px "Baloo 2", system-ui, sans-serif';
+    const W = pdf ? 1400 : 1080, X = 60, D = W - 60, cv = document.createElement('canvas'), F = (w, n) => w + ' ' + n + 'px "Baloo 2", system-ui, sans-serif';
     let c = cv.getContext('2d');
     const quebra = (s, f, larg) => { c.font = f; const r = []; let a = ''; s.split(' ').forEach(p => { const n = a ? a + ' ' + p : p; if (a && c.measureText(n).width > larg) { r.push(a); a = p; } else a = n; }); if (a) r.push(a); return r; };
     const t = (s, x, y, f, cor, al) => { c.font = f; c.fillStyle = cor || '#000'; c.textAlign = al || 'left'; c.fillText(s, x, y); };
@@ -69,9 +69,9 @@
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); Envio.cabecalho(c, W, titulo, sub); passar(true);
     Envio.rodape(c, W, fimY);
     return cv.toDataURL('image/jpeg', 0.9);
-    // PDF: folhas no formato A4, mais estreitas que a imagem para a letra sair maior no celular. Cada folha é desenhada de novo, só com os blocos que cabem.
+    // PDF: folhas A4, com letra de tamanho normal de documento. Cada folha é desenhada de novo, só com os blocos que cabem.
     function paginas() {
-      const H = Math.round(W * 1.414), E = 1.5, cortes = [], fim = (cv.width = W, passar(false, cortes));
+      const H = Math.round(W * 1.414), E = 1.2, cortes = [], fim = (cv.width = W, passar(false, cortes));
       cortes.push(fim);
       const ini = [0];
       for (let i = 1; i < cortes.length; i++) { const a = ini[ini.length - 1], topo = a ? 40 : 0; if (cortes[i] - a + topo > H - 60 && cortes[i - 1] > a) ini.push(cortes[i - 1]); }
@@ -107,12 +107,12 @@
     return new Blob(partes, { type: 'application/pdf' });
   }
   // raiz: elemento com o conteúdo; antes: linhas a mais no começo.
-  function enviar(titulo, sub, raiz, antes, pdf) {
+  function enviar(titulo, sub, raiz, antes, imagem) {
     const ls = (antes || []).concat(linhas(raiz));
     if (!ls.length) return App.toast('⚠ Nada para mostrar neste período.');
     const nome = titulo.charAt(0) + titulo.slice(1).toLowerCase().replace(/cmv|dre/g, x => x.toUpperCase()) + ' ' + sub.replace(/[\/\\:]/g, '-');
-    if (!pdf) return Envio.compartilhar(desenhar(titulo, sub, ls), nome);
-    return Envio.compartilhar(URL.createObjectURL(pdfDe(desenhar(titulo, sub, ls, true), 1140, Math.round(760 * 1.414) * 1.5)), nome, true);
+    if (imagem) return Envio.compartilhar(desenhar(titulo, sub, ls), nome);
+    return Envio.compartilhar(URL.createObjectURL(pdfDe(desenhar(titulo, sub, ls, true), 1680, Math.round(1400 * 1.414) * 1.2)), nome, true);
   }
   window.Relatorio = { enviar };
 })();
