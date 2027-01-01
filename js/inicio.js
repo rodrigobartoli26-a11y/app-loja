@@ -191,8 +191,8 @@
   }
   // Contagem semanal: o que deu diferente do esperado e a conta de onde saiu o esperado.
   function listaDiferencas(a) {
-    return '<p class="nota">' + esc(a.sub.split('. ')[0]) + '</p><div class="av-contas">' + a.diferencas.map(x => '<div><span>' + esc(App.nome(x.n)) + '<small>' + esc(App.detalhe(x.n)) + '</small><small>Tinha ' + qt(x.antes) + ', entrou ' + qt(x.entrou) + ', saiu ' + qt(x.saiu) + '</small></span><b>' +
-      (x.dif > 0 ? '▲ sobrou ' : '▼ faltou ') + qt(Math.abs(x.dif)) + '<small>Esperado ' + qt(x.esp) + '</small><small>Contado ' + qt(x.tem) + '</small></b></div>').join('') + '</div>';
+    return '<p class="nota">' + esc(a.sub.split('. ')[0]) + '</p>' + ((a.semBaixa || []).length ? '<p class="nota"><b>Dias sem nenhuma baixa:</b> ' + esc(a.semBaixa.join(', ')) + '</p>' : '') + '<p class="nota">Pode ser baixa esquecida, erro de contagem, perda ou receita maior.</p><div class="av-contas">' + a.diferencas.map(x => '<div><span>' + esc(App.nome(x.n)) + '<small>' + esc(App.detalhe(x.n)) + '</small><small>Tinha ' + qt(x.antes) + ', entrou ' + qt(x.entrou) + ', saiu ' + qt(x.saiu) + '</small></span><b>' +
+      (x.dif > 0 ? '▲ sobrou ' : '▼ faltou ') + qt(Math.abs(x.dif)) + (x.rs ? '<small>' + reais(x.rs) + '</small>' : '') + '<small>Deveria ter ' + qt(x.esp) + '</small><small>Contou ' + qt(x.tem) + '</small></b></div>').join('') + '</div>';
   }
   // Envelope em dúvida: a Gestão compara com a foto, completa o lacre se faltar e marca "Conferido".
   function aprovar(a) {

@@ -26,8 +26,28 @@
       return `<button type="button" class="botao-lista" data-abrir="${i}"><b>Lista das ${hora(l.criada)} • ${esc(l.quem)}</b><small>${n} ite${n > 1 ? 'ns' : 'm'} • ${l.enviada ? 'pegou ' + ok : 'falta enviar a imagem'}</small></button>`;
     }).join('') : '<p class="dica">Nenhuma lista aberta.</p>';
   }
-  $('dNova').onclick = () => { atual = { criada: new Date().toISOString(), quem: App.usuario(), itens: {}, peguei: {} }; montar(); };
+  $('dNova').onclick = () => { const s = sugestao(); atual = { criada: new Date().toISOString(), quem: App.usuario(), itens: s, peguei: {}, sugeridos: Object.keys(s) }; montar(); };
   $('dAbertas').addEventListener('click', e => { const b = e.target.closest('[data-abrir]'); if (b) { atual = listas[Number(b.dataset.abrir)]; desenharPegar(); } });
+
+  // ---------- Sugestão do dia ----------
+  // O gasto de um dia (média do que foi buscado, quando houver; senão a base de dezembro), no máximo a ideal de hoje.
+  // Se ontem ela buscou bem mais que o normal, o excesso sai da sugestão de hoje.
+  const diaTxt = d => d.toLocaleDateString('sv-SE');
+  function sugestao() {
+    const hoje = new Date(), ontem = new Date(hoje - 864e5), d1 = ontem.getDay(), d2 = new Date(hoje - 2 * 864e5).getDay(), out = {};
+    let u = null; try { u = JSON.parse(localStorage.getItem('depUltima') || 'null'); } catch (e) { /* sem a de ontem */ }
+    // Uma sugestão por dia: depois da primeira baixa ou com lista aberta de hoje, a nova lista começa vazia.
+    if ((u && u.dia === diaTxt(hoje)) || listas.some(l => diaTxt(new Date(l.criada)) === diaTxt(hoje))) return out;
+    lista().forEach(i => {
+      const base = CONFIG.SUGESTAO[i.item], teto = metaDe(i);
+      if (base === undefined && i.media === undefined) return;
+      let q = i.media !== undefined ? i.media : base ? base[d1] : teto;
+      if (u && u.dia === diaTxt(ontem) && base) q -= Math.max(0, (u.itens[i.item] || 0) - base[d2]);
+      if (teto != null) q = Math.min(q, teto);
+      if (q > 0) out[i.item] = Math.round(q * 100) / 100;
+    });
+    return out;
+  }
 
   // ---------- 1. Montar ----------
   let original = '{}'; // como a lista estava ao abrir: "Limpar" e "Voltar sem salvar" voltam para ela
@@ -69,9 +89,9 @@
       $('dItens').innerHTML = achou.map(linhaItem).join('') || '<p class="dica">Nenhum item com esse nome.</p>';
       return;
     }
-    const grupos = [];
-    lista().forEach(i => { let g = grupos.find(x => x.local === i.local); if (!g) grupos.push(g = { local: i.local, itens: [] }); g.itens.push(i); });
-    $('dItens').innerHTML = grupos.map(g => {
+    const grupos = [], sug = atual.sugeridos || [], doTopo = lista().filter(i => sug.includes(i.item));
+    lista().filter(i => !sug.includes(i.item)).forEach(i => { let g = grupos.find(x => x.local === i.local); if (!g) grupos.push(g = { local: i.local, itens: [] }); g.itens.push(i); });
+    $('dItens').innerHTML = (doTopo.length ? '<h2 class="secao">Sugerido para hoje: confira e mude se precisar</h2>' + doTopo.map(linhaItem).join('') + '<h2 class="secao">Conferir se falta</h2>' : '') + grupos.map(g => {
       const n = g.itens.filter(i => atual.itens[i.item]).length, ab = !!abertos[g.local];
       return `<button type="button" class="grupo-cab${ab ? ' aberto' : ''}${n ? ' tem' : ''}" data-grupo="${esc(g.local)}" aria-expanded="${ab}">
           <span class="seta" aria-hidden="true">${ab ? '▾' : '▸'}</span><b>${esc(g.local)}</b><small>${n ? '✓ ' + n + ' na lista' : g.itens.length + (g.itens.length > 1 ? ' itens' : ' item')}</small></button>` +
@@ -136,6 +156,7 @@
     $('dProg').hidden = !env; $('dProg').textContent = `Pegou ${n} de ${itens.length}`;
     $('dConcluir').disabled = !n; $('dConcluir').textContent = n ? '✓ Já busquei e conferi: dar baixa' : 'Marque o que pegou para dar baixa';
     $('dDesmarcar').hidden = !n;
+    $('dTudo').hidden = n === itens.length;
   }
   $('dLista').addEventListener('click', e => {
     const c = e.target.closest('[data-pegar]'), m = e.target.closest('[data-p]'), g = e.target.closest('[data-pg]');
@@ -146,6 +167,7 @@
       if (v > 0) atual.peguei[it] = v; else delete atual.peguei[it]; guardar(); desenharPegar();
     }
   });
+  $('dTudo').onclick = () => { Object.keys(atual.itens).forEach(it => { if (atual.peguei[it] == null) atual.peguei[it] = atual.itens[it]; }); guardar(); desenharPegar(); };
   $('dEditar').onclick = montar;
   $('dDesmarcar').onclick = async () => { if (await App.confirmar('Tem certeza que quer desmarcar tudo e voltar para a lista original?', '↩ Desmarcar', 'Voltar')) { atual.peguei = {}; guardar(); desenharPegar(); } };
   // Manda a lista como imagem, separada por lugar (mesmo visual das outras imagens do app).
@@ -199,6 +221,11 @@
     if (!(await App.confirmar(txt, '✓ Dar baixa', 'Voltar'))) return desenharPegar();
     await Fila.adicionar('deposito', { quem: App.usuario(), quando: new Date().toISOString(), itens: pegou.map(it => ({ item: it, qtd: atual.peguei[it] })),
       faltaram: falta.map(it => ({ item: it, qtd: atual.itens[it], motivo: motivoDe(it) })) });
+    // o que saiu hoje, para a sugestão de amanhã
+    let u = null; try { u = JSON.parse(localStorage.getItem('depUltima') || 'null'); } catch (e) { /* começa de novo */ }
+    if (!u || u.dia !== diaTxt(new Date())) u = { dia: diaTxt(new Date()), itens: {} };
+    pegou.forEach(it => { u.itens[it] = (u.itens[it] || 0) + atual.peguei[it]; });
+    localStorage.setItem('depUltima', JSON.stringify(u));
     listas = listas.filter(l => l !== atual); guardar(); atual = null;
     App.toast(navigator.onLine ? '✓ Baixa registrada.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     desenharInicio();
