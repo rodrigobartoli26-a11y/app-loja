@@ -132,7 +132,7 @@
     dados = j; aberta = ''; desenhar(); App.toast('✓ ' + msg); return true;
   }
 
-  // Relatório em imagem: as mesmas partes da tela, com tudo aberto. Com o filtro de datas, só as contas dessas datas (as do RR também, porque têm vencimento).
+  // Relatório em PDF: as mesmas partes da tela, com tudo aberto. Com o filtro de datas, só as contas dessas datas (as do RR também, porque têm vencimento).
   $('fiRel').onclick = () => {
     const per = periodo(), raiz = document.createElement('div'), l = per ? dados.abertas.filter(c => dentro(c.venc, per)) : outras(), lin = (a, v) => ({ t: 'lin', a, v, cor: '#000' });
     if (per && !l.length) return App.toast('⚠ Nenhuma conta nessas datas.');

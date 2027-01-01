@@ -40,7 +40,7 @@
     const l = g.notas.map(x => ({ t: 'lin', forte: true, a: dm(x.d) + (x.d ? ', ' + semana(x.d) : ''), sub: App.trocarNomes(x.det), v: reais(x.valor), cor: '#000' }));
     const a = g.notas[0].d, b = g.notas[g.notas.length - 1].d;
     return Relatorio.enviar('PAGAR ' + g.forn.toUpperCase() + ' POR PIX', 'notas de ' + dm(a) + (a === b ? '' : ' a ' + dm(b)), document.createElement('div'),
-      [{ t: 'sec', a: 'Dia da nota', v: 'Valor' }].concat(l, { t: 'lin', grande: true, forte: true, caixa: true, a: 'Total (' + n(g.notas.length) + ')', v: reais(g.total), cor: '#000' }));
+      [{ t: 'sec', a: 'Dia da nota', v: 'Valor' }].concat(l, { t: 'lin', grande: true, forte: true, caixa: true, a: 'Total (' + n(g.notas.length) + ')', v: reais(g.total), cor: '#000' }), true); // curta, vai para o WhatsApp: segue em imagem
   }
   async function pago(g, data) {
     if (Comprovante.lendo()) return App.toast('⚠ Espere terminar de ler o comprovante.');

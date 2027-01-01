@@ -44,7 +44,7 @@
   }
   const andar = n => { const m = dados && dados.meses[dados.meses.indexOf(dados.mes) + n]; if (!m) return; if (meses[m]) { dados = meses[m]; desenhar(); } carregar(m); };
   $('rmAntes').onclick = () => andar(-1); $('rmDepois').onclick = () => andar(1);
-  $('rmRel').onclick = () => Relatorio.enviar('RELATÓRIO DO MÊS', nomeMes(dados.mes) + (dados.falta.length ? ' · prévia' : ''), $('rmCorpo'), null, true);
+  $('rmRel').onclick = () => Relatorio.enviar('RELATÓRIO DO MÊS', nomeMes(dados.mes) + (dados.falta.length ? ' · prévia' : ''), $('rmCorpo'));
   // Ação escolhida vira tarefa da Minha rotina, para daqui a 7 dias. A data muda lá.
   $('rmCorpo').addEventListener('click', async e => {
     const b = e.target.closest('[data-acao]'); if (!b || ocupado || !dados) return;
