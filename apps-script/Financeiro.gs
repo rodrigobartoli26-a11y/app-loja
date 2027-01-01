@@ -16,7 +16,7 @@ function lerComPin_(d) {
   if (d.que === 'avisos') {
     return { ok: true, semPin: !p, avisos: !p ? [] : avisosPara_(p) };
   }
-  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], caixa: ['Gestão'], conciliacao: ['Gestão'], ajustes: ['Gestão'], equipe: ['Gestão'], boletos: ['Gestão'], rotina: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
+  const quem = { financeiro: ['Gestão'], vendas: ['Gestão'], resultado: ['Gestão'], relatorio: ['Gestão'], caixa: ['Gestão'], conciliacao: ['Gestão'], ajustes: ['Gestão'], equipe: ['Gestão'], boletos: ['Gestão'], rotina: ['Gestão'], vencimentos: ['Gestão'], historico: ['Gestão', 'Supervisora'], pedido: ['Gestão', 'Supervisora'], embalagens: ['Gestão', 'Supervisora'],
     fechamento: EQ_PAPEIS, pendencias: EQ_PAPEIS, itens: EQ_PAPEIS, dados: EQ_PAPEIS, checklists: EQ_PAPEIS, recebimento: EQ_PAPEIS, contagem: EQ_PAPEIS, entregas: EQ_PAPEIS, limite: EQ_PAPEIS, banco: EQ_PAPEIS }[d.que];
   if (!quem) return { ok: false, erro: 'acao desconhecida' };
   if (quem.indexOf(papel) < 0) return semPin_();
@@ -31,6 +31,7 @@ function lerComPin_(d) {
   if (d.que === 'equipe') return dadosEquipe_(true);
   const resultado = mes => guardado_('resultado' + mesPedido_(mes, hoje_(planilha_())), () => { const r = dadosResultado_(mes); gravarLimite_(r); return r; }, r => r.franquia);
   if (d.que === 'resultado') return resultado(d.mes);
+  if (d.que === 'relatorio') return dadosRelatorio_(d.mes, resultado);
   if (d.que === 'limite') { gravarHorarios_(); resultado(''); return { ok: true }; } // só atualiza as abas que o widget lê; nenhum valor vai para o celular
   if (d.que === 'vencimentos') return dadosVencimentos_();
   if (d.que === 'historico') { // excluir é só da Gestão: a Supervisora não recebe nem os botões nem a lista do que foi excluído
