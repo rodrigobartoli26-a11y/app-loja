@@ -112,7 +112,8 @@ function dadosFinanceiro_() {
   const venc = (a, b) => (a.venc || '9999').localeCompare(b.venc || '9999') || b.valor - a.valor;
   let conferir = 0; try { conferir = dadosVencimentos_().itens.length; } catch (e) {}
   let fx = { abertas: [], pagas: [], semValor: [] }, fixasErro = false; try { fx = fixas_(x.lanc, hoje); } catch (e) { console.error(e); fixasErro = true; }
-  return { ok: true, hoje: hoje, conferir: conferir, fixasErro: fixasErro, semValor: fx.semValor, horti: hxGrupos_(todas, hxSemValor_(ss)),
+  let c6 = []; try { c6 = pcSugestoes_(x.lanc, hoje, todas.filter(c => !c.temPgto || c.pago).concat(fx.abertas, fx.pagas)); } catch (e) { console.error(e); } // PagamentosC6.gs
+  return { ok: true, hoje: hoje, conferir: conferir, c6: c6, fixasErro: fixasErro, semValor: fx.semValor, horti: hxGrupos_(todas, hxSemValor_(ss)),
     abertas: todas.filter(c => !c.temPgto).map(pub).concat(fx.abertas).sort(venc),
     pagas: todas.filter(c => c.pago && c.pago >= lim).map(pub).concat(fx.pagas.filter(c => c.pago >= lim)).sort((a, b) => b.pago.localeCompare(a.pago)),
     naoAut: na ? contas_(x.lanc, na).reverse().slice(0, 30).map(pub) : [] };
@@ -139,6 +140,7 @@ function contaPagar_(id, d) {
     incluirBoletos_(x, id, l, hoje);
     return pronto();
   }
+  if (d.op === 'c6sim' || d.op === 'c6nao') return pcResposta_(x, d, eu, hoje, agora) || pronto(); // pagamento que saiu do C6 (PagamentosC6.gs)
   if (d.op === 'pixHorti') return hxPagar_(x, d, eu, hoje, agora) || pronto(); // várias notas num Pix só (HortiPix.gs)
   if (d.op === 'temperos') return hxTemperos_(ss, x, Object.assign({ dia: hoje }, d)) || pronto(); // nota de temperos do Gabriel que chegou depois
   if (d.op === 'valorHorti') return hxValor_(ss, Object.assign({ dia: hoje }, d)) || pronto(); // valor da entrega que veio sem nota
