@@ -40,8 +40,8 @@ window.CONFIG = {
       { t: 'Cafeteira, micro-ondas e extrator limpos' },
       { t: 'Louças e cubas lavadas' },
       { t: 'Lixo retirado, mesas e piso limpos' },
-      { t: 'Crepeiras e equipamentos fora da tomada', foto: true },
-      { t: 'Lona e cadeado', foto: true }
+      { t: 'Disjuntor das crepeiras desligado no painel', foto: true },
+      { t: 'Quiosque arrumado e luzes apagadas, antes de guardar o celular', foto: true }
     ] },
     // Limpeza do dia (0 = domingo). Mudou aqui, mude também LIMPEZAS_PADRAO em apps-script/Rotinas.gs.
     limpezas: {
