@@ -45,7 +45,8 @@ function gsVendas_(g, x, mes) {
   const sh = g.getSheetByName('Vendas'), ini = mes + '-01', livre = gsLivre_(sh, 4), por = {};
   const atual = livre > 4 ? sh.getRange(4, 1, livre - 4, GS_V_ORIGEM).getValues() : []; atual.forEach((r, i) => { const d = gsIso_(g, r[0]); if (d) por[d] = { lin: i + 4, r: r }; });
   let nova = livre;
-  x.vendas.filter(v => v.d >= ini && vdTotal_(v) > 0).forEach(v => {
+  // Origem com "não trocar": o fechamento desse dia no app é teste e vale o que está na planilha. O verdadeiro entra depois, tirando a marca.
+  x.vendas.filter(v => v.d >= ini && vdTotal_(v) > 0 && !(por[v.d] && /não trocar/i.test(String(por[v.d].r[GS_V_ORIGEM - 1])))).forEach(v => {
     const t = x.fr && x.fr.mes[v.d.slice(0, 7)] ? x.fr.mes[v.d.slice(0, 7)].tx[v.d] : null, q = k => rsCent_(v[k] || 0);
     const deb = rsCent_(q('deb') + q('vale')), cair = t || { t: 0, cred: q('cred'), deb: deb, ifood: q('ifood') };
     const b = [rsCent_(q('din') + q('outras')), q('pix'), q('cred'), deb, q('ifood')], c = [cair.t, cair.cred || 0, cair.deb || 0, cair.ifood || 0], ja = por[v.d];
