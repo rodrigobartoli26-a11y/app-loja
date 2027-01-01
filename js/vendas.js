@@ -40,12 +40,12 @@
     const get = ['cred', 'deb', 'vale'].filter(k => soma[k] > 0), bruto = get.reduce((s, k) => s + soma[k], 0);
     const faltam = FORMAS.filter(([k]) => k !== 'din' && k !== 'outras' && falta(k)).map(x => x[1]);
     if (faltam.length) return '<p class="aviso">Falta a taxa de ' + faltam.join(', ') + ' na aba "Taxas" da Planilha de Compras.</p>';
-    let h = '';
-    if (bruto) { const l = get.reduce((s, k) => s + liq(k), 0); h += lin('Getnet', reais(l), 'taxa de ' + reais(bruto - l) + (soma.cred ? '; crédito sem contar antecipação' : '')); }
-    if (soma.pix) h += lin('Pix (C6)', reais(liq('pix')), t.pix ? 'taxa de ' + reais(soma.pix - liq('pix')) : 'sem taxa');
+    let h = '', cai = 0;
+    if (bruto) { const l = get.reduce((s, k) => s + liq(k), 0); cai += l; h += lin('Getnet', reais(l), 'taxa de ' + reais(bruto - l) + (soma.cred ? '; crédito sem contar antecipação' : '')); }
+    if (soma.pix) cai += liq('pix'), h += lin('Pix (C6)', reais(liq('pix')), t.pix ? 'taxa de ' + reais(soma.pix - liq('pix')) : 'sem taxa');
     // O iFood paga a semana de segunda a domingo na quarta-feira, 30 dias depois da segunda (repasses de set a nov/2026).
-    if (soma.ifood) h += lin('iFood', reais(liq('ifood')), 'taxas de ' + reais(soma.ifood - liq('ifood')) + (modo === 'M' ? '' : '; previsto para ' + dm(mais(segunda(ini), 30))));
-    return h ? '<h2 class="secao">Quanto deve cair (estimado)</h2><div class="hi-fech">' + h + '</div>' : '';
+    if (soma.ifood) cai += liq('ifood'), h += lin('iFood', reais(liq('ifood')), 'taxas de ' + reais(soma.ifood - liq('ifood')) + (modo === 'M' ? '' : '; previsto para ' + dm(mais(segunda(ini), 30))));
+    return Dobra.html('vdCair', 'Quanto deve cair', '≈ ' + reais(cai), h && h + '<p class="nota">Estimativa pelas taxas. O que caiu de verdade está em Banco, Conferência.</p>');
   }
 
   function lista(l) {

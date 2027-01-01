@@ -52,14 +52,17 @@
         '<div class="linha rs-sub"><span>meta ' + pct1(c.p) + (pago[c.c] && ini >= dados.comecoNotas ? ', pelo que foi pago' : '') + '</span><span' + (passou ? ' class="ruim"' : perto ? ' class="rs-alerta"' : '') + '>' +
         (passou ? '✕ passou ' + reais(-r) : (perto ? '⚠ ' : '✓ ') + (aberto ? 'ainda pode ' : 'sobrou ') + reais(r)) + '</span></div></div>';
     };
+    // Resumo da parte fechada: quantas passaram do limite; se nenhuma, quantas estão perto.
+    const situacao = l => { const p = l.filter(c => c.g > c.lim).length, q = l.filter(c => aberto && c.g <= c.lim && c.g / c.lim >= PERTO).length; return p ? ['✕ ' + (l.length === 1 ? 'passou' : p + (p === 1 ? ' passou' : ' passaram')), 'ruim'] : q ? ['⚠ ' + (l.length === 1 ? 'perto do limite' : q + ' perto do limite'), 'rs-alerta'] : ['✓ dentro do limite', 'bom']; };
+    const sitC = situacao(semEmb), sitE = situacao(cats.filter(emb));
     const outras = compras.filter(c => !dados.metas.some(m => m.c === c.c));
     const topo = !G ? '<div class="hi-fech"><div class="rs-topo"><div><small>CMV sem embalagens</small><strong>' + pct1(comprou / base) + '</strong></div><div><small>Meta</small><strong>' + pct1(meta) + '</strong></div></div>' + barra(comprou / base, meta) : cmvReal(G, barra) + '<h2 class="secao">Compras do mês</h2><div class="hi-fech">';
     return avisoNotas(ini, fim, vendas) + topo +
       '<p class="rs-frase ' + (resta < 0 ? 'ruim' : 'bom') + '">' + (resta < 0 ? '✕ Passou ' : aberto ? '✓ Ainda pode comprar ' : '✓ Sobrou ') + reais(Math.abs(resta)) + '</p>' +
       lin('Comprou no mês', reais(comprou), ini >= dados.comecoNotas ? 'pela data da nota' : '') + (pagou ? lin('Pagou no mês', reais(pagou), 'pela data do pagamento, igual à planilha da franquia') : '') + lin('Limite do mês', reais(total)) +
       (aberto && resta > 0 && dias > 7 ? lin('Por semana, até o fim do mês', reais(resta / (dias / 7))) : '') + (aberto && real && !G ? lin('Sobre as vendas até agora', pct1(comprou / real)) : '') + '<small class="nota">' + de + '</small></div>' +
-      '<h2 class="secao">' + (G ? 'Compras por categoria' : 'Por categoria') + '</h2><div class="hi-fech">' + semEmb.map(linha).join('') + '</div><p class="nota">O risco branco na barra é a meta.' + (G ? ' Aqui a % é do que foi comprado sobre a previsão de vendas. Não é o CMV real.' : '') + '</p>' +
-      '<h2 class="secao">Embalagens</h2><div class="hi-fech">' + cats.filter(emb).map(linha).join('') + (G ? lin('Compras com embalagens', reais(tudo), 'limite ' + reais(base * metaTudo)) : lin('CMV com embalagens', pct1(tudo / base) + ' · ' + reais(tudo), 'meta ' + pct1(metaTudo))) + '</div><button type="button" class="btn-link" data-meta>✏ Mudar a meta do CMV</button>' +
+      Dobra.html('rsCats', G ? 'Compras por categoria' : 'Por categoria', sitC[0], semEmb.map(linha).join('') + '<p class="nota">O risco branco na barra é a meta.' + (G ? ' Aqui a % é do que foi comprado sobre a previsão de vendas. Não é o CMV real.' : '') + '</p>', sitC[1]) +
+      Dobra.html('rsEmb', 'Embalagens', sitE[0], cats.filter(emb).map(linha).join('') + (G ? lin('Compras com embalagens', reais(tudo), 'limite ' + reais(base * metaTudo)) : lin('CMV com embalagens', pct1(tudo / base) + ' · ' + reais(tudo), 'meta ' + pct1(metaTudo))), sitE[1]) + '<button type="button" class="btn-link" data-meta>✏ Mudar a meta do CMV</button>' +
       (outras.length ? '<p class="nota">Sem categoria no Cadastro: ' + reais(soma(outras, c => c.v)) + '.</p>' : '');
   }
 
@@ -75,8 +78,8 @@
   // Ponto de equilíbrio: a planilha calcula (aba DRE, linhas 19 a 21), aqui só mostra.
   function equilibrio(G, venda) {
     const [min, media] = G.equilibrio || [], falta = G.minimo - venda;
-    return '<h2 class="secao">Ponto de equilíbrio</h2><div class="hi-fech">' + (min ? lin('Precisa vender por dia', reais(min), 'para pagar os custos do mês, sem lucro nem prejuízo', 'grande') + lin('Média por dia até agora', (media < min ? '✕ ' : '✓ ') + reais(media), '', media < min ? 'ruim' : 'bom') : '') +
-      lin('No mês inteiro', reais(G.minimo), falta > 0 ? 'faltam ' + reais(falta) : '✓ as vendas do mês já passaram desse valor') + '</div>';
+    return Dobra.html('rsPe', 'Ponto de equilíbrio', min ? reais(min) + ' por dia' : reais(G.minimo), (min ? lin('Precisa vender por dia', reais(min), 'para pagar os custos do mês, sem lucro nem prejuízo', 'grande') + lin('Média por dia até agora', (media < min ? '✕ ' : '✓ ') + reais(media), '', media < min ? 'ruim' : 'bom') : '') +
+      lin('No mês inteiro', reais(G.minimo), falta > 0 ? 'faltam ' + reais(falta) : '✓ as vendas do mês já passaram desse valor'));
   }
   function dreGestao(G) {
     const aberto = G.ate.slice(0, 7) === dados.hoje.slice(0, 7); // mês fechado não é mais parcial
@@ -97,7 +100,7 @@
       abre('comp', 'Comparar com o que foi pago') + '<b></b><em></em></button>' + (abertos.comp ? '<div class="rs-comp cab"><span></span><b>Pago</b><b>Do mês</b></div>' + G.comp.map((c, i) => '<div class="rs-comp' + (i === G.comp.length - 1 ? ' fim' : '') + '"><span>' + esc(c.n === 'RESULTADO' ? 'Resultado' : c.n) + '</span><b>' + reais(c.a) + '</b><b>' + reais(c.b) + '</b></div>').join('') +
         '<p class="nota">"Pago" conta tudo que saiu da conta neste mês, como na planilha da franquia. "Do mês" conta só o que é deste mês, mesmo que seja pago depois. A diferença é de ' + reais(Math.abs(res.v - pago)) + '.</p>' + lin('Se o 13º e o aluguel dobrado pesassem só em dezembro', reais(G.semDividir)) : '') + '</div>' +
       '<button type="button" class="vd-item" data-fluxo><span>Quanto dá para retirar</span><b>Fluxo de caixa ▶</b></button>' +
-      '<p class="nota">Cada venda e cada custo entra no mês em que aconteceu. Tudo vem da planilha Gestão do mês.</p><p class="nota">Toque numa linha com ▶ para abrir.</p>';
+      '<p class="nota">Cada venda e cada custo entra no mês em que aconteceu. Tudo vem da planilha Gestão do mês.</p>';
   }
 
   /* ---------- DRE do mês: mesmas divisões da franquia, mais as taxas ---------- */
