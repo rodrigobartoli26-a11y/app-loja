@@ -61,7 +61,7 @@
   $('btnTrocar').onclick = () => { localStorage.removeItem('parou'); sair(); };
   function sairParado(s) {
     localStorage.setItem('parou', JSON.stringify({ id: s.id, hash: location.hash, y: window.scrollY }));
-    if (!$('confirma').hidden) $('confirmaNao').click(); // pergunta aberta: fica sem resposta
+    if ($('confirma') && !$('confirma').hidden) $('confirmaNao').click(); // pergunta aberta: fica sem resposta (ao abrir o app a caixa ainda nem existe)
     if ($('dlgAjuda').open) $('dlgAjuda').close();
     sair(); toast('Saiu sozinho: ' + paradoMin(s) + ' min sem uso.');
   }

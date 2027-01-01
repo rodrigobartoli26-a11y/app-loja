@@ -82,4 +82,13 @@ assert.deepStrictEqual([ab(0), ab(0, { aberturaLembra: true })], [1, 0]);
 const velha = { abertura: [{ t: 'a' }], fechamento: [{ t: 'b' }], limpezas: { 1: [{ t: 'Limpeza do freezer' }] } };
 props.CHECKLISTS = JSON.stringify(velha); assert.strictEqual(f('listasChecklist_()'), null);
 props.CHECKLISTS = JSON.stringify(Object.assign(velha, { v: 2 })); assert.deepStrictEqual(Object.keys(f('listasChecklist_().limpezas')), ['1']);
+// Escala: a Gestão salva as equipes e a troca de um dia; equipe vazia não vale.
+g.papel = 'Gestão'; const esc = x => f('equipeAdm_(d)', { op: 'ajustes', ajustes: { escala: x } });
+assert(!esc({ A: 'Ana', B: '' }).ok); assert(esc({ A: 'Ana 9h', B: 'Bia 9h', trocas: { '2027-01-05': 'B', 'x': 'C' } }).ok);
+assert.deepStrictEqual(JSON.parse(props.AJUSTES).escala, { A: 'Ana 9h', B: 'Bia 9h', C: '', trocas: { '2027-01-05': 'B' } });
+const w = vm.createContext({ window: {} }); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'config.js'), 'utf8'), w);
+const eq = d => w.window.escalaDoDia(new Date(d + 'T12:00:00'));
+assert.deepStrictEqual(['2027-01-02', '2027-01-03', '2027-01-04', '2027-01-01'].map(d => eq(d).equipe), ['B', 'A', 'B', 'A']);
+w.window.CONFIG.AJUSTES = { escala: { A: 'a', B: 'b', C: 'Su 14h (folga: seg, ter)', trocas: { '2027-01-03': 'B' } } };
+assert.deepStrictEqual([eq('2027-01-03').pessoas.join(), eq('2027-01-04').pessoas.join()], ['b,Su 14h', 'b']);
 console.log('Limpeza OK');

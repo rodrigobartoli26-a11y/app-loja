@@ -113,6 +113,13 @@ function equipeAdm_(d) {
     if (a.supHorti !== undefined) novo.supHorti = a.supHorti === true;
     if (a.supEmbalagens !== undefined) novo.supEmbalagens = a.supEmbalagens === true;
     if (a.modoTeste !== undefined) novo.modoTeste = a.modoTeste === true;
+    if (a.escala !== undefined) {
+      const x = a.escala || {}, t = v => String(v || '').replace(/[<>]/g, '').slice(0, 300).trim(), trocas = {};
+      // só as trocas dos últimos dias e as que vêm: o ajuste não cresce para sempre
+      Object.keys(x.trocas || {}).filter(k => ISO_.test(k) && /^[AB]$/.test(x.trocas[k])).sort().slice(-30).forEach(k => { trocas[k] = x.trocas[k]; });
+      if (!t(x.A) || !t(x.B)) return { ok: false, erro: 'As equipes A e B não podem ficar vazias.' };
+      novo.escala = { A: t(x.A), B: t(x.B), C: t(x.C), trocas: trocas };
+    }
     salvarAjustes_(novo);
     if (novo.rotinas || novo.inicioUso !== undefined) gravarHorarios_(); // Rotinas.gs
     return dadosEquipe_(true);

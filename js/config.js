@@ -15,6 +15,11 @@ window.CONFIG = {
     { re: 'queijo|presunto|calabresa|bacon', passo: 2.5 },
     { re: 'farinha.*25|ovo|h2o|a[cç][uú]car kg|margarina|laranja|micra', passo: 0.5 }
   ],
+  // Vêm em saco de 2,5 kg ou de 1 kg, conforme quem vende: no Buscar no depósito, toca no tamanho que pegou e o app soma em kg (Rodrigo, 01/01/2027).
+  PACOTES: { re: '^(queijo|presunto|calabresa|bacon)', kg: [2.5, 1] },
+  // Escala: a equipe B trabalha em 02/01/2027 e as duas se alternam dia sim, dia não. Uma pessoa por linha. C = 5x2 (escrever "folga: seg, ter").
+  // A Gestão muda em Ajustes › Equipe, e lá também troca a equipe de um dia só.
+  ESCALA: { A: 'Thalia (líder) 9h–21h\nGrazielly 10h30–22h30\nLetícia (diarista) 14h30–22h30', B: 'Yasmim 9h–21h\nNathalia (líder) 10h30–22h30\nHelen (diarista) 14h30–22h30', C: '', trocas: {} },
   // Quantas massas vêm em 1 pacote. A contagem é em pacotes; a planilha guarda em massas. Mudou aqui, mude em apps-script/ApiApp.gs (massaPacote_).
   MASSA_PACOTE: { trad: 30, integral: 10, mini: 10 },
   MOTIVOS_DESCARTE: ['Vencido', 'Estragado', 'Queimou / errou o preparo', 'Caiu / contaminou', 'Devolvido pelo cliente', 'Outro'],
@@ -60,5 +65,14 @@ window.CONFIG = {
   TROCO_MINIMO: 350,    // meta: quanto deve ficar no caixa para o dia seguinte (R$)
   TROCO_PISO: 250,      // menos que isso o app não deixa fechar (a não ser que não tenha isso na gaveta)
   FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
-  VERSAO: '0.110.0'
+  VERSAO: '0.111.0'
+};
+
+// Quem trabalha no dia (data do celular): { equipe: 'A' ou 'B', trocada, pessoas: [linhas] }.
+window.escalaDoDia = function (d) {
+  const e = (window.CONFIG.AJUSTES || {}).escala || window.CONFIG.ESCALA, iso = d.toLocaleDateString('sv-SE');
+  const n = Math.round((Date.parse(iso) - Date.parse('2027-01-02')) / 864e5), troca = (e.trocas || {})[iso], equipe = troca || (n % 2 ? 'A' : 'B');
+  const linhas = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean), sem = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 's[aá]b'][d.getDay()];
+  const cinco = linhas(e.C).filter(x => !new RegExp('folga.*\\b' + sem, 'i').test(x)).map(x => x.replace(/\s*\(?folga.*$/i, ''));
+  return { equipe, trocada: !!troca, pessoas: linhas(e[equipe]).concat(cinco) };
 };
