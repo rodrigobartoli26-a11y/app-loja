@@ -15,8 +15,8 @@
     dia: 'Rotina da loja'
   };
   const TELAS = {
-    'Gestão': { frente: ['financeiro', 'rotina', 'compras', 'loja', 'pendencias'], // Ajustes fica no topo (btnAjustes)
-      loja: ['hortifruti', 'contagem', 'deposito', 'descarte', 'checklists', 'fechamento', 'historico', 'recados'], compras: ['pedido', 'embalagens', 'recebimento', 'entregas'] },
+    'Gestão': { frente: ['financeiro', 'recados', 'rotina', 'compras', 'loja', 'pendencias'], // Ajustes fica no topo (btnAjustes)
+      loja: ['hortifruti', 'contagem', 'deposito', 'descarte', 'checklists', 'fechamento', 'historico'], compras: ['pedido', 'embalagens', 'recebimento', 'entregas'] },
     'Supervisora': { frente: ['checklists', 'hortifruti', 'recebimento', 'fechamento', 'estoque', 'compras', 'pendencias', 'historico'],
       estoque: ['contagem', 'deposito', 'descarte'], compras: ['pedido', 'embalagens', 'entregas'] },
     // Funcionárias (Rodrigo, 01/01/2027): o que tem hora fica na Rotina da loja (js/dia.js); nos botões, o que acontece a qualquer momento. dia: telas que voltam para a Rotina.
@@ -31,8 +31,9 @@
   function montar() {
     // O primeiro é o destaque amarelo. Os outros ficam todos do mesmo tamanho, sem buraco no fim: 6 = duas linhas de três; 4 = duas de dois;
     // 7 = três por linha, com o destaque ocupando dois lugares.
-    const T = tela(), n = T.frente.length - 1;
-    $('gradeInicio').className = 'grade' + (n % 3 === 1 && n !== 4 ? '' : ' inteiro') + (n === 4 ? ' dois' : '');
+    // Gestão: "Avisos para a equipe" fica menor, ao lado do Financeiro (Rodrigo, 01/01); os outros quatro em duas linhas de dois.
+    const T = tela(), lado = T.frente[1] === 'recados', n = T.frente.length - (lado ? 2 : 1);
+    $('gradeInicio').className = 'grade' + (n % 3 === 1 && n !== 4 ? '' : ' inteiro') + (lado ? ' lado' : n === 4 ? ' dois' : '');
     $('gradeInicio').innerHTML = T.frente.map((k, i) => `<a class="botao${i ? '' : ' destaque'}" href="#${k}">${desenho(k === 'compras' && App.ehDono() ? 'entregas' : k)}<b>${esc(TAREFAS[k])}</b></a>`).join('');
   }
   // Botão que junta tarefas: a escolha fica lá dentro. O "Voltar" da tarefa escolhida volta para essa lista.
