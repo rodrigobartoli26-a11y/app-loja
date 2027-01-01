@@ -50,7 +50,7 @@
       if (i.grupo && (!k || itens[k - 1].grupo !== i.grupo)) { c.fillStyle = '#FFB62C'; c.fillRect(40, y, W - 80, L); t(i.grupo.toUpperCase(), 60, y + 43, F(700, 30)); y += L; }
       if (k % 2) { c.fillStyle = '#EFEFEF'; c.fillRect(40, y, W - 80, A); }
       const cabe = (s, f) => { c.font = f; let r = s; while (c.measureText(r).width > 640 && r.length > 4) r = r.slice(0, -2); return r === s ? r : r + '…'; };
-      const det = [detDe(i), App.marcas(i.item)].filter(Boolean).join(' · ');
+      const det = i.det || [detDe(i), App.marcas(i.item)].filter(Boolean).join(' · ');
       t(cabe(App.nome(i.item), F(600, 30)), 60, y + (det ? 38 : 52), F(600, 30)); if (det) t(cabe(det, F(500, 24)), 60, y + 70, F(500, 24), '#333');
       t(fmt(i.qtd), 800, y + 54, F(800, 36), '#000', 'right'); t(unDe(i).slice(0, 14), 830, y + 53, F(500, 26));
       y += A;

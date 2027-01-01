@@ -12,6 +12,9 @@
   const lista = () => dados ? (dados.itensDeposito || dados.itens) : [];
   const outros = () => dados ? (dados.outrosDeposito || []) : [];
   const info = it => (dados && (lista().find(x => x.item === it) || outros().find(x => x.item === it))) || { item: it, un: '', local: 'Outros itens' };
+  // Lugar no depósito (para a lista de buscar); a tela de montar continua pelos lugares do quiosque.
+  const SEM_LOCAL = 'Sem local definido';
+  const lugar = it => dados && dados.locaisDep ? info(it).dep || SEM_LOCAL : info(it).local;
   let abertos = {}; // grupos (locais) abertos na tela de montar
   const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -44,9 +47,26 @@
       let q = i.media !== undefined ? i.media : base ? base[d1] : teto;
       if (u && u.dia === diaTxt(ontem) && base) q -= Math.max(0, (u.itens[i.item] || 0) - base[d2]);
       if (teto != null) q = Math.min(q, teto);
-      if (q > 0) out[i.item] = Math.round(q * 100) / 100;
+      if (q > 0) out[i.item] = emPacote(i.item) ? paraPacotes(q, teto) : Math.round(q * 100) / 100;
     });
     return out;
+  }
+
+  // Frios vêm em pacotes de 2,5 ou 1 kg: a sugestão vira a combinação mais perto (no empate, a maior), sem passar do ideal.
+  function paraPacotes(q, teto) {
+    const [g, p] = CONFIG.PACOTES.kg, tem = [p, 2 * p];
+    for (let a = 1; a <= Math.ceil(q / g) + 1; a++) tem.push(a * g, a * g + p);
+    const cabem = tem.filter(v => teto == null || v <= teto);
+    return (cabem.length ? cabem : [p]).reduce((m, v) => Math.abs(v - q) < Math.abs(m - q) || (Math.abs(v - q) === Math.abs(m - q) && v > m) ? v : m);
+  }
+  // "1 de 2,5 kg + 1 de 1 kg"
+  function emTexto(kg) {
+    const [g, p] = CONFIG.PACOTES.kg;
+    for (let a = Math.floor(kg / g + 1e-9); a >= 0; a--) {
+      const b = Math.round((kg - a * g) / p * 100) / 100;
+      if (Number.isInteger(b)) return [a && a + ' de ' + fmt(g) + ' kg', b && b + ' de ' + fmt(p) + ' kg'].filter(Boolean).join(' + ');
+    }
+    return fmt(kg) + ' kg';
   }
 
   // ---------- 1. Montar ----------
@@ -134,7 +154,9 @@
   // ---------- 2. No depósito: marcar o que pegou ----------
   function emOrdem(itens) {
     const ord = it => { const i = dados ? lista().findIndex(x => x.item === it) : -1; return i < 0 ? 9999 : i; };
-    return itens.sort((a, b) => ord(a) - ord(b));
+    const andar = (dados && dados.locaisDep) || [];
+    const pos = it => { if (!andar.length) return 0; const l = lugar(it), i = andar.indexOf(l); return l === SEM_LOCAL ? 999 : i < 0 ? 998 : i; };
+    return itens.sort((a, b) => pos(a) - pos(b) || (andar.length ? lugar(a).localeCompare(lugar(b)) : 0) || ord(a) - ord(b));
   }
   function desenharPegar() {
     mostrar('dPegar');
@@ -142,10 +164,10 @@
     let local = '';
     $('dLista').innerHTML = itens.map(it => {
       const inf = info(it), pegou = atual.peguei[it] != null;
-      const cab = inf.local !== local ? `<h2 class="secao">${esc(local = inf.local)}</h2>` : '';
+      const cab = lugar(it) !== local ? `<h2 class="secao">${esc(local = lugar(it))}</h2>` : '';
       return cab + `<div class="pegar${pegou ? ' feito' : ''}${env ? '' : ' so-ver'}">
         ${!env ? '' : `<button type="button" class="check-grande" data-pegar="${esc(it)}" aria-pressed="${pegou}" aria-label="${pegou ? 'Peguei' : 'Ainda não peguei'}, ${esc(App.nome(it))}">${pegou ? '✓' : ''}</button>`}
-        <span><b>${esc(App.nome(it))}</b><small>${esc(App.detalhe(it, inf.un))}</small></span>
+        <span><b>${esc(App.nome(it))}</b><small>${esc(emPacote(it) ? emTexto(atual.itens[it]) : App.detalhe(it, inf.un))}</small></span>
         ${env && emPacote(it) ? `<b class="qtd-grande">${pegou ? 'peguei ' + fmt(atual.peguei[it]) : fmt(atual.itens[it])} kg</b>${botoesPacote(it, 'pg', pegou)}</div>` : pegou && env ? `<div class="linha-passo mini"><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="-1" aria-label="Pegou menos">−</button><b class="qtd-grande">${fmt(atual.peguei[it])}</b><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="1" aria-label="Pegou mais">+</button></div>`
           : `<b class="qtd-grande">${fmt(atual.itens[it])}${emPacote(it) ? ' kg' : ''}</b>`}${env && emPacote(it) ? '' : '</div>'}`;
     }).join('');
@@ -172,7 +194,7 @@
   $('dDesmarcar').onclick = async () => { if (await App.confirmar('Tem certeza que quer desmarcar tudo e voltar para a lista original?', '↩ Desmarcar', 'Voltar')) { atual.peguei = {}; guardar(); desenharPegar(); } };
   // Manda a lista como imagem, separada por lugar (mesmo visual das outras imagens do app).
   async function enviarImg() {
-    const itens = emOrdem(Object.keys(atual.itens)).map(it => { const i = info(it); return { item: it, un: i.un, qtd: atual.itens[it], grupo: i.local }; });
+    const itens = emOrdem(Object.keys(atual.itens)).map(it => { const i = info(it); return { item: it, un: i.un, qtd: atual.itens[it], grupo: lugar(it), det: emPacote(it) ? emTexto(atual.itens[it]) : '' }; });
     const l = atual;
     if (!await Envio.enviarImagem('', itens, { titulo: 'BUSCAR NO DEPÓSITO', fim: ' · lista de ' + (l.quem || App.usuario()), nome: 'Buscar no deposito' })) return;
     if (!l.enviada) liberar(l);
