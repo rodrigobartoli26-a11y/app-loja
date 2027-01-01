@@ -31,4 +31,10 @@ assert.equal(roda('dadosRelatorio_("", () => ({ gestao: null }))').mes, '2030-04
 g.G4 = G({ cmv: [{ ate: '2030-04-30', p: 0.3, meta: 0.32 }] }); vm.runInContext("rmPlanilha_=()=>({dias:[],conf:{},ifoodAte:'',estimados:[]})", g);
 for (let i = 0; i < 2; i++) roda('dadosRelatorio_("2030-04", () => ({ gestao: G4, vendas: [], metas: [], compras: [] }))');
 assert.deepEqual(gravou, [6]); assert.equal(linhas.length, 3);
+
+// Vendas: a linha marcada "não trocar" fica como está, mesmo com fechamento de teste no app; a outra é atualizada.
+const lv = ['(não trocar)', 'app'].map((o, i) => [new Date(dias[i] + 'T12:00:00Z'), 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 'Notas da Linx ' + o]), mexeu = [];
+const abaV = { getLastRow: () => 5, getRange: (a, b, n, c) => ({ getValues: () => lv.slice(a - 4, a - 4 + n).map(l => l.slice(0, c)), setValues: () => { mexeu.push(a); } }) };
+g.gv = { getSheetByName: () => abaV, getSpreadsheetTimeZone: () => 'UTC' }; g.xv = { vendas: [0, 1].map(i => ({ d: dias[i], din: 50 })) };
+vm.runInContext("gsVendas_(gv, xv, '2030-03')", g); assert.deepEqual([...new Set(mexeu)], [5]);
 console.log('Relatório do mês OK');
