@@ -14,14 +14,14 @@ const FN_ABA = 'Fornecedores', FN_CAB = ['Fornecedor', 'Falar com', 'Pedido mín
 const FN_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 function lerAjustes_() {
-  const ss = planilha_(), cad = ss.getSheetByName('Cadastro').getRange('A2:AA301').getValues(), n = v => v === '' || !isFinite(v) ? '' : Number(v), t = v => String(v == null ? '' : v).trim(), quiosque = {};
-  ajQuiosque_(ss).forEach(q => { quiosque[q.item] = n(q.min); }); // só os itens da lista do depósito têm mínimo no quiosque
+  const ss = planilha_(), cad = ss.getSheetByName('Cadastro').getRange('A2:AA301').getValues(), n = v => v === '' || !isFinite(v) ? '' : Number(v), t = v => String(v == null ? '' : v).trim(), quiosque = {}, ideal = {};
+  ajQuiosque_(ss).forEach(q => { quiosque[q.item] = n(q.min); ideal[q.item] = q.ideal || [null, null]; }); // só os itens da lista do depósito têm mínimo no quiosque
   const unicos = l => l.filter((x, i) => x && l.indexOf(x) === i), LOC = typeof LOCAL !== 'undefined' ? LOCAL : {};
   const extra = fornExtra_(ss);
   let metas = []; try { metas = ajMetas_().map(m => ({ c: m.c, p: m.p })); } catch (e) { console.error(e); }
   return { ok: true,
     produtos: cad.filter(r => r[0]).map(r => ({ item: String(r[0]), un: String(r[1]), forn: String(r[2]), min: n(r[3]), alvo: n(r[4]), mult: n(r[5]), pede: String(r[6]) !== 'Não', fixo: AJ_FIXOS.indexOf(String(r[2])) >= 0,
-      conta: String(r[9]) === 'Rodrigo' ? 'Gestão' : 'Equipe', nome: t(r[23]), det: t(r[24]), marcas: t(r[25]), quiosque: quiosque[t(r[0])], local: t(r[26]) || LOC[r[0]] || 'Outros' })),
+      conta: String(r[9]) === 'Rodrigo' ? 'Gestão' : 'Equipe', nome: t(r[23]), det: t(r[24]), marcas: t(r[25]), quiosque: quiosque[t(r[0])], ideal: ideal[t(r[0])], local: t(r[26]) || LOC[r[0]] || 'Outros' })),
     locais: unicos((typeof LOCAIS_ORDEM !== 'undefined' ? LOCAIS_ORDEM : []).concat('Outros')), listas: unicos(ajQuiosque_(ss).map(q => q.local)), categorias: unicos(cad.map(r => t(r[18]))).sort(),
     fornecedores: cad.filter(r => r[10]).map(r => Object.assign({ nome: String(r[10]), zap: String(r[16]), curto: t(r[15]) || String(r[10]), pede: String(r[11]) !== 'Não', propria: AJ_TELA_PROPRIA.indexOf(String(r[10])) >= 0,
       itens: cad.filter(x => x[0] && String(x[2]) === String(r[10])).length }, extra[String(r[10])] || FN_VAZIO)),
@@ -34,9 +34,106 @@ function fornExtra_(ss) {
   linhas_(sh, FN_CAB.length).forEach((r, k) => { if (t(r[0])) o[t(r[0])] = { contato: t(r[1]), minimo: Number(r[2]) > 0 ? Number(r[2]) : '', dias: t(r[3]), paga: t(r[4]), obs: t(r[5]), lin: k + 2 }; });
   return o;
 }
+// Quantidade ideal do dia no quiosque: [segunda a quinta, sexta a domingo]; null = só se precisar. Base: lista da líder da equipe (Rodrigo, 01/01/2027).
+// A aba "Lista do quiosque" manda quando as colunas D e E estão preenchidas (a Gestão muda em Ajustes › Produtos); "-" = só se precisar.
+const IDEAL_PADRAO = {
+  'Molho Tomate Pizza 170g Bonare / Tambaú / Predilecta / Marata': [3, 3],
+  'Cappuccino Maratá 200g': [2, 2],
+  'Acucar kg': [1, 1],
+  'Fecula de Mandioca Amafil': [1, 1],
+  'Milho 170g Predilecta / Bonare / Marata / Tambau': [2, 2],
+  'Palmito 270g  Floripa / Mariza / Vale Fértil / Predilecta': [1, 1],
+  'Amendoim Granulado 1kg': [1, 1],
+  'Capsula Cafe Doce Gusto Au Lait cx': [1, 1],
+  'Capsula Cafe Doce Gusto Café Matinal cx': [1, 1],
+  'Barbecue 1L Cepera / Predilecta': [1, 1],
+  'Saco Confeiteiro G 25un': [1, 1],
+  'Luvas Plasticas': [2, 2],
+  'Toucas descartaveis': [1, 1],
+  'Pano multi uso Perfex Rolo 600un': [null, null],
+  'Garrafa Suco 1L': [4, 4],
+  'Garrafa Suco 400ml': [6, 6],
+  'Ketchup Sache Cepera / Heinz / Helmans': [2, 2],
+  'Maionese Sache Cepera/ Helmans / Predilecta / Heinz': [2, 2],
+  'Mostarda Sache Cepera / Predilecta / Heinz / Helmans': [1, 1],
+  'Pimenta Sache': [1, 1],
+  'Papel Forro Bandeja Barra Gordura Pack c/400': [1, 1],
+  'Saco Kraft Delivery Meu Crepe Pack c/50': [1, 1],
+  'Delivery Crepe G Pack c/50': [1, 1],
+  'Delivery Crepe P Pack c/50': [1, 1],
+  'Delivery Tapioca Pack c/50': [1, 1],
+  'Emb. Tapioca Pack c/50': [1, 1],
+  'Tampa Copo 400ml Suco Pack c/50 Maratá': [1, 1],
+  'Tampa Copo Cafe - Pacote c/100': [1, 1],
+  'Copos Suco Meu Crepe Pack c/50': [1, 1],
+  'Copos de Cafe Meu Crepe c/50': [1, 1],
+  'Copo Descartavel 200ml': [1, 1],
+  'Canudo Fino 500un': [1, 1],
+  'Canudo Grosso': [1, 1],
+  'Papel Toalha': [1, 1],
+  'Cone Crepe G Pack c/50': [4, 4],
+  'Cone Crepe P Pack c/50': [2, 2],
+  'Sacola Branca 2kg (24x24) Reforçada': [1, 1],
+  'Sacola Branca 5kg (30x40) Reforçada': [1, 1],
+  'Plastico Filme 1000m': [null, null],
+  'Leite Integral': [2, 2],
+  'Leite Zero Lactose': [1, 1],
+  'Guardanapo Meu Crepe cx c/1000': [null, null],
+  'Laranja saco 20kg': [0.5, 0.5],
+  'Coca Cola Zero 350ml Pack c/6': [3, 4],
+  'Coca cola 350ml Pack c/6': [2, 2],
+  'Fanta Laranja 350ml Pack c/6': [1, 1],
+  'Fanta Uva 350ml Pack c/6': [1, 1],
+  'Guarana Antartica 350ml Pack c/12': [1, 1],
+  'Guarana Jesus 350ml Pack c/6': [1, 1],
+  'H2O Limoneto': [0.5, 0.5],
+  'H2O Limao': [0.5, 0.5],
+  'Agua Mineral Pack c/12': [2, 2],
+  'Agua c/ Gas  Pack c/12': [0.5, 0.5],
+  'Polpa Abacaxi c/ Hortela 500g': [2, 2],
+  'Polpa Cupuacu 500g': [2, 2],
+  'Polpa de Caja 500g': [2, 2],
+  'Polpa Acerola 500g': [2, 2],
+  'Polpa Goiaba 500g': [2, 2],
+  'Polpa de Maracujá 500g': [2, 2],
+  'Frango Desfiado 1kg': [3, 4],
+  'Carne Desfiada 1kg': [3, 4],
+  'Peito de Peru Ralado 250g': [1, 1],
+  'Calabresa Fatiada': [1, 2],
+  'Bacon em Cubos 1kg Firmeza / Aurora': [1, 1],
+  'Cheddar Cremoso Puranata 1,2kg': [1, 1],
+  'Requeijao Cremoso Tirolez / Scala': [3, 3],
+  'Morango Bandeja': [2, 2],
+  'Rucula': [null, null],
+  'Alface': [null, null],
+  'Tomate': [2, 2],
+  'Creme de Ricota 200g Vigor / Tirolez / Quatá': [1, 1],
+  'Doce de Leite 800g Itambé / Frimesa': [2, 2],
+  'Nutella 650g': [2, 2],
+  'Tomate Seco Balde': [null, null],
+  'Azeitona Fatiada': [null, null],
+  'Oregano 200g': [1, 1],
+  'Leite Condensado 395g Piracanjuba / Italac / Itambé': [null, null],
+  'Esponja / Bucha Cozinha PCT c/4': [1, 1],
+  'Agua Sanitaria 5L': [1, 1],
+  'Alcool Liquido 1L': [1, 1],
+  'Desinfetante 1L': [1, 1],
+  'Veja': [1, 1],
+  'Rolo Saco lixo 50L Extra Forte': [1, 1],
+  'Detergente 5L Limpol / Ipe': [1, 1],
+  'Queijo Mussarela Ralada': [6, 8],
+  'Presunto Ralado': [3, 3],
+  'Massa Tradicional': [4, 5],
+  'Massa Integral': [2, 2],
+  'Massa Tradicional Mini': [2, 2]
+};
+function idealQuiosque_(item, d, e) {
+  const p = IDEAL_PADRAO[item], um = (v, k) => v === '' || v === undefined || v === null ? (p ? p[k] : undefined) : v === '-' || !isFinite(v) ? null : Number(v);
+  const s = um(d, 0), f = um(e, 1); return s === undefined && f === undefined ? undefined : [s === undefined ? null : s, f === undefined ? null : f];
+}
 function ajQuiosque_(ss) {
   const sh = ss.getSheetByName('Lista do quiosque'); if (!sh) return [];
-  return linhas_(sh, 3).map((r, k) => ({ local: String(r[0]).trim(), item: String(r[1]).trim(), min: r[2], cel: () => sh.getRange(k + 2, 3) })).filter(q => q.item);
+  return linhas_(sh, 5).map((r, k) => ({ local: String(r[0]).trim(), item: String(r[1]).trim(), min: r[2], ideal: idealQuiosque_(String(r[1]).trim(), r[3], r[4]), cel: col => sh.getRange(k + 2, col || 3) })).filter(q => q.item);
 }
 function ajMetas_() {
   const sh = SpreadsheetApp.openById(FRANQ_ID).getSheetByName('CMV');
@@ -118,6 +215,13 @@ function ajusteAdm_(d) {
       if (!ok(d.quiosque, 0)) return erro('Confira o mínimo no quiosque.');
       ajQuiosque_(ss).filter(q => q.item === String(d.item).trim() && q.min !== d.quiosque).forEach(q => m.push([q.cel(), d.quiosque]));
     }
+    // Ideal do dia (colunas D e E): '' = só se precisar.
+    let cab = false;
+    if (d.ideal && !d.lista) {
+      if (!d.ideal.every(x => x === null || ok(x, 0))) return erro('Confira a quantidade ideal.');
+      ajQuiosque_(ss).filter(q => q.item === String(d.item).trim()).forEach(q => d.ideal.forEach((x, i) => { if (x !== (q.ideal || [null, null])[i]) { m.push([q.cel(4 + i), x === null ? '-' : x]); cab = true; } }));
+    }
+    if (cab) { const lq = ss.getSheetByName('Lista do quiosque'); ['Ideal seg a qui', 'Ideal sex a dom'].forEach((x, i) => { if (!lq.getRange(1, 4 + i).getValue()) m.push([lq.getRange(1, 4 + i), x]); }); }
     if (d.alvo !== r[4]) m.push([cad.getRange(lin, 8), 'ajustado no app em ' + dia_()]);
     return ajSemTrocar_(ss, () => gravar(m));
   }

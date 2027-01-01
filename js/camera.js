@@ -1,6 +1,7 @@
 // Câmera dentro do app, com o botão Galeria ao lado do disparo (Rodrigo, 27/12). Vale para todo <input type="file" capture>, também os criados depois:
 // a foto entra no próprio campo e o evento change segue igual, então a leitura, os ajustes e o envio não mudam em nada.
-// No campo: data-varias = a galeria deixa escolher várias; data-sem-galeria = só foto tirada na hora (checklists).
+// No campo: data-varias = a galeria deixa escolher várias; data-sem-galeria = só foto tirada na hora.
+// data-so-aqui (checklists, Rodrigo 01/01/2027) = só a câmera daqui: nunca oferece a do celular nem a galeria; a foto vale em qualquer tamanho.
 // A foto daqui precisa ser tão grande quanto a da câmera do celular, senão a leitura piora: sem isso, sem permissão ou com erro, oferece a do celular.
 (function () {
   const CAMPO = 'input[type=file][capture]', LEITURA = 2600; // o maior tamanho que o app usa para ler (2ª leitura da nota, recebimento.js)
@@ -19,13 +20,17 @@
   const luz = botao('cam-lado', icone('luz') + '<span>Luz</span>', acender);
   const vazio = cria('span'), pe = cria('div', 'cam-pe'); pe.append(galeria, disparo, luz, vazio);
   const conferir = cria('div', 'cam-conferir'); conferir.append(botao('btn-acao', 'Tirar outra', () => ligar()), botao('btn-acao forte', '✓ Usar esta foto', () => entregar([foto])));
-  const outra = cria('div', 'cam-conferir'), galeria2 = botao('btn-acao', '🖼 Galeria', () => arquivos.click()); outra.append(galeria2, botao('btn-acao forte', '📷 Câmera do celular', doCelular));
+  const outra = cria('div', 'cam-conferir'), galeria2 = botao('btn-acao', '🖼 Galeria', () => arquivos.click()); const celular = botao('btn-acao forte', '📷 Câmera do celular', doCelular), denovo = botao('btn-acao forte', '↻ Tentar de novo', () => ligar()); outra.append(galeria2, celular, denovo);
   const arquivos = cria('input'); arquivos.type = 'file'; arquivos.accept = 'image/*'; arquivos.hidden = true;
   arquivos.onchange = () => { const l = [...arquivos.files]; arquivos.value = ''; if (l.length) entregar(l); };
   cx.append(topo, visor, pe, conferir, outra, arquivos); document.body.appendChild(cx);
 
   // modo: abrindo, pronta, tirando, conferir (foto tirada) ou outra (a câmera daqui não serve)
+  const soAqui = () => !!campo && 'soAqui' in campo.dataset;
+  const NAO_ABRIU = 'Não consegui abrir a câmera. Libere a câmera para o app e tente de novo.';
   function mostrar(modo, txt) {
+    if (modo === 'outra' && soAqui()) txt = NAO_ABRIU;
+    celular.hidden = soAqui(); denovo.hidden = !soAqui();
     const podeGaleria = !!campo && !('semGaleria' in campo.dataset);
     recado.textContent = txt || ''; recado.hidden = !txt;
     video.hidden = !['pronta', 'tirando'].includes(modo); previa.hidden = modo !== 'conferir';
@@ -38,7 +43,7 @@
 
   const pedir = quem => navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ width: { ideal: 1920 }, height: { ideal: 1440 } }, quem) });
   async function ligar() {
-    desligar(); soltarFoto(); if (fraca) return mostrar('outra', 'Escolha de onde vem a foto.');
+    desligar(); soltarFoto(); if (fraca && !soAqui()) return mostrar('outra', 'Escolha de onde vem a foto.');
     const meu = vez; mostrar('abrindo', 'Abrindo a câmera…');
     const espera = setTimeout(() => { if (meu === vez) { desligar(); mostrar('outra', 'A câmera está demorando para abrir. Use a do celular.'); } }, 12000);
     let f = null;
@@ -49,12 +54,12 @@
       if (boa && meu === vez) { f.getTracks().forEach(t => t.stop()); f = await pedir({ deviceId: { exact: boa.deviceId } }); }
       if (meu !== vez) return f.getTracks().forEach(t => t.stop());
       fluxo = f; const t = f.getVideoTracks()[0], pode = t.getCapabilities ? t.getCapabilities() : {};
-      const tam = window.ImageCapture ? await new ImageCapture(t).getPhotoCapabilities().catch(() => null) : null;
+      const tam = window.ImageCapture && !soAqui() ? await new ImageCapture(t).getPhotoCapabilities().catch(() => null) : null;
       if (meu !== vez) return;
-      if (!tam || !tam.imageWidth || Math.max(tam.imageWidth.max, tam.imageHeight.max) < LEITURA) { fraca = true; desligar(); return mostrar('outra', 'Escolha de onde vem a foto.'); }
+      if (!soAqui() && (!tam || !tam.imageWidth || Math.max(tam.imageWidth.max, tam.imageHeight.max) < LEITURA)) { fraca = true; desligar(); return mostrar('outra', 'Escolha de onde vem a foto.'); }
       if ((pode.focusMode || []).includes('continuous')) await t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
       if (meu !== vez) return;
-      t.tamanho = { imageWidth: tam.imageWidth.max, imageHeight: tam.imageHeight.max };
+      if (tam) t.tamanho = { imageWidth: tam.imageWidth.max, imageHeight: tam.imageHeight.max };
       t.onended = () => { if (fluxo === f) { desligar(); mostrar('outra', 'A câmera parou. Use a do celular.'); } };
       video.srcObject = f; await video.play().catch(() => {}); if (meu === vez) mostrar('pronta');
     } catch (e) {
@@ -66,6 +71,11 @@
   async function tirar() {
     const t = fluxo && fluxo.getVideoTracks()[0], meu = vez; if (!t) return; mostrar('tirando', 'Tirando a foto. Segure firme.');
     try {
+      if (soAqui()) { // o quadro que está na tela: funciona em qualquer celular
+        const c = cria('canvas'); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext('2d').drawImage(video, 0, 0);
+        const q = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9)); if (meu !== vez) return; if (!q) throw new Error('sem foto');
+        desligar(); foto = new File([q], 'foto-' + Date.now() + '.jpg', { type: 'image/jpeg' }); url = previa.src = URL.createObjectURL(foto); return mostrar('conferir');
+      }
       const b = await Promise.race([new ImageCapture(t).takePhoto(t.tamanho), new Promise((ok, erro) => setTimeout(() => erro(new Error('demorou')), 10000))]), lado = await medir(b); if (meu !== vez) return;
       if (lado < LEITURA) { fraca = true; throw new Error('foto pequena'); }
       desligar(); foto = new File([b], 'foto-' + Date.now() + '.jpg', { type: b.type || 'image/jpeg' }); url = previa.src = URL.createObjectURL(foto); mostrar('conferir');
@@ -99,7 +109,7 @@
     if (!campo) return; campo = null; desligar(); soltarFoto(); cx.hidden = true; document.documentElement.classList.remove('com-camera');
     if (naPilha) { naPilha = false; if ((history.state || {}).camera) history.back(); }
   }
-  document.addEventListener('click', e => { if (nativa || !e.target.matches || !e.target.matches(CAMPO)) return; e.preventDefault(); if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) return abrir(e.target); nativa = true; e.target.click(); nativa = false; }, true);
+  document.addEventListener('click', e => { if (nativa || !e.target.matches || !e.target.matches(CAMPO)) return; e.preventDefault(); if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) return abrir(e.target); if ('soAqui' in e.target.dataset) return App.toast('⚠ Este celular não deixa o app usar a câmera.'); nativa = true; e.target.click(); nativa = false; }, true);
   window.addEventListener('popstate', () => { if (campo) { naPilha = false; fechar(); } });
   document.addEventListener('keydown', e => { if (campo && e.key === 'Escape') fechar(); });
   document.addEventListener('tela', () => { if (campo) { naPilha = false; fechar(); } });

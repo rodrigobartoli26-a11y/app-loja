@@ -38,11 +38,8 @@ function salvarAjustes_(novo) { PropertiesService.getScriptProperties().setPrope
 // Listas dos checklists mudadas no app. Sem mudança, valem as do config.js do app.
 function listasChecklist_() {
   let c = null; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('CHECKLISTS') || 'null'); } catch (e) { return null; }
-  // Quem salvou os checklists antes da escala (v0.108.1) ficou com as limpezas de exemplo gravadas, que escondiam as novas. Exemplo nunca mexido = vale a escala.
-  const t = c && c.limpezas && Object.keys(c.limpezas).sort().map(k => k + ':' + c.limpezas[k].map(x => x.t).join('+')).join('|');
-  if (t !== '0:Limpeza do depósito|1:Limpeza do freezer+Limpeza da geladeira') return c;
-  const l = {}; Object.keys(LIMPEZAS_PADRAO).forEach(k => { l[k] = LIMPEZAS_PADRAO[k].map(x => ({ t: x.t, foto: true })); });
-  return Object.assign(c, { limpezas: l, limpezasDesde: LIMPEZAS_PADRAO_DESDE });
+  // Listas salvas antes das novas (01/01/2027, sem v: 2) não valem mais; as que a Gestão salvar daqui em diante valem.
+  return c && c.v === 2 ? c : null;
 }
 // completo: com o vínculo e os alertas incluídos (só para a Gestão). A tela do PIN, que é aberta, não recebe.
 function dadosEquipe_(completo) {
@@ -123,7 +120,7 @@ function equipeAdm_(d) {
   if (d.op === 'alerta') return salvarAlerta_(d); // Rotinas.gs
   if (d.op === 'checklists') {
     const lista = (l, vazia) => { const o = (Array.isArray(l) ? l : []).map(x => { const i = { t: String(x.t || '').replace(/\s+/g, ' ').trim().slice(0, 140) }; if (x.foto) i.foto = true; return i; }).filter(x => x.t); return o.length || vazia ? o : null; };
-    const c = d.checklists || {}, novo = { abertura: lista(c.abertura), fechamento: lista(c.fechamento), limpezas: {} };
+    const c = d.checklists || {}, novo = { v: 2, abertura: lista(c.abertura), fechamento: lista(c.fechamento), limpezas: {} };
     if (!novo.abertura || !novo.fechamento) return { ok: false, erro: 'A lista não pode ficar vazia.' };
     for (let k = 0; k < 7; k++) { const l = lista((c.limpezas || {})[k], true); if (l.length) novo.limpezas[k] = l; }
     novo.limpezasDesde = limpezasDesde_(novo.limpezas); // Rotinas.gs

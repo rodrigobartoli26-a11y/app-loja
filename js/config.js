@@ -22,48 +22,36 @@ window.CONFIG = {
   // Listas de partida. As mudadas em Ajustes › Checklists (guardadas na planilha) entram no lugar destas.
   TIPOS_PENDENCIA: ['Conserto / manutenção', 'Falta / compra', 'Limpeza', 'Equipe', 'Outro'],
   CHECKLISTS: {
+    // Listas enxutas aprovadas por Rodrigo (01/01/2027). foto = só fica feito com foto tirada na hora.
     abertura: { nome: 'Abertura', itens: [
-      { t: 'Abrir a unidade (cadeado, lona, porta)' },
-      { t: 'Organizar mesas e cadeiras' },
-      { t: 'Ligar energia, luzes, LEDs, computador, maquininhas, celular, TVs e ar' },
-      { t: 'Conferir o troco de ontem (dinheiro para o dia seguinte)' },
-      { t: 'Sacos de lixo nas lixeiras' },
-      { t: 'Conferir insumos da produção e buscar o que falta' },
-      { t: 'Esquentar insumos (carne, frango, linguiça, bacon)' },
-      { t: 'Limpar o mobiliário' },
-      { t: 'Abastecer copos, canudos, guardanapos, palitos, sachês, pirâmide de Nutella' },
-      { t: 'Utensílios, molhos e massas embaixo das crepeiras' },
-      { t: 'Cubas com insumos no suporte e abastecidas', foto: true },
-      { t: 'PC: caixa aberto no sistema, WhatsApp Web, Promokit e iFood' },
-      { t: 'Produtos pausados/ativos nos apps conforme o estoque' },
-      { t: 'Espremer laranjas' },
-      { t: 'Ligar crepeiras e placa "aberto"', foto: true }
+      { t: 'Ligar computador, maquininhas, iFood e WhatsApp, e abrir o caixa' },
+      { t: 'Crepeiras ligadas e recheios abastecidos', foto: true },
+      { t: 'Alface, rúcula, tomate e morango lavados e guardados na geladeira', foto: true },
+      { t: 'Molhos, doces e bisnagas cheios' },
+      { t: 'Fécula preparada e 1 jarra de laranja' },
+      { t: 'Expositor de bebidas cheio' },
+      { t: 'Embalagens, talheres e copos repostos' },
+      { t: 'Balcão, mesas e piso limpos', foto: true }
     ] },
     fechamento: { nome: 'Fechamento', itens: [
-      { t: 'Fechamento de caixa feito (botão Fechamento de caixa)' },
-      { t: 'Placa "fechado"' },
-      { t: 'Retirar cubas e guardar insumos na geladeira' },
-      { t: 'Limpar balcão, crepeiras e armários', foto: true },
-      { t: 'Limpar máquina de laranja, micro-ondas, cafeteira e geladeira' },
-      { t: 'Lavar louças e cubas' },
-      { t: 'Embalar as massas' },
-      { t: 'Guardar os frios na geladeira (requeijão, cheddar, palmito, milho, ricota, tomate seco, peito de peru)' },
-      { t: 'Retirar o lixo, limpar lixeira, vidros, mesas e cadeiras' },
-      { t: 'Envelope com dinheiro conferido e assinado (com a colega)' },
-      { t: 'Abastecer bebidas no freezer e expositor' },
-      { t: 'Contagem das massas feita (Hortifruti e Massas)' },
-      { t: 'Varrer e limpar o chão da loja e comodato' },
-      { t: 'Desligar computador, maquininhas, celular, TVs, ar, LED e equipamentos' },
-      { t: 'Mesas e cadeiras guardadas dentro do quiosque' },
-      { t: 'Unidade fechada (cadeado, lona, porta)', foto: true }
+      { t: 'Sobras e insumos fechados, com etiqueta, na geladeira', foto: true },
+      { t: 'Massas do dia embaladas e etiquetadas' },
+      { t: 'Crepeiras, balcão e vidros limpos', foto: true },
+      { t: 'Cafeteira, micro-ondas e extrator limpos' },
+      { t: 'Louças e cubas lavadas' },
+      { t: 'Lixo retirado, mesas e piso limpos' },
+      { t: 'Disjuntor das crepeiras desligado no painel', foto: true },
+      { t: 'Quiosque arrumado e luzes apagadas, antes de guardar o celular', foto: true }
     ] },
-    // Limpeza do dia (0 = domingo). Mudou aqui, mude também LIMPEZAS_PADRAO em apps-script/Rotinas.gs. Da planilha "Escala equipe" da loja, provisória (Rodrigo, 01/01): troca em Ajustes › Checklists › Limpeza.
+    // Limpeza do dia (0 = domingo). Mudou aqui, mude também LIMPEZAS_PADRAO em apps-script/Rotinas.gs.
     limpezas: {
-      1: [{ t: 'Limpeza do freezer', foto: true }],
-      2: [{ t: 'Limpeza do depósito', foto: true }],
-      3: [{ t: 'Limpeza interna', foto: true }],
-      4: [{ t: 'Limpeza das mesas e cadeiras', foto: true }],
-      5: [{ t: 'Limpeza da geladeira e do micro-ondas', foto: true }]
+      0: [{ t: 'Limpeza do depósito e da parte externa', foto: true }],
+      1: [{ t: 'Limpeza dos armários e freezer', foto: true }],
+      2: [{ t: 'Limpeza da geladeira', foto: true }],
+      3: [{ t: 'Limpeza do expositor e montar as caixas de delivery', foto: true }],
+      4: [{ t: 'Limpeza das lixeiras', foto: true }],
+      5: [{ t: 'Limpeza do expositor', foto: true }],
+      6: [{ t: 'Limpeza das lixeiras', foto: true }]
     }
   },
   // Item comprado só em caixa fechada: pedido e entrega em caixas; estoque e contagem seguem na unidade do Cadastro.
@@ -72,5 +60,5 @@ window.CONFIG = {
   TROCO_MINIMO: 350,    // meta: quanto deve ficar no caixa para o dia seguinte (R$)
   TROCO_PISO: 250,      // menos que isso o app não deixa fechar (a não ser que não tenha isso na gaveta)
   FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
-  VERSAO: '0.109.1'
+  VERSAO: '0.110.0'
 };

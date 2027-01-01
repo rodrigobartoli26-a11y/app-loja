@@ -28,7 +28,7 @@ assert.strictEqual(nomes(f('LIMPEZAS_PADRAO')), nomes(conf.window.CONFIG.CHECKLI
 // Lista de partida: dia que ganhou limpeza em 01/01 não conta os anteriores como não feitos.
 assert.deepStrictEqual([f('temLimpeza_(2, "2026-12-29")'), f('temLimpeza_(2, "2027-01-05")'), f('temLimpeza_(1, "2026-12-28")')], [null, true, true]);
 // O resto do teste usa uma lista própria, para não mudar quando a da loja mudar.
-props.CHECKLISTS = JSON.stringify({ abertura: [{ t: 'a' }], fechamento: [{ t: 'b' }], limpezas: { 0: [{ t: 'Limpeza do estoque' }], 1: [{ t: 'Limpeza do freezer' }, { t: 'Limpeza da geladeira' }] } });
+props.CHECKLISTS = JSON.stringify({ v: 2, abertura: [{ t: 'a' }], fechamento: [{ t: 'b' }], limpezas: { 0: [{ t: 'Limpeza do estoque' }], 1: [{ t: 'Limpeza do freezer' }, { t: 'Limpeza da geladeira' }] } });
 
 const pend = [['Limpeza do dia pendente', 'até as 20h: freezer, geladeira', '', 'limpeza']];
 assert.deepStrictEqual([ve('Equipe'), ve('Supervisora'), ve('Gestão')], [pend, pend, []], 'no prazo: só a equipe e a supervisora');
@@ -67,7 +67,7 @@ assert.deepStrictEqual(f('(abaFech_ = () => sf, caixasAbertos_(ss))'), ['2026-12
 f('(abaFech_ = () => null, 0)'); delete props.AJUSTES; delete props.CHECKLISTS;
 const av = papel => { g.papel = papel; return f('avisos_ = () => avisosRotinas_(ss); avisosPara_({ papel })').map(a => a.titulo); }, tela = () => f('rotinasTela_(ss)');
 agora = '2027-01-04T16:30:00Z'; abas.Checklists.l.push(['y', new Dia('2027-01-04T10:42:00Z'), 'Ana', 'Abertura', 15, 15]);
-assert.deepStrictEqual(tela().map(x => x.k), ['abertura', 'limpeza', 'horti', 'massas', 'caixa', 'fechamento']); assert(tela()[0].ok && tela()[0].quem === 'Ana' && tela()[1].det === 'freezer');
+assert.deepStrictEqual(tela().map(x => x.k), ['abertura', 'limpeza', 'horti', 'massas', 'caixa', 'fechamento']); assert(tela()[0].ok && tela()[0].quem === 'Ana' && tela()[1].det === 'armários e freezer');
 assert.deepStrictEqual(av('Equipe'), ['Limpeza do dia pendente', 'Contagem do hortifruti pendente', 'Contagem das massas pendente', 'A seguir: Fechamento de caixa']);
 assert.deepStrictEqual(av('Gestão'), ['Contagem do hortifruti pendente', 'Contagem das massas pendente']);
 agora = '2027-01-05T10:15:00Z'; assert.deepStrictEqual(av('Equipe'), ['Checklist de abertura pendente', 'Limpeza do dia pendente', 'A seguir: Hortifruti']);
@@ -78,8 +78,8 @@ agora = '2027-01-05T12:00:00Z'; assert(!f('rotinasHistorico_(ss, "2027-01-05")')
 // Abertura: quem estava no padrão antigo passa a lembrar 1 hora antes; depois disso vale o que a Gestão escolher.
 const ab = (antes, mais) => { props.AJUSTES = JSON.stringify(Object.assign({ completo: true, rotinas: { abertura: { ate: 11, antes, dias: [1] } } }, mais)); return f('ajustes_().rotinas.abertura').antes; };
 assert.deepStrictEqual([ab(0), ab(0, { aberturaLembra: true })], [1, 0]);
-// Limpezas de exemplo gravadas nos Ajustes dão lugar à escala; lista mexida fica.
-const velha = { abertura: [{ t: 'a' }], fechamento: [{ t: 'b' }], limpezas: { 0: [{ t: 'Limpeza do depósito' }], 1: [{ t: 'Limpeza do freezer' }, { t: 'Limpeza da geladeira' }] } };
-props.CHECKLISTS = JSON.stringify(velha); assert.deepStrictEqual(Object.keys(f('listasChecklist_().limpezas')), ['1', '2', '3', '4', '5']);
-velha.limpezas[1].pop(); props.CHECKLISTS = JSON.stringify(velha); assert.deepStrictEqual(Object.keys(f('listasChecklist_().limpezas')), ['0', '1']);
+// Listas salvas antes das novas (sem v: 2) não valem mais; as salvas depois valem.
+const velha = { abertura: [{ t: 'a' }], fechamento: [{ t: 'b' }], limpezas: { 1: [{ t: 'Limpeza do freezer' }] } };
+props.CHECKLISTS = JSON.stringify(velha); assert.strictEqual(f('listasChecklist_()'), null);
+props.CHECKLISTS = JSON.stringify(Object.assign(velha, { v: 2 })); assert.deepStrictEqual(Object.keys(f('listasChecklist_().limpezas')), ['1']);
 console.log('Limpeza OK');
