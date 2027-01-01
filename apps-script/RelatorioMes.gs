@@ -84,7 +84,7 @@ function rmFalta_(x, parte) {
   if (!x.G) add('Resultado, CMV e caixa', 'A planilha Gestão do mês não está neste mês ou não abriu.');
   else {
     const tem = {}; x.dias.forEach(k => { tem[k.d] = k.linx ? 1 : 2; }); const semVenda = [], semCaixa = [];
-    for (let d = x.mes + '-01'; d <= fim && d < x.hoje; d = vdDia_(d, 1)) if (!tem[d]) { if (!naoAbre_(d)) semVenda.push(d); } else if (tem[d] === 1) semCaixa.push(d);
+    for (let d = x.mes + '-01'; d <= fim && d < x.hoje; d = vdDia_(d, 1)) if (!tem[d]) { semVenda.push(d); } else if (tem[d] === 1) semCaixa.push(d);
     if (semVenda.length) add('Vendas de ' + rmDias_(semVenda), 'Sem elas, o resultado aparece menor e o CMV maior do que são.');
     if (semCaixa.length) add('Fechamento de caixa de ' + rmDias_(semCaixa), 'A venda do balcão já entrou pelas notas. Faltam iFood, cartões, Pix e o dinheiro contado.');
     if (x.ifoodAte && x.ifoodAte < fim) add('Relatório do iFood depois de ' + rmDm_(x.ifoodAte), 'Portal do iFood, uma vez por mês. Troca a taxa estimada pela real.');

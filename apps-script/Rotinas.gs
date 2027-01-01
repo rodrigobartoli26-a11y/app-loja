@@ -30,9 +30,7 @@ function limpezasDesde_(novas) {
 function limpezasTxt_(sem) { return (limpezas_()[sem] || []).map(x => { const t = String(x.t).replace(/^limpeza d(o|a|os|as|e) /i, ''); return /^.[A-ZÀ-Ú]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }).join(', '); }
 const ehLimpeza_ = r => (r.tar || r.k) === 'limpeza';
 const ROT_NOITE_H = 5, ROT_DIAS = 14;
-// Dias em que a loja nunca abre (mês-dia): nem as rotinas nem o caixa são cobrados. Mesma lista em js/fechamento.js (NAO_ABRE). Os alertas sem tarefa continuam.
-const LOJA_FECHA = ['12-25', '01-01'];
-function naoAbre_(dia) { return LOJA_FECHA.indexOf(dia.slice(5)) >= 0; }
+// A loja abre todo dia, feriado também (Rodrigo, 01/01/2027); só o horário muda. Exceção: "Dias sem caixa", marcada à mão.
 // Dia em que a loja começa a usar o app: ajustes.inicioUso, 'yyyy-MM-dd' ou '' = ainda sem data (Ajustes › Horários dos avisos).
 // Antes dele, a lista do dia aparece, mas nenhuma rotina fica atrasada nem conta como não feita. Os alertas da Gestão têm a própria data (desde).
 function emUso_(dia) { const i = ajustes_().inicioUso; return !!i && dia >= i; }
@@ -154,7 +152,7 @@ function rotinasDoDia_(ss, dia, feitas, todas) {
   return todas.map(r => {
     const x = f[r.tar || r.k], c = r.c, q = x && x.quando;
     return { k: r.k, n: r.n, curto: r.curto, ir: r.ir, alerta: r.alerta, incluido: r.incluido, tarefa: r.tarefa || undefined, ok: !!x, quem: x ? x.quem : '', hora: q instanceof Date && !isNaN(q) ? Utilities.formatDate(q, tz, 'HH:mm') : '', faltaram: x ? x.faltaram : 0,
-      devida: c.dias.indexOf(sem) >= 0 && ((r.incluido && !r.tar) || !naoAbre_(dia)) && (!c.desde || dia >= c.desde) && (!ehLimpeza_(r) || temLimpeza_(sem, dia)), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
+      devida: c.dias.indexOf(sem) >= 0 && (!c.desde || dia >= c.desde) && (!ehLimpeza_(r) || temLimpeza_(sem, dia)), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
   }).filter(x => x.devida || (x.ok && !x.incluido) || (x.ok && x.alerta));
 }
 function rotAgora_(ss) { const t = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H:mm').split(':'); return Number(t[0]) + Number(t[1]) / 60; }
@@ -187,11 +185,11 @@ function rotinasHistorico_(ss, dia) {
   semCaixa_(ss).forEach(x => { fechada[x.d] = true; });
   const uso = ajustes_().inicioUso, antes = !emUso_(dia);
   for (let n = 1; n <= ROT_DIAS; n++) {
-    const d = atras(n); if (!emUso_(d)) break; if (fechada[d] || naoAbre_(d)) continue;
+    const d = atras(n); if (!emUso_(d)) break; if (fechada[d]) continue;
     const l = rotinasDoDia_(ss, d, feitas, todas), falta = l.filter(x => !x.ok || x.faltaram);
     if (falta.length) semFazer.push({ d: d, total: l.length, falta: falta.map(x => ({ n: x.n, faltaram: x.faltaram })) });
   }
-  return { rotinas: dia > hoje ? [] : rotinasDoDia_(ss, dia, feitas, todas).filter(x => !antes || x.ok), antes: antes, uso: uso, fechada: !!fechada[dia] || naoAbre_(dia), hoje: hoje, dias: ROT_DIAS, semFazer: semFazer };
+  return { rotinas: dia > hoje ? [] : rotinasDoDia_(ss, dia, feitas, todas).filter(x => !antes || x.ok), antes: antes, uso: uso, fechada: !!fechada[dia], hoje: hoje, dias: ROT_DIAS, semFazer: semFazer };
 }
 
 /* ---------- Aba "Horários dos avisos" (Planilha de Compras): o widget do celular do Rodrigo lê A2:F6 daqui ---------- */
