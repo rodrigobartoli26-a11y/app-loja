@@ -227,7 +227,7 @@
 
   // ---------- Massas ----------
   // Passo 1: alguém rodou hoje? Tradicional e Mini saem do MESMO balde (total de baldes por pessoa);
-  //          Integral é outro balde, muitas vezes uma fração.
+  //          Integral é contada em RECEITAS, sem fração de balde (Rodrigo, 31/12).
   // Passo 2: conte a geladeira agora (tudo, já com o que rodou hoje).
   // Rendimento e média não aparecem para a equipe: ficam na aba "Rodadas de massa" e no aviso da Gestão.
   const tipoM = m => /integral/i.test(m.item) ? 'integral' : /mini/i.test(m.item) ? 'mini' : /tradicional/i.test(m.item) ? 'trad' : 'outra';
@@ -237,14 +237,23 @@
   const emPacotes = (n, c) => fmt(n / c) + (n / c === 1 ? ' pacote' : ' pacotes');
   const conta = n => n > 0 ? '= ' + fmt(n) + ' massas' : '';
   const txtTem = (n, m) => emPacotes(n, cada(m)) + ' (' + fmt(n) + ' massas)';
-  const FRACOES = [['¼', 0.25], ['⅓', 1 / 3], ['½', 0.5], ['¾', 0.75], ['1', 1]];
-  let rodou = null, integral = {};                     // integral: { quem, balde, discos }. Tudo que rodou fica aqui em massas (discos = massas)
+  // Ordem na tela: Tradicional, Mini e Integral.
+  const ORDEM_M = ['trad', 'mini', 'integral', 'outra'];
+  const ordenar = d => { if (d && d.massas) d.massas.sort((a, b) => ORDEM_M.indexOf(tipoM(a)) - ORDEM_M.indexOf(tipoM(b))); return d; };
+  let rodou = null, integral = {};                     // integral: { quem, balde (receitas), discos }. Tudo que rodou fica aqui em massas (discos = massas)
   const rodOk = r => r.quem && r.baldes > 0 && (r.trad > 0 || r.mini > 0);
   const rodMeia = r => (r.baldes || r.trad || r.mini) && !rodOk(r);
   const intOk = () => integral.balde > 0 && integral.discos > 0 && integral.quem;
   const soma = c => rodadas.filter(rodOk).reduce((a, r) => a + (r[c] || 0), 0);
   const opQuem = sel => '<option value="">Quem rodou?</option>' + (CONFIG.USUARIOS || []).map(n => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  const campo = (rot, attrs, v) => `<div class="stepper"><span class="rot">${rot}</span><input class="campo num" inputmode="decimal" ${attrs} value="${fmt(v)}" placeholder="0"></div>`;
+  // − número +: os botões mudam o campo do meio e avisam como se a pessoa tivesse digitado.
+  const passos = (attrs, v, rot, vazio) => `<div class="linha-passo"><button type="button" class="btn-passo" data-mais="-1" aria-label="Menos, ${esc(rot)}">−</button><input class="campo num" inputmode="decimal" ${attrs} value="${fmt(v)}" placeholder="${vazio}" aria-label="${esc(rot)}"><button type="button" class="btn-passo" data-mais="1" aria-label="Mais, ${esc(rot)}">+</button></div>`;
+  $('painelM').addEventListener('click', e => {
+    const b = e.target.closest('[data-mais]'); if (!b) return;
+    const i = b.parentNode.querySelector('input'); i.value = fmt(Math.max(0, (num(i.value) || 0) + Number(b.dataset.mais)));
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const campo = (rot, attrs, v) => `<div class="stepper"><span class="rot">${rot}</span>${passos(attrs, v, rot, '0')}</div>`;
   function desenharRod() {
     $('mRodou').querySelectorAll('.opcao').forEach(b => b.setAttribute('aria-pressed', String(rodou === (b.dataset.v === 'sim'))));
     $('mRodouSim').hidden = rodou !== true;
@@ -257,8 +266,7 @@
     const tem = !!(dados && dados.massas.some(m => tipoM(m) === 'integral'));
     $('mIntegral').hidden = !tem;
     if (!tem) return;
-    $('mIntFracao').innerHTML = [['Não rodou', 0]].concat(FRACOES).map(([t, v]) =>
-      `<button type="button" class="opcao" data-fr="${v}" aria-pressed="${(integral.balde || 0) === v}">${t}</button>`).join('');
+    $('mIntReceitas').value = fmt(integral.balde);
     $('mIntResto').hidden = !(integral.balde > 0);
     $('mIntQuem').innerHTML = opQuem(integral.quem);
     $('mIntRot').textContent = 'Integral, pacotes de ' + pac('integral'); $('mIntDiscos').value = integral.discos == null ? '' : fmt(integral.discos / pac('integral')); $('mIntConta').textContent = conta(integral.discos);
@@ -275,7 +283,7 @@
     const n = c !== 'baldes' && i.closest('.stepper').parentNode.querySelector('[data-conta]'); if (n) n.textContent = conta(v); });
   $('mRodLista').addEventListener('click', e => { const b = e.target.closest('[data-rod-tirar]'); if (b) { rodadas.splice(Number(b.dataset.rodTirar), 1); desenharRod(); } });
   $('mRodMais').onclick = () => { rodadas.push({}); desenharRod(); };
-  $('mIntFracao').addEventListener('click', e => { const b = e.target.closest('[data-fr]'); if (b) { integral.balde = Number(b.dataset.fr); desenharRod(); } });
+  $('mIntReceitas').oninput = () => { integral.balde = num($('mIntReceitas').value); $('mIntResto').hidden = !(integral.balde > 0); };
   $('mIntQuem').onchange = () => { integral.quem = $('mIntQuem').value; };
   $('mIntDiscos').oninput = () => { integral.discos = emMassas(num($('mIntDiscos').value), 'integral'); $('mIntConta').textContent = conta(integral.discos); };
 
@@ -298,11 +306,18 @@
       const v = massa[m.item] || {};
       return `<div class="cartao" data-card="${esc(m.item)}">
         <div class="cartao-topo"><b>${esc(App.nome(m.item))}</b><small>pacote com ${cada(m)}</small></div>
-        <div class="stepper"><span class="rot">Pacotes na geladeira agora</span><input class="campo num" inputmode="decimal" data-massa="${esc(m.item)}" value="${v.tem == null ? '' : fmt(v.tem / cada(m))}" placeholder="?"></div>
+        <div class="stepper"><span class="rot">Pacotes na geladeira agora</span>${passos(`data-massa="${esc(m.item)}"`, v.tem == null ? null : v.tem / cada(m), 'Pacotes de ' + App.nome(m.item), '?')}</div>
         <small class="nota" data-total="${esc(m.item)}">${v.tem == null ? '' : '= ' + fmt(v.tem) + ' massas'}</small>
         <div class="alerta-massa" data-alerta="${esc(m.item)}">${alertaMassa(m)}</div></div>`;
     }).join('');
-    mostrarFalta(guias.M);
+    totalM(); mostrarFalta(guias.M);
+  }
+  // No fim: quantos pacotes e quantas massas isso dá.
+  function totalM() {
+    const l = dados.massas.filter(m => (massa[m.item] || {}).tem != null);
+    $('mTotal').hidden = !l.length;
+    $('mTotal').innerHTML = '<div class="cartao-topo"><b>Total na geladeira</b></div>' + l.map(m => `<div class="pend-linha"><span>${esc(App.nome(m.item))} <small>${emPacotes(massa[m.item].tem, cada(m))}</small></span><b>${fmt(massa[m.item].tem)} massas</b></div>`).join('') +
+      `<div class="pend-linha total"><span>Todas</span><b>${fmt(l.reduce((s, m) => s + massa[m.item].tem, 0))} massas</b></div>`;
   }
   $('mLista').addEventListener('input', e => {
     const i = e.target.closest('input[data-massa]'); if (!i) return;
@@ -310,6 +325,7 @@
     const tot = i.closest('.cartao').querySelector('[data-total]'); tot.textContent = massa[it].tem == null ? '' : '= ' + fmt(massa[it].tem) + ' massas';
     const box = [...document.querySelectorAll('.alerta-massa')].find(x => x.dataset.alerta === it);
     if (m && box) box.innerHTML = alertaMassa(m);
+    totalM();
     mostrarFalta(guias.M);
   });
   function erroM(msg) { $('mErro').textContent = msg; $('mErro').hidden = !msg; if (msg) $('mRodadas').scrollIntoView({ block: 'center' }); }
@@ -343,7 +359,7 @@
 
   // ---------- Abrir a tela ----------
   async function abrir() {
-    dados = JSON.parse(localStorage.getItem('dados') || 'null');
+    dados = ordenar(JSON.parse(localStorage.getItem('dados') || 'null'));
     $('hInfo').textContent = '';
     desenharH(); desenharRod(); desenharM();
     // Já tem a lista: dá para contar, e a nova entra por trás. Contagem ainda na fila: a do celular é mais nova que a da planilha.
@@ -353,7 +369,7 @@
         const j = await App.ler('dados', null, !!dados), novo = JSON.stringify(j);
         if (dados) await App.semDigitar('hortifruti');
         if (minha !== vez || localStorage.getItem('dados') !== era) return; // saiu e voltou, ou enviou enquanto isso
-        if (j.ok) { localStorage.setItem('dados', novo); if (novo === era) return; dados = j; }
+        if (j.ok) { localStorage.setItem('dados', novo); if (novo === era) return; dados = ordenar(j); }
       } catch (e) { /* usa a guardada */ }
     }
     if (minha !== vez) return;

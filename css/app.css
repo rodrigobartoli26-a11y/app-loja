@@ -179,7 +179,6 @@ textarea.campo { resize: vertical; font-size: 18px; }
 .confirma-caixa { background: var(--bloco); border: 2px solid var(--amarelo); border-radius: var(--raio, 14px); padding: 20px; max-width: 420px; width: 100%; display: grid; gap: 16px; }
 .confirma-caixa p { margin: 0; font-size: 20px; font-weight: 700; color: #fff; }
 .passo { display: block; font-size: 20px; margin: 4px 0 8px; }
-.fracoes { grid-template-columns: repeat(3, 1fr); }
 #mIntResto { display: grid; gap: 8px; margin-top: 8px; }
 #mRodouSim { display: grid; gap: 8px; }
 #mRodouSim[hidden] { display: none; }
@@ -636,14 +635,18 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 /* v0.67.2: Pendências em lista compacta */
 .tela .cartao.pd-lista { padding: 2px 6px 2px 12px; } .pd-item + .pd-item { border-top: 1px solid rgba(255,255,255,.18); }
 .pd-linha { display: flex; align-items: center; gap: 6px; }
-.pd-nome { flex: 1; min-width: 0; min-height: 36px; padding: 3px 0; font: inherit; font-size: 17px; line-height: 1.15; color: var(--texto); background: none; border: 0; text-align: left; overflow-wrap: anywhere; }
-.pd-nome small { color: var(--creme); font-size: 14px; font-weight: 600; white-space: nowrap; } .pd-urg { padding: 0 6px; font-size: 13px; color: #000; background: var(--amarelo); border-radius: 6px; white-space: nowrap; }
+.pd-nome { flex: 1; min-width: 0; min-height: 36px; padding: 3px 0; font: inherit; font-size: 17px; line-height: 1.15; color: var(--texto); background: none; border: 0; text-align: left; overflow-wrap: anywhere; display: flex; gap: 6px; align-items: baseline; }
+.pd-n, .num-item { flex: none; min-width: 1.5em; color: var(--amarelo); font-weight: 800; } .check-item[aria-pressed="true"] .num-item { color: inherit; }
+.pd-prio { margin: 8px 0 2px; font-size: 15px; color: var(--amarelo); } .pd-prio.urg { color: #fff; } .pd-prio + .pd-item { border-top: 0; }
+.pd-nome small { color: var(--creme); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .pd-ok { flex: none; width: 48px; height: 36px; padding: 3px 5px; font: inherit; font-size: 18px; line-height: 1; color: #000; background: var(--amarelo); background-clip: content-box; border: 0; border-radius: 13px; }
 .pd-nome:focus-visible, .pd-ok:focus-visible { outline: 4px solid #fff; }
 .pd-det { padding: 0 6px 10px 0; } .pd-det small { display: block; color: var(--creme); font-size: 15px; font-weight: 600; }
 #tela-pendencias #pNovaBtn { min-height: 42px; margin: 0; padding: 4px; } #tela-pendencias #pInfo:empty { display: none; } #tela-pendencias #pTitAbertas { margin: 8px 0 4px; }
-/* v0.68.0: urgente, corrigir e excluir dentro da pendência */
-.pd-op { display: grid; grid-template-columns: auto 1fr 1fr; align-items: center; gap: 8px; margin-top: 8px; } .pd-op span { font-size: 16px; } .pd-mais { margin-top: 8px; }
+/* v0.103.0: total das massas e etapa ainda fechada do pedido */
+.pend-linha > b { white-space: nowrap; } .pend-linha.total { border-bottom: 0; font-size: 19px; font-weight: 800; } .aba:disabled { opacity: .5; }
+/* v0.68.0: prioridade, corrigir e excluir dentro da pendência */
+.pd-op { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; } .pd-op span { grid-column: 1 / -1; font-size: 16px; } .pd-mais { margin-top: 8px; }
 /* Envelopes para depositar (js/guardado.js) */
 .gd { padding: 0 0 8px; } .gd > .btn-acao { width: 100%; }
 .gd-lin { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 48px; padding: 5px 0; background: none; border: 0; border-top: 1px solid rgba(255,255,255,.12); color: var(--texto); font: inherit; font-size: 16px; font-weight: 700; line-height: 1.25; text-align: left; }

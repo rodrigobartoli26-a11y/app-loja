@@ -1,5 +1,5 @@
 // Tela Pedido a fornecedores (Gestão). Grupos por fornecedor: o que vai no pedido primeiro, sugerido grande ao lado do campo,
-// trocar fornecedor só desta vez, Enviar / Copiar, Feito → pergunta a previsão de entrega e recolhe o grupo.
+// trocar fornecedor só desta vez. Duas etapas: 1. Ajustar → ✓ Concluído → 2. Pedir, com Enviar / Copiar, Feito → pergunta a previsão de entrega e recolhe o grupo.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,6 +21,17 @@
   const finalDe = i => aj[i.item] !== undefined ? (aj[i.item] == null ? i.sug : aj[i.item]) : (i.aj != null ? i.aj : i.sug);
   const salvarLocal = () => localStorage.setItem('pedidoRascunho2', JSON.stringify({ aj, fo }));
   const feitoDe = f => (dados.forn.find(x => x.nome === f) || {}).feito;
+
+  // Etapa 2 só abre depois do ✓ Concluído; vale para a contagem da semana. Contagem nova volta para a 1.
+  let etapa = 'ajustar';
+  const concluido = () => !!dados && localStorage.getItem('pedidoConcluido') === String(dados.dataContagem);
+  function mostrarEtapa() {
+    if (!concluido()) etapa = 'ajustar';
+    const pedir = etapa === 'pedir';
+    $('pdAba1').setAttribute('aria-selected', String(!pedir)); $('pdAba2').setAttribute('aria-selected', String(pedir)); $('pdAba2').disabled = !concluido();
+    $('pdLista').hidden = pedir; $('pdEnviar').hidden = !pedir; $('pdConcluir').hidden = pedir || !dados;
+  }
+  const irPara = e => { etapa = e; desenhar(); window.scrollTo(0, 0); };
 
   function grupos() {
     const g = {};
@@ -46,7 +57,7 @@
   const infoDe = f => { const x = f.info; if (!x) return ''; const l = [x.dias && 'Pedir: ' + x.dias, x.minimo && 'Mínimo ' + reais(x.minimo), x.contato && 'Falar com ' + x.contato, x.paga && 'Paga: ' + x.paga, x.obs].filter(Boolean); return l.length ? `<p class="dica ped-info">${esc(l.join(' · '))}</p>` : ''; };
   const abaixo = (f, total) => f.info && f.info.minimo && total && total < f.info.minimo ? `<p class="aviso">Pedido mínimo ${reais(f.info.minimo)}. Pela estimativa, faltam ${reais(f.info.minimo - total)}.</p>` : '';
   function desenhar() {
-    if (!dados) return;
+    mostrarEtapa(); if (!dados) return;
     const gs = grupos(), abertos = gs.filter(g => !g.f.feito), feitos = gs.filter(g => g.f.feito);
     const vaiDe = g => g.itens.filter(i => finalDe(i) > 0);
     const totalDe = g => vaiDe(g).reduce((a, i) => a + (i.preco || 0) * finalDe(i), 0);
@@ -55,16 +66,16 @@
       return `<div class="cartao ped-grupo"><div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vai.length} no pedido</small></div>${infoDe(g.f)}
         ${vai.map(i => linha(i, g.f)).join('') || '<p class="dica">Nada a pedir pela sugestão.</p>'}
         ${resto.length ? `<button type="button" class="btn-link" data-todos="${esc(g.f.nome)}">${todos[g.f.nome] ? '▴ Esconder' : '▾ Ver'} ${resto.length === 1 ? 'mais 1 item' : 'os outros ' + resto.length + ' itens'}</button>${todos[g.f.nome] ? resto.map(i => linha(i, g.f)).join('') : ''}` : ''}</div>`;
-    }).join('');
-    // Conferir e enviar (só no fim)
+    }).join('') || '<p class="info">✓ Todos os pedidos desta semana já foram feitos.</p>';
+    // 2. Pedir
     const prontos = abertos.filter(g => vaiDe(g).length);
-    $('pdEnviar').innerHTML = (prontos.length ? '<h2 class="secao">Conferir e enviar</h2>' : '') + prontos.map(g => `<div class="cartao ped-resumo">
+    $('pdEnviar').innerHTML = (prontos.length || feitos.length ? '' : '<p class="info">Nenhum item no pedido. Volte em "1. Ajustar".</p>') + prontos.map(g => `<div class="cartao ped-resumo">
         <div class="cartao-topo"><b>${esc(g.f.curto)}</b><small>${vaiDe(g).length} ite${vaiDe(g).length === 1 ? "m" : "ns"}${totalDe(g) ? ' • ≈ ' + reais(totalDe(g)) : ''}</small></div>${abaixo(g.f, totalDe(g))}
         <ul>${vaiDe(g).map(i => `<li>${esc(App.nome(nomeDe(i)))}${i.cru ? '' : ' <small>' + esc(App.detalhe(i.item, i.un)) + '</small>'}: <b>${fmt(finalDe(i))}</b>${i.cru ? ' kg' : ''}</li>`).join('')}</ul>
         ${Envio.botoes(esc(g.f.nome))}</div>`).join('') +
       (feitos.length ? '<h2 class="secao">Pedidos feitos nesta semana</h2><p class="dica">Saem daqui na próxima contagem semanal. Depois ficam só no Histórico do dia.</p>' : '') +
       feitos.map(g => Envio.feito(esc(g.f.nome), esc(g.f.curto), vaiDe(g).length, g.f.travado)).join('');
-    $('pdInfo').textContent = 'Sugestão da contagem de ' + (dados.dataContagem || '?') + '. Monte as listas; no fim, confira e envie.';
+    $('pdInfo').textContent = 'Sugestão da contagem de ' + (dados.dataContagem || '?') + (etapa === 'pedir' ? '. Envie a cada fornecedor e toque em ✓ Feito.' : '. Ajuste as quantidades e toque em ✓ Concluído no fim da lista.');
   }
   // Itens que vão no pedido do fornecedor, no formato do Envio.
   const itensDe = f => { const g = grupos().find(x => x.f.nome === f); return g ? g.itens.filter(i => finalDe(i) > 0).map(i => ({ item: nomeDe(i), un: i.cru ? 'kg' : i.un, qtd: finalDe(i) })) : []; };
@@ -96,6 +107,9 @@
       guardarDados(); desenhar();
     }
   }
+  $('pdAba1').onclick = () => irPara('ajustar');
+  $('pdAba2').onclick = () => irPara('pedir');
+  $('pdConcluir').onclick = () => { localStorage.setItem('pedidoConcluido', String(dados.dataContagem)); irPara('pedir'); };
   $('pdLista').addEventListener('click', clique);
   $('pdEnviar').addEventListener('click', clique);
   $('pdLista').addEventListener('change', e => {
@@ -116,10 +130,10 @@
   const guardarDados = () => localStorage.setItem('pedidoDados', JSON.stringify(dados));
 
   async function abrir() {
-    if (!App.ehGestao()) { $('pdInfo').textContent = 'Só a Gestão usa esta tela.'; $('pdLista').innerHTML = ''; return; }
+    if (!App.ehGestao()) { $('pdInfo').textContent = 'Só a Gestão usa esta tela.'; $('pdLista').innerHTML = ''; $('pdConcluir').hidden = true; return; }
     dados = JSON.parse(localStorage.getItem('pedidoDados') || 'null');
     const r = JSON.parse(localStorage.getItem('pedidoRascunho2') || '{}'); aj = r.aj || {}; fo = r.fo || {};
-    desenhar();
+    etapa = concluido() ? 'pedir' : 'ajustar'; desenhar();
     // Com envio pendente, a planilha ainda não sabe do último Feito: fica com o que está no celular.
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !(await Fila.pendente(['pedidoFeito', 'entrega', 'recebimento']))) {
       try {
