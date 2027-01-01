@@ -5,7 +5,7 @@
  * Os números mudam em Ajustes › Massas (ajustes "massaPlano"). A venda por dia é fixa: ainda não se atualiza sozinha.
  */
 // venda: massas por dia, domingo a sábado (balcão + iFood, dezembro/2026). folga: sobra desejada. max: baldes por dia.
-const MASSA_PLANO_PADRAO = { venda: [110, 115, 115, 105, 115, 110, 115], balde: 70, folga: 60, max: 3 };
+const MASSA_PLANO_PADRAO = { venda: [110, 115, 115, 105, 115, 110, 115], balde: 75, folga: 60, max: 3 };
 
 function planoCfg_(a) { return Object.assign({}, MASSA_PLANO_PADRAO, (a || {}).massaPlano); }
 // Baldes a rodar no dia da semana "dow" (0 = domingo), começando o dia com "tem" massas prontas.
@@ -47,10 +47,24 @@ function planoCalculo_(p, hoje, linhas) {
   out.tardeTxt = bater ? 'À tarde: bater ' + bd(bater) + ' para amanhã' : 'À tarde: não precisa bater';
   return out;
 }
+// Massas por balde de verdade: média das últimas 30 rodadas reais (Mini vale meia), a partir de 5. Antes disso, o número de Ajustes › Massas.
+// Rodada de teste não conta: com o Modo teste ligado, nenhuma; depois, só as dos dias seguintes ao dia em que foi desligado.
+function rendReal_(ss, a) {
+  if (a.modoTeste !== false) return null;
+  const sh = ss.getSheetByName(RODADAS_ABA); if (!sh) return null;
+  const desde = a.testeFim || a.inicioUso || '';
+  const l = sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues()
+    .filter(r => r[0] instanceof Date && !/integral/i.test(r[3]) && Number(r[4]) > 0 && hoje_(ss, r[0]) > desde).slice(-30);
+  if (l.length < 5) return null;
+  const baldes = l.reduce((s, r) => s + Number(r[4]), 0);
+  return Math.round(l.reduce((s, r) => s + (Number(r[5]) || 0) + (Number(r[8]) || 0) / 2, 0) / baldes);
+}
 function planoMassas_(ss) {
   const sh = ss.getSheetByName(MASSAS_ABA), dia = d => hoje_(ss, new Date(d.getTime() - 5 * 36e5)); // antes das 5h conta para o dia anterior
   const linhas = (sh ? linhas_(sh, 5) : []).filter(r => r[0] instanceof Date && r[2]).map(r => ({ dia: dia(r[0]), item: String(r[2]), rodei: Number(r[3]) || 0, tem: Number(r[4]) || 0 }));
-  return planoCalculo_(planoCfg_(ajustes_()), dia(new Date()), linhas);
+  const a = ajustes_(), p = planoCfg_(a);
+  p.balde = rendReal_(ss, a) || p.balde;
+  return planoCalculo_(p, dia(new Date()), linhas);
 }
 function avisosMassas_(ss) {
   const p = planoMassas_(ss); if (p.semContagem) return []; // sem contagem, a rotina das massas já cobra
