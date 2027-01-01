@@ -35,6 +35,8 @@ function dadosContagem_(ate) {
   }
   const media = depMedia_(ss);
   (itensDeposito || []).forEach(x => { if (media[x.item] !== undefined) x.media = media[x.item]; });
+  // A lista gerada para buscar segue os lugares do DEPÓSITO (os mesmos da contagem semanal), não os do quiosque.
+  (itensDeposito || []).concat(outrosDeposito).forEach(x => { x.dep = LOC[x.item] || ''; });
   const itens = linhas.filter(entraContagem)
     .map((r, i) => ({ item: String(r[0]), un: String(r[1] || ''), local: LOC[r[0]] || 'Outros', i: i,
       dica: DIC[r[0]] || (/c\/ ?\d+/i.test(r[0]) ? 'não conte unidades soltas' : '') }))
@@ -58,7 +60,7 @@ function dadosContagem_(ate) {
     it.esperado = Math.max(0, Math.round((it.antes + it.entrou - it.saiu) * 100) / 100);
     delete it.i;
   });
-  return { ok: true, itens: itens, itensDeposito: itensDeposito, outrosDeposito: outrosDeposito, desde: desde instanceof Date ? desde.toISOString() : '',
+  return { ok: true, itens: itens, itensDeposito: itensDeposito, outrosDeposito: outrosDeposito, locaisDep: ORD.slice(0, -1), desde: desde instanceof Date ? desde.toISOString() : '',
     locaisDica: typeof LOCAL_DICA !== 'undefined' ? LOCAL_DICA : {} };
 }
 
