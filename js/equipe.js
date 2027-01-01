@@ -146,6 +146,17 @@
       <label for="eqPapel">O que pode ver</label><select id="eqPapel" class="campo">${[['Equipe', 'Equipe: dia a dia e rotinas'], ['Supervisora', 'Supervisora: também Pedido, Entregas e Histórico'], ['Gestão', 'Gestão: tudo, inclusive esta tela']].map(([v, t]) => `<option value="${v}"${(p ? p.papel : 'Equipe') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <label for="eqVinc">Vínculo</label><select id="eqVinc" class="campo"><option value="fixa">Equipe fixa</option><option value="diarista"${p && p.diarista ? ' selected' : ''}>Diarista</option></select>
       <div class="dois"><button type="button" class="btn-acao" data-op="fechar">Voltar</button><button type="button" class="btn-acao forte" data-op="salvar">✓ Salvar</button></div></div>`;
+  const escala = () => (eq.ajustes || {}).escala || CONFIG.ESCALA;
+  function blocoEscala() {
+    const e = escala(), h = escalaDoDia(new Date()), area = (id, t, v) => '<label for="' + id + '">' + t + '</label><textarea id="' + id + '" class="campo" rows="3" maxlength="300">' + esc(v) + '</textarea>';
+    const trocas = Object.keys(e.trocas || {}).filter(k => k >= new Date().toLocaleDateString('sv-SE')).sort();
+    return '<h2 class="secao">Escala</h2><div class="cartao"><p><b>Hoje, equipe ' + h.equipe + (h.trocada ? ' (trocada)' : '') + ':</b> ' + h.pessoas.map(esc).join(' • ') + '</p>' +
+      (trocas.length ? '<p class="nota">Trocas marcadas: ' + trocas.map(k => k.slice(8) + '/' + k.slice(5, 7) + ' equipe ' + e.trocas[k]).join(', ') + '</p>' : '') +
+      (editando !== 'escala' ? '<button type="button" class="btn-acao" data-op="escala">✏ Editar escala</button></div>' :
+        '<p class="nota">Uma pessoa por linha, com o horário.</p>' + area('esA', 'Equipe A', e.A) + area('esB', 'Equipe B', e.B) + area('esC', '5x2 (escreva a folga: seg, ter)', e.C) +
+        '<label for="esDia">Trocar a equipe de um dia só</label><input id="esDia" class="campo" type="date"><select id="esQuem" class="campo" aria-label="Equipe desse dia"><option value="A">Equipe A</option><option value="B">Equipe B</option><option value="">Voltar ao normal</option></select>' +
+        '<div class="dois"><button type="button" class="btn-acao" data-op="fechar">Voltar</button><button type="button" class="btn-acao forte" data-op="salvarEscala">✓ Salvar</button></div></div>');
+  }
   function desenhar() {
     if (!eq) { $('eqLista').innerHTML = ''; return; }
     const s = App.sessao() || {};
@@ -158,6 +169,7 @@
     const parte = (t, l) => l.length ? '<h2 class="secao">' + t + ' (' + l.length + ')</h2>' + l.map(linha).join('') : '';
     $('eqLista').innerHTML = parte('Gestão', at.filter(p => p.papel !== 'Equipe')) + parte('Equipe fixa', at.filter(p => p.papel === 'Equipe' && !p.diarista)) + parte('Diaristas', at.filter(p => p.papel === 'Equipe' && p.diarista)) + (editando === 'novo' ? linhaEdita(null) : '<button type="button" class="btn-principal" data-op="novo">+ Nova pessoa</button>') +
       (ina.length ? '<h2 class="secao">Desativados</h2>' + ina.map(linha).join('') : '');
+    $('eqLista').innerHTML += blocoEscala();
     // Senhas: escolhe a pessoa e só então aparece o botão.
     const pv = p => '<button type="button" class="opcao q-nome" data-senha="' + esc(p.id) + '" aria-pressed="' + (senhaDe === p.id) + '"' + (p.temPin ? '' : ' disabled') + '><b>' + esc(p.nome) + '</b><small>' + (p.temPin ? '✓ tem PIN' : '⏳ ainda não criou') + '</small></button>';
     const alvoS = at.find(p => p.id === senhaDe && p.temPin);
@@ -178,6 +190,11 @@
     if (op === 'novo') { editando = 'novo'; desenhar(); $('eqNome').focus(); }
     if (op === 'editar') { editando = p.id; desenhar(); }
     if (op === 'fechar') { editando = null; desenhar(); }
+    if (op === 'escala') { editando = 'escala'; desenhar(); }
+    if (op === 'salvarEscala') {
+      const trocas = Object.assign({}, escala().trocas), dia = $('esDia').value; if (dia) { if ($('esQuem').value) trocas[dia] = $('esQuem').value; else delete trocas[dia]; }
+      adm({ op: 'ajustes', ajustes: { escala: { A: $('esA').value, B: $('esB').value, C: $('esC').value, trocas } } }, 'Escala salva.');
+    }
     if (op === 'salvar') { const id = b.closest('[data-ed]').dataset.ed; if (!$('eqNome').value.trim()) return App.toast('⚠ Escreva o nome.'); adm({ op, id, nome: $('eqNome').value, papel: $('eqPapel').value, diarista: $('eqVinc').value === 'diarista' }, 'Salvo.'); }
     if (op === 'desativar' && await App.confirmar('Tem certeza que quer desativar ' + p.nome + '? Não entra mais no app. O que já registrou continua na planilha.', '✕ Desativar')) adm({ op: 'ativo', id: p.id, ativo: false }, p.nome + ' desativado.');
     if (op === 'ativar') adm({ op: 'ativo', id: p.id, ativo: true }, p.nome + ' ativo. Cria o PIN na próxima entrada.');

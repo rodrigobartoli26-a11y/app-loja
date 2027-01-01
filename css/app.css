@@ -775,3 +775,8 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .re-img { display: block; width: 100%; height: auto; margin: 8px 0; border-radius: 12px; } .re-msg { margin: 8px 0; font-size: 17px; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
 .re-corpo { padding-bottom: 6px; } .re-corpo .btn-largo { margin-bottom: 8px; } .tela .re-hora.cartao { background: var(--dentro); margin: 0 0 8px; } .re-hora .dois { align-items: end; } .re-hora label { margin-top: 0; font-size: 15px; } .re-hora .campo { margin-top: 4px; }
 .re-hora .dois > * { min-width: 0; } .re-hora .campo { width: 100%; box-sizing: border-box; }
+
+/* Sacos de 2,5 kg e 1 kg no Buscar no depósito; linha da equipe do dia na Rotina da loja. */
+.pacotes { display: flex; gap: 8px; align-items: center; flex-basis: 100%; grid-column: 1 / -1; } .pacotes .btn-acao { flex: 1; min-height: 48px; margin: 0; }
+.item-cont.em-pacote, .pegar { flex-wrap: wrap; }
+.di-equipe { margin: 0 0 8px; }

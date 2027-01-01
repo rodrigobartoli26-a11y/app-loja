@@ -19,6 +19,8 @@
     return '<a class="av-cx di-linha' + (x.ok ? ' feita' : x.atrasado ? ' urgente' : x.lembra ? ' agora' : '') + '" href="#' + esc(x.ir) + '"' + abre + '><span class="di-num">' + (i + 1) + '</span><span class="di-n" aria-hidden="true">' + window.icone(ICONE[x.k] || x.ir) + '</span><span class="txt"><b>' + esc(x.n) + '</b><small>' + (x.atrasado && !x.ok ? '<em>⚠ Atrasada</em>' + (sub ? ', ' : '') : '') + (x.ok ? '✓ ' : '') + esc(sub) + '</small></span>' + (x.lembra && !x.ok ? '<span class="di-faz">Fazer</span>' : '') + '</a>';
   };
   function desenhar(l) {
+    const e = escalaDoDia(new Date());
+    $('diEquipe').innerHTML = '<b>Hoje, equipe ' + e.equipe + ':</b> ' + e.pessoas.map(esc).join(' • ');
     const d = new Date().toLocaleDateString('pt-BR', { weekday: 'long' }).split('-')[0], n = l.filter(x => x.ok).length;
     $('diConta').textContent = d.charAt(0).toUpperCase() + d.slice(1) + ': ' + n + ' de ' + l.length + ' feitas';
     $('diLista').innerHTML = l.map(linha).join('');

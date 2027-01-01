@@ -33,13 +33,22 @@
   let original = '{}'; // como a lista estava ao abrir: "Limpar" e "Voltar sem salvar" voltam para ela
   function montar() { original = JSON.stringify(atual.itens); busca = ''; abertos = {}; $('dBusca').value = ''; desenharMontar(); }
   // Quanto deixar no quiosque hoje (sexta a domingo é mais). Item sem ideal definido mostra o mínimo antigo.
+  const emPacote = it => new RegExp(CONFIG.PACOTES.re, 'i').test(it), metaDe = i => i.ideal ? i.ideal[[0, 5, 6].includes(new Date().getDay()) ? 1 : 0] : null;
+  const botoesPacote = (it, attr, v) => '<div class="pacotes">' + CONFIG.PACOTES.kg.map(k => '<button type="button" class="btn-acao" data-' + attr + '="' + esc(it) + '" data-kg="' + k + '">+ ' + fmt(k) + ' kg</button>').join('') +
+    (v ? '<button type="button" class="btn-link" data-' + attr + '="' + esc(it) + '" data-kg="0">Zerar</button>' : '') + '</div>';
+  const soma = (atualKg, kg) => kg ? Math.round(((atualKg || 0) + kg) * 100) / 100 : 0;
   function doDia(i) {
     if (!i.ideal) return i.min != null && !isNaN(i.min) ? ' • mínimo no quiosque: ' + fmt(i.min) : '';
-    const v = i.ideal[[0, 5, 6].includes(new Date().getDay()) ? 1 : 0];
-    return ' • <strong>' + (v == null ? 'só se precisar' : 'ideal hoje: ' + fmt(v)) + '</strong>';
+    const v = metaDe(i);
+    return ' • <strong>' + (v == null ? 'só se precisar' : 'ideal hoje: ' + (!emPacote(i.item) ? fmt(v) : v === 1 ? '1 pacote' : fmt(v) + ' kg')) + '</strong>';
   }
   function linhaItem(i) {
     const v = atual.itens[i.item];
+    if (emPacote(i.item)) {
+      const meta = metaDe(i);
+      return `<div class="item-cont em-pacote${v ? ' feito' : ''}"><div class="nome"><b>${esc(App.nome(i.item))}</b><small>${esc(App.detalhe(i.item, i.un))}${doDia(i)}</small></div>
+        <b class="qtd-grande">${fmt(v || 0)} kg${meta != null && v >= meta ? ' ✓ meta' : ''}</b>${botoesPacote(i.item, 'pac', v)}</div>`;
+    }
     return `<div class="item-cont${v ? ' feito' : ''}"><div class="nome"><b>${esc(App.nome(i.item))}</b><small>${esc(App.detalhe(i.item, i.un))}${doDia(i)}</small></div>
         <div class="cont-acoes"><div class="linha-passo mini">
           <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
@@ -81,6 +90,10 @@
     const it = b.dataset.item; por(it, Math.max(0, Math.round(((atual.itens[it] || 0) + Number(b.dataset.d) * passo(it)) * 100) / 100));
     desenharMontar();
   });
+  $('dItens').addEventListener('click', e => {
+    const b = e.target.closest('[data-pac]'); if (!b) return;
+    por(b.dataset.pac, soma(atual.itens[b.dataset.pac], Number(b.dataset.kg))); desenharMontar();
+  });
   $('dItens').addEventListener('change', e => { const i = e.target.closest('input[data-item]'); if (i) { por(i.dataset.item, num(i.value) || 0); desenharMontar(); } });
   $('dIr').onclick = () => {
     if (!Object.keys(atual.itens).length) return App.toast('⚠ Coloque pelo menos 1 item.');
@@ -113,8 +126,8 @@
       return cab + `<div class="pegar${pegou ? ' feito' : ''}${env ? '' : ' so-ver'}">
         ${!env ? '' : `<button type="button" class="check-grande" data-pegar="${esc(it)}" aria-pressed="${pegou}" aria-label="${pegou ? 'Peguei' : 'Ainda não peguei'}, ${esc(App.nome(it))}">${pegou ? '✓' : ''}</button>`}
         <span><b>${esc(App.nome(it))}</b><small>${esc(App.detalhe(it, inf.un))}</small></span>
-        ${pegou && env ? `<div class="linha-passo mini"><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="-1" aria-label="Pegou menos">−</button><b class="qtd-grande">${fmt(atual.peguei[it])}</b><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="1" aria-label="Pegou mais">+</button></div>`
-          : `<b class="qtd-grande">${fmt(atual.itens[it])}</b>`}</div>`;
+        ${env && emPacote(it) ? `<b class="qtd-grande">${pegou ? 'peguei ' + fmt(atual.peguei[it]) : fmt(atual.itens[it])} kg</b>${botoesPacote(it, 'pg', pegou)}</div>` : pegou && env ? `<div class="linha-passo mini"><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="-1" aria-label="Pegou menos">−</button><b class="qtd-grande">${fmt(atual.peguei[it])}</b><button type="button" class="btn-passo" data-p="${esc(it)}" data-d="1" aria-label="Pegou mais">+</button></div>`
+          : `<b class="qtd-grande">${fmt(atual.itens[it])}${emPacote(it) ? ' kg' : ''}</b>`}${env && emPacote(it) ? '' : '</div>'}`;
     }).join('');
     const n = Object.keys(atual.peguei).length;
     // Uma coisa de cada vez: primeiro a imagem; o "Dar baixa" só aparece depois.
@@ -125,7 +138,8 @@
     $('dDesmarcar').hidden = !n;
   }
   $('dLista').addEventListener('click', e => {
-    const c = e.target.closest('[data-pegar]'), m = e.target.closest('[data-p]');
+    const c = e.target.closest('[data-pegar]'), m = e.target.closest('[data-p]'), g = e.target.closest('[data-pg]');
+    if (g) { const it = g.dataset.pg, v = soma(atual.peguei[it], Number(g.dataset.kg)); if (v > 0) atual.peguei[it] = v; else delete atual.peguei[it]; guardar(); desenharPegar(); }
     if (c) { const it = c.dataset.pegar; if (atual.peguei[it] != null) delete atual.peguei[it]; else atual.peguei[it] = atual.itens[it]; guardar(); desenharPegar(); }
     if (m) {
       const it = m.dataset.p, v = Math.round(((atual.peguei[it] || 0) + Number(m.dataset.d) * passo(it)) * 100) / 100;
