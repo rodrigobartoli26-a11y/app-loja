@@ -4,17 +4,19 @@
   const $ = id => document.getElementById(id), esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const hoje = () => new Date().toLocaleDateString('sv-SE'), hora = v => { const m = Math.round(v * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''); };
   const BASE = [['abertura', 'Checklist de abertura', 'checklists'], ['limpeza', 'Limpeza do dia', 'checklists'], ['contagem', 'Contagem semanal', 'contagem'], ['horti', 'Hortifruti', 'hortifruti'], ['massas', 'Massas', 'hortifruti'], ['caixa', 'Fechamento de caixa', 'fechamento'], ['fechamento', 'Checklist de fechamento', 'checklists']];
+  // O desenho do botão de cada tarefa (js/icones.js).
+  const ICONE = { abertura: 'checklists', limpeza: 'checklists', fechamento: 'checklists', horti: 'hortifruti', massas: 'hortifruti', caixa: 'fechamento', contagem: 'contagem' };
   function guardada() {
     try { const g = JSON.parse(localStorage.getItem('rotinaDia') || 'null'); if (g && g.dia === hoje()) return g.l; } catch (e) { /* monta pelos ajustes */ }
     const s = new Date().getDay(), r = (CONFIG.AJUSTES || {}).rotinas || {};
     return BASE.filter(([k]) => (k !== 'limpeza' || ((CONFIG.CHECKLISTS.limpezas || {})[s] || []).length) && (r[k] && r[k].dias ? r[k].dias.includes(s) : k !== 'contagem' || s === 0))
       .map(([k, n, ir]) => ({ k, n, ir, ate: r[k] && r[k].ate != null ? r[k].ate : undefined, antes: r[k] ? r[k].antes : 0 }));
   }
-  const linha = (x, i) => {
+  const linha = x => {
     const quando = x.ate === undefined ? '' : (x.lembra || !x.antes ? '' : 'das ' + hora(x.ate - x.antes) + ' ') + 'até as ' + hora(x.ate);
     const sub = x.ok ? 'Feito' + (x.quem ? ' por ' + x.quem : '') + (x.hora ? ' às ' + x.hora.replace(':', 'h') : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') : (x.atrasado ? 'era até as ' + hora(x.ate) : quando) + (x.det ? (quando ? ': ' : '') + x.det : '');
     const abre = x.ir === 'checklists' ? ' data-checklist="' + esc(x.k) + '"' : x.ir === 'hortifruti' ? ' data-horti="' + (x.k === 'massas' ? 'M' : 'H') + '"' : '';
-    return '<a class="av-cx di-linha' + (x.ok ? ' feita' : x.atrasado ? ' urgente' : x.lembra ? ' agora' : '') + '" href="#' + esc(x.ir) + '"' + abre + '><span class="di-n" aria-hidden="true">' + (x.ok ? '✓' : i + 1) + '</span><span class="txt"><b>' + esc(x.n) + '</b><small>' + (x.atrasado && !x.ok ? '<em>⚠ Atrasada</em>' + (sub ? ', ' : '') : '') + esc(sub) + '</small></span>' + (x.lembra && !x.ok ? '<span class="di-faz">Fazer</span>' : '') + '</a>';
+    return '<a class="av-cx di-linha' + (x.ok ? ' feita' : x.atrasado ? ' urgente' : x.lembra ? ' agora' : '') + '" href="#' + esc(x.ir) + '"' + abre + '><span class="di-n" aria-hidden="true">' + window.icone(ICONE[x.k] || x.ir) + '</span><span class="txt"><b>' + esc(x.n) + '</b><small>' + (x.atrasado && !x.ok ? '<em>⚠ Atrasada</em>' + (sub ? ', ' : '') : '') + (x.ok ? '✓ ' : '') + esc(sub) + '</small></span>' + (x.lembra && !x.ok ? '<span class="di-faz">Fazer</span>' : '') + '</a>';
   };
   function desenhar(l) {
     const d = new Date().toLocaleDateString('pt-BR', { weekday: 'long' }).split('-')[0], n = l.filter(x => x.ok).length;

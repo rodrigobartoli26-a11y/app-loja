@@ -36,7 +36,14 @@ function ajustes_() {
 // Muda só o que veio; o resto continua como estava.
 function salvarAjustes_(novo) { PropertiesService.getScriptProperties().setProperty('AJUSTES', JSON.stringify(Object.assign(ajustes_(), novo))); }
 // Listas dos checklists mudadas no app. Sem mudança, valem as do config.js do app.
-function listasChecklist_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('CHECKLISTS') || 'null'); } catch (e) { return null; } }
+function listasChecklist_() {
+  let c = null; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('CHECKLISTS') || 'null'); } catch (e) { return null; }
+  // Quem salvou os checklists antes da escala (v0.108.1) ficou com as limpezas de exemplo gravadas, que escondiam as novas. Exemplo nunca mexido = vale a escala.
+  const t = c && c.limpezas && Object.keys(c.limpezas).sort().map(k => k + ':' + c.limpezas[k].map(x => x.t).join('+')).join('|');
+  if (t !== '0:Limpeza do depósito|1:Limpeza do freezer+Limpeza da geladeira') return c;
+  const l = {}; Object.keys(LIMPEZAS_PADRAO).forEach(k => { l[k] = LIMPEZAS_PADRAO[k].map(x => ({ t: x.t, foto: true })); });
+  return Object.assign(c, { limpezas: l, limpezasDesde: LIMPEZAS_PADRAO_DESDE });
+}
 // completo: com o vínculo e os alertas incluídos (só para a Gestão). A tela do PIN, que é aberta, não recebe.
 function dadosEquipe_(completo) {
   return { ok: true, ajustes: Object.assign(ajustes_(), { checklists: listasChecklist_() }, completo ? {} : { alertas: undefined }), pessoas: pessoas_().map(p => Object.assign({ id: p.id, nome: p.nome, papel: p.papel, ativo: p.ativo, temPin: p.temPin }, completo ? { diarista: p.diarista } : {})) };

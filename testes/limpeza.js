@@ -28,7 +28,7 @@ assert.strictEqual(nomes(f('LIMPEZAS_PADRAO')), nomes(conf.window.CONFIG.CHECKLI
 // Lista de partida: dia que ganhou limpeza em 01/01 não conta os anteriores como não feitos.
 assert.deepStrictEqual([f('temLimpeza_(2, "2026-12-29")'), f('temLimpeza_(2, "2027-01-05")'), f('temLimpeza_(1, "2026-12-28")')], [null, true, true]);
 // O resto do teste usa uma lista própria, para não mudar quando a da loja mudar.
-props.CHECKLISTS = JSON.stringify({ abertura: [{ t: 'a' }], fechamento: [{ t: 'b' }], limpezas: { 0: [{ t: 'Limpeza do depósito' }], 1: [{ t: 'Limpeza do freezer' }, { t: 'Limpeza da geladeira' }] } });
+props.CHECKLISTS = JSON.stringify({ abertura: [{ t: 'a' }], fechamento: [{ t: 'b' }], limpezas: { 0: [{ t: 'Limpeza do estoque' }], 1: [{ t: 'Limpeza do freezer' }, { t: 'Limpeza da geladeira' }] } });
 
 const pend = [['Limpeza do dia pendente', 'até as 20h: freezer, geladeira', '', 'limpeza']];
 assert.deepStrictEqual([ve('Equipe'), ve('Supervisora'), ve('Gestão')], [pend, pend, []], 'no prazo: só a equipe e a supervisora');
@@ -78,4 +78,8 @@ agora = '2027-01-05T12:00:00Z'; assert(!f('rotinasHistorico_(ss, "2027-01-05")')
 // Abertura: quem estava no padrão antigo passa a lembrar 1 hora antes; depois disso vale o que a Gestão escolher.
 const ab = (antes, mais) => { props.AJUSTES = JSON.stringify(Object.assign({ completo: true, rotinas: { abertura: { ate: 11, antes, dias: [1] } } }, mais)); return f('ajustes_().rotinas.abertura').antes; };
 assert.deepStrictEqual([ab(0), ab(0, { aberturaLembra: true })], [1, 0]);
+// Limpezas de exemplo gravadas nos Ajustes dão lugar à escala; lista mexida fica.
+const velha = { abertura: [{ t: 'a' }], fechamento: [{ t: 'b' }], limpezas: { 0: [{ t: 'Limpeza do depósito' }], 1: [{ t: 'Limpeza do freezer' }, { t: 'Limpeza da geladeira' }] } };
+props.CHECKLISTS = JSON.stringify(velha); assert.deepStrictEqual(Object.keys(f('listasChecklist_().limpezas')), ['1', '2', '3', '4', '5']);
+velha.limpezas[1].pop(); props.CHECKLISTS = JSON.stringify(velha); assert.deepStrictEqual(Object.keys(f('listasChecklist_().limpezas')), ['0', '1']);
 console.log('Limpeza OK');
