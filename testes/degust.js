@@ -25,6 +25,16 @@ const t20 = topo('20/12/2026', '300,00', '3.060,00', '3.000,00') + 'Tipo Pagto S
   'Numero de Entrega..\n0\nTC-Total Cupom....\n102\nTM-Ticket Medio por Cupon...:\n30.00\n';
 r = le(t20); assert.deepStrictEqual([r.confere, r.valores], [true, { abertura: 300, totalSistema: 3000, tickets: 102, dinheiro: 300, debito: 900, credito: 800.5, pix: 999.5 }]);
 
+// Foto de 31/12: nomes fora de ordem, números das quatro primeiras numa linha só, iFood sem nada no Manual e linhas zeradas perdidas
+const t31 = topo('31/12/2026', '200,00', '2.011,00', '2.000,00') + 'DEBITO\nCREDITO\nPIX\nDINHEIRO 400,00 20,00 410,00 20,50 1.100,00 55,00 1.100,00 55,00 300,00 15,00 300,00 15,00 200,00 10,00 200,00 10,00 0.00000118,00 0,00 0,00 0,00 0,00\nIFOOD ONLI\nVISA CREDI VISA DEBIT\n' +
+  'MASTER CRE 0,00 0,00 0,00 0,00 0,00\nMASTER DEB 0,00 0,00\nELO CREDIT\nAMEX\n0,00 0,00\n0,00\nTOTAL 2000,00\n2010,00 100,50\nDIFERENCA\n10,00\nExplic: IFOOD\nTroco.\n5,00\n';
+const v31 = { abertura: 200, totalSistema: 2000, dinheiro: 400, debito: 1100, credito: 300, pix: 200 };
+r = le(t31); assert.deepStrictEqual([r.confere, r.valores], [true, v31]);
+r = le(t31.replace('IFOOD ONLI\n', '')); assert.notStrictEqual(r.confere, true, 'faltou um nome fixo: não adivinha'); assert.strictEqual(r.valores.debito, undefined, 'MASTER DEB zerado não vira débito zero');
+r = le(t31.replace('400,00 20,00 410,00 20,50 ', '')); assert.notStrictEqual(r.confere, true, 'faltou a linha do dinheiro');
+r = le(t20.replace('% 300,00', '% 0,00 0,00 0,00 0,00 300,00').replace('IFOOD ONLI 0,00 0,00 700,00 23,33', 'IFOOD ONLI')); assert.notStrictEqual(r.confere, true, 'zeros antes do dinheiro empurram as linhas: não confirma');
+r = le(t20.replace('DINHEIRO\nDEBITO\nCREDITO\nPIX\n', 'DEBITO\nCREDITO\nPIX\nDINHEIRO\n')); assert.deepStrictEqual([r.confere, r.valores.dinheiro, r.valores.debito, r.valores.pix], [true, 300, 900, 999.5], 'tabela inteira com nomes trocados');
+
 // Tickets
 const tk = t => le(t).valores.tickets;
 assert.strictEqual(tk(t20.replace('Cupom....\n102', 'Cupom....: 102')), 102);
@@ -43,6 +53,7 @@ const gc = 'Getnet\nVia Estabelecimento\nFECHAMENTO FINAL\nDE: 27/12/26 00:00:00
 const le2 = (k, t) => { g.k = k; g.t = t; return JSON.parse(vm.runInContext('JSON.stringify(Object.assign({ de: fechOrigem_(k, t) }, analisarFechamento_(k, t)))', g)); };
 r = le2('getnet', gc); assert.deepStrictEqual([r.de, r.confere, r.data, r.valores], ['getnet', true, '2026-12-27', { credito: 290, debito: 600, vale: 0, pix: 0, totalGeral: 890 }]);
 r = le2('c6', gc); assert.deepStrictEqual([r.de, r.confere, r.data, r.cartao, r.valores], ['c6', true, '2026-12-27', false, { pix: 500.5 }]);
+r = le2('getnet', gc.replace('54\nTOTAL GERAL\n890,00', '54\n890,00\nTOTAL GERAL')); assert.deepStrictEqual([r.confere, r.valores.totalGeral], [true, 890], 'total geral acima do nome');
 r = le2('getnet', gc.replace('/CREDITO\n', '')); assert.strictEqual(r.confere, false, 'sem o título, crédito e débito podem estar trocados');
 assert.strictEqual(le2('c6', gc.replace(/GoPay[\s\S]*/, '')).de, 'getnet', 'só a Getnet no lugar do C6 continua recusada');
 assert.strictEqual(le2('getnet', t24).de, 'degust');
