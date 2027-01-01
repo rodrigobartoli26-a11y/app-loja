@@ -505,6 +505,34 @@
       <div class="dois"><button id="rtCancelar" class="btn-acao" type="button">Voltar</button><button class="btn-acao forte" type="submit">✓ Salvar</button></div>
     </form>
   </section>
+  <!-- Tela: Avisos para a equipe (só Gestão, js/recados.js) -->
+  <section id="tela-recados" class="tela" hidden>
+    <div class="cab-tela">
+      <a href="#inicio" class="voltar">◀ Voltar</a>
+      <h1>Avisos para a equipe</h1>
+    </div>
+    <p id="reInfo" class="info" role="status"></p>
+    <button id="reNovo" class="btn-acao forte btn-largo" type="button" hidden>+ Novo aviso</button>
+    <form id="reForm" class="cartao" novalidate hidden>
+      <label for="reTit">Título</label>
+      <input id="reTit" class="campo" maxlength="60" autocomplete="off" placeholder="Ex.: Shopping fecha mais cedo na segunda">
+      <label for="reFoto">Imagem (opcional)</label>
+      <label class="btn-foto" for="reFoto" id="reFotoBt">📷 Escolher a imagem</label>
+      <input id="reFoto" type="file" accept="image/*" capture="environment" hidden>
+      <img id="rePrevia" class="previa" alt="Imagem do aviso" hidden>
+      <button id="reSemFoto" class="btn-link" type="button" hidden>🗑 Tirar a imagem</button>
+      <label for="reMsg">Mensagem (opcional)</label>
+      <textarea id="reMsg" class="campo" rows="3" maxlength="1000" placeholder="O que a equipe precisa saber"></textarea>
+      <label>Horário especial (opcional)</label>
+      <div id="reHoras"></div>
+      <button id="reMaisHora" class="btn-acao btn-largo" type="button">+ Incluir dia com horário diferente</button>
+      <label for="reAte">Mostrar até que dia?</label>
+      <input id="reAte" class="campo" type="date">
+      <p id="reErro" class="aviso" role="alert" hidden></p>
+      <div class="dois" style="margin-top:12px"><button id="reCancelar" class="btn-acao" type="button">Voltar</button><button class="btn-acao forte" type="submit">✓ Publicar</button></div>
+    </form>
+    <div id="reCorpo"></div>
+  </section>
   <!-- Tela: Recebimento (chegou mercadoria ou nota) -->
   <section id="tela-recebimento" class="tela" hidden>
     <div class="cab-tela">
@@ -591,6 +619,7 @@
 <script src="js/camera.js"></script>
 <script src="js/equipe.js"></script>
 <script src="js/ajustes.js"></script>
+<script src="js/recados.js"></script>
 <script src="js/inicio.js"></script>
 <script src="js/descarte.js"></script>
 <script src="js/hortifruti.js"></script>
