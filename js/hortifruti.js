@@ -377,6 +377,8 @@
       : navigator.onLine ? '' : '📴 Sem internet: usando a lista guardada. A contagem fica no celular e vai depois.';
     desenharH(); desenharRod(); desenharM();
   }
+  // Veio da Rotina da loja: abre direto em Hortifruti ou Massas.
+  document.addEventListener('click', e => { const a = e.target.closest('[data-horti]'); if (a) trocarAba(a.dataset.horti); });
   document.addEventListener('tela', e => { if (e.detail === 'hortifruti') abrir(); });
   if (!$('tela-hortifruti').hidden) abrir();
 })();

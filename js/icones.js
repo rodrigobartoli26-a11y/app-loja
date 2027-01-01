@@ -31,7 +31,7 @@
     sino: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"/>'
   };
   // Nome da tarefa ou do painel → desenho.
-  const DE = { financeiro: 'dinheiro', fechamento: 'dinheiro', banco: 'dinheiro', rotina: 'prancheta', recados: 'megafone', checklists: 'prancheta', compras: 'carrinho', pedido: 'carrinho', entregas: 'caminhao', recebimento: 'foto', loja: 'loja', estoque: 'caixa', deposito: 'caixa', embalagens: 'sacola', contagem: 'contar', hortifruti: 'folha', descarte: 'lixo', pendencias: 'chave', historico: 'relogio', outros: 'mais',
+  const DE = { financeiro: 'dinheiro', fechamento: 'dinheiro', banco: 'dinheiro', rotina: 'prancheta', recados: 'megafone', dia: 'prancheta', checklists: 'prancheta', compras: 'carrinho', pedido: 'carrinho', entregas: 'caminhao', recebimento: 'foto', loja: 'loja', estoque: 'caixa', deposito: 'caixa', embalagens: 'sacola', contagem: 'contar', hortifruti: 'folha', descarte: 'lixo', pendencias: 'chave', historico: 'relogio',
     senhas: 'cadeado', equipe: 'pessoas', produtos: 'caixa', fornecedores: 'caminhao', metas: 'alvo', taxas: 'porcento', horarios: 'sino', teste: 'alvo', vendas: 'grafico', resultado: 'calendario', bancos: 'banco' };
   window.icone = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (DES[DE[k] || k] || DES.lista) + '</svg>';
   // Grade de botões igual à da tela inicial: três por linha, ou dois quando com três sobraria buraco.

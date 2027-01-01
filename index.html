@@ -75,11 +75,16 @@
     <div id="avisos" class="avisos"></div>
   </section>
 
-  <!-- Estoque, Compras e Outras tarefas: lista de escolhas montada em js/inicio.js -->
+  <!-- Estoque, Compras e Loja: lista de escolhas montada em js/inicio.js -->
   <section id="tela-estoque" class="tela" hidden></section>
   <section id="tela-compras" class="tela" hidden></section>
   <section id="tela-loja" class="tela" hidden></section>
-  <section id="tela-outros" class="tela" hidden></section>
+  <!-- Tela: Rotina da loja (equipe), js/dia.js -->
+  <section id="tela-dia" class="tela" hidden>
+    <div class="cab-tela"><a href="#inicio" class="voltar">◀ Voltar</a><h1>Rotina da loja</h1></div>
+    <p id="diConta" class="secao"></p>
+    <div id="diLista"></div>
+  </section>
 
   <!-- Tela: Contagem semanal -->
   <section id="tela-contagem" class="tela" hidden>
@@ -621,6 +626,7 @@
 <script src="js/ajustes.js"></script>
 <script src="js/recados.js"></script>
 <script src="js/inicio.js"></script>
+<script src="js/dia.js"></script>
 <script src="js/descarte.js"></script>
 <script src="js/hortifruti.js"></script>
 <script src="js/checklists.js"></script>

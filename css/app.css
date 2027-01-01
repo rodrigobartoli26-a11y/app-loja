@@ -764,6 +764,12 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 /* Contas a pagar: pagamentos que saíram do C6, para confirmar */
 .c6-pg .linha { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 17px; font-weight: 700; line-height: 1.25; } .c6-pg .linha b { white-space: nowrap; } .c6-pg .linha small, .c6-op small { display: block; margin: 0 0 4px; font-weight: 500; }
 .c6-op { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; margin-bottom: 8px; text-align: left; } .c6-op b { white-space: nowrap; }
+/* Rotina da loja (js/dia.js): mesmos cartões dos avisos. Faixa amarela = está na hora; vermelha = atrasada; cinza = feita ou ainda não. */
+.di-linha { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 68px; padding: 8px 14px 8px 18px; color: var(--texto); text-decoration: none; }
+.av-cx.di-linha > * { margin: 0; } .di-linha:not(.agora):not(.urgente)::before { background: var(--contorno); } .di-linha:focus-visible { outline: 4px solid var(--amarelo); outline-offset: 2px; }
+.di-n { font-weight: 800; font-size: 24px; text-align: center; color: var(--creme); } .di-linha.agora .di-n { color: var(--amarelo); } .di-linha.urgente .di-n, .di-linha small em { color: var(--vermelho); } .di-linha.feita .di-n { color: var(--verde); }
+.di-linha .txt b, .di-linha .txt small { display: block; line-height: 1.25; } .di-linha .txt b { font-size: 19px; } .di-linha .txt small { font-size: 16px; font-weight: 600; color: var(--creme); } .di-linha small em { font-style: normal; font-weight: 800; }
+.di-faz { background: var(--amarelo); color: #000; border-radius: 10px; padding: 4px 12px; font-size: 16px; font-weight: 800; }
 
 /* Avisos para a equipe (js/recados.js) */
 .re-img { display: block; width: 100%; height: auto; margin: 8px 0; border-radius: 12px; } .re-msg { margin: 8px 0; font-size: 17px; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
