@@ -94,7 +94,7 @@
   const testeP = () => form('<label for="ajTeste">O app está em teste?</label><select id="ajTeste" class="campo"><option value="sim">Sim, é teste</option><option value="nao"' + (aj().modoTeste ? '' : ' selected') + '>Não, a loja já usa de verdade</option></select>');
   const caixa = () => form(campo('ajMeta', 'Troco que deve ficar', txt(aj().trocoMinimo), 'meta, em R$') + campo('ajPiso', 'Mínimo para fechar', txt(aj().trocoPiso), 'com menos, o app não fecha') + campo('ajTol', 'Avisar diferença a partir de', txt(aj().tolerancia), 'R$') + campo('ajJust', 'Exigir explicação a partir de', txt(aj().justifica), 'R$'));
   // Rotinas: hora com fração (20.5 = 20h30); null = não cobra. Regras em Rotinas.gs.
-  const ROTS = [['abertura', 'Checklist de abertura'], ['horti', 'Hortifruti'], ['massas', 'Massas'], ['fechamento', 'Checklist de fechamento'], ['caixa', 'Fechamento de caixa'], ['limpeza', 'Limpeza do dia']];
+  const ROTS = [['abertura', 'Checklist de abertura'], ['horti', 'Hortifruti'], ['massas', 'Massas'], ['fechamento', 'Checklist de fechamento'], ['caixa', 'Fechamento de caixa'], ['limpeza', 'Limpeza do dia'], ['contagem', 'Contagem semanal']];
   // Tarefas a que um alerta novo pode ser ligado: as que o app sabe quando foram feitas. Mesma lista de AL_TAREFAS em Rotinas.gs.
   const TAR = ROTS.slice(0, 4).concat([ROTS[5], ['deposito', 'Buscar no depósito'], ['recebimento', 'Recebimento'], ['descarte', 'Descarte'], ['contagem', 'Contagem semanal'], ROTS[4]]), tarN = t => (TAR.find(x => x[0] === t) || [])[1] || '';
   const TODOS = [0, 1, 2, 3, 4, 5, 6];

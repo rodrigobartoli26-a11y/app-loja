@@ -1,4 +1,4 @@
-// Tela inicial: botões grandes em cima e avisos em cartões escuros embaixo, com a cor só na faixa, no ícone e no "⚠ Urgente" (escolhido pelo Rodrigo em 27/12). Funções parecidas ficam num botão só (Estoque, Compras e entregas, Outras tarefas).
+// Tela inicial: botões grandes em cima e avisos em cartões escuros embaixo, com a cor só na faixa, no ícone e no "⚠ Urgente" (escolhido pelo Rodrigo em 27/12). Funções parecidas ficam num botão só (Estoque, Compras e entregas).
 (function () {
   const $ = id => document.getElementById(id);
   // Cada tarefa uma vez só. A tela de cada papel diz o que fica na frente e o que fica dentro de um botão.
@@ -12,16 +12,16 @@
     financeiro: 'Financeiro', equipe: 'Ajustes',
     estoque: 'Estoque', compras: 'Compras e entregas',
     loja: 'Loja',
-    outros: 'Outras tarefas'
+    dia: 'Rotina da loja'
   };
   const TELAS = {
     'Gestão': { frente: ['financeiro', 'rotina', 'compras', 'loja', 'pendencias'], // Ajustes fica no topo (btnAjustes)
       loja: ['hortifruti', 'contagem', 'deposito', 'descarte', 'checklists', 'fechamento', 'historico'], compras: ['pedido', 'embalagens', 'recebimento', 'entregas'] },
     'Supervisora': { frente: ['checklists', 'hortifruti', 'recebimento', 'fechamento', 'estoque', 'compras', 'pendencias', 'historico'],
       estoque: ['contagem', 'deposito', 'descarte'], compras: ['pedido', 'embalagens', 'entregas'] },
-    // Funcionárias: na frente o que fazem no dia a dia; o que é da semana ou de vez em quando fica em Outras tarefas.
-    'Equipe': { frente: ['checklists', 'hortifruti', 'recebimento', 'deposito', 'descarte', 'fechamento', 'outros'],
-      outros: ['contagem', 'entregas', 'pendencias'] }
+    // Funcionárias (Rodrigo, 01/01/2027): o que tem hora fica na Rotina da loja (js/dia.js); nos botões, o que acontece a qualquer momento. dia: telas que voltam para a Rotina.
+    'Equipe': { frente: ['dia', 'recebimento', 'deposito', 'descarte', 'contagem', 'entregas', 'pendencias'],
+      dia: ['checklists', 'hortifruti', 'fechamento', 'contagem'] }
   };
   const desenho = window.icone; // js/icones.js
   // Embalagens: só a Gestão conta e pede; a supervisora só se o Rodrigo ligar em Ajustes › Horários.
@@ -40,10 +40,11 @@
   function abrirGrupo(k) {
     $('tela-' + k).innerHTML = `<div class="cab-tela"><a href="#inicio" class="voltar">◀ Voltar</a><h1>${TAREFAS[k]}</h1></div><div class="${gradeDe(tela()[k].length)}">` + tela()[k].map(x => `<a class="botao" href="#${x}">${desenho(x)}<b>${esc(TAREFAS[x])}</b></a>`).join('') + '</div>';
   }
-  const GRUPOS = ['estoque', 'compras', 'loja', 'outros'];
+  const GRUPOS = ['estoque', 'compras', 'loja'];
   function navegar(aberta) {
     const T = tela();
     if (GRUPOS.includes(aberta)) { if (!T[aberta]) { location.replace('#inicio'); return; } veio = aberta; return abrirGrupo(aberta); }
+    if (aberta === 'dia') { if (!T.dia) { location.replace('#inicio'); return; } veio = 'dia'; }
     if (aberta === 'inicio') veio = '';
     const v = document.querySelector('#tela-' + aberta + ' > .cab-tela > a.voltar');
     if (v) v.setAttribute('href', '#' + ((T[veio] || []).includes(aberta) ? veio : 'inicio'));
@@ -63,7 +64,7 @@
     desenharAvisos(); App.toast(certo);
     App.comPin(acao, dados).then(j => { if (!j.ok && !j.sessao) voltar(j.erro || 'Não consegui marcar.'); }, e => voltar(App.motivo(e) + '. O aviso voltou para a tela. Tente de novo.'));
   }
-  const peso = a => a.pin ? 0 : a.tipo !== 'critico' ? 4 : a.naLinha || a.ir === 'fechamento' ? 1 : a.itens ? 2 : 3;
+  const peso = a => a.pin ? 0 : a.seguir ? 5 : a.tipo !== 'critico' ? 4 : a.naLinha || a.ir === 'fechamento' ? 1 : a.itens ? 2 : 3;
   const filtrar = av => { const gestao = App.ehGestao(), deHoje = localStorage.getItem('avisosDia') === new Date().toDateString(); return av.filter(a => !a.feito && (deHoje || !a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && !(a.semDono && App.ehDono()) && (!a.dono || App.ehDono()) && !tirados.has(marcaDe(a))).sort((a, b) => peso(a) - peso(b)); };
   // Abrindo o app: a logo segura até os avisos chegarem. Depois, aparecem os que já tem e a atualização vai por trás, sem mostrar nada.
   // Círculo só quando não há nenhum aviso de hoje para mostrar; passou de 5 segundos: mostra os antigos embaixo dele.

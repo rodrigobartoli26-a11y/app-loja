@@ -5,14 +5,22 @@
  * Fechamento e massas lançados de madrugada (antes das 5h) contam para o dia anterior.
  */
 const ROTINAS = [
-  { k: 'abertura', curto: 'Abertura', n: 'Checklist de abertura', ir: 'checklists', ate: 11, antes: 0, falta: 'Checklist de abertura não feito', pend: 'Checklist de abertura pendente' },
+  { k: 'abertura', curto: 'Abertura', n: 'Checklist de abertura', ir: 'checklists', ate: 11, antes: 1, falta: 'Checklist de abertura não feito', pend: 'Checklist de abertura pendente' },
   { k: 'horti', curto: 'Hortifruti', n: 'Hortifruti', ir: 'hortifruti', ate: 20, antes: 4, falta: 'Hortifruti não contado hoje', pend: 'Contagem do hortifruti pendente' },
   { k: 'massas', curto: 'Massas', n: 'Massas', ir: 'hortifruti', ate: 20, antes: 4, falta: 'Massas não contadas hoje', pend: 'Contagem das massas pendente' },
   { k: 'fechamento', curto: 'Fechamento', n: 'Checklist de fechamento', ir: 'checklists', ate: 22.5, antes: 1, falta: 'Checklist de fechamento não feito', pend: 'Checklist de fechamento pendente' },
   { k: 'caixa', curto: 'Caixa', n: 'Fechamento de caixa', ir: 'fechamento', ate: 22.5, antes: 1, falta: 'Caixa de hoje não fechado', pend: 'Falta fechar o caixa de hoje' },
   // Limpeza do dia: só nos dias que têm limpeza na lista (Ajustes › Checklists › Limpeza). O amarelo é da equipe; a Gestão só vê quando atrasa.
-  { k: 'limpeza', curto: 'Limpeza', n: 'Limpeza do dia', ir: 'checklists', ate: 20, antes: 10, falta: 'Limpeza do dia não feita', pend: 'Limpeza do dia pendente' }
+  { k: 'limpeza', curto: 'Limpeza', n: 'Limpeza do dia', ir: 'checklists', ate: 20, antes: 10, falta: 'Limpeza do dia não feita', pend: 'Limpeza do dia pendente' },
+  // Contagem semanal (v0.108.0): no domingo. Como a limpeza, a Gestão só vê quando atrasa. desde: primeiro dia em que é cobrada.
+  { k: 'contagem', curto: 'Contagem', n: 'Contagem semanal', ir: 'contagem', ate: 20, antes: 10, dias: [0], desde: '2027-01-03', falta: 'Contagem semanal não feita', pend: 'Contagem semanal: fazer hoje' }
 ];
+// Ordem na tela "Rotina da loja" e nos avisos: pela hora; na mesma hora, a que começa antes; empatou, nesta ordem.
+const ROT_ORDEM = ['abertura', 'limpeza', 'contagem', 'horti', 'massas', 'caixa', 'fechamento'];
+function rotOrdenar_(l) {
+  const a = x => x.ate === undefined ? 99 : x.ate, o = x => { const i = ROT_ORDEM.indexOf(x.k); return i < 0 ? 99 : i; };
+  return l.slice().sort((x, y) => a(x) - a(y) || (y.antes || 0) - (x.antes || 0) || o(x) - o(y));
+}
 // Listas de quem nunca salvou os checklists nos Ajustes. Iguais às de js/config.js (CHECKLISTS.limpezas).
 const LIMPEZAS_PADRAO = { 0: [{ t: 'Limpeza do depósito' }], 1: [{ t: 'Limpeza do freezer' }, { t: 'Limpeza da geladeira' }] };
 // Primeiro dia em que a limpeza é cobrada (v0.100.0). Dia da semana que ganhou limpeza depois tem a própria data em limpezasDesde (Equipe.gs), para não contar como não feita antes de existir.
@@ -29,6 +37,7 @@ function limpezasDesde_(novas) {
 // 'freezer, geladeira', para o aviso.
 function limpezasTxt_(sem) { return (limpezas_()[sem] || []).map(x => { const t = String(x.t).replace(/^limpeza d(o|a|os|as|e) /i, ''); return /^.[A-ZÀ-Ú]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }).join(', '); }
 const ehLimpeza_ = r => (r.tar || r.k) === 'limpeza';
+const soAtrasada_ = r => ehLimpeza_(r) || r.k === 'contagem'; // a Gestão só vê atrasada
 const ROT_NOITE_H = 5, ROT_DIAS = 14;
 // A loja abre todo dia, feriado também (Rodrigo, 01/01/2027); só o horário muda. Exceção: "Dias sem caixa", marcada à mão.
 // Dia em que a loja começa a usar o app: ajustes.inicioUso, 'yyyy-MM-dd' ou '' = ainda sem data (Ajustes › Horários dos avisos).
@@ -38,6 +47,8 @@ function emUso_(dia) { const i = ajustes_().inicioUso; return !!i && dia >= i; }
 // Uma vez só: quem ainda tinha os ajustes de antes da v0.66.5 (sem data de começo e três rotinas sem hora) passa a ter as rotinas completas.
 // Depois do primeiro salvamento fica marcado em "completo" e vale o que a Gestão escolher, inclusive "sem data" e "não avisar".
 function ligarRotinas_(a) {
+  // v0.108.0: a abertura passa a lembrar 1 hora antes. Uma vez só, e só para quem estava no padrão antigo (11h, sem lembrar antes).
+  if (!a.aberturaLembra) { const r = a.rotinas || {}, x = r.abertura; a = Object.assign({}, a, { aberturaLembra: true }, x && x.ate === 11 && x.antes === 0 ? { rotinas: Object.assign({}, r, { abertura: Object.assign({}, x, { antes: 1 }) }) } : {}); }
   if (a.completo) return a;
   const g = Object.assign({}, a.rotinas);
   ROTINAS.forEach(r => { if (g[r.k] && g[r.k].ate === null) g[r.k] = Object.assign({}, g[r.k], { ate: r.ate, antes: r.antes }); });
@@ -101,7 +112,7 @@ function alertaFeito_(d) {
 // Horários de todas as rotinas a partir dos ajustes guardados. Antes da v0.60.0 só existiam aberturaAte e massasAte.
 function rotinasDe_(a) {
   const g = a.rotinas || {}, velho = { abertura: a.aberturaAte, massas: a.massasAte }, out = {};
-  ROTINAS.forEach(r => { out[r.k] = Object.assign({ ate: velho[r.k] === undefined ? r.ate : velho[r.k], antes: r.antes, dias: [0, 1, 2, 3, 4, 5, 6] }, g[r.k]); });
+  ROTINAS.forEach(r => { out[r.k] = Object.assign({ ate: velho[r.k] === undefined ? r.ate : velho[r.k], antes: r.antes, dias: r.dias || [0, 1, 2, 3, 4, 5, 6] }, g[r.k]); });
   return out;
 }
 // Confere o que veio do app e junta com o que já estava. Devolve null se algum valor não serve.
@@ -138,7 +149,7 @@ function rotinasFeitas_(ss, desde) {
   if (usa('deposito')) { aba('Baixas', 5).forEach(r => { if (r[4] === 'Baixa' && serve(r[0])) por(hoje_(ss, r[0]), 'deposito', r[1], r[0]); }); aba(DEPF_ABA, 6).forEach(r => { if (serve(r[0])) por(hoje_(ss, r[0]), 'deposito', r[1], r[0]); }); }
   if (usa('recebimento')) aba(REC_ABA, REC_CAB.length).forEach(r => { if (serve(r[1]) && r[8] !== 'Desfeito') por(hoje_(ss, r[1]), 'recebimento', r[2], r[1]); });
   if (usa('descarte')) aba('Descartes', 7).forEach(r => { if (serve(r[0])) por(hoje_(ss, r[0]), 'descarte', r[1], r[0]); });
-  if (usa('contagem')) {
+  if (usa('contagem') || contagemConta_(ss, desde)) {
     const c = JSON.parse(PropertiesService.getScriptProperties().getProperty('CONT_ULTIMA') || 'null'), co = ss.getSheetByName('Consumo'), b4 = co && co.getRange('B4').getValue();
     aba('Histórico', 1).concat([[b4]]).forEach(r => { if (serve(r[0])) por(hoje_(ss, r[0]), 'contagem', '', ''); });
     if (c && c.quando) por(hoje_(ss, new Date(c.quando)), 'contagem', c.quem, new Date(c.quando));
@@ -146,13 +157,19 @@ function rotinasFeitas_(ss, desde) {
   const shF = abaFech_(ss); if (shF) linhas_(shF, FECH_CAB.length).forEach(r => { if (r[0]) por(diaFech_(ss, r), 'caixa', r[1], new Date(Number(String(r[FECH_ID]).split('-')[0]))); });
   return out;
 }
+// Algum dia de "desde" até hoje tem contagem semanal?
+function contagemConta_(ss, desde) {
+  const c = ajustes_().rotinas.contagem; if (c.ate === null) return false;
+  for (let d = desde, h = hoje_(ss), n = 0; d <= h && n < 7; n++, d = new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10)) if (c.dias.indexOf(new Date(d + 'T12:00:00Z').getUTCDay()) >= 0) return true;
+  return false;
+}
 // As rotinas de um dia: as que eram para fazer nele e as que foram feitas mesmo sem ser o dia.
 function rotinasDoDia_(ss, dia, feitas, todas) {
   const tz = ss.getSpreadsheetTimeZone(), sem = new Date(dia + 'T12:00:00Z').getUTCDay(), f = feitas[dia] || {};
   return todas.map(r => {
     const x = f[r.tar || r.k], c = r.c, q = x && x.quando;
     return { k: r.k, n: r.n, curto: r.curto, ir: r.ir, alerta: r.alerta, incluido: r.incluido, tarefa: r.tarefa || undefined, ok: !!x, quem: x ? x.quem : '', hora: q instanceof Date && !isNaN(q) ? Utilities.formatDate(q, tz, 'HH:mm') : '', faltaram: x ? x.faltaram : 0,
-      devida: c.dias.indexOf(sem) >= 0 && (!c.desde || dia >= c.desde) && (!ehLimpeza_(r) || temLimpeza_(sem, dia)), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
+      devida: c.dias.indexOf(sem) >= 0 && (!c.desde || dia >= c.desde) && (!r.desde || dia >= r.desde) && (!ehLimpeza_(r) || temLimpeza_(sem, dia)), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
   }).filter(x => x.devida || (x.ok && !x.incluido) || (x.ok && x.alerta));
 }
 function rotAgora_(ss) { const t = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H:mm').split(':'); return Number(t[0]) + Number(t[1]) / 60; }
@@ -173,8 +190,19 @@ function feitoHoje_(ss) {
 // Avisos na hora de lembrar ou atrasado. naLinha: para a Gestão basta a linha "Rotinas da loja hoje"; a equipe vê os dois.
 function avisosRotinas_(ss) {
   const todas = rotinasTodas_(), sem = new Date(hoje_(ss) + 'T12:00:00Z').getUTCDay();
-  return rotinasHoje_(ss).filter(x => x.lembra).map(x => { const r = todas.find(y => y.k === x.k), limpa = ehLimpeza_(r);
-    return { tipo: x.atrasado ? 'critico' : '', icone: '✓', titulo: x.atrasado ? r.falta : r.pend, sub: (r.tarefa ? r.tarefa + ', ' : '') + (x.atrasado ? 'passou das ' : 'até as ') + rotHora_(x.ate) + (limpa ? ': ' + limpezasTxt_(sem) : ''), ir: r.ir, aba: r.ir === 'checklists' ? r.tar || r.k : undefined, semDono: limpa && !x.atrasado || undefined, naLinha: true, marca: r.alerta ? r.k : undefined }; });
+  const hoje = rotOrdenar_(rotinasHoje_(ss)), uso = emUso_(hoje_(ss));
+  const l = hoje.filter(x => x.lembra).map(x => { const r = todas.find(y => y.k === x.k), limpa = ehLimpeza_(r);
+    return { tipo: x.atrasado ? 'critico' : '', icone: '✓', titulo: x.atrasado ? r.falta : r.pend, sub: (r.tarefa ? r.tarefa + ', ' : '') + (x.atrasado ? 'passou das ' : 'até as ') + rotHora_(x.ate) + (limpa ? ': ' + limpezasTxt_(sem) : ''), ir: r.ir, aba: r.ir === 'checklists' ? r.tar || r.k : undefined, semDono: soAtrasada_(r) && !x.atrasado || undefined, naLinha: true, marca: r.alerta ? r.k : undefined }; });
+  // "A seguir", só para a equipe: a próxima rotina que ainda não está na hora.
+  const prox = hoje.filter(x => uso && !x.ok && x.devida && !x.incluido && x.ate !== undefined && !x.lembra).sort((a, b) => (a.ate - a.antes) - (b.ate - b.antes))[0];
+  if (prox) l.push({ soEquipe: true, seguir: true, naLinha: true, icone: '✓', titulo: 'A seguir: ' + prox.n, sub: prox.antes ? 'começa às ' + rotHora_(prox.ate - prox.antes) : 'até as ' + rotHora_(prox.ate), ir: prox.ir, aba: prox.ir === 'checklists' ? prox.k : undefined });
+  return l;
+}
+// Tela "Rotina da loja" da equipe (js/dia.js). Alerta ligado a uma rotina que já está na lista não repete.
+function rotinasTela_(ss) {
+  const sem = new Date(hoje_(ss) + 'T12:00:00Z').getUTCDay(), todas = rotinasTodas_(), l = rotinasHoje_(ss), tem = k => l.some(x => !x.incluido && x.k === k);
+  return rotOrdenar_(l.filter(x => !x.alerta && !(x.incluido && tem(todas.find(y => y.k === x.k).tar)))).map(x => { const r = todas.find(y => y.k === x.k), k = r.tar || r.k;
+    return { k: k, n: x.n, ir: x.ir, ok: x.ok, quem: x.quem, hora: x.hora, faltaram: x.faltaram, ate: x.ate, antes: x.antes, atrasado: x.atrasado, lembra: x.lembra, det: k === 'limpeza' ? limpezasTxt_(sem) : '' }; });
 }
 
 // Para o Histórico: { rotinas: as do dia aberto, semFazer: dias anteriores com algo sem fazer, do mais novo para o mais antigo }.
@@ -203,8 +231,8 @@ function gravarHorarios_() {
   try {
     const ss = planilha_(), todas = rotinasTodas_(), ja = ss.getSheetByName(ROT_ABA), velhas = ja ? Math.max(0, ja.getLastRow() - 1 - todas.length) : 0;
     // Limpeza: o widget não conhece as listas, então vão só os dias que têm alguma, sem lembrete antes (a Gestão só vê atrasada). Linha vazia ele ignora.
-    const l = todas.map(r => { const dias = ehLimpeza_(r) ? r.c.dias.filter(s => temLimpeza_(s)) : r.c.dias; return !dias.length ? ['', '', '', '', ''] : [r.k, r.k === 'limpeza' ? 'Checklist de limpeza' : r.n, r.c.ate === null ? '' : r.c.ate, ehLimpeza_(r) ? 0 : r.c.antes, dias.join(',')]; }); for (let i = 0; i < velhas; i++) l.push(['', '', '', '', '']);
-    const uso = [['Começo do uso na loja'], [ajustes_().inicioUso || 'sem data']], tar = [['Tarefa do alerta']].concat(l.map((x, i) => [x[0] ? todas[i].tar || (x[0] === 'limpeza' ? x[0] : '') : '']));
+    const l = todas.map(r => { const dias = ehLimpeza_(r) ? r.c.dias.filter(s => temLimpeza_(s)) : r.c.dias; return !dias.length ? ['', '', '', '', ''] : [r.k, r.k === 'limpeza' ? 'Checklist de limpeza' : r.n, r.c.ate === null ? '' : r.c.ate, soAtrasada_(r) ? 0 : r.c.antes, dias.join(',')]; }); for (let i = 0; i < velhas; i++) l.push(['', '', '', '', '']);
+    const uso = [['Começo do uso na loja'], [ajustes_().inicioUso || 'sem data']], tar = [['Tarefa do alerta']].concat(l.map((x, i) => [x[0] ? todas[i].tar || (x[0] === 'limpeza' || x[0] === 'contagem' ? x[0] : '') : '']));
     if (ja && !velhas && JSON.stringify(ja.getRange(1, 8, 2, 1).getValues()) === JSON.stringify(uso) && JSON.stringify(ja.getRange(2, 1, l.length, 5).getValues()) === JSON.stringify(l) && JSON.stringify(ja.getRange(1, 9, tar.length, 1).getValues()) === JSON.stringify(tar)) return;
     const sh = aba_(ss, ROT_ABA, ROT_CAB); if (todas.some(r => r.alerta)) aba_(ss, AL_ABA, AL_CAB); // a fórmula precisa da aba
     sh.getRange(2, 5, l.length, 1).setNumberFormat('@'); // "1,2" como texto; sem isso vira número

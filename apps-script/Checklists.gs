@@ -31,11 +31,12 @@ function gravarChecklist_(id, d) {
 function checklistsHoje_() {
   const ss = planilha_();
   const sh = ss.getSheetByName(CHECK_ABA);
-  if (!sh) return { ok: true, feitos: [] };
+  const rotinas = rotinasTela_(ss); // Rotinas.gs
+  if (!sh) return { ok: true, feitos: [], rotinas: rotinas };
   const hoje = hoje_(ss, new Date()), tz = ss.getSpreadsheetTimeZone();
   const feitos = linhas_(sh, 7).filter(r => r[1] instanceof Date && hoje_(ss, r[1]) === hoje)
     .map(r => ({ nome: r[3], quem: r[2], hora: Utilities.formatDate(r[1], tz, 'HH:mm'), feitos: r[4], total: r[5] }));
-  return { ok: true, feitos: feitos };
+  return { ok: true, feitos: feitos, rotinas: rotinas };
 }
 
 function pastaChecklists_() {

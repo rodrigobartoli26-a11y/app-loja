@@ -58,4 +58,19 @@ agora = '2027-01-01T23:30:00Z'; assert(f('rotinasHoje_(ss)').filter(x => x.k !==
 h = f('rotinasHistorico_(ss, "2027-01-01")'); assert(!h.fechada && h.semFazer.some(x => x.d === '2026-12-25'));
 g.sf = aba([['Data'], [new Dia('2026-12-24T12:00:00Z')], [new Dia('2026-12-26T12:00:00Z')]]);
 assert.deepStrictEqual(f('(abaFech_ = () => sf, caixasAbertos_(ss))'), ['2026-12-25', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']);
+// Rotina da loja (v0.108.0): ordem do dia, "A seguir" só para a equipe e contagem no domingo.
+f('(abaFech_ = () => null, 0)'); delete props.AJUSTES; delete props.CHECKLISTS;
+const av = papel => { g.papel = papel; return f('avisos_ = () => avisosRotinas_(ss); avisosPara_({ papel })').map(a => a.titulo); }, tela = () => f('rotinasTela_(ss)');
+agora = '2027-01-04T16:30:00Z'; abas.Checklists.l.push(['y', new Dia('2027-01-04T10:42:00Z'), 'Ana', 'Abertura', 15, 15]);
+assert.deepStrictEqual(tela().map(x => x.k), ['abertura', 'limpeza', 'horti', 'massas', 'caixa', 'fechamento']); assert(tela()[0].ok && tela()[0].quem === 'Ana' && tela()[1].det === 'freezer, geladeira');
+assert.deepStrictEqual(av('Equipe'), ['Limpeza do dia pendente', 'Contagem do hortifruti pendente', 'Contagem das massas pendente', 'A seguir: Fechamento de caixa']);
+assert.deepStrictEqual(av('Gestão'), ['Contagem do hortifruti pendente', 'Contagem das massas pendente']);
+agora = '2027-01-05T10:15:00Z'; assert.deepStrictEqual(av('Equipe'), ['Checklist de abertura pendente', 'A seguir: Hortifruti']);
+agora = '2027-01-03T15:00:00Z'; assert(tela().some(x => x.k === 'contagem' && x.lembra) && av('Equipe').includes('Contagem semanal: fazer hoje') && !av('Gestão').some(x => /semanal/.test(x)));
+agora = '2027-01-03T21:00:00Z'; assert(av('Gestão').includes('Contagem semanal não feita'));
+props.CONT_ULTIMA = JSON.stringify({ quando: Date.parse('2027-01-03T21:05:00Z'), quem: 'Ana' }); assert(tela().find(x => x.k === 'contagem').ok && !av('Gestão').some(x => /semanal/.test(x)));
+agora = '2027-01-05T12:00:00Z'; assert(!f('rotinasHistorico_(ss, "2027-01-05")').semFazer.find(x => x.d === '2026-12-27').falta.some(x => x.n === 'Contagem semanal'), 'domingo antes de 03/01 não conta');
+// Abertura: quem estava no padrão antigo passa a lembrar 1 hora antes; depois disso vale o que a Gestão escolher.
+const ab = (antes, mais) => { props.AJUSTES = JSON.stringify(Object.assign({ completo: true, rotinas: { abertura: { ate: 11, antes, dias: [1] } } }, mais)); return f('ajustes_().rotinas.abertura').antes; };
+assert.deepStrictEqual([ab(0), ab(0, { aberturaLembra: true })], [1, 0]);
 console.log('Limpeza OK');
