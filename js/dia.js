@@ -12,11 +12,11 @@
     return BASE.filter(([k]) => (k !== 'limpeza' || ((CONFIG.CHECKLISTS.limpezas || {})[s] || []).length) && (r[k] && r[k].dias ? r[k].dias.includes(s) : k !== 'contagem' || s === 0))
       .map(([k, n, ir]) => ({ k, n, ir, ate: r[k] && r[k].ate != null ? r[k].ate : undefined, antes: r[k] ? r[k].antes : 0 }));
   }
-  const linha = x => {
+  const linha = (x, i) => {
     const quando = x.ate === undefined ? '' : (x.lembra || !x.antes ? '' : 'das ' + hora(x.ate - x.antes) + ' ') + 'até as ' + hora(x.ate);
     const sub = x.ok ? 'Feito' + (x.quem ? ' por ' + x.quem : '') + (x.hora ? ' às ' + x.hora.replace(':', 'h') : '') + (x.faltaram ? ', faltou ' + x.faltaram : '') : (x.atrasado ? 'era até as ' + hora(x.ate) : quando) + (x.det ? (quando ? ': ' : '') + x.det : '');
     const abre = x.ir === 'checklists' ? ' data-checklist="' + esc(x.k) + '"' : x.ir === 'hortifruti' ? ' data-horti="' + (x.k === 'massas' ? 'M' : 'H') + '"' : '';
-    return '<a class="av-cx di-linha' + (x.ok ? ' feita' : x.atrasado ? ' urgente' : x.lembra ? ' agora' : '') + '" href="#' + esc(x.ir) + '"' + abre + '><span class="di-n" aria-hidden="true">' + window.icone(ICONE[x.k] || x.ir) + '</span><span class="txt"><b>' + esc(x.n) + '</b><small>' + (x.atrasado && !x.ok ? '<em>⚠ Atrasada</em>' + (sub ? ', ' : '') : '') + (x.ok ? '✓ ' : '') + esc(sub) + '</small></span>' + (x.lembra && !x.ok ? '<span class="di-faz">Fazer</span>' : '') + '</a>';
+    return '<a class="av-cx di-linha' + (x.ok ? ' feita' : x.atrasado ? ' urgente' : x.lembra ? ' agora' : '') + '" href="#' + esc(x.ir) + '"' + abre + '><span class="di-num">' + (i + 1) + '</span><span class="di-n" aria-hidden="true">' + window.icone(ICONE[x.k] || x.ir) + '</span><span class="txt"><b>' + esc(x.n) + '</b><small>' + (x.atrasado && !x.ok ? '<em>⚠ Atrasada</em>' + (sub ? ', ' : '') : '') + (x.ok ? '✓ ' : '') + esc(sub) + '</small></span>' + (x.lembra && !x.ok ? '<span class="di-faz">Fazer</span>' : '') + '</a>';
   };
   function desenhar(l) {
     const d = new Date().toLocaleDateString('pt-BR', { weekday: 'long' }).split('-')[0], n = l.filter(x => x.ok).length;
