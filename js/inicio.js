@@ -16,15 +16,16 @@
   };
   const TELAS = {
     'Gestão': { frente: ['financeiro', 'rotina', 'compras', 'loja', 'pendencias'], // Ajustes fica no topo (btnAjustes)
-      loja: ['hortifruti', 'contagem', 'embalagens', 'deposito', 'descarte', 'checklists', 'fechamento', 'historico'], compras: ['pedido', 'recebimento', 'entregas'] },
+      loja: ['hortifruti', 'contagem', 'deposito', 'descarte', 'checklists', 'fechamento', 'historico'], compras: ['pedido', 'embalagens', 'recebimento', 'entregas'] },
     'Supervisora': { frente: ['checklists', 'hortifruti', 'recebimento', 'fechamento', 'estoque', 'compras', 'pendencias', 'historico'],
-      estoque: ['contagem', 'embalagens', 'deposito', 'descarte'], compras: ['pedido', 'entregas'] },
+      estoque: ['contagem', 'deposito', 'descarte'], compras: ['pedido', 'embalagens', 'entregas'] },
     // Funcionárias: na frente o que fazem no dia a dia; o que é da semana ou de vez em quando fica em Outras tarefas.
     'Equipe': { frente: ['checklists', 'hortifruti', 'recebimento', 'deposito', 'descarte', 'fechamento', 'outros'],
       outros: ['contagem', 'entregas', 'pendencias'] }
   };
   const desenho = window.icone; // js/icones.js
-  const tela = () => TELAS[(App.sessao() || {}).papel] || TELAS.Equipe;
+  // Embalagens: só a Gestão conta e pede; a supervisora só se o Rodrigo ligar em Ajustes › Horários.
+  const tela = () => { const T = TELAS[(App.sessao() || {}).papel] || TELAS.Equipe; return App.podeEmbalagens() ? T : Object.assign({}, T, T.compras && { compras: T.compras.filter(x => x !== 'embalagens') }); };
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function montar() {

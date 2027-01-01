@@ -10,7 +10,7 @@ const EQ_CAB = ['Nome', 'Papel', 'Ativo', 'PIN', 'ID', 'Vínculo'];
 const EQ_PAPEIS = ['Equipe', 'Supervisora', 'Gestão'];
 const EQ_TENTATIVAS = 5, EQ_ESPERA_MIN = 10, EQ_SESSAO_H = 12, EQ_SESSAO_EQUIPE_H = 30 * 24; // a equipe não sai sozinha do app
 // modoTeste: ligado até a loja começar a usar de verdade (Rodrigo, 28/12). Fecha o caixa sem o envelope em mãos; desliga em Ajustes › Modo teste.
-const AJ_PADRAO = { modoTeste: true, inicioUso: '2026-12-24', aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false, trocoMinimo: 350, trocoPiso: 250, justifica: 50, prazos: { 'Mateus': 1, 'Caixamix': 40, 'RR': 2 }, entregaDias: { 'Mar Doce': [2, 5] } }; // entregaDias: 0 = domingo; quem só entrega nesses dias
+const AJ_PADRAO = { modoTeste: true, inicioUso: '2026-12-24', aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false, supEmbalagens: false, trocoMinimo: 350, trocoPiso: 250, justifica: 50, prazos: { 'Mateus': 1, 'Caixamix': 40, 'RR': 2 }, entregaDias: { 'Mar Doce': [2, 5] } }; // entregaDias: 0 = domingo; quem só entrega nesses dias
 
 function abaEquipe_() {
   const ss = planilha_();
@@ -107,6 +107,7 @@ function equipeAdm_(d) {
     if (Object.keys(hr).length) { novo.rotinas = rotinasNovas_(hr, atuais); if (!novo.rotinas) return { ok: false, erro: 'Confira a hora e os dias.' }; }
     if (a.inicioUso !== undefined) { novo.inicioUso = String(a.inicioUso || ''); if (novo.inicioUso && (!ISO_.test(novo.inicioUso) || isNaN(Date.parse(novo.inicioUso)))) return { ok: false, erro: 'Confira o dia.' }; }
     if (a.supHorti !== undefined) novo.supHorti = a.supHorti === true;
+    if (a.supEmbalagens !== undefined) novo.supEmbalagens = a.supEmbalagens === true;
     if (a.modoTeste !== undefined) novo.modoTeste = a.modoTeste === true;
     salvarAjustes_(novo);
     if (novo.rotinas || novo.inicioUso !== undefined) gravarHorarios_(); // Rotinas.gs

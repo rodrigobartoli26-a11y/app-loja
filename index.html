@@ -158,9 +158,11 @@
     <div class="cab-tela">
       <a href="#inicio" class="voltar">◀ Voltar</a>
       <h1>Pedido a fornecedores</h1>
+      <div class="abas" role="tablist"><button id="pdAba1" class="aba" type="button" role="tab" aria-selected="true">1. Ajustar</button><button id="pdAba2" class="aba" type="button" role="tab" aria-selected="false" disabled>2. Pedir</button></div>
     </div>
     <p id="pdInfo" class="info"></p>
     <div id="pdLista"></div>
+    <button id="pdConcluir" class="btn-principal" type="button" hidden>✓ Concluído</button>
     <div id="pdEnviar"></div>
   </section>
   <div id="pdPrevisao" class="confirma" hidden role="dialog" aria-modal="true" aria-labelledby="pdPrevTit">
@@ -394,11 +396,10 @@
           <div id="mRodLista"></div>
           <button id="mRodMais" class="btn-acao" type="button">+ Outra pessoa rodou</button>
           <div id="mIntegral" class="rodada">
-            <span class="rot">Integral: quanto do balde?</span>
-            <div class="opcoes fracoes" id="mIntFracao"></div>
+            <div class="stepper"><span class="rot">Integral: quantas receitas?</span><div class="linha-passo"><button type="button" class="btn-passo" data-mais="-1" aria-label="Menos receitas de Integral">−</button><input id="mIntReceitas" class="campo num" inputmode="decimal" placeholder="0" aria-label="Receitas de Integral"><button type="button" class="btn-passo" data-mais="1" aria-label="Mais receitas de Integral">+</button></div></div>
             <div id="mIntResto" hidden>
               <select id="mIntQuem" class="campo" aria-label="Quem rodou a Integral"></select>
-              <div class="stepper"><span class="rot" id="mIntRot">Integral, pacotes</span><input id="mIntDiscos" class="campo num" inputmode="decimal" placeholder="0"></div>
+              <div class="stepper"><span class="rot" id="mIntRot">Integral, pacotes</span><div class="linha-passo"><button type="button" class="btn-passo" data-mais="-1" aria-label="Menos pacotes de Integral">−</button><input id="mIntDiscos" class="campo num" inputmode="decimal" placeholder="0" aria-labelledby="mIntRot"><button type="button" class="btn-passo" data-mais="1" aria-label="Mais pacotes de Integral">+</button></div></div>
               <small id="mIntConta" class="nota"></small>
             </div>
           </div>
@@ -407,6 +408,7 @@
       <b class="passo">2. Conte a geladeira agora</b>
       <p class="dica">Conte em pacotes tudo que tem, já com o que rodou hoje. Pacote aberto conta 0,5.</p>
       <div id="mLista"></div>
+      <div id="mTotal" class="cartao" hidden></div>
       <button id="mProxima" class="btn-proxima" type="button" hidden>Próximo que falta ▸</button>
       <button id="mEnviar" class="btn-principal" type="button">Enviar contagem das massas</button>
       <button id="mLimpar" class="btn-link btn-limpar" type="button">🗑 Limpar contagem</button>
@@ -441,11 +443,9 @@
       <label for="pOque">1. O que aconteceu?</label>
       <textarea id="pOque" class="campo" rows="3" placeholder="Ex.: chapa 2 não esquenta; acabou o gás; torneira pingando"></textarea>
       <fieldset><legend>2. Tipo</legend><div class="opcoes" id="pTipos"></div></fieldset>
-      <fieldset class="pSoNova"><legend>3. É urgente?</legend>
-        <div class="opcoes" id="pUrg">
-          <button type="button" class="opcao" data-v="1" aria-pressed="false">Sim, urgente</button>
-          <button type="button" class="opcao" data-v="0" aria-pressed="false">Não</button>
-        </div></fieldset>
+      <fieldset class="pSoNova"><legend>3. Prioridade</legend>
+        <div class="opcoes" id="pPrio"></div>
+        <p id="pPrioNota" class="nota"></p></fieldset>
       <label class="pSoNova">4. Foto (se ajudar)</label>
       <label class="btn-foto pSoNova" for="pFoto">📷 Tirar foto</label>
       <input id="pFoto" type="file" accept="image/*" capture="environment" hidden>
@@ -586,6 +586,7 @@
 <script src="js/descarte.js"></script>
 <script src="js/hortifruti.js"></script>
 <script src="js/checklists.js"></script>
+<script src="js/prioridade.js"></script>
 <script src="js/pendencias.js"></script>
 <script src="js/rotina.js"></script>
 <script src="js/contagem.js"></script>

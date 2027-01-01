@@ -82,7 +82,7 @@ function historico_(dataTxt) {
 
   // Massas: Rodadas (Data | Registrado por | Quem rodou | Massa | Baldes | Massas | ... | Massas Mini) + contagem (Data | Quem | Item | Rodei | Tem agora)
   const massas = aba('Rodadas de massa', 9).filter(r => ehDia(r[0])).map(r => ({ o: ord(r[0]), del: ['rodada', excRodadaChave_(r)], hora: hora(r[0]), quem: r[2] || r[1],
-    txt: 'Rodou ' + r[3] + ': ' + num(r[4]) + (Number(r[4]) > 1 ? ' baldes, ' : ' balde, ') + massaTxt_(r[3], Number(r[5]) || 0) + (Number(r[8]) ? ' + Mini: ' + massaTxt_('mini', Number(r[8])) : ''), sub: '' }));
+    txt: 'Rodou ' + r[3] + ': ' + num(r[4]) + (/integral/i.test(r[3]) ? ' receita' : ' balde') + (Number(r[4]) > 1 ? 's, ' : ', ') + massaTxt_(r[3], Number(r[5]) || 0) + (Number(r[8]) ? ' + Mini: ' + massaTxt_('mini', Number(r[8])) : ''), sub: '' }));
   const mc = {};
   aba('Massas', 7).forEach(r => { if (!ehDia(r[0])) return; const k = r[6] || hora(r[0]) + r[1];
     (mc[k] = mc[k] || { o: ord(r[0]), hora: hora(r[0]), quem: r[1], l: [] }).l.push(r[2] + ': tem ' + massaTxt_(r[2], r[4])); });

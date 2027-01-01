@@ -10,7 +10,7 @@ const CP_COLS = 11, CP_NA_ABA = 'Não autorizadas', CP_MANUAL = 'App manual ';
 
 /* ---------- Tudo que o app lê: só com a entrada pelo PIN ---------- */
 // d = { token, que, data }
-const avisosPara_ = p => avisos_(p).filter(a => a.semDono ? p.papel !== 'Gestão' : a.soEquipe ? p.papel === 'Equipe' : a.dono ? p.papel === 'Gestão' : a.gestao ? p.papel === 'Gestão' || p.papel === 'Supervisora' : true);
+const avisosPara_ = p => avisos_(p).filter(a => a.ir === 'embalagens' && !podeEmbalagens_(p) ? false : a.semDono ? p.papel !== 'Gestão' : a.soEquipe ? p.papel === 'Equipe' : a.dono ? p.papel === 'Gestão' : a.gestao ? p.papel === 'Gestão' || p.papel === 'Supervisora' : true);
 function lerComPin_(d) {
   const p = pessoaDoToken_(d.token), papel = p ? p.papel : '';
   if (d.que === 'avisos') {
@@ -44,7 +44,7 @@ function lerComPin_(d) {
   if (d.que === 'recebimento') return dadosRecebimento_();
   if (d.que === 'contagem') return dadosContagem_();
   if (d.que === 'pedido') return dadosPedido_();
-  if (d.que === 'embalagens') return dadosEmbalagens_();
+  if (d.que === 'embalagens') return podeEmbalagens_(p) ? dadosEmbalagens_() : { ok: false, erro: 'As embalagens estão só com a Gestão.' };
   if (d.que === 'entregas') { const e = dadosEntregas_(); if (papel === 'Equipe') e.conferir = []; return e; }
   return dadosFechamento_(papel !== 'Equipe' && ISO_.test(String(d.data || '')) ? d.data : '');
 }

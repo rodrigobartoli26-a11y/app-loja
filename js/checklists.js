@@ -44,7 +44,7 @@
     $('cProgresso').textContent = `${def.nome}: ${n} de ${def.itens.length}`;
     $('cLista').innerHTML = def.itens.map((it, i) => `<div class="check-linha">
       <button type="button" class="check-item" data-i="${i}" aria-pressed="${!!r.ok[i]}">
-        <span class="caixa">${r.ok[i] ? '✓' : ''}</span><span>${esc(it.t)}${it.foto ? ' 📷' : ''}</span></button>
+        <span class="caixa">${r.ok[i] ? '✓' : ''}</span><span class="num-item">${i + 1}.</span><span>${esc(it.t)}${it.foto ? ' 📷' : ''}</span></button>
       ${it.foto ? `<div class="check-foto">${r.fotos[i] ? `<img src="${r.fotos[i]}" alt="Foto">` : ''}
         <button type="button" class="btn-acao" data-foto="${i}">${r.fotos[i] ? '📷 Trocar' : '📷 Tirar foto'}</button></div>` : ''}
     </div>`).join('');

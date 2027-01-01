@@ -95,6 +95,9 @@ function gravarEmbalagens_(id, d) {
   return { ok: true };
 }
 
+// Quem conta e pede embalagem é o Rodrigo (31/12). A supervisora só quando ele ligar em Ajustes › Horários.
+function podeEmbalagens_(p) { return p.papel === 'Gestão' || p.papel === 'Supervisora' && ajustes_().supEmbalagens === true; }
+
 // Aviso para a Gestão: embalagem com menos de 60 dias em estoque (regra da franquia) ou contagem velha (> 35 dias).
 function avisosEmbalagens_(ss) {
   const sh = ss.getSheetByName('Embalagens'); if (!sh) return [];

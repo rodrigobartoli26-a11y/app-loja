@@ -41,7 +41,7 @@ function nomesApp_() {
 const SO_GESTAO_ENVIA = ['excluir', 'hortiEnviado', 'hortiCancelar', 'pendenciaResolvida', 'recebimentoConferir', 'pedidoSalvar', 'pedidoFeito', 'entrega', 'embalagens', 'ciente', 'lojaNaoAbriu'];
 function podeEnviar_(r) {
   const p = pessoaDoToken_(r.token || (r.dados || {}).token);
-  return !!p && (SO_GESTAO_ENVIA.indexOf(r.acao) < 0 || p.papel !== 'Equipe');
+  return !!p && (SO_GESTAO_ENVIA.indexOf(r.acao) < 0 || p.papel !== 'Equipe') && (r.acao !== 'embalagens' || podeEmbalagens_(p));
 }
 
 // Entrada pelo PIN. Com d.avisos, já devolve os avisos da tela inicial: uma ida à planilha em vez de duas.
@@ -179,7 +179,7 @@ function massaPacote_(item) { return /integral|mini/i.test(item) ? 10 : 30; }
 function massaTxt_(item, q) { const p = Math.round(Number(q) / massaPacote_(item) * 100) / 100; return String(p).replace('.', ',') + (p === 1 ? ' pacote' : ' pacotes') + ' (' + q + ' massas)'; }
 const RODADAS_ABA = 'Rodadas de massa'; // Data | Registrado por | Quem rodou | Massa | Baldes | Massas | Massas por balde | ID
 const RODADAS_CAB = ['Data', 'Registrado por', 'Quem rodou', 'Massa', 'Baldes', 'Massas', 'Massas por balde', 'ID', 'Massas Mini'];
-// Tradicional e Mini saem do mesmo balde: Discos por balde = (Discos + Discos Mini) / Baldes. Integral: outro balde (pode ser fração).
+// Tradicional e Mini saem do mesmo balde: Discos por balde = (Discos + Discos Mini) / Baldes. Integral: a coluna Baldes guarda RECEITAS (Rodrigo, 31/12).
 
 function aba_(ss, nome, cab) {
   let sh = ss.getSheetByName(nome);
@@ -202,7 +202,7 @@ function linhas_(sh, n) {
 let LIDAS = null;
 function umaLeitura_(fn) { LIDAS = {}; try { return fn(); } finally { LIDAS = null; } }
 // Abas que várias partes leem com larguras diferentes: já na primeira vez lê a maior.
-function larguraAba_(nome) { return { [MASSAS_ABA]: 7, [CHECK_ABA]: 7, [FECH_ABA]: FECH_CAB.length, [REC_ABA]: REC_CAB.length, [PF_ABA]: 9, [LEMB_ABA]: LEMB_CAB.length, [PEND_ABA]: 11 }[nome] || 0; }
+function larguraAba_(nome) { return { [MASSAS_ABA]: 7, [CHECK_ABA]: 7, [FECH_ABA]: FECH_CAB.length, [REC_ABA]: REC_CAB.length, [PF_ABA]: 9, [LEMB_ABA]: LEMB_CAB.length, [PEND_ABA]: 12 }[nome] || 0; }
 // planilha_() vem do Código.gs e abre a Planilha de Compras a cada chamada: aqui passa a abrir uma vez por pedido.
 function abrirUmaVez_() { try { const abrir = planilha_; let ss = null; planilha_ = () => ss || (ss = abrir()); } catch (e) { console.error(e); } }
 

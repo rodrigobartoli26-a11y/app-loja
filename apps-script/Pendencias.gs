@@ -1,25 +1,31 @@
 /**
  * Pendências do quiosque (manual, botão "Pendências"): equipe registra conserto, falta ou aviso;
- * a equipe registra e vê todas as abertas, também as da Gestão, para não repetir (Rodrigo, 27/12); só a Gestão marca como resolvida e muda o urgente; cada pessoa corrige ou exclui o que lançou. Aba "Pendências" na Planilha de Compras.
- * Colunas: ID | Aberta em | Quem | O quê | Tipo | Urgente | Foto | Status | Resolvida em | Resolvida por | Obs
+ * a equipe registra e vê todas as abertas, também as da Gestão, para não repetir (Rodrigo, 27/12); só a Gestão marca como resolvida e muda a prioridade; cada pessoa corrige ou exclui o que lançou. Aba "Pendências" na Planilha de Compras.
+ * Colunas: ID | Aberta em | Quem | O quê | Tipo | Urgente | Foto | Status | Resolvida em | Resolvida por | Obs | Prioridade
+ * Prioridade: vazia = automática pelo texto (Prioridade.gs); preenchida = escolhida por alguém. Urgente = Sim só quando a prioridade é Urgente (o widget lê essa coluna).
  */
 const PEND_ABA = 'Pendências';
-const PEND_CAB = ['ID', 'Aberta em', 'Quem', 'O quê', 'Tipo', 'Urgente', 'Foto', 'Status', 'Resolvida em', 'Resolvida por', 'Obs'];
+const PEND_CAB = ['ID', 'Aberta em', 'Quem', 'O quê', 'Tipo', 'Urgente', 'Foto', 'Status', 'Resolvida em', 'Resolvida por', 'Obs', 'Prioridade'];
 
-// dados = { quem, quando, oque, tipo, urgente, foto (base64 opcional) }
+// Escolheu a mesma que o app sugere: fica automática e acompanha o texto se ele for corrigido.
+function pendPrio_(prio, oque) { return PRIO_NIVEIS.indexOf(prio) >= 0 && prio !== prioridadeDoTexto_(oque).p ? prio : ''; }
+function pendCab_(sh) { if (!sh.getRange(1, 12).getValue()) sh.getRange(1, 12).setValue(PEND_CAB[11]); }
+
+// dados = { quem, quando, oque, tipo, prio, foto (base64 opcional) }. urgente: celular que ainda não atualizou o app.
 function gravarPendencia_(id, d) {
   const ss = planilha_();
   const sh = aba_(ss, PEND_ABA, PEND_CAB);
   if (linhas_(sh, 1).some(r => r[0] === id)) return { ok: true, repetido: true };
-  const quando = d.quando ? new Date(d.quando) : new Date();
+  const quando = d.quando ? new Date(d.quando) : new Date(), prio = pendPrio_(d.prio || (d.urgente ? 'Urgente' : ''), d.oque), urgente = prio === 'Urgente';
+  pendCab_(sh);
   let link = '';
   if (d.foto) {
     const nome = Utilities.formatDate(quando, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd HHmm') + ' Pendência.jpg';
     const blob = Utilities.newBlob(Utilities.base64Decode(String(d.foto).split(',')[1]), 'image/jpeg', nome);
     link = pastaEntrada_('Pendências').createFile(blob).getUrl();
   }
-  sh.appendRow([id, quando, d.quem, d.oque, d.tipo, d.urgente ? 'Sim' : 'Não', link, 'Aberta', '', '', '']);
-  if (d.urgente) {
+  sh.appendRow([id, quando, d.quem, d.oque, d.tipo, urgente ? 'Sim' : 'Não', link, 'Aberta', '', '', '', prio]);
+  if (urgente) {
     MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'URGENTE – pendência no quiosque: ' + String(d.oque).slice(0, 60),
       'Registrada por ' + d.quem + ' (' + d.tipo + '):\n\n' + d.oque + (link ? '\n\nFoto: ' + link : '') + '\n\nAbra o app (Pendências) para acompanhar.');
   }
@@ -36,15 +42,18 @@ function resolverPendencia_(id, d) {
   return { ok: true };
 }
 
-// Mudar uma pendência aberta. d = { token, idPend, op: 'urgente'|'corrigir'|'excluir', urgente, oque, tipo }
-// Urgente: só a Gestão. Corrigir e excluir: a Gestão em todas; os outros só no que eles mesmos lançaram.
+// Mudar uma pendência aberta. d = { token, idPend, op: 'prioridade'|'corrigir'|'excluir', prio, oque, tipo }
+// Prioridade: só a Gestão. Corrigir e excluir: a Gestão em todas; os outros só no que eles mesmos lançaram.
 function pendenciaMudar_(d) {
   const p = pessoaDoToken_(d.token); if (!p) return semPin_();
   const ss = planilha_(), sh = ss.getSheetByName(PEND_ABA), dono = p.papel === 'Gestão', id = String(d.idPend || '');
   const vals = sh && id ? linhas_(sh, 8) : [], i = vals.findIndex(r => String(r[0]) === id), r = vals[i];
   if (!r || r[7] !== 'Aberta') return Object.assign(listaPendencias_(p), { ok: false, erro: 'Esta pendência já foi resolvida ou excluída.' });
-  if (!dono && (d.op === 'urgente' || String(r[2]).trim() !== p.nome)) return { ok: false, erro: d.op === 'urgente' ? 'Só a Gestão muda o urgente.' : 'Só dá para mudar o que você lançou.' };
-  if (d.op === 'urgente') sh.getRange(i + 2, 6).setValue(d.urgente ? 'Sim' : 'Não');
+  if (!dono && (d.op === 'prioridade' || String(r[2]).trim() !== p.nome)) return { ok: false, erro: d.op === 'prioridade' ? 'Só a Gestão muda a prioridade.' : 'Só dá para mudar o que você lançou.' };
+  if (d.op === 'prioridade') {
+    if (PRIO_NIVEIS.indexOf(d.prio) < 0) return { ok: false, erro: 'Escolha a prioridade.' };
+    pendCab_(sh); sh.getRange(i + 2, 6).setValue(d.prio === 'Urgente' ? 'Sim' : 'Não'); sh.getRange(i + 2, 12).setValue(pendPrio_(d.prio, r[3]));
+  }
   else if (d.op === 'corrigir') {
     const oque = String(d.oque || '').replace(/^[=+\-@\s]+/, '').trim().slice(0, 500), tipo = String(d.tipo || '').replace(/^[=+\-@\s]+/, '').trim().slice(0, 40);
     if (oque.length < 3) return { ok: false, erro: 'Escreva o que aconteceu.' };
@@ -57,7 +66,7 @@ function pendenciaMudar_(d) {
   return listaPendencias_(p);
 }
 
-// Lista para o app: abertas (urgentes primeiro, mais antigas primeiro) + 15 últimas resolvidas.
+// Lista para o app: abertas (por prioridade, ver Prioridade.gs) + 15 últimas resolvidas.
 // p = pessoa do PIN. Equipe: todas as abertas, as resolvidas da própria pessoa e os lembretes de todos. Os lembretes "Só Gestão" ficam em Minha rotina (Rotina.gs), nunca aqui.
 function listaPendencias_(p) {
   const vejo = r => !p || p.papel !== 'Equipe' || String(r[2]).trim() === p.nome || r[7] === 'Aberta';
@@ -67,11 +76,11 @@ function listaPendencias_(p) {
     tipo: 'Lembrete', freq: l.freq, soGestao: l.soGestao, urgente: false, foto: '', status: 'Aberta' }));
   if (!sh) return { ok: true, abertas: vencidos, resolvidas: [], lembretes: lemb };
   const iso = v => v instanceof Date ? v.toISOString() : '';
-  const todas = linhas_(sh, 11).filter(r => r[0] && vejo(r)).map(r => ({
+  const todas = linhas_(sh, 12).filter(r => r[0] && vejo(r)).map(r => ({
     id: r[0], aberta: iso(r[1]), quem: r[2], oque: r[3], tipo: r[4], urgente: r[5] === 'Sim', foto: r[6],
-    status: r[7], resolvida: iso(r[8]), por: r[9], obs: r[10] }));
+    status: r[7], resolvida: iso(r[8]), por: r[9], obs: r[10], prio: String(r[11] || '') }));
   const abertas = todas.filter(p => p.status === 'Aberta').concat(vencidos)
-    .sort((a, b) => (b.urgente - a.urgente) || a.aberta.localeCompare(b.aberta));
+    .sort(prioridadeOrdem_);
   const resolvidas = todas.filter(p => p.status !== 'Aberta').sort((a, b) => b.resolvida.localeCompare(a.resolvida)).slice(0, 15);
   return { ok: true, abertas: abertas, resolvidas: resolvidas, lembretes: lemb };
 }
@@ -148,7 +157,7 @@ function avisoPendencias_() {
     if (!l.length) return [];
     const urg = l.filter(p => p.urgente).length, lem = l.filter(p => p.lembrete);
     return [{ gestao: true, tipo: urg ? 'critico' : '', icone: '!', titulo: l.length + (l.length === 1 ? ' pendência aberta' : ' pendências abertas'),
-      sub: urg ? urg + ' urgente' + (urg > 1 ? 's' : '') + ': ' + l[0].oque : 'mais antiga: ' + l[0].oque, ir: 'pendencias' }]
+      sub: urg ? urg + ' urgente' + (urg > 1 ? 's' : '') + ': ' + l[0].oque : 'primeiro: ' + l[0].oque, ir: 'pendencias' }]
       .concat(lem.length ? { soEquipe: true, icone: '!', titulo: lem.length === 1 ? 'Lembrete: ' + lem[0].oque : lem.length + ' lembretes', sub: lem.length === 1 ? 'era para ' + lem[0].aberta.slice(8, 10) + '/' + lem[0].aberta.slice(5, 7) : lem.map(p => p.oque).join(', '), ir: 'pendencias' } : []);
   } catch (e) { return []; }
 }
