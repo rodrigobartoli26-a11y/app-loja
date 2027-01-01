@@ -53,4 +53,9 @@ h = f('rotinasHistorico_(ss, "2027-01-05")').semFazer; assert.deepStrictEqual([d
 assert(f('equipeAdm_(d)', { op: 'ajustes', ajustes: { rotinas: { limpeza: { ate: 14, antes: 2, dias: [0, 1, 2, 3, 4, 5, 6] } } } }).ok); assert.strictEqual(ve('Gestão')[0][1], 'passou das 14h: coifa nova');
 assert(f('equipeAdm_(d)', { op: 'ajustes', ajustes: { rotinas: { limpeza: { ate: null, antes: 2, dias: [1] } } } }).ok); assert.deepStrictEqual(ve('Equipe'), []);
 assert(salva({}).ok); assert.deepStrictEqual([HOR[6].slice(0, 6).join(''), HOR[6][8]], ['', ''], 'linha vazia para o widget');
+// 25/12 e 01/01: a loja abre (Rodrigo, 01/01/2027); rotinas e caixa são cobrados como nos outros dias.
+agora = '2027-01-01T23:30:00Z'; assert(f('rotinasHoje_(ss)').filter(x => x.k !== 'limpeza').every(x => x.devida && x.atrasado));
+h = f('rotinasHistorico_(ss, "2027-01-01")'); assert(!h.fechada && h.semFazer.some(x => x.d === '2026-12-25'));
+g.sf = aba([['Data'], [new Dia('2026-12-24T12:00:00Z')], [new Dia('2026-12-26T12:00:00Z')]]);
+assert.deepStrictEqual(f('(abaFech_ = () => sf, caixasAbertos_(ss))'), ['2026-12-25', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']);
 console.log('Limpeza OK');
