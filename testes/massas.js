@@ -37,3 +37,9 @@ vm.runInContext(`var MASSAS_ABA = 'Massas', linhas_ = s => s.l, hoje_ = (ss, d) 
 g.ss = { getSheetByName: () => ({ l: vm.runInContext('[[new Date(), "Ana", "Massa Tradicional", 0, 60, ""]]', g) }) };
 const av = f('avisosMassas_(ss)'); assert(av.length === 1 && /^Massas, hoje:/.test(av[0].titulo), JSON.stringify(av));
 console.log('planilha ok', av[0].titulo, '|', av[0].sub);
+// Média real por balde: só fora do modo teste, dias depois do fim do teste, a partir de 5 rodadas.
+vm.runInContext(`var RODADAS_ABA = 'Rodadas de massa';`, g);
+const rod = n => ({ getSheetByName: () => ({ getLastRow: () => n + 1, getRange: () => ({ getValues: () => vm.runInContext(`Array.from({ length: ${n} }, () => [new Date('2027-01-10T12:00:00Z'), '', 'Ana', 'Massa Tradicional', 2, 140, 0, '', 20])`, g) }) }) });
+const media = (n, a) => { g.ss2 = rod(n); g.a2 = a; return f('rendReal_(ss2, a2)'); };
+assert.deepStrictEqual([media(5, { modoTeste: true }), media(4, { modoTeste: false }), media(5, { modoTeste: false, testeFim: '2027-01-10' }), media(5, { modoTeste: false, testeFim: '2027-01-02' })], [null, null, null, 75]);
+console.log('média ok');

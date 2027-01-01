@@ -112,7 +112,10 @@ function equipeAdm_(d) {
     if (a.inicioUso !== undefined) { novo.inicioUso = String(a.inicioUso || ''); if (novo.inicioUso && (!ISO_.test(novo.inicioUso) || isNaN(Date.parse(novo.inicioUso)))) return { ok: false, erro: 'Confira o dia.' }; }
     if (a.supHorti !== undefined) novo.supHorti = a.supHorti === true;
     if (a.supEmbalagens !== undefined) novo.supEmbalagens = a.supEmbalagens === true;
-    if (a.modoTeste !== undefined) novo.modoTeste = a.modoTeste === true;
+    if (a.modoTeste !== undefined) {
+      novo.modoTeste = a.modoTeste === true;
+      if (!novo.modoTeste && ajustes_().modoTeste) novo.testeFim = hoje_(planilha_()); // as rodadas até hoje são teste (Massas.gs)
+    }
     if (a.massaPlano !== undefined) { novo.massaPlano = planoNovo_(a.massaPlano); if (!novo.massaPlano) return { ok: false, erro: 'Confira os números das massas.' }; }
     if (a.escala !== undefined) {
       const x = a.escala || {}, t = v => String(v || '').replace(/[<>]/g, '').slice(0, 300).trim(), trocas = {};
