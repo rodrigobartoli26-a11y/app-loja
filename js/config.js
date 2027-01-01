@@ -65,7 +65,7 @@ window.CONFIG = {
   TROCO_MINIMO: 350,    // meta: quanto deve ficar no caixa para o dia seguinte (R$)
   TROCO_PISO: 250,      // menos que isso o app não deixa fechar (a não ser que não tenha isso na gaveta)
   FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
-  VERSAO: '0.113.1'
+  VERSAO: '0.114.0'
 };
 
 // Quem trabalha no dia (data do celular): { equipe: 'A' ou 'B', trocada, pessoas: [linhas] }.
@@ -75,4 +75,38 @@ window.escalaDoDia = function (d) {
   const linhas = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean), sem = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 's[aá]b'][d.getDay()];
   const cinco = linhas(e.C).filter(x => !new RegExp('folga.*\\b' + sem, 'i').test(x)).map(x => x.replace(/\s*\(?folga.*$/i, ''));
   return { equipe, trocada: !!troca, pessoas: linhas(e[equipe]).concat(cinco) };
+};
+
+// Buscar no depósito já preenchido (Rodrigo, 01/01/2027): o que se gasta em um dia, por dia da semana do gasto (dom..sáb), na unidade do depósito.
+// Base: vendas e gasto de dezembro. null = usa a quantidade ideal. A lista sugere repor o gasto de ONTEM, sem passar da ideal de hoje.
+window.CONFIG.SUGESTAO = {
+  'Peito de Peru Ralado 250g': [0, 1, 1, 0, 1, 1, 1],
+  'H2O Limao': [0, 0, 0.5, 0.5, 0, 0, 0],
+  'Massa Tradicional': [3, 4, 4, 4, 3, 3, 4],
+  'Frango Desfiado 1kg': [2, 3, 3, 3, 2, 3, 3],
+  'Fanta Laranja 350ml Pack c/6': [1, 0, 0, 0, 0, 0, 0],
+  'Queijo Mussarela Ralada': [5, 6, 6, 6, 4, 5, 6],
+  'Polpa de Caja 500g': [1, 2, 1, 1, 1, 1, 2],
+  'Guarana Jesus 350ml Pack c/6': [1, 0, 1, 1, 1, 1, 0],
+  'Bacon em Cubos 1kg Firmeza / Aurora': [1, 1, 1, 1, 1, 1, 1],
+  'Agua c/ Gas  Pack c/12': [0, 0, 0, 0.5, 0, 0.5, 0.5],
+  'Calabresa Fatiada': [2, 2, 2, 2, 1, 1, 1],
+  'Guarana Antartica 350ml Pack c/12': [1, 1, 1, 0, 0, 0, 1],
+  'Agua Mineral Pack c/12': [2, 2, 2, 1, 1, 1, 3],
+  'Carne Desfiada 1kg': [2, 2, 2, 2, 2, 2, 3],
+  'Polpa Goiaba 500g': [1, 1, 2, 1, 1, 1, 1],
+  'Polpa Abacaxi c/ Hortela 500g': [2, 1, 2, 1, 1, 1, 1],
+  'Polpa Acerola 500g': [1, 1, 1, 1, 1, 1, 2],
+  'Coca Cola Zero 350ml Pack c/6': [2, 3, 2, 2, 2, 2, 2],
+  'Requeijao Cremoso Tirolez / Scala': [2, 2, 2, 2, 2, 2, 2],
+  'Polpa Cupuacu 500g': [2, 2, 1, 1, 1, 1, 1],
+  'Polpa de Maracujá 500g': [1, 2, 2, 2, 1, 1, 3],
+  'Presunto Ralado': [3, 3, 3, 4, 3, 2, 2],
+  'Fanta Uva 350ml Pack c/6': [0, 0, 0, 0, 0, 0, 1],
+  'Massa Tradicional Mini': [1, 1, 1, 1, 1, 1, 1],
+  'Coca cola 350ml Pack c/6': [2, 2, 2, 2, 1, 1, 2],
+  'H2O Limoneto': [0.5, 0.5, 0.5, 0.5, 0.5, 0, 0],
+  'Cone Crepe G Pack c/50': null,
+  'Cone Crepe P Pack c/50': null,
+  'Laranja saco 20kg': null
 };

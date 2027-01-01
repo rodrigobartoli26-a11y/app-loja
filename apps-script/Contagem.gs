@@ -33,6 +33,8 @@ function dadosContagem_(ate) {
     itensDeposito = linhas.filter(naoHortiMassa).map(mapa)
       .sort((a, b) => (ORD.indexOf(a.local) - ORD.indexOf(b.local)) || (a.i - b.i)).map(x => { delete x.i; return x; });
   }
+  const media = depMedia_(ss);
+  (itensDeposito || []).forEach(x => { if (media[x.item] !== undefined) x.media = media[x.item]; });
   const itens = linhas.filter(entraContagem)
     .map((r, i) => ({ item: String(r[0]), un: String(r[1] || ''), local: LOC[r[0]] || 'Outros', i: i,
       dica: DIC[r[0]] || (/c\/ ?\d+/i.test(r[0]) ? 'não conte unidades soltas' : '') }))
@@ -92,25 +94,48 @@ function guardarDiferencas_(ss, id, d, quando) {
   if (props.getProperty('CONT_DIF') === String(id)) return; // reenvio: a contagem anterior pode já ter sido trocada por esta
   const novas = dadosContagem_(quando).itens.filter(i => i.esperado != null && v[i.item] !== undefined && Math.abs(Number(v[i.item]) - i.esperado) >= 0.01)
     .map(i => { const c = Number(v[i.item]); return [quando, d.quem || '', i.item, i.esperado, c, Math.round((c - i.esperado) * 100) / 100, i.antes, i.entrou, i.saiu, String(id)]; });
+  props.setProperty('CONT_SEMBAIXA', JSON.stringify({ id: String(id), dias: semBaixa_(ss, quando) }));
   if (novas.length) { const sh = aba_(ss, CDIF_ABA, CDIF_CAB); sh.getRange(sh.getLastRow() + 1, 1, novas.length, CDIF_CAB.length).setValues(novas); }
   props.setProperty('CONT_DIF', String(id));
 }
-// Diferenças de uma contagem, a maior primeiro (em proporção ao esperado).
+// Dias entre a contagem anterior e esta em que ninguém deu baixa de nada.
+function semBaixa_(ss, quando) {
+  const desde = ss.getSheetByName('Consumo').getRange('B4').getValue(), sh = ss.getSheetByName('Baixas');
+  if (!(desde instanceof Date) || !sh) return [];
+  const tz = ss.getSpreadsheetTimeZone(), iso = d => Utilities.formatDate(d, tz, 'yyyy-MM-dd'), teve = {};
+  linhas_(sh, 5).forEach(r => { if (r[0] instanceof Date && r[4] === 'Baixa') teve[iso(r[0])] = 1; });
+  const out = [], fim = iso(quando), SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  for (let t = desde.getTime() + 864e5; iso(new Date(t)) < fim && out.length < 14; t += 864e5) {
+    const d = iso(new Date(t)); if (!teve[d]) out.push(SEM[new Date(d + 'T12:00:00Z').getUTCDay()] + ' ' + d.slice(8) + '/' + d.slice(5, 7));
+  }
+  return out;
+}
+// Diferenças de uma contagem que passam da margem (Ajustes: % do esperado ou unidades/kg, o que for maior), a maior em R$ primeiro.
 function diferencas_(ss, id) {
   const sh = ss.getSheetByName(CDIF_ABA); if (!sh) return [];
+  const a = ajustes_(), custo = {};
+  ss.getSheetByName('Cadastro').getRange('A2:V301').getValues().forEach(r => { if (r[0]) custo[String(r[0])] = (Number(r[20]) || 0) * (Number(r[21]) || 0); });
   const peso = x => Math.abs(x.dif) / Math.max(x.esp, 1);
   return linhas_(sh, CDIF_CAB.length).filter(r => String(r[9]) === String(id))
-    .map(r => ({ n: String(r[2]), esp: Number(r[3]) || 0, tem: Number(r[4]) || 0, dif: Number(r[5]) || 0, antes: Number(r[6]) || 0, entrou: Number(r[7]) || 0, saiu: Number(r[8]) || 0 })).sort((a, b) => peso(b) - peso(a));
+    .map(r => ({ n: String(r[2]), esp: Number(r[3]) || 0, tem: Number(r[4]) || 0, dif: Number(r[5]) || 0, antes: Number(r[6]) || 0, entrou: Number(r[7]) || 0, saiu: Number(r[8]) || 0 }))
+    .filter(x => Math.abs(x.dif) > Math.max(a.difMin, Math.abs(x.esp) * a.difPct / 100) + 1e-9)
+    .map(x => Object.assign(x, { rs: Math.round(Math.abs(x.dif) * (custo[x.n] || 0) * 100) / 100 }))
+    .sort((x, y) => y.rs - x.rs || peso(y) - peso(x));
+}
+function diasSemBaixa_(id) {
+  const s = JSON.parse(PropertiesService.getScriptProperties().getProperty('CONT_SEMBAIXA') || 'null');
+  return s && s.id === String(id) ? s.dias : [];
 }
 function emailDiferencas_(ss, id, quem, quando) {
   const l = diferencas_(ss, id); if (!l.length) return;
   const nome = nomesApp_(), num = n => String(Math.round(n * 100) / 100).replace('.', ','), seguro = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const sinal = x => (x.dif > 0 ? '▲ sobrou ' : '▼ faltou ') + num(Math.abs(x.dif)), conta = x => 'tinha ' + num(x.antes) + ', entrou ' + num(x.entrou) + ', saiu ' + num(x.saiu);
+  const sinal = x => (x.dif > 0 ? '▲ sobrou ' : '▼ faltou ') + num(Math.abs(x.dif)) + (x.rs ? ' (R$ ' + x.rs.toFixed(2).replace('.', ',') + ')' : ''), conta = x => 'tinha ' + num(x.antes) + ', entrou ' + num(x.entrou) + ', saiu ' + num(x.saiu);
   const titulo = 'Contagem semanal: ' + l.length + (l.length === 1 ? ' item diferente' : ' itens diferentes') + ' do esperado';
-  const texto = 'Contagem de ' + (quem || '?') + ', ' + Utilities.formatDate(quando, ss.getSpreadsheetTimeZone(), "dd/MM 'às' HH:mm") + '.';
+  const sem = diasSemBaixa_(id), texto = 'Contagem de ' + (quem || '?') + ', ' + Utilities.formatDate(quando, ss.getSpreadsheetTimeZone(), "dd/MM 'às' HH:mm") + '. ' + (sem.length ? 'Dias sem nenhuma baixa: ' + sem.join(', ') + '.' : 'Houve baixa em todos os dias.') +
+    ' A diferença pode ser baixa esquecida, erro de contagem, perda ou receita maior.';
   const c = 'padding:8px;border-bottom:1px solid #888;', t = 'padding:8px;background:#222;color:#fff;';
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), titulo, texto + '\n\n' + l.map(x => '• ' + nome(x.n) + ': esperado ' + num(x.esp) + ', contado ' + num(x.tem) + ' (' + sinal(x) + '; ' + conta(x) + ')').join('\n'), {
-    htmlBody: '<p style="font-size:16px">' + seguro(texto) + '</p><table style="border-collapse:collapse;font-size:16px;color:#000"><tr>' + ['Item', 'Esperado', 'Contado', 'Diferença'].map(h => '<th align="left" style="' + t + '">' + h + '</th>').join('') + '</tr>' +
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), titulo, texto + '\n\n' + l.map(x => '• ' + nome(x.n) + ': deveria ter ' + num(x.esp) + ', contou ' + num(x.tem) + ' (' + sinal(x) + '; ' + conta(x) + ')').join('\n'), {
+    htmlBody: '<p style="font-size:16px">' + seguro(texto) + '</p><table style="border-collapse:collapse;font-size:16px;color:#000"><tr>' + ['Item', 'Deveria ter', 'Contou', 'Diferença'].map(h => '<th align="left" style="' + t + '">' + h + '</th>').join('') + '</tr>' +
       l.map(x => '<tr><td style="' + c + '"><b>' + seguro(nome(x.n)) + '</b><br><small>' + conta(x) + '</small></td><td style="' + c + '">' + num(x.esp) + '</td><td style="' + c + '"><b>' + num(x.tem) + '</b></td><td style="' + c + '"><b>' + sinal(x) + '</b></td></tr>').join('') + '</table>' });
 }
 // O que comprar depois da contagem, por fornecedor. Se a imagem desta contagem já foi, não manda de novo.
@@ -154,9 +179,25 @@ function avisosContagem_(ss) {
   const c = JSON.parse(PropertiesService.getScriptProperties().getProperty('CONT_ULTIMA') || 'null');
   if (!c || Date.now() - c.quando > CONT_DIF_DIAS * 864e5) return [];
   const dif = diferencas_(ss, c.id), n = dif.length, hora = Utilities.formatDate(new Date(c.quando), ss.getSpreadsheetTimeZone(), "dd/MM 'às' HH:mm");
-  if (n) return [{ icone: 'C', titulo: 'Contagem semanal: ' + n + (n === 1 ? ' item diferente' : ' itens diferentes'), sub: hora + (c.quem ? ', por ' + c.quem : '') + '. ' + dif.map(x => x.n).join(', '),
+  if (n) return [{ icone: 'C', titulo: 'Contagem semanal: ' + n + (n === 1 ? ' item diferente' : ' itens diferentes'), sub: hora + (c.quem ? ', por ' + c.quem : '') + '. ' + dif.map(x => x.n).join(', '), semBaixa: diasSemBaixa_(c.id),
     diferencas: dif, ir: 'pedido', gestao: true, ciente: [ciChave_('contagem', [c.id])] }];
   if (Date.now() - c.quando > CONT_AVISO_DIAS * 864e5) return [];
-  return [{ icone: 'C', titulo: 'Contagem semanal feita' + (c.quem ? ' por ' + c.quem : ''), sub: hora + ', ' + c.n + (c.n === 1 ? ' item' : ' itens') + '. Tudo que tinha esperado deu igual. Já dá para fazer o pedido.',
+  return [{ icone: 'C', titulo: 'Contagem semanal feita' + (c.quem ? ' por ' + c.quem : ''), sub: hora + ', ' + c.n + (c.n === 1 ? ' item' : ' itens') + '. Nenhuma diferença fora da margem. Já dá para fazer o pedido.',
     ir: 'pedido', gestao: true, ciente: [ciChave_('contagem', [c.id])] }];
+}
+
+// Média do que a equipe buscou neste dia da semana nas últimas 4 semanas. Só vale com as 4 semanas e nunca com lançamento de teste
+// (modo teste ligado ou antes do começo do uso na loja).
+function depMedia_(ss) {
+  const a = ajustes_(), out = {}; if (a.modoTeste || !a.inicioUso) return out;
+  const tz = ss.getSpreadsheetTimeZone(), iso = d => Utilities.formatDate(d, tz, 'yyyy-MM-dd'), hoje = new Date(), sem = Utilities.formatDate(hoje, tz, 'EEE'), dias = {}, soma = {};
+  const sh = ss.getSheetByName('Baixas'); if (!sh) return out;
+  linhas_(sh, 5).forEach(r => {
+    if (r[4] !== 'Baixa' || !(r[0] instanceof Date) || Utilities.formatDate(r[0], tz, 'EEE') !== sem) return;
+    const d = iso(r[0]); if (d < a.inicioUso || d >= iso(hoje) || hoje - r[0] > 29 * 864e5) return;
+    dias[d] = 1; soma[r[2]] = (soma[r[2]] || 0) + (Number(r[3]) || 0);
+  });
+  const n = Object.keys(dias).length; if (n < 4) return out;
+  Object.keys(soma).forEach(k => { out[k] = Math.round(soma[k] / n * 2) / 2; });
+  return out;
 }

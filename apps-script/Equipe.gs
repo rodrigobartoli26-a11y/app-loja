@@ -10,7 +10,7 @@ const EQ_CAB = ['Nome', 'Papel', 'Ativo', 'PIN', 'ID', 'Vínculo'];
 const EQ_PAPEIS = ['Equipe', 'Supervisora', 'Gestão'];
 const EQ_TENTATIVAS = 5, EQ_ESPERA_MIN = 10, EQ_SESSAO_H = 12, EQ_SESSAO_EQUIPE_H = 30 * 24; // a equipe não sai sozinha do app
 // modoTeste: ligado até a loja começar a usar de verdade (Rodrigo, 28/12). Fecha o caixa sem o envelope em mãos; desliga em Ajustes › Modo teste.
-const AJ_PADRAO = { modoTeste: true, inicioUso: '2026-12-24', aberturaAte: 11, massasAte: 20, tolerancia: 20, supHorti: false, supEmbalagens: false, trocoMinimo: 350, trocoPiso: 250, justifica: 50, prazos: { 'Mateus': 1, 'Caixamix': 40, 'RR': 2 }, entregaDias: { 'Mar Doce': [2, 5] } }; // entregaDias: 0 = domingo; quem só entrega nesses dias
+const AJ_PADRAO = { modoTeste: true, inicioUso: '2026-12-24', aberturaAte: 11, massasAte: 20, tolerancia: 20, difPct: 10, difMin: 1, supHorti: false, supEmbalagens: false, trocoMinimo: 350, trocoPiso: 250, justifica: 50, prazos: { 'Mateus': 1, 'Caixamix': 40, 'RR': 2 }, entregaDias: { 'Mar Doce': [2, 5] } }; // entregaDias: 0 = domingo; quem só entrega nesses dias
 
 function abaEquipe_() {
   const ss = planilha_();
@@ -100,7 +100,7 @@ function equipeAdm_(d) {
   if (!eu || eu.papel !== 'Gestão') return { ok: false, sessao: true, erro: 'Entre de novo com o PIN da Gestão.' };
   const props = PropertiesService.getScriptProperties(), sh = abaEquipe_(), todos = pessoas_();
   if (d.op === 'ajustes') {
-    const a = d.ajustes || {}, novo = {}, lim = { tolerancia: [0, 1000], trocoMinimo: [0, 5000], trocoPiso: [0, 5000], justifica: [0, 5000] };
+    const a = d.ajustes || {}, novo = {}, lim = { difPct: [0, 100], difMin: [0, 100], tolerancia: [0, 1000], trocoMinimo: [0, 5000], trocoPiso: [0, 5000], justifica: [0, 5000] };
     for (const k in lim) if (a[k] !== undefined) {
       const v = Number(a[k]); if (a[k] === '' || a[k] === null || !(v >= lim[k][0] && v <= lim[k][1])) return { ok: false, erro: 'Confira os números.' };
       novo[k] = v;

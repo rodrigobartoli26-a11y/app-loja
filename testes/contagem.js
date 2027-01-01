@@ -19,6 +19,7 @@ const g = vm.createContext({ console, Date, props, mails, PropertiesService: { g
   MailApp: { sendEmail: (...a) => mails.push(a) }, Utilities: { formatDate: d => d.toISOString().slice(0, 10) } }), pasta = path.join(__dirname, '..', 'apps-script');
 fs.readdirSync(pasta).filter(f => f.endsWith('.gs')).forEach(f => vm.runInContext(fs.readFileSync(path.join(pasta, f), 'utf8'), g, { filename: f }));
 let quebra = false;
+props.AJUSTES = JSON.stringify({ difPct: 0, difMin: 0 }); // sem margem; a margem é testada à parte
 g.ss = { getSheetByName: n => abas[n] || null, insertSheet: n => cria(n, []), getSpreadsheetTimeZone: () => 'UTC' };
 g.processa = (ss, nv) => { abas.Contagem.l.slice(1).forEach(r => { r[3] = Number(nv[r[1]][0]); }); if (quebra) throw new Error('caiu'); abas.Consumo.l[3][1] = new Date(abas.Consumo.l[3][1].getTime() + 6048e5); };
 vm.runInContext('planilha_ = () => ss; processarContagem_ = processa;', g);
@@ -30,9 +31,14 @@ quebra = true; assert.throws(() => grava('c1', { Sal: 8, Leite: 40, Queijo: 12.5
 quebra = false; assert(grava('c1', { Sal: 8, Leite: 40, Queijo: 12.5, Novo: 3 }, D('08T20:00').toISOString()).ok);
 const X = abas['Diferenças da contagem'].l;
 assert.deepStrictEqual(X.slice(1).map(r => r.slice(2, 9)), [['Leite', 44, 40, -4, 50, 24, 30], ['Queijo', 10, 12.5, 2.5, 10, 0, 0]]);
-assert(mails.length === 1 && /2 itens diferentes/.test(mails[0][1]) && /Queijo: esperado 10, contado 12,5 \(▲ sobrou 2,5/.test(mails[0][2]) && /▼ faltou 4/.test(mails[0][3].htmlBody));
+assert(mails.length === 1 && /2 itens diferentes/.test(mails[0][1]) && /Queijo: deveria ter 10, contou 12,5 \(▲ sobrou 2,5/.test(mails[0][2]) && /▼ faltou 4/.test(mails[0][3].htmlBody));
 assert(grava('c1', {}).repetido && X.length === 3 && mails.length === 1, 'reenvio não repete');
 let a = avisos()[0]; assert(a.gestao && a.titulo === 'Contagem semanal: 2 itens diferentes' && a.diferencas[0].n === 'Queijo' && a.ciente[0] === 'contagem|c1');
+// Margem de partida (10% ou 1): o leite (faltou 4 de 44) sai da cobrança; com preço, a maior em R$ vem primeiro.
+delete props.AJUSTES; assert.deepStrictEqual(avisos()[0].diferencas.map(x => x.n), ['Queijo']);
+props.AJUSTES = JSON.stringify({ difPct: 5, difMin: 1 }); const L = abas.Cadastro.l.find(r => r[0] === 'Leite'); L[20] = 1; L[21] = 30;
+assert.deepStrictEqual(avisos()[0].diferencas.map(x => [x.n, x.rs]), [['Leite', 120], ['Queijo', 0]]); assert(Array.isArray(avisos()[0].semBaixa));
+props.AJUSTES = JSON.stringify({ difPct: 0, difMin: 0 });
 // Tudo igual: nem linha nem e-mail, e o aviso volta a ser o de contagem feita.
 abas.Baixas.l.length = 1; assert(grava('c2', { Sal: 8, Leite: 40, Queijo: 12.5, Novo: 3 }, D('08T21:00').toISOString()).ok);
 a = avisos()[0]; assert(X.length === 3 && mails.length === 1 && /^Contagem semanal feita/.test(a.titulo) && !a.diferencas);
