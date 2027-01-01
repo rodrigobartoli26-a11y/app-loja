@@ -57,10 +57,13 @@ window.CONFIG = {
       { t: 'Mesas e cadeiras guardadas dentro do quiosque' },
       { t: 'Unidade fechada (cadeado, lona, porta)', foto: true }
     ] },
-    // Limpeza do dia (0 = domingo). Mudou aqui, mude também LIMPEZAS_PADRAO em apps-script/Rotinas.gs. Exemplos do manual; ajustar quando o Rodrigo mandar a lista.
+    // Limpeza do dia (0 = domingo). Mudou aqui, mude também LIMPEZAS_PADRAO em apps-script/Rotinas.gs. Da planilha "Escala equipe" da loja, provisória (Rodrigo, 01/01): troca em Ajustes › Checklists › Limpeza.
     limpezas: {
-      0: [{ t: 'Limpeza do depósito', foto: true }],
-      1: [{ t: 'Limpeza do freezer', foto: true }, { t: 'Limpeza da geladeira', foto: true }]
+      1: [{ t: 'Limpeza do freezer', foto: true }],
+      2: [{ t: 'Limpeza do depósito', foto: true }],
+      3: [{ t: 'Limpeza interna', foto: true }],
+      4: [{ t: 'Limpeza das mesas e cadeiras', foto: true }],
+      5: [{ t: 'Limpeza da geladeira e do micro-ondas', foto: true }]
     }
   },
   // Item comprado só em caixa fechada: pedido e entrega em caixas; estoque e contagem seguem na unidade do Cadastro.
@@ -69,5 +72,5 @@ window.CONFIG = {
   TROCO_MINIMO: 350,    // meta: quanto deve ficar no caixa para o dia seguinte (R$)
   TROCO_PISO: 250,      // menos que isso o app não deixa fechar (a não ser que não tenha isso na gaveta)
   FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
-  VERSAO: '0.108.0'
+  VERSAO: '0.108.1'
 };
