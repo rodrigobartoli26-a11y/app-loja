@@ -764,3 +764,8 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 /* Contas a pagar: pagamentos que saíram do C6, para confirmar */
 .c6-pg .linha { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 17px; font-weight: 700; line-height: 1.25; } .c6-pg .linha b { white-space: nowrap; } .c6-pg .linha small, .c6-op small { display: block; margin: 0 0 4px; font-weight: 500; }
 .c6-op { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; margin-bottom: 8px; text-align: left; } .c6-op b { white-space: nowrap; }
+
+/* Avisos para a equipe (js/recados.js) */
+.re-img { display: block; width: 100%; height: auto; margin: 8px 0; border-radius: 12px; } .re-msg { margin: 8px 0; font-size: 17px; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
+.re-corpo { padding-bottom: 6px; } .re-corpo .btn-largo { margin-bottom: 8px; } .tela .re-hora.cartao { background: var(--dentro); margin: 0 0 8px; } .re-hora .dois { align-items: end; } .re-hora label { margin-top: 0; font-size: 15px; } .re-hora .campo { margin-top: 4px; }
+.re-hora .dois > * { min-width: 0; } .re-hora .campo { width: 100%; box-sizing: border-box; }

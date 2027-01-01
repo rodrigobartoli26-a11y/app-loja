@@ -146,13 +146,19 @@ function rotinasFeitas_(ss, desde) {
   const shF = abaFech_(ss); if (shF) linhas_(shF, FECH_CAB.length).forEach(r => { if (r[0]) por(diaFech_(ss, r), 'caixa', r[1], new Date(Number(String(r[FECH_ID]).split('-')[0]))); });
   return out;
 }
+// Horário especial do dia (Recados.gs): o checklist de fechamento e o caixa acompanham a hora em que a loja fecha; os alertas ligados a eles andam o mesmo tanto.
+function rotHoraDoDia_(r, esp, todas) {
+  const k = r.tar || r.k; if (esp === null || (k !== 'fechamento' && k !== 'caixa') || r.c.ate === null) return r.c;
+  const base = todas.find(x => x.k === k).c.ate, novo = r.k === k ? esp + RE_FOLGA : base === null ? r.c.ate : r.c.ate + esp + RE_FOLGA - base;
+  return Object.assign({}, r.c, { ate: Math.min(Math.max(novo, ROT_NOITE_H), 23.98), especial: true });
+}
 // As rotinas de um dia: as que eram para fazer nele e as que foram feitas mesmo sem ser o dia.
 function rotinasDoDia_(ss, dia, feitas, todas) {
-  const tz = ss.getSpreadsheetTimeZone(), sem = new Date(dia + 'T12:00:00Z').getUTCDay(), f = feitas[dia] || {};
+  const tz = ss.getSpreadsheetTimeZone(), sem = new Date(dia + 'T12:00:00Z').getUTCDay(), f = feitas[dia] || {}, esp = horaEspecial_(ss, dia);
   return todas.map(r => {
-    const x = f[r.tar || r.k], c = r.c, q = x && x.quando;
+    const x = f[r.tar || r.k], c = rotHoraDoDia_(r, esp, todas), q = x && x.quando;
     return { k: r.k, n: r.n, curto: r.curto, ir: r.ir, alerta: r.alerta, incluido: r.incluido, tarefa: r.tarefa || undefined, ok: !!x, quem: x ? x.quem : '', hora: q instanceof Date && !isNaN(q) ? Utilities.formatDate(q, tz, 'HH:mm') : '', faltaram: x ? x.faltaram : 0,
-      devida: c.dias.indexOf(sem) >= 0 && (!c.desde || dia >= c.desde) && (!ehLimpeza_(r) || temLimpeza_(sem, dia)), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
+      devida: c.dias.indexOf(sem) >= 0 && (!c.desde || dia >= c.desde) && (!ehLimpeza_(r) || temLimpeza_(sem, dia)), ate: c.ate === null ? undefined : c.ate, antes: c.antes, especial: c.especial };
   }).filter(x => x.devida || (x.ok && !x.incluido) || (x.ok && x.alerta));
 }
 function rotAgora_(ss) { const t = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H:mm').split(':'); return Number(t[0]) + Number(t[1]) / 60; }
@@ -174,7 +180,7 @@ function feitoHoje_(ss) {
 function avisosRotinas_(ss) {
   const todas = rotinasTodas_(), sem = new Date(hoje_(ss) + 'T12:00:00Z').getUTCDay();
   return rotinasHoje_(ss).filter(x => x.lembra).map(x => { const r = todas.find(y => y.k === x.k), limpa = ehLimpeza_(r);
-    return { tipo: x.atrasado ? 'critico' : '', icone: '✓', titulo: x.atrasado ? r.falta : r.pend, sub: (r.tarefa ? r.tarefa + ', ' : '') + (x.atrasado ? 'passou das ' : 'até as ') + rotHora_(x.ate) + (limpa ? ': ' + limpezasTxt_(sem) : ''), ir: r.ir, aba: r.ir === 'checklists' ? r.tar || r.k : undefined, semDono: limpa && !x.atrasado || undefined, naLinha: true, marca: r.alerta ? r.k : undefined }; });
+    return { tipo: x.atrasado ? 'critico' : '', icone: '✓', titulo: x.atrasado ? r.falta : r.pend, sub: (r.tarefa ? r.tarefa + ', ' : '') + (x.atrasado ? 'passou das ' : 'até as ') + rotHora_(x.ate) + (x.especial ? ', horário especial' : '') + (limpa ? ': ' + limpezasTxt_(sem) : ''), ir: r.ir, aba: r.ir === 'checklists' ? r.tar || r.k : undefined, semDono: limpa && !x.atrasado || undefined, naLinha: true, marca: r.alerta ? r.k : undefined }; });
 }
 
 // Para o Histórico: { rotinas: as do dia aberto, semFazer: dias anteriores com algo sem fazer, do mais novo para o mais antigo }.
