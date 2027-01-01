@@ -300,8 +300,17 @@
     if (v.tem < m.min) return `<small class="nota forte">⚠ Abaixo do mínimo (${emPacotes(m.min, cada(m))}).</small>`;
     return '';
   }
+  // Quanto rodar hoje e bater para amanhã: conta feita na planilha (Massas.gs). Só vale a do dia.
+  function desenharPlano() {
+    const p = dados && dados.plano, dia = new Date(Date.now() - 5 * 36e5).toLocaleDateString('sv-SE'), vale = p && p.dia === dia;
+    $('mPlano').hidden = !dados;
+    if (!dados) return;
+    $('mPlano').innerHTML = !vale || p.semContagem ? '<b class="passo">Baldes de hoje</b><small class="nota">Envie a contagem das massas para o app calcular.</small>'
+      : '<b class="passo">' + esc(p.hojeTxt) + '</b><b class="passo">' + esc(p.tardeTxt) + '</b>' + (p.alerta ? '<small class="nota forte">⚠ ' + esc(p.alerta) + '</small>' : '') + p.extra.map(t => '<small class="nota">' + esc(t) + '</small>').join('');
+  }
   function desenharM() {
     if (!dados) return;
+    desenharPlano();
     $('mLista').innerHTML = dados.massas.map(m => {
       const v = massa[m.item] || {};
       return `<div class="cartao" data-card="${esc(m.item)}">
@@ -349,6 +358,7 @@
     await Fila.adicionar('massas', { quem: App.usuario(), quando: new Date().toISOString(), linhas, rodadas: rod });
     // Já mostra a nova contagem como "última" (mesmo sem internet).
     dados.massas.forEach(m => { m.ultima = massa[m.item].tem; m.ultimaData = new Date().toISOString(); });
+    dados.plano = null; // a conta nova vem da planilha
     localStorage.setItem('dados', JSON.stringify(dados));
     zerarM();
     App.toast(navigator.onLine ? '✓ Massas registradas.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');

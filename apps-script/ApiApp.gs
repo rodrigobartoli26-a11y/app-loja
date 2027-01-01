@@ -254,8 +254,10 @@ function dadosApp2_() {
     if (b) rodadas.media = dsc / b;
     Object.keys(soma).forEach(n => { rodadas.porPessoa[n] = soma[n][1] / soma[n][0]; });
   }
-  return { ok: true, horti: horti, massas: massas, rodadas: rodadas, fornecedores: forn, pendentes: hortiPendentes_(ss) };
+  return { ok: true, horti: horti, massas: massas, rodadas: rodadas, plano: planoSeguro_(ss), fornecedores: forn, pendentes: hortiPendentes_(ss) };
 }
+
+function planoSeguro_(ss) { try { return planoMassas_(ss); } catch (e) { console.error(e); return null; } }
 
 function hortiPendentes_(ss) {
   const sh = ss.getSheetByName(HORTI_ABA); if (!sh) return [];
@@ -391,7 +393,7 @@ function avisosGerais_() {
         av.push({ icone: 'M', titulo: 'Rendimento baixo da massa: ' + r.quem, sub: pct(r.d / r.b) + ' pacotes de 30 por balde (normal ' + pct(ref) + ')', gestao: true, ciente: [ciChave_('massa', [r.data.getTime(), r.quem])] }));
     }
   } catch (e) { falhou = true; console.error(e); }
-  [avisosRotina_, avisosGabriel_, avisosPedidos_, avisosContas_, avisosHorti_, avisosFechamento_, avisosEmbalagens_, avisosEnvelope_, avisosLigacoes_].forEach(fn => junta(fn));
+  [avisosRotina_, avisosGabriel_, avisosPedidos_, avisosContas_, avisosHorti_, avisosFechamento_, avisosEmbalagens_, avisosEnvelope_, avisosLigacoes_, avisosMassas_].forEach(fn => junta(fn));
   junta(avisosSemCaixa_, true);
   junta(feitoHoje_);
   junta(avisosContagem_, true);
