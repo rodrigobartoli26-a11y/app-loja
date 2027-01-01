@@ -88,14 +88,14 @@
   // Lista de apps do Android: dá para escolher o WhatsApp do 2º número (o link direto sempre abre o principal).
   // Devolve true se a imagem foi para a lista de apps (ou salva), false se a pessoa cancelou ou deu erro.
   const enviarImagem = (curto, itens, op) => compartilhar(imagem(curto, itens, op), ((op && op.nome) || 'Pedido ' + curto) + ' ' + new Date().toLocaleDateString('sv-SE'));
-  async function compartilhar(url, nome) {
-    nome += '.jpg';
+  async function compartilhar(url, nome, pdf) {
+    nome += pdf ? '.pdf' : '.jpg';
     try {
-      const arq = new File([await (await fetch(url)).blob()], nome, { type: 'image/jpeg' });
+      const arq = new File([await (await fetch(url)).blob()], nome, { type: pdf ? 'application/pdf' : 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [arq] })) await navigator.share({ files: [arq] });
-      else { const a = document.createElement('a'); a.href = url; a.download = nome; a.click(); App.toast('Imagem salva. Envie pela galeria.'); }
+      else { const a = document.createElement('a'); a.href = url; a.download = nome; a.click(); App.toast(pdf ? 'PDF salvo. Ele está nos Downloads.' : 'Imagem salva. Envie pela galeria.'); }
       return true;
-    } catch (x) { if (x.name !== 'AbortError') App.toast('⚠ Não deu para compartilhar a imagem. Tente de novo.'); return false; }
+    } catch (x) { if (x.name !== 'AbortError') App.toast('⚠ Não deu para compartilhar ' + (pdf ? 'o PDF' : 'a imagem') + '. Tente de novo.'); return false; }
   }
   // Pergunta a previsão de entrega. Devolve 'aaaa-mm-dd', ou null se cancelar.
   function previsao(forn, curto) {
