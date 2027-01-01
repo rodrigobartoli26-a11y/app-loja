@@ -173,22 +173,26 @@ const FECH_FIXAS = ['dinheiro', 'debito', 'credito', 'pix', 'ifood']; // as cinc
 function fechTabelaDegust_(L, U, ini, total) {
   let fim = U.length;
   for (let i = ini; i < U.length; i++) if (/^\s*(EXPLIC|TROCO)/.test(U[i])) { fim = i; break; }
-  const nomes = [], v = [];
+  let nomes = [], v = [];
   for (let i = ini; i < fim; i++) {
-    U[i].split(/\d\s+(?=[A-Z])/).forEach(p => { const f = FECH_FORMAS.find(x => x[1].test(p)); if (f) nomes.push(f[0]); }); // o nome pode vir depois dos números da linha de cima
+    U[i].split(/\d\s+(?=[A-Z])/).forEach(p => { const f = FECH_FORMAS.find(x => x[1].test(p)); if (f) nomes.push(f); }); // o nome pode vir depois dos números da linha de cima
     fechValores_(L[i]).forEach(x => v.push(x));
   }
   if (!nomes.length) return null;
+  // O leitor às vezes troca a ordem dos nomes (DINHEIRO depois do PIX). No papel as cinco fixas vêm sempre primeiro, nesta ordem: é ela que vale para os números.
+  const posFixa = f => FECH_FORMAS.indexOf(f), fixa = f => posFixa(f) < FECH_FIXAS.length, cinco = FECH_FIXAS.every((k, i) => nomes.indexOf(FECH_FORMAS[i]) >= 0);
+  nomes = nomes.filter(fixa).sort((a, b) => posFixa(a) - posFixa(b)).concat(nomes.filter(f => !fixa(f))).map(f => f[0]);
   const tentar = T => {
     const linhas = [], bate = (a, p) => Math.abs(a / T * 100 - p) < 0.02; let pulou = false, limpas = 0;
     for (let i = 0; i + 3 < v.length;) {
       if (v[i] <= T + 0.005 && bate(v[i], v[i + 1]) && bate(v[i + 2], v[i + 3])) { linhas.push({ s: v[i], m: v[i + 2] }); if (!pulou) limpas++; i += 4; } else { pulou = true; i++; }
     }
     if (Math.abs(linhas.reduce((s, x) => s + x.s, 0) - T) >= 0.05) return null;
+    if (!linhas.length || !(linhas[0].s || linhas[0].m)) return null; // dinheiro zerado: quase sempre é uma linha de zeros que o leitor pôs antes das outras e empurrou tudo. A pessoa confere.
     if (linhas.length === nomes.length) return linhas;
-    // O leitor perdeu alguma linha zerada ou algum nome das bandeiras. Só vale se as cinco fixas saíram inteiras, todas com valor, e no sistema o iFood e o resto são zero: aí não há dúvida de qual é qual.
-    const fixas = linhas.slice(0, 5);
-    return limpas >= 5 && FECH_FIXAS.every((k, i) => nomes[i] === k) && fixas.every(x => x.s || x.m) && !linhas.slice(4).some(x => x.s) ? fixas : null;
+    // O leitor perdeu alguma linha zerada ou algum nome das bandeiras. Só vale se os cinco nomes fixos saíram e as primeiras linhas estão inteiras: dinheiro, débito, crédito
+    // e pix com venda, somando sozinhos o total (todo o resto é zero). O iFood pode estar zerado ou só no Manual.
+    return cinco && limpas >= 4 && linhas.slice(0, 4).every(x => x.s > 0) && !linhas.slice(4).some(x => x.s) ? linhas.slice(0, 4) : null;
   };
   const totais = (typeof total === 'number' ? [total] : []).concat(v.filter(x => x > 0));
   for (let k = 0; k < totais.length; k++) {
@@ -231,7 +235,7 @@ function analisarFechamento_(tipo, texto) {
       r.valores.totalSistema = tab.total;
       Object.keys(tab.valores).forEach(k => { if (k !== 'ifood') r.valores[k] = tab.valores[k]; });
       if (tab.valores.ifood) r.ifoodSistema = tab.valores.ifood;
-    } else FECH_FORMAS.forEach(f => {
+    } else FECH_FORMAS.slice(0, 6).forEach(f => { // só o nome da própria forma: "MASTER DEB 0,00" não é o débito do dia
       if (f[0] === 'ifood' || typeof r.valores[f[0]] === 'number') return;
       const i = achar(f[1], ini);
       if (i >= 0) { const v = fechValores_(L[i]); if (v.length) r.valores[f[0]] = v[0]; }
@@ -262,6 +266,8 @@ function analisarFechamento_(tipo, texto) {
     const iG = achar(/TOTAL\s*GERAL/);
     if (iG >= 0) {
       r.valores.totalGeral = fechDepois_(L, iG, true);
+      // Papel torto: o valor do total geral sai nas linhas de cima do nome.
+      for (let k = iG - 1; r.valores.totalGeral === null && k >= Math.max(0, iG - 3); k--) { const x = fechValores_(L[k]); if (x.length) r.valores.totalGeral = x[x.length - 1]; }
       r.confere = Math.abs(tot.credito + tot.debito + tot.vale + tot.pix - r.valores.totalGeral) < 0.05;
     }
     if (dobrou) r.confere = false; // dois subtotais sem um título entre eles: o total geral fecha, mas crédito e débito podem estar trocados
