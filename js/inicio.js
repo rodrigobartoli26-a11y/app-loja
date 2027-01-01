@@ -8,7 +8,7 @@
     descarte: 'Descarte', pedido: 'Pedido a fornecedores',
     recebimento: 'Recebimento', entregas: 'Entregas',
     checklists: 'Checklists', fechamento: 'Fechamento de caixa',
-    rotina: 'Minha rotina', pendencias: 'Pendências', historico: 'Histórico do dia',
+    recados: 'Avisos para a equipe', rotina: 'Minha rotina', pendencias: 'Pendências', historico: 'Histórico do dia',
     financeiro: 'Financeiro', equipe: 'Ajustes',
     estoque: 'Estoque', compras: 'Compras e entregas',
     loja: 'Loja',
@@ -16,7 +16,7 @@
   };
   const TELAS = {
     'Gestão': { frente: ['financeiro', 'rotina', 'compras', 'loja', 'pendencias'], // Ajustes fica no topo (btnAjustes)
-      loja: ['hortifruti', 'contagem', 'deposito', 'descarte', 'checklists', 'fechamento', 'historico'], compras: ['pedido', 'embalagens', 'recebimento', 'entregas'] },
+      loja: ['hortifruti', 'contagem', 'deposito', 'descarte', 'checklists', 'fechamento', 'historico', 'recados'], compras: ['pedido', 'embalagens', 'recebimento', 'entregas'] },
     'Supervisora': { frente: ['checklists', 'hortifruti', 'recebimento', 'fechamento', 'estoque', 'compras', 'pendencias', 'historico'],
       estoque: ['contagem', 'deposito', 'descarte'], compras: ['pedido', 'embalagens', 'entregas'] },
     // Funcionárias (Rodrigo, 01/01/2027): o que tem hora fica na Rotina da loja (js/dia.js); nos botões, o que acontece a qualquer momento. dia: telas que voltam para a Rotina.
@@ -64,7 +64,8 @@
     desenharAvisos(); App.toast(certo);
     App.comPin(acao, dados).then(j => { if (!j.ok && !j.sessao) voltar(j.erro || 'Não consegui marcar.'); }, e => voltar(App.motivo(e) + '. O aviso voltou para a tela. Tente de novo.'));
   }
-  const peso = a => a.pin ? 0 : a.seguir ? 5 : a.tipo !== 'critico' ? 4 : a.naLinha || a.ir === 'fechamento' ? 1 : a.itens ? 2 : 3;
+  // Aviso para a equipe (a.recado): sem ler vem logo depois dos urgentes; lido, vai para o fim.
+  const peso = a => a.pin ? 0 : a.seguir ? 6 : a.recado ? (Recados.lido(a.recado) ? 5 : 3.5) : a.tipo !== 'critico' ? 4 : a.naLinha || a.ir === 'fechamento' ? 1 : a.itens ? 2 : 3;
   const filtrar = av => { const gestao = App.ehGestao(), deHoje = localStorage.getItem('avisosDia') === new Date().toDateString(); return av.filter(a => !a.feito && (deHoje || !a.naLinha) && (gestao ? !a.soEquipe : !a.gestao) && !(a.semDono && App.ehDono()) && (!a.dono || App.ehDono()) && !tirados.has(marcaDe(a))).sort((a, b) => peso(a) - peso(b)); };
   // Abrindo o app: a logo segura até os avisos chegarem. Depois, aparecem os que já tem e a atualização vai por trás, sem mostrar nada.
   // Círculo só quando não há nenhum aviso de hoje para mostrar; passou de 5 segundos: mostra os antigos embaixo dele.
@@ -110,7 +111,7 @@
   let mostra = 3;
   // Aviso que só informa traz "ciente": toca, lê inteiro e tira da tela. Os outros somem quando forem resolvidos.
   let lista = [], todos = false, aberto = '';
-  const chaveDe = a => a.banco ? 'banco' + a.banco.id : a.ciente ? a.ciente.join('\n') : a.aprova ? 'aprova' + a.aprova.id : a.itens ? 'itens' : a.contas ? 'contas' : a.pix ? 'pix' + a.pix.forn : '';
+  const chaveDe = a => a.recado ? 'recado' + a.recado.id : a.banco ? 'banco' + a.banco.id : a.ciente ? a.ciente.join('\n') : a.aprova ? 'aprova' + a.aprova.id : a.itens ? 'itens' : a.contas ? 'contas' : a.pix ? 'pix' + a.pix.forn : '';
   const reais = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
   const qt = v => Number(v).toLocaleString('pt-BR');
   const lerGuardados = () => JSON.parse(localStorage.getItem('avisos') || '[]');
@@ -132,7 +133,7 @@
   }
   // Gestão: uma linha por assunto; o toque mostra os avisos dela. Assunto com um aviso só mostra o próprio aviso.
   const ASSUNTOS = { pagar: 'Pagar', compras: 'Compras e entregas', dinheiro: 'Dinheiro da loja', loja: 'Loja' }, DO_ASSUNTO = { pagar: 'financeiro', compras: 'entregas', dinheiro: 'financeiro', loja: 'loja' };
-  const assunto = a => a.pin || a.rotina || a.itens ? '' : a.contas || a.pix ? 'pagar' : a.banco || a.envelope || a.aprova || a.abertos || a.ligacao ? 'dinheiro' : a.precos || !a.diferencas && ['entregas', 'pedido', 'embalagens', 'recebimento'].includes(a.ir) || /^Hortifruti aguardando/.test(a.titulo) ? 'compras' : 'loja';
+  const assunto = a => a.pin || a.rotina || a.itens || a.aprovar ? '' : a.contas || a.pix ? 'pagar' : a.banco || a.envelope || a.aprova || a.abertos || a.ligacao ? 'dinheiro' : a.precos || !a.diferencas && ['entregas', 'pedido', 'embalagens', 'recebimento'].includes(a.ir) || /^Hortifruti aguardando/.test(a.titulo) ? 'compras' : 'loja';
   const curto = a => a.pix ? a.pix.forn : a.contas ? a.titulo.replace(/^Contas a pagar: /, '') : a.titulo.replace(/^(.*?) – pedido de .* não chegou$/, '$1 atrasado').replace(/^Conferir recebimento: /, 'conferir ').replace(/^Preço subiu.*/, 'preço subiu');
   let grupoAb = '';
   function linhas() {
@@ -150,7 +151,7 @@
   // A letra do app chega depois (às vezes em partes) e muda a altura.
   if (document.fonts && document.fonts.ready) { const medir = () => { if (!$('tela-inicio').hidden) desenharAvisos(); }; document.fonts.ready.then(medir); document.fonts.addEventListener('loadingdone', medir); }
   // k = desenho do cartão. Sem k: aviso dentro de um assunto aberto, em linha simples.
-  const iconeDe = a => a.itens ? 'estoque' : a.contas || a.pix || a.banco || a.envelope || a.aprova || a.abertos ? 'financeiro' : a.precos ? 'compras' : a.diferencas ? 'contagem' : a.rotina ? 'rotina' : a.ir;
+  const iconeDe = a => a.recado ? 'recados' : a.itens ? 'estoque' : a.contas || a.pix || a.banco || a.envelope || a.aprova || a.abertos ? 'financeiro' : a.precos ? 'compras' : a.diferencas ? 'contagem' : a.rotina ? 'rotina' : a.ir;
   const pontaE = k => '<span class="av-ico" aria-hidden="true">' + (k !== undefined ? desenho(k) : '•') + '</span>';
   // Uma seta só, à direita; vira para baixo quando o aviso está aberto (css, aria-expanded).
   const SETA = '<span class="av-ir" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.500 2.500L11 8l-5.500 5.500"/></svg></span>';
@@ -159,7 +160,7 @@
   const cartao = (av, html) => '<div class="av-cx' + (av.some(a => a.tipo === 'critico') ? ' urgente' : '') + '">' + html + '</div>';
   function umAviso(a, k) {
     const u = a.tipo === 'critico';
-    return a.itens || a.contas || a.pix || a.precos || a.diferencas || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' + (a.aba ? ' data-checklist="' + esc(a.aba) + '"' : '') : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(k)}
+    return a.recado || a.itens || a.contas || a.pix || a.precos || a.diferencas || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' + (a.aba ? ' data-checklist="' + esc(a.aba) + '"' : '') : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(k)}
         <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b>${embaixo(u, a.sub)}</span>${SETA}</a>`;
   }
   const grupoAberto = x => grupoAb === x.k || !!aberto && x.av.some(a => chaveDe(a) === aberto);
@@ -212,8 +213,9 @@
   function informa(a, i, k) {
     const ab = aberto === chaveDe(a), u = a.tipo === 'critico';
     return `<a class="av-linha${a.tipo === 'critico' ? ' urgente' : ''}${ab ? ' abre' : ''}${a.itens ? ' nomes' : ''}" role="button" tabindex="0" data-inf="${i}" aria-expanded="${ab}">${pontaE(k)}
-        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b>${embaixo(u, a.sub, ab && (a.itens || a.precos || a.diferencas))}</span>${SETA}</a>` +
+        <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b>${embaixo(u, a.recado ? Recados.sub(a.recado) : a.sub, ab && (a.itens || a.precos || a.diferencas))}</span>${SETA}</a>` +
       (ab && a.itens ? '<div class="av-itens"><div class="cab"><span>Item</span><span>Tem</span><span>Mínimo</span></div>' + a.itens.map(x => '<div><span>' + esc(App.nome(x.n)) + ' <small>' + esc(App.detalhe(x.n)) + '</small></span><b>' + (x.tem > 0 ? '▼ ' + qt(x.tem) : '✕ acabou') + '</b><span>' + qt(x.min) + '</span></div>').join('') + '</div>' : '') +
+      (ab && a.recado ? Recados.html(a.recado) : '') +
       (ab && a.contas ? listaContas(a) : '') +
       (ab && a.pix ? HortiPix.html(a.pix, a.hoje) : '') +
       (ab && a.precos ? listaPrecos(a) : '') +
@@ -241,6 +243,7 @@
     if (inf) { const c = chaveDe(lista[inf.dataset.inf]); aberto = aberto === c ? '' : c; return desenharAvisos(); }
     const ap = e.target.closest('[data-aprova]'); if (ap) return aprovarEnvelope(lista.find(x => x.aprova && x.aprova.id === ap.dataset.aprova));
     if (ci) return marcarCiente(lista[ci.dataset.ciente]);
+    const rl = e.target.closest('[data-recado]'); if (rl) { const a = lista.find(x => x.recado && x.recado.id === rl.dataset.recado); if (a) Recados.li(a.recado); return; }
     const mf = e.target.closest('[data-marca]'); if (mf) return marcarFeito(mf.dataset.marca, mf.dataset.nome);
     if (e.target.closest('[data-denovo]')) return carregarAvisos(); if (e.target.closest('[data-pin]')) return App.sair(); if (e.target.closest('.av-mais')) { todos = !todos; desenharAvisos(); }
     const l = e.target.closest('[data-abre]'); if (l) l.classList.toggle('abre'); }); // aviso sem tela própria: mostra o texto inteiro
@@ -259,6 +262,8 @@
   document.addEventListener('tela', e => { navegar(e.detail); if (e.detail === 'inicio') atualizar(); });
   // Depósito criado, cancelado ou conferido (js/guardado.js): busca de novo; o que acabou de ser criado já aparece aberto.
   document.addEventListener('depositoMudou', e => { if ($('tela-inicio').hidden) return; aberto = e.detail ? 'banco' + e.detail : ''; if (memoria) memoria.av = memoria.av.filter(a => !a.abertos && !a.banco); carregarAvisos(); });
+  // Aviso para a equipe (js/recados.js): a imagem chegou, ou a pessoa marcou ✓ Li (fecha e vai para o fim). Não deu certo: volta como estava.
+  document.addEventListener('recadoMudou', e => { if ($('tela-inicio').hidden) return; if (e.detail && aberto === e.detail) aberto = ''; lista.sort((a, b) => peso(a) - peso(b)); desenharAvisos(); });
   // Hortifruti pago (js/hortipix.js): o aviso sai na hora.
   document.addEventListener('pixPago', () => { if ($('tela-inicio').hidden) return; aberto = ''; lista = lista.filter(a => !a.pix); if (memoria) memoria.av = memoria.av.filter(a => !a.pix); carregarAvisos(); });
   // O que estava na fila chegou à planilha: os avisos podem ter mudado (ex.: caixa corrigido).

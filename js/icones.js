@@ -27,10 +27,11 @@
     fechar: '<path d="M6 6l12 12M18 6L6 18"/>',
     imagem: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.500" cy="9.500" r="1.600"/><path d="M4 18l5.500-5 3.500 3 3-2.500 4.500 4"/>',
     luz: '<path d="M13 3L5 13.500h6L10 21l9-11h-6.500z"/>',
+    megafone: '<path d="M4 10v4h3l9 4.500v-13L7 10zM8 14.500L9.500 20h2.500l-1.200-4.300M19 9.500a3.500 3.500 0 0 1 0 5"/>',
     sino: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"/>'
   };
   // Nome da tarefa ou do painel → desenho.
-  const DE = { financeiro: 'dinheiro', fechamento: 'dinheiro', banco: 'dinheiro', rotina: 'prancheta', dia: 'prancheta', checklists: 'prancheta', compras: 'carrinho', pedido: 'carrinho', entregas: 'caminhao', recebimento: 'foto', loja: 'loja', estoque: 'caixa', deposito: 'caixa', embalagens: 'sacola', contagem: 'contar', hortifruti: 'folha', descarte: 'lixo', pendencias: 'chave', historico: 'relogio',
+  const DE = { financeiro: 'dinheiro', fechamento: 'dinheiro', banco: 'dinheiro', rotina: 'prancheta', recados: 'megafone', dia: 'prancheta', checklists: 'prancheta', compras: 'carrinho', pedido: 'carrinho', entregas: 'caminhao', recebimento: 'foto', loja: 'loja', estoque: 'caixa', deposito: 'caixa', embalagens: 'sacola', contagem: 'contar', hortifruti: 'folha', descarte: 'lixo', pendencias: 'chave', historico: 'relogio',
     senhas: 'cadeado', equipe: 'pessoas', produtos: 'caixa', fornecedores: 'caminhao', metas: 'alvo', taxas: 'porcento', horarios: 'sino', teste: 'alvo', vendas: 'grafico', resultado: 'calendario', bancos: 'banco' };
   window.icone = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (DES[DE[k] || k] || DES.lista) + '</svg>';
   // Grade de botões igual à da tela inicial: três por linha, ou dois quando com três sobraria buraco.

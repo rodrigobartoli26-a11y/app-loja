@@ -770,3 +770,8 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .di-n { font-weight: 800; font-size: 24px; text-align: center; color: var(--creme); } .di-linha.agora .di-n { color: var(--amarelo); } .di-linha.urgente .di-n, .di-linha small em { color: var(--vermelho); } .di-linha.feita .di-n { color: var(--verde); }
 .di-linha .txt b, .di-linha .txt small { display: block; line-height: 1.25; } .di-linha .txt b { font-size: 19px; } .di-linha .txt small { font-size: 16px; font-weight: 600; color: var(--creme); } .di-linha small em { font-style: normal; font-weight: 800; }
 .di-faz { background: var(--amarelo); color: #000; border-radius: 10px; padding: 4px 12px; font-size: 16px; font-weight: 800; }
+
+/* Avisos para a equipe (js/recados.js) */
+.re-img { display: block; width: 100%; height: auto; margin: 8px 0; border-radius: 12px; } .re-msg { margin: 8px 0; font-size: 17px; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
+.re-corpo { padding-bottom: 6px; } .re-corpo .btn-largo { margin-bottom: 8px; } .tela .re-hora.cartao { background: var(--dentro); margin: 0 0 8px; } .re-hora .dois { align-items: end; } .re-hora label { margin-top: 0; font-size: 15px; } .re-hora .campo { margin-top: 4px; }
+.re-hora .dois > * { min-width: 0; } .re-hora .campo { width: 100%; box-sizing: border-box; }

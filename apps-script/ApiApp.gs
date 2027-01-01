@@ -91,6 +91,8 @@ function doPost(e) {
     if (req.acao === 'contagemImagem') return json_(gravarImagemContagem_(req.dados || {}));
     if (req.acao === 'deposito') return json_(gravarDeposito_(req.id, req.dados));
     if (req.acao === 'alertaFeito') return json_(alertaFeito_(req.dados || {}));
+    if (req.acao === 'recadoLi') return json_(recadoLi_(req.dados || {}));
+    if (req.acao === 'recadoAdm') return json_(recadoAdm_(req.dados || {}));
     if (req.acao === 'ciente') return json_(ciente_(req.dados || {}));
     if (req.acao === 'pedidoSalvar') return json_(salvarPedido_(req.dados || {}));
     if (req.acao === 'pedidoFeito') return json_(pedidoFeito_(req.id, req.dados || {}));
@@ -354,6 +356,7 @@ function avisos_(p) {
     try { avisosPreco_(ss, vi).forEach(a => av.push(a)); } catch (e) { console.error(e); }
   }
   try { if (p && p.id) lbMeus_(ss, p).forEach(a => av.unshift(a)); } catch (e) { console.error(e); }
+  try { if (p && p.id) recadosPara_(ss, p).forEach(a => av.push(a)); } catch (e) { console.error(e); }
   return av.filter(a => !a.ciente || !a.ciente.every(c => vi[c]));
 }
 // Ordem do estoque crítico (Rodrigo, 23/12): sem estes a loja não vende; depois frios, o resto e, no fim, as polpas. O widget usa a mesma ordem.

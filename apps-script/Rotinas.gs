@@ -163,13 +163,19 @@ function contagemConta_(ss, desde) {
   for (let d = desde, h = hoje_(ss), n = 0; d <= h && n < 7; n++, d = new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10)) if (c.dias.indexOf(new Date(d + 'T12:00:00Z').getUTCDay()) >= 0) return true;
   return false;
 }
+// Horário especial do dia (Recados.gs): o checklist de fechamento e o caixa acompanham a hora em que a loja fecha; os alertas ligados a eles andam o mesmo tanto.
+function rotHoraDoDia_(r, esp, todas) {
+  const k = r.tar || r.k; if (esp === null || (k !== 'fechamento' && k !== 'caixa') || r.c.ate === null) return r.c;
+  const base = todas.find(x => x.k === k).c.ate, novo = r.k === k ? esp + RE_FOLGA : base === null ? r.c.ate : r.c.ate + esp + RE_FOLGA - base;
+  return Object.assign({}, r.c, { ate: Math.min(Math.max(novo, ROT_NOITE_H), 23.98), especial: true });
+}
 // As rotinas de um dia: as que eram para fazer nele e as que foram feitas mesmo sem ser o dia.
 function rotinasDoDia_(ss, dia, feitas, todas) {
-  const tz = ss.getSpreadsheetTimeZone(), sem = new Date(dia + 'T12:00:00Z').getUTCDay(), f = feitas[dia] || {};
+  const tz = ss.getSpreadsheetTimeZone(), sem = new Date(dia + 'T12:00:00Z').getUTCDay(), f = feitas[dia] || {}, esp = horaEspecial_(ss, dia);
   return todas.map(r => {
-    const x = f[r.tar || r.k], c = r.c, q = x && x.quando;
+    const x = f[r.tar || r.k], c = rotHoraDoDia_(r, esp, todas), q = x && x.quando;
     return { k: r.k, n: r.n, curto: r.curto, ir: r.ir, alerta: r.alerta, incluido: r.incluido, tarefa: r.tarefa || undefined, ok: !!x, quem: x ? x.quem : '', hora: q instanceof Date && !isNaN(q) ? Utilities.formatDate(q, tz, 'HH:mm') : '', faltaram: x ? x.faltaram : 0,
-      devida: c.dias.indexOf(sem) >= 0 && (!c.desde || dia >= c.desde) && (!r.desde || dia >= r.desde) && (!ehLimpeza_(r) || temLimpeza_(sem, dia)), ate: c.ate === null ? undefined : c.ate, antes: c.antes };
+      devida: c.dias.indexOf(sem) >= 0 && (!c.desde || dia >= c.desde) && (!r.desde || dia >= r.desde) && (!ehLimpeza_(r) || temLimpeza_(sem, dia)), ate: c.ate === null ? undefined : c.ate, antes: c.antes, especial: c.especial };
   }).filter(x => x.devida || (x.ok && !x.incluido) || (x.ok && x.alerta));
 }
 function rotAgora_(ss) { const t = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'H:mm').split(':'); return Number(t[0]) + Number(t[1]) / 60; }
@@ -192,7 +198,7 @@ function avisosRotinas_(ss) {
   const todas = rotinasTodas_(), sem = new Date(hoje_(ss) + 'T12:00:00Z').getUTCDay();
   const hoje = rotOrdenar_(rotinasHoje_(ss)), uso = emUso_(hoje_(ss));
   const l = hoje.filter(x => x.lembra).map(x => { const r = todas.find(y => y.k === x.k), limpa = ehLimpeza_(r);
-    return { tipo: x.atrasado ? 'critico' : '', icone: '✓', titulo: x.atrasado ? r.falta : r.pend, sub: (r.tarefa ? r.tarefa + ', ' : '') + (x.atrasado ? 'passou das ' : 'até as ') + rotHora_(x.ate) + (limpa ? ': ' + limpezasTxt_(sem) : ''), ir: r.ir, aba: r.ir === 'checklists' ? r.tar || r.k : undefined, semDono: soAtrasada_(r) && !x.atrasado || undefined, naLinha: true, marca: r.alerta ? r.k : undefined }; });
+    return { tipo: x.atrasado ? 'critico' : '', icone: '✓', titulo: x.atrasado ? r.falta : r.pend, sub: (r.tarefa ? r.tarefa + ', ' : '') + (x.atrasado ? 'passou das ' : 'até as ') + rotHora_(x.ate) + (x.especial ? ', horário especial' : '') + (limpa ? ': ' + limpezasTxt_(sem) : ''), ir: r.ir, aba: r.ir === 'checklists' ? r.tar || r.k : undefined, semDono: soAtrasada_(r) && !x.atrasado || undefined, naLinha: true, marca: r.alerta ? r.k : undefined }; });
   // "A seguir", só para a equipe: a próxima rotina que ainda não está na hora.
   const prox = hoje.filter(x => uso && !x.ok && x.devida && !x.incluido && x.ate !== undefined && !x.lembra).sort((a, b) => (a.ate - a.antes) - (b.ate - b.antes))[0];
   if (prox) l.push({ soEquipe: true, seguir: true, naLinha: true, icone: '✓', titulo: 'A seguir: ' + prox.n, sub: prox.antes ? 'começa às ' + rotHora_(prox.ate - prox.antes) : 'até as ' + rotHora_(prox.ate), ir: prox.ir, aba: prox.ir === 'checklists' ? prox.k : undefined });
