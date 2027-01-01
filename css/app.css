@@ -682,6 +682,7 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .btn-topo.ajuda[hidden] { display: none; } a.btn-topo { display: grid; place-items: center; box-sizing: border-box; text-decoration: none; }
 #tela-inicio { --alto: 84px; --topo: 70px; } #tela-inicio.folga { --alto: 96px; --topo: 76px; } #tela-inicio.aperto { --alto: 66px; --topo: 54px; }
 #tela-inicio .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--alto); gap: 10px; } #tela-inicio .grade.dois { grid-template-columns: repeat(2, minmax(0, 1fr)); } #tela-inicio .grade.inteiro { grid-template-rows: var(--topo); }
+#tela-inicio .grade.lado { grid-template-columns: repeat(6, minmax(0, 1fr)); } #tela-inicio .grade.lado .botao { grid-column: span 3; } #tela-inicio .grade.lado .botao.destaque { grid-column: span 4; } #tela-inicio .grade.lado .botao[href="#recados"] { grid-column: span 2; padding-inline: 4px; } #tela-inicio .grade.lado .botao[href="#recados"] b { font-size: 14px; }
 #tela-inicio .botao { flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 0; padding: 4px 10px; text-align: center; border: 0; border-radius: 16px; box-sizing: border-box; }
 #tela-inicio .botao svg { flex: none; width: 30px; height: 30px; color: var(--amarelo); } #tela-inicio .botao b { font-size: 16.5px; line-height: 1.12; }
 #tela-inicio .botao.destaque { grid-column: span 2; flex-direction: row; gap: 12px; background: var(--amarelo); } #tela-inicio .inteiro .botao.destaque { grid-column: 1 / -1; }
