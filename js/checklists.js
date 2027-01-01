@@ -91,7 +91,7 @@
   document.addEventListener('click', e => { const a = e.target.closest('[data-checklist]'); if (a) pedida = a.dataset.checklist; });
   async function abrir() {
     const h = new Date().getHours(), t = pedida; pedida = '';
-    tipo = definicao(t) && definicao(t).itens.length ? t : h >= 17 ? 'fechamento' : 'abertura';
+    tipo = definicao(t) && definicao(t).itens.length ? t : App.voltando ? tipo : h >= 17 ? 'fechamento' : 'abertura';
     desenhar();
     if (navigator.onLine && CONFIG.APPS_SCRIPT_URL) {
       try {

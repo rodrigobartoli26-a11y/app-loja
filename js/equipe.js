@@ -113,7 +113,7 @@
     erroQ(j.erro || 'Não deu certo. Tente de novo.'); desenharQuem();
   }
   function marcarPin(id, tem) { const x = eq.pessoas.find(q => q.id === id); if (x) x.temPin = tem; if (alvo) alvo.temPin = tem; localStorage.setItem('equipe', JSON.stringify(eq)); }
-  function entrou(j, p) { marcarPin(p.id, true); alvo = null; App.entrar(Object.assign({}, j.pessoa, { token: j.token || '' })); location.hash = '#inicio'; App.rota(); }
+  function entrou(j, p) { marcarPin(p.id, true); alvo = null; App.entrar(Object.assign({}, j.pessoa, { token: j.token || '' })); App.voltar(j.pessoa.id); }
   let confirmando = Promise.resolve(), falta = null; // falta = { p, pin }: a internet falhou na hora de confirmar (só na memória)
   App.confirmado = () => { if (falta && navigator.onLine && (App.sessao() || {}).id === falta.p.id) confirmarDepois(falta.p, falta.pin); return confirmando; };
   function confirmarDepois(p, pin) {

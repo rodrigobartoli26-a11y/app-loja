@@ -9,7 +9,7 @@
     compras: { t: 'Compras e entregas', p: ['Aqui ficam o pedido aos fornecedores, as embalagens (contar e pedir) e o que vai chegar.', 'Toque no que vai fazer. O ◀ Voltar da tarefa volta para esta lista.'] },
     loja: { t: 'Loja', p: ['Aqui ficam as contagens, a busca no depósito, o descarte, os checklists, o fechamento de caixa e o histórico do dia.', 'Toque no que vai fazer. O ◀ Voltar da tarefa volta para esta lista.'] },
     dia: { t: 'Rotina da loja', p: ['As tarefas de hoje, na ordem. Toque em uma para fazer.', 'Fazer = já está na hora. ⚠ Atrasada = passou da hora, faça primeiro. Cinza = ainda vai chegar a hora, mas já dá para abrir.', '✓ mostra quem fez e a que horas.', 'A contagem semanal aparece aqui no domingo.'] },
-    quem: { t: 'Quem está usando?', p: ['Toque em Gestão ou Funcionários e depois no seu nome.', 'No 1º acesso, crie o seu PIN: 4 números (Gestão: 6). Não conte para ninguém.', 'Depois é só digitar o PIN. Tudo o que você registrar fica com o seu nome.', 'Esqueceu? Peça para a Gestão zerar o seu PIN.', 'Terminou? Toque em "Trocar" no alto.'] },
+    quem: { t: 'Quem está usando?', p: ['Toque em Gestão ou Funcionários e depois no seu nome.', 'No 1º acesso, crie o seu PIN: 4 números (Gestão: 6). Não conte para ninguém.', 'Depois é só digitar o PIN. Tudo o que você registrar fica com o seu nome.', 'Esqueceu? Peça para a Gestão zerar o seu PIN.', 'Terminou? Toque em "Trocar" no alto.', 'Sem tocar na tela, o app sai sozinho (equipe: 5 minutos). Entre de novo com o PIN: ele volta onde você parou.'] },
     equipe: { t: 'Ajustes', p: ['Toque no que quer mudar. Nada é gravado antes de você confirmar.', 'Senhas: escolha a pessoa e zere o PIN dela. Ela cria outro na próxima entrada.', 'Equipe: troque "Funcionária 1" pelo nome certo, inclua ou desative alguém. Toque no nome para ver os botões; em Editar você marca quem é diarista.', 'Fornecedores: contato, dias e pedido mínimo aparecem na tela Pedido.', 'Horários: marque o começo do uso na loja; antes desse dia, nenhuma rotina é cobrada. Para cada rotina, até que hora, em que dias e se lembra a equipe antes. Em "+ Novo alerta" você escolhe uma tarefa e a hora: o aviso aparece para a equipe e sai sozinho quando a tarefa é feita.', 'Produtos e Fornecedores mudam o Cadastro da Planilha de Compras. A sugestão do pedido já usa os números novos.', 'Metas do CMV: mude só a "Meta total sem embalagens" e o app divide entre as categorias, pelo peso que cada uma tem hoje.', 'Metas do CMV e taxas valem na hora para o Financeiro.', 'Esqueceu o PIN da Gestão? Na Planilha de Compras, aba Equipe, apague a palavra "criado" do seu nome.'] },
     hortifruti: { t: 'Hortifruti e Massas', p: ['Escolha Hortifruti ou Massas no alto.', 'Hortifruti: conte e coloque em "Tem agora". O app sugere quanto pedir; dá para mudar com − e +. Ovos: conte em cartelas; o pedido é em caixa fechada (12 cartelas).', 'Massas: tudo em PACOTES, o que rodou hoje e o que tem na geladeira. Pacote: Tradicional 30, Integral 10, Mini 10. Pacote aberto: 0,5. Use − e + ou digite. A Integral que rodou vai em receitas (1, 2, 3). No fim aparece o total em massas.', 'Toque em Enviar. Se faltar item, o app leva até ele; toque em "Próximo que falta". O pedido do hortifruti vai para a Gestão conferir antes do fornecedor.', 'Gestão: em "Aguardando envio", toque em Enviar imagem…, escolha o WhatsApp (pode ser o do 2º número) e o contato do fornecedor. Depois toque em ✓ Feito.', 'Desistiu do pedido? Toque em ✕ Cancelar: ele sai da lista e a contagem continua valendo.'] },
     recebimento: { t: 'Recebimento', p: ['Toque em 📷 Lançar nota e fotografe a nota. Com internet, o app lê e preenche. Confira fornecedor, data, total e itens.', 'Perdeu a nota? Toque em "Não tenho a nota", escreva o motivo e coloque quanto chegou de cada item.', 'Gabriel e Irineu têm botão próprio: é só colocar quanto entregaram. Ovos: coloque quantas caixas fechadas chegaram.', 'Toque em Registrar. O app procura o pedido. Se achar, entra no estoque. Se não achar, a Gestão confere antes de entrar.', 'Errou? Embaixo, em "Já lançados", toque em ↩ Desfazer: o estoque volta e a nota precisa ser lançada de novo.'] },
@@ -39,11 +39,12 @@
   }
 
   // ---------- Quem está usando (entrada com PIN: js/equipe.js) ----------
-  // sessao = { id, nome, papel: 'Equipe'|'Supervisora'|'Gestão', token, visto }. Gestão e Supervisora saem sozinhas depois de 10 min paradas.
-  const PARADO_MIN = 10, SO_GESTAO = ['recados', 'pedido', 'embalagens', 'historico', 'financeiro', 'equipe', 'rotina'];
+  // sessao = { id, nome, papel: 'Equipe'|'Supervisora'|'Gestão', token, visto }. Saem sozinhas depois de paradas: equipe 5 min, Gestão e Supervisora 10 (Rodrigo, 01/01).
+  // Quem saiu assim volta para a mesma tela ao entrar de novo (parou); a página não recarrega, então o que estava preenchido continua.
+  const paradoMin = s => s.papel === 'Equipe' ? 5 : 10, SO_GESTAO = ['recados', 'pedido', 'embalagens', 'historico', 'financeiro', 'equipe', 'rotina'];
   const SO_DONO = ['financeiro', 'equipe', 'rotina', 'recados']; // a Supervisora não entra
   const lerSessao = () => { try { return JSON.parse(localStorage.getItem('sessao') || 'null'); } catch (e) { return null; } };
-  const expirou = s => s.papel !== 'Equipe' && Date.now() - (s.visto || 0) > PARADO_MIN * 6e4;
+  const expirou = s => Date.now() - (s.visto || 0) > paradoMin(s) * 6e4 && !(window.Camera && Camera.aberta());
   function sessao() { const s = lerSessao(); return s && s.nome && !expirou(s) ? s : null; }
   function usuario() { return (sessao() || {}).nome || ''; }
   function ehGestao() { const s = sessao(); return !!s && s.papel !== 'Equipe'; }
@@ -57,11 +58,25 @@
     const el = $('nomeUsuario'), n = document.createElement('span'), p = document.createElement('small'); el.textContent = '';
     if (usuario()) { n.textContent = usuario(); p.textContent = ehDono() ? 'Gestão' : ehGestao() ? 'Supervisora' : 'Equipe'; el.append(n, p); }
     $('btnTrocar').hidden = !usuario(); $('btnAjustes').hidden = !ehDono(); }
-  $('btnTrocar').onclick = () => sair();
+  $('btnTrocar').onclick = () => { localStorage.removeItem('parou'); sair(); };
+  function sairParado(s) {
+    localStorage.setItem('parou', JSON.stringify({ id: s.id, hash: location.hash, y: window.scrollY }));
+    if (!$('confirma').hidden) $('confirmaNao').click(); // pergunta aberta: fica sem resposta
+    if ($('dlgAjuda').open) $('dlgAjuda').close();
+    sair(); toast('Saiu sozinho: ' + paradoMin(s) + ' min sem uso.');
+  }
+  // Depois do PIN: a mesma pessoa volta para onde estava; outra vai para a tela inicial.
+  function voltar(id) {
+    let p = null; try { p = JSON.parse(localStorage.getItem('parou') || 'null'); } catch (e) {}
+    localStorage.removeItem('parou');
+    const de = p && p.id === id ? p : null;
+    window.App.voltando = !!de; location.hash = (de && de.hash) || '#inicio'; rota(); window.App.voltando = false;
+    if (de && de.y) setTimeout(() => window.scrollTo(0, de.y), 150);
+  }
   let tocou = 0;
-  function mexeu() { if (Date.now() - tocou < 15000) return; tocou = Date.now(); const s = sessao(); if (s) { s.visto = tocou; localStorage.setItem('sessao', JSON.stringify(s)); } }
+  function mexeu() { conferirParado(); if (Date.now() - tocou < 15000) return; tocou = Date.now(); const s = sessao(); if (s) { s.visto = tocou; localStorage.setItem('sessao', JSON.stringify(s)); } }
   ['pointerdown', 'keydown', 'input'].forEach(ev => document.addEventListener(ev, mexeu, true));
-  function conferirParado() { const s = lerSessao(); if (s && expirou(s)) { sair(); toast('Saiu sozinho: ' + PARADO_MIN + ' min sem uso.'); } }
+  function conferirParado() { const s = lerSessao(); if (s && expirou(s)) sairParado(s); }
   setInterval(conferirParado, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirParado(); });
   // Nomes e ajustes vêm da aba Equipe da planilha (guardados no celular).
@@ -239,6 +254,6 @@
   // tem: a tela já tem o que mostrar, então a leitura vai por trás.
   const ler = (que, mais, tem) => comPin('ler', Object.assign({ que }, mais), undefined, tem);
 
-  window.App = { nome, detalhe, marcas, comDetalhe, trocarNomes, comPin, ler, esperar, largar, mudou, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, podeEmbalagens, sessao, entrar, sair, rota, usarEquipe, carregarItens, semDigitar, reduzirFoto, lerFoto, motivo };
-  mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar(); if (usuario()) carregarItens();
+  window.App = { voltar, nome, detalhe, marcas, comDetalhe, trocarNomes, comPin, ler, esperar, largar, mudou, token, confirmado: () => Promise.resolve(), textoFalta, toast, confirmar, usuario, ehGestao, ehDono, hortiDireto, podeEmbalagens, sessao, entrar, sair, rota, usarEquipe, carregarItens, semDigitar, reduzirFoto, lerFoto, motivo };
+  conferirParado(); mostrarUsuario(); rota(); Fila.atualizarBarra(); Fila.enviar(); if (usuario()) carregarItens();
 })();
