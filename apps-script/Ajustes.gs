@@ -58,6 +58,7 @@ const IDEAL_PADRAO = {
   'Mostarda Sache Cepera / Predilecta / Heinz / Helmans': [1, 1],
   'Pimenta Sache': [1, 1],
   'Papel Forro Bandeja Barra Gordura Pack c/400': [1, 1],
+  'Saco Kraft Delivery Meu Crepe Pack c/50': [1, 1],
   'Delivery Crepe G Pack c/50': [1, 1],
   'Delivery Crepe P Pack c/50': [1, 1],
   'Delivery Tapioca Pack c/50': [1, 1],
