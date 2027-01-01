@@ -8,8 +8,8 @@
     const out = [];
     const ler = e => {
       const c = e.classList;
-      if (e.hidden || c.contains('rs-barra')) return;
-      if (e.tagName === 'H2') { const b = e.querySelector('b'); return out.push({ t: 'sec', a: limpo(e.querySelector('span') || e), v: limpo(b) }); }
+      if (e.hidden && !c.contains('cc-corpo') || c.contains('rs-barra')) return; // parte fechada na tela (dobra.js) sai aberta na imagem
+      if (e.tagName === 'H2') { const b = e.querySelector('b'); return out.push({ t: 'sec', a: limpo(e.querySelector('span') || e).replace(/^[▶▾] /, ''), v: limpo(b) }); }
       if (c.contains('fi-conta')) { const b = e.querySelectorAll('.fi-linha > b'); return out.push({ t: 'lin', a: limpo(b[0]), v: limpo(b[1]), sub: [limpo(e.querySelector('.det')), limpo(e.querySelector('.qd'))].filter(Boolean).join(' · '), cor: c.contains('vencida') ? '#A30D12' : '#000' }); }
       if (c.contains('rs-topo')) return [...e.children].forEach(x => out.push({ t: 'lin', grande: true, a: limpo(x.querySelector('small')), v: limpo(x.querySelector('strong')), cor: cor(x) }));
       if (c.contains('rs-sub')) { const s = e.querySelectorAll('span'); return out.push({ t: 'sub', a: limpo(s[0]), v: limpo(s[1]), cor: s[1] ? cor(s[1]) : '#000' }); }

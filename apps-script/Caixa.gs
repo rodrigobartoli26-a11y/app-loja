@@ -1,7 +1,7 @@
 /**
  * Financeiro › Fluxo de caixa (só a Gestão, com PIN). Quem calcula é a planilha "Gestão do mês" (aba Caixa): o app só mostra, para os números serem os mesmos.
  * O que o app leva para ela:
- *  - Regras: o saldo digitado (C6 + Santander), o dia dele e a reserva da Stone, que fica fora da conta.
+ *  - Regras: o saldo (C6 + Santander) lido pelo robô ou, se ele parar, digitado, o dia dele e a reserva da Stone, que fica fora da conta.
  *  - Contas: as contas a pagar do app e as da aba "Contas fixas", com "app" na coluna Origem. Linha sem "app" foi escrita à mão e não é tocada.
  *    Em aberto e vencida (ou sem vencimento) = conta como se fosse paga no próximo dia da previsão. Paga depois do saldo = sai no dia do pagamento. Paga até o dia do saldo = já saiu dele.
  *  - Contas fixas: conta, dia, valor previsto e o nome dela na aba "Contas à Pagar" da franquia (mais de um: separar com ;). Sem esse nome (salários, vale-transporte), vale o dia previsto.
@@ -66,17 +66,21 @@ function dadosCaixa_() {
   return r;
 }
 
-// d = { token, dia, c6, santander, reserva }. Devolve a previsão já refeita.
+// d = { token, dia, c6, santander } quando o robô para, ou { token, reserva }. Os dois juntos também valem (versão antiga do app). Devolve a previsão já refeita.
 function caixaSaldo_(d) {
   const eu = ehDonoToken_(d.token); if (!eu) return semPin_();
   const ss = planilha_(), hoje = hoje_(ss), certo = v => typeof v === 'number' && Math.abs(v) < 1e7;
-  if (!certo(d.c6) || !certo(d.santander) || !certo(d.reserva) || d.reserva < 0) return { ok: false, erro: 'Confira os valores.' };
-  if (!ISO_.test(d.dia || '') || d.dia > hoje || d.dia < vdDia_(hoje, -CX_VELHO)) return { ok: false, erro: 'Confira o dia do saldo.' };
+  const temSaldo = d.dia !== undefined, temRes = d.reserva !== undefined;
+  if (!temSaldo && !temRes || temSaldo && !(certo(d.c6) && certo(d.santander)) || temRes && !(certo(d.reserva) && d.reserva >= 0)) return { ok: false, erro: 'Confira os valores.' };
+  if (temSaldo && (!ISO_.test(d.dia || '') || d.dia > hoje || d.dia < vdDia_(hoje, -CX_VELHO))) return { ok: false, erro: 'Confira o dia do saldo.' };
   const g = SpreadsheetApp.openById(GS_ID), R = gsRegras_(g), sh = g.getSheetByName('Regras'), por = (nome, v, nota) => { const c = R(nome); sh.getRange(c.lin, 2).setValue(v); if (nota) sh.getRange(c.lin, 3).setValue(nota); };
   const br = v => rsCent_(v).toFixed(2).replace('.', ','), quando = 'por ' + eu.nome + ' em ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd/MM/yyyy HH:mm');
-  por('Saldo em conta', rsCent_(d.c6 + d.santander), 'C6 ' + br(d.c6) + ' + Santander ' + br(d.santander) + '. Digitado no app ' + quando + '. A reserva da Stone não entra.');
-  por('Data do saldo', dataLanc_(g, d.dia));
-  if (Math.abs(rsCent_(d.reserva) - (Number(R('Reserva da Stone').v) || 0)) > 0.005) { por('Reserva da Stone', rsCent_(d.reserva), 'Digitada no app ' + quando + '. Emergência: fica fora do saldo.'); por('Data da reserva', dataLanc_(g, d.dia)); }
+  if (temSaldo) {
+    por('Saldo em conta', rsCent_(d.c6 + d.santander), 'C6 ' + br(d.c6) + ' + Santander ' + br(d.santander) + '. Digitado no app ' + quando + '. A reserva da Stone não entra.');
+    por('Data do saldo', dataLanc_(g, d.dia));
+  }
+  // Só a reserva: a data muda mesmo com o valor igual, porque foi conferida hoje.
+  if (temRes && (!temSaldo || Math.abs(rsCent_(d.reserva) - (Number(R('Reserva da Stone').v) || 0)) > 0.005)) { por('Reserva da Stone', rsCent_(d.reserva), 'Digitada no app ' + quando + '. Emergência: fica fora do saldo.'); por('Data da reserva', dataLanc_(g, temSaldo ? d.dia : hoje)); }
   SpreadsheetApp.flush();
   return dadosCaixa_();
 }

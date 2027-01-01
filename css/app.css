@@ -643,7 +643,7 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 .pd-nome:focus-visible, .pd-ok:focus-visible { outline: 4px solid #fff; }
 .pd-det { padding: 0 6px 10px 0; } .pd-det small { display: block; color: var(--creme); font-size: 15px; font-weight: 600; }
 #tela-pendencias #pNovaBtn { min-height: 42px; margin: 0; padding: 4px; } #tela-pendencias #pInfo:empty { display: none; } #tela-pendencias #pTitAbertas { margin: 8px 0 4px; }
-/* v0.102.0: total das massas e etapa ainda fechada do pedido */
+/* v0.103.0: total das massas e etapa ainda fechada do pedido */
 .pend-linha > b { white-space: nowrap; } .pend-linha.total { border-bottom: 0; font-size: 19px; font-weight: 800; } .aba:disabled { opacity: .5; }
 /* v0.68.0: prioridade, corrigir e excluir dentro da pendência */
 .pd-op { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; } .pd-op span { grid-column: 1 / -1; font-size: 16px; } .pd-mais { margin-top: 8px; }
