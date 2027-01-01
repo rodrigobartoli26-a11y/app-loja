@@ -56,9 +56,10 @@
       (n ? campo('ajCusto', 'Preço de compra', '', 'de 1, em R$, se souber') : '') +
       '<div id="ajComum"' + (item.fixo ? ' hidden' : '') + '>' + escolha('ajPede', 'Entra no pedido?', ['Sim', 'Não'], item.pede ? 'Sim' : 'Não') + escolha('ajConta', 'Quem conta?', ['Equipe', 'Gestão'], item.conta) + escolha('ajLocal', 'Onde fica na contagem?', dados.locais.includes(item.local) ? dados.locais : dados.locais.concat(item.local), item.local) + '</div>' +
       (semLista && dados.listas.length ? escolha('ajLista', 'Lista do depósito', [NAO_LISTA].concat(dados.listas), NAO_LISTA) : '') +
-      '<div id="ajQuiCx"' + (semLista ? ' hidden' : '') + '>' + campo('ajQui', 'Mínimo no quiosque', semLista ? '' : txt(item.quiosque), 'aparece no Buscar no depósito') + '</div>' +
+      '<div id="ajQuiCx"' + (semLista ? ' hidden' : '') + '>' + (semLista ? '' : campo('ajId0', 'Ideal no quiosque: segunda a quinta', txtI(item, 0), 'vazio = só se precisar') + campo('ajId1', 'Ideal no quiosque: sexta a domingo', txtI(item, 1), 'vazio = só se precisar')) + '</div>' +
       (n || nomeDe(item) === item.item ? '' : '<p class="nota">No Trovers: ' + esc(item.item) + '</p>'), n ? '✓ Cadastrar' : '');
   }
+  const txtI = (p, i) => p.ideal && p.ideal[i] != null ? txt(p.ideal[i]) : '';
   const NAO_LISTA = 'Não aparece', nomeDe = p => p.novo ? '' : p.nome || App.nome(p.item), detDe = p => p.novo ? '' : p.det || App.detalhe(p.item);
   const FIXOS = ['Eco Frutas', 'Irineu Citrus', 'Ricco']; // hortifruti: tem tela própria, sem "quem conta" nem local
   /* ---------- Fornecedores ---------- */
@@ -187,10 +188,10 @@
     if (painel === 'produtos') {
       const lido = id => $(id).value.replace(/\s+/g, ' ').trim(), n = item.novo, comum = !$('ajComum').hidden, lista = $('ajLista') && $('ajLista').value !== NAO_LISTA ? $('ajLista').value : '';
       const d = { op: n ? 'novo' : 'produto', item: item.item, nome: lido('ajNome'), det: lido('ajDet'), marcas: lido('ajMarcas'), min: v('ajMin'), alvo: v('ajAlvo'), mult: v('ajMult'), forn: $('ajForn').value, pede: comum ? $('ajPede').value === 'Sim' : item.pede,
-        conta: comum ? $('ajConta').value : undefined, local: comum ? $('ajLocal').value : undefined, lista: lista || undefined, quiosque: (item.quiosque !== undefined || lista) && lido('ajQui') ? v('ajQui') : undefined };
+        conta: comum ? $('ajConta').value : undefined, local: comum ? $('ajLocal').value : undefined, lista: lista || undefined, ideal: item.quiosque !== undefined && $('ajId0') ? [0, 1].map(i => lido('ajId' + i) ? v('ajId' + i) : null) : undefined };
       if (!d.nome) return ruim(n ? 'Escreva o nome.' : 'O nome não pode ficar vazio.');
       if (n) { d.categoria = $('ajCat').value; d.custo = lido('ajCusto') ? v('ajCusto') : 0; if (!d.det) return ruim('Escreva como vem: pacote com 12, kg, unidade…'); if (!d.forn) return ruim('Escolha o fornecedor.'); if (!d.categoria) return ruim('Escolha a categoria.'); if (!(d.custo >= 0)) return ruim('Confira o preço.'); }
-      if ((d.quiosque !== undefined && !(d.quiosque >= 0)) || (item.quiosque > 0 && d.quiosque === undefined)) return ruim('Confira o mínimo no quiosque.');
+      if (d.ideal && !d.ideal.every(x => x === null || x >= 0)) return ruim('Confira a quantidade ideal.');
       if (!(d.min >= 0) || !(d.alvo >= 0) || !(d.mult > 0)) return ruim('Confira os números.'); if (d.alvo < d.min) return ruim('O alvo não pode ser menor que o mínimo.');
       const sn = x => x ? 'Sim' : 'Não';
       if (n) {
@@ -198,7 +199,7 @@
         return;
       }
       if (await confirmar(App.comDetalhe(item.item), [['Nome', nomeDe(item), d.nome], ['Como vem', detDe(item), d.det], ['Marcas', item.marcas, d.marcas], ['Mínimo', txt(item.min), txt(d.min)], ['Alvo', txt(item.alvo), txt(d.alvo)], ['De quanto em quanto', txt(item.mult), txt(d.mult)], ['Fornecedor', item.forn, d.forn], ['Entra no pedido', sn(item.pede), sn(d.pede)],
-        ['Lista do depósito', NAO_LISTA, d.lista || NAO_LISTA], ['Mínimo no quiosque', txt(item.quiosque), d.quiosque === undefined ? txt(item.quiosque) : txt(d.quiosque)], ['Quem conta', item.conta, d.conta || item.conta], ['Onde fica', item.local, d.local || item.local]])) naPlanilha(d);
+        ['Lista do depósito', NAO_LISTA, d.lista || NAO_LISTA], ['Ideal seg a qui', txtI(item, 0) || 'se precisar', d.ideal ? txtI(d, 0) || 'se precisar' : txtI(item, 0) || 'se precisar'], ['Ideal sex a dom', txtI(item, 1) || 'se precisar', d.ideal ? txtI(d, 1) || 'se precisar' : txtI(item, 1) || 'se precisar'], ['Quem conta', item.conta, d.conta || item.conta], ['Onde fica', item.local, d.local || item.local]])) naPlanilha(d);
     }
     if (painel === 'fornecedores') {
       const lido = id => $(id).value.replace(/\s+/g, ' ').trim(), n = item.novo, so = t => String(t || '').replace(/\D/g, ''), dias = diasLidos('ajDiasPed'), ent = diasLidos('ajDiasEnt');

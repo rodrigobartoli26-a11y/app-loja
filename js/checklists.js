@@ -25,6 +25,22 @@
     catch (e) { App.toast('⚠ Memória do celular cheia: conclua o checklist logo.'); }
   }
 
+  // Data e hora escritas na própria foto: é o momento em que ela foi tirada (só existe a câmera do app).
+  function carimbar(url) {
+    return new Promise(ok => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = img.width; c.height = img.height; g.drawImage(img, 0, 0);
+        const d = new Date(), txt = d.toLocaleDateString('pt-BR') + '  ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const h = Math.max(14, Math.round(Math.max(c.width, c.height) / 24)); g.font = 'bold ' + h + 'px sans-serif'; g.textBaseline = 'middle';
+        g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(0, c.height - h * 1.7, g.measureText(txt).width + h, h * 1.7);
+        g.fillStyle = '#fff'; g.fillText(txt, h / 2, c.height - h * 0.85); ok(c.toDataURL('image/jpeg', 0.7));
+      };
+      img.onerror = () => ok('');
+      img.src = url;
+    });
+  }
+
   // ---------- Abas ----------
   function abas() {
     const lista = [['abertura', 'Abertura'], ['fechamento', 'Fechamento']];
@@ -53,16 +69,18 @@
   }
   $('cLista').addEventListener('click', e => {
     const f = e.target.closest('[data-foto]');
-    if (f) { fotoAlvo = Number(f.dataset.foto); $('cFotoInput').value = ''; $('cFotoInput').click(); return; }
+    if (f) return tirarFoto(Number(f.dataset.foto));
     const b = e.target.closest('.check-item'); if (!b) return;
     const r = rascunho(), i = b.dataset.i;
+    if (definicao(tipo).itens[i].foto && !r.fotos[i]) return tirarFoto(Number(i)); // sem foto o item não fica feito
     r.ok[i] = !r.ok[i]; salvar(r); desenhar();
   });
-  ['cFotoInput'].forEach(id => $(id).addEventListener('change', async e => {
+  function tirarFoto(i) { fotoAlvo = i; $('cFotoInput').value = ''; $('cFotoInput').click(); }
+  $('cFotoInput').addEventListener('change', async e => {
     const arq = e.target.files[0]; if (!arq || fotoAlvo < 0) return;
-    const alvo = fotoAlvo, foto = await App.lerFoto(arq, 1024, 0.7); if (!foto) return; // menor, para caber no celular e enviar rápido
+    const alvo = fotoAlvo, menor = await App.lerFoto(arq, 1024, 0.7), foto = menor && await carimbar(menor); if (!foto) return; // menor, para caber no celular e enviar rápido
     const r = rascunho(); r.fotos[alvo] = foto; r.ok[alvo] = true; salvar(r); desenhar();
-  }));
+  });
   // ---------- Concluir ----------
   function erro(m) { $('cErro').textContent = m; $('cErro').hidden = !m; if (m) $('cErro').scrollIntoView({ block: 'center' }); }
   $('cEnviar').onclick = async () => {

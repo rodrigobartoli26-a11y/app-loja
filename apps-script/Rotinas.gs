@@ -22,9 +22,9 @@ function rotOrdenar_(l) {
   return l.slice().sort((x, y) => a(x) - a(y) || (y.antes || 0) - (x.antes || 0) || o(x) - o(y));
 }
 // Listas de quem nunca salvou os checklists nos Ajustes. Iguais às de js/config.js (CHECKLISTS.limpezas).
-const LIMPEZAS_PADRAO = { 1: [{ t: 'Limpeza do freezer' }], 2: [{ t: 'Limpeza do depósito' }], 3: [{ t: 'Limpeza interna' }], 4: [{ t: 'Limpeza das mesas e cadeiras' }], 5: [{ t: 'Limpeza da geladeira e do micro-ondas' }] };
+const LIMPEZAS_PADRAO = { 0: [{ t: 'Limpeza do depósito e da parte externa' }], 1: [{ t: 'Limpeza dos armários e freezer' }], 2: [{ t: 'Limpeza da geladeira' }], 3: [{ t: 'Limpeza do expositor e montar as caixas de delivery' }], 4: [{ t: 'Limpeza das lixeiras' }], 5: [{ t: 'Limpeza do expositor' }], 6: [{ t: 'Limpeza das lixeiras' }] };
 // Dias que ganharam limpeza nesta lista: não contam como não feita antes dela.
-const LIMPEZAS_PADRAO_DESDE = { 2: '2027-01-01', 3: '2027-01-01', 4: '2027-01-01', 5: '2027-01-01' };
+const LIMPEZAS_PADRAO_DESDE = { 0: '2027-01-03', 2: '2027-01-01', 3: '2027-01-01', 4: '2027-01-01', 5: '2027-01-01', 6: '2027-01-02' };
 // Primeiro dia em que a limpeza é cobrada (v0.100.0). Dia da semana que ganhou limpeza depois tem a própria data em limpezasDesde (Equipe.gs), para não contar como não feita antes de existir.
 const LIMPEZA_DESDE = '2026-12-28';
 function limpezas_(ja) { const c = ja || listasChecklist_(); return (c ? c.limpezas : LIMPEZAS_PADRAO) || {}; }
@@ -32,7 +32,7 @@ function limpezas_(ja) { const c = ja || listasChecklist_(); return (c ? c.limpe
 function temLimpeza_(sem, dia) { const c = listasChecklist_(); return !!(limpezas_(c)[sem] || []).length && (!dia || dia >= LIMPEZA_DESDE && dia >= ((c ? c.limpezasDesde || {} : LIMPEZAS_PADRAO_DESDE)[sem] || '')); }
 // Desde quando cada dia da semana tem limpeza. Dia que acabou de ganhar: a partir de hoje, ou de amanhã se já passou da hora.
 function limpezasDesde_(novas) {
-  const ss = planilha_(), era = (listasChecklist_() || {}).limpezasDesde || {}, r = ajustes_().rotinas.limpeza, hoje = hoje_(ss, new Date(Date.now() + (r.ate !== null && rotAgora_(ss) >= r.ate ? 864e5 : 0))), out = {};
+  const ss = planilha_(), era = (listasChecklist_() || { limpezasDesde: LIMPEZAS_PADRAO_DESDE }).limpezasDesde || {}, r = ajustes_().rotinas.limpeza, hoje = hoje_(ss, new Date(Date.now() + (r.ate !== null && rotAgora_(ss) >= r.ate ? 864e5 : 0))), out = {};
   Object.keys(novas).forEach(k => { const d = temLimpeza_(k) ? era[k] : hoje; if (d) out[k] = d; });
   return out;
 }

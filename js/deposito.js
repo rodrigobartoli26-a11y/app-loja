@@ -32,9 +32,15 @@
   // ---------- 1. Montar ----------
   let original = '{}'; // como a lista estava ao abrir: "Limpar" e "Voltar sem salvar" voltam para ela
   function montar() { original = JSON.stringify(atual.itens); busca = ''; abertos = {}; $('dBusca').value = ''; desenharMontar(); }
+  // Quanto deixar no quiosque hoje (sexta a domingo é mais). Item sem ideal definido mostra o mínimo antigo.
+  function doDia(i) {
+    if (!i.ideal) return i.min != null && !isNaN(i.min) ? ' • mínimo no quiosque: ' + fmt(i.min) : '';
+    const v = i.ideal[[0, 5, 6].includes(new Date().getDay()) ? 1 : 0];
+    return ' • <strong>' + (v == null ? 'só se precisar' : 'ideal hoje: ' + fmt(v)) + '</strong>';
+  }
   function linhaItem(i) {
     const v = atual.itens[i.item];
-    return `<div class="item-cont${v ? ' feito' : ''}"><div class="nome"><b>${esc(App.nome(i.item))}</b><small>${esc(App.detalhe(i.item, i.un))}${i.min != null && !isNaN(i.min) ? ' • mínimo no quiosque: ' + fmt(i.min) : ''}</small></div>
+    return `<div class="item-cont${v ? ' feito' : ''}"><div class="nome"><b>${esc(App.nome(i.item))}</b><small>${esc(App.detalhe(i.item, i.un))}${doDia(i)}</small></div>
         <div class="cont-acoes"><div class="linha-passo mini">
           <button type="button" class="btn-passo" data-item="${esc(i.item)}" data-d="-1" aria-label="Menos">−</button>
           <input class="campo num" inputmode="decimal" data-item="${esc(i.item)}" value="${fmt(v)}" placeholder="0" aria-label="Quantidade de ${esc(App.nome(i.item))}">

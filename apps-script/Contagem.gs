@@ -25,9 +25,9 @@ function dadosContagem_(ate) {
   if (lq && lq.getLastRow() > 1) {
     const un = {}; linhas.forEach(r => { un[String(r[0])] = String(r[1] || ''); });
     const vistos = {};
-    itensDeposito = lq.getRange(2, 1, lq.getLastRow() - 1, 3).getValues().filter(r => String(r[1]).trim() && String(r[0]).trim())
+    itensDeposito = lq.getRange(2, 1, lq.getLastRow() - 1, 5).getValues().filter(r => String(r[1]).trim() && String(r[0]).trim())
       .map(r => { const it = String(r[1]).trim(); vistos[it] = 1;
-        return { item: it, un: un[it] || '', local: String(r[0]).trim(), min: r[2] === '' ? null : Number(r[2]) }; });
+        return { item: it, un: un[it] || '', local: String(r[0]).trim(), min: r[2] === '' ? null : Number(r[2]), ideal: idealQuiosque_(it, r[3], r[4]) }; });
     outrosDeposito = linhas.filter(r => !vistos[String(r[0])]).map(r => ({ item: String(r[0]), un: String(r[1] || ''), local: 'Outros itens' }));
   } else {
     itensDeposito = linhas.filter(naoHortiMassa).map(mapa)
