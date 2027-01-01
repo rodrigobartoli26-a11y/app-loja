@@ -15,6 +15,7 @@
     ['metas', 'Metas do CMV', 'Porcentagem das vendas do mês.'],
     ['taxas', 'Taxas', 'Usadas em Vendas e no DRE.'],
     ['caixa', 'Caixa', ''],
+    ['massas', 'Massas', 'Usado para dizer quantos baldes rodar.'],
     ['checklists', 'Checklists', 'Toque num item para mudar.'],
     ['horarios', 'Horários dos avisos', 'Toque para mudar a hora e os dias.'],
     ['teste', 'Modo teste', 'Ligado: fecha o caixa sem o envelope em mãos e mostra a faixa de teste para todos.']
@@ -38,7 +39,7 @@
     $('ajSair').hidden = !!p; $('ajVoltar').hidden = !p; $('ajVoltar').textContent = item ? '◀ ' + p[1] : '◀ Ajustes';
     $('ajMenu').hidden = !!p; $('eqSenhas').hidden = painel !== 'senhas'; $('eqLista').hidden = painel !== 'equipe'; $('ajCorpo').hidden = !p || painel === 'senhas' || painel === 'equipe';
     if (!p) { $('ajMenu').className = gradeDe(PAINEIS.length); $('ajMenu').innerHTML = PAINEIS.map(x => '<button type="button" class="botao" data-p="' + x[0] + '">' + icone(x[0]) + '<b>' + x[1] + '</b></button>').join(''); return; }
-    const f = { produtos, fornecedores, metas: () => porcento('metas'), taxas: () => porcento('taxas'), caixa, checklists, horarios, teste: testeP }[painel];
+    const f = { produtos, fornecedores, metas: () => porcento('metas'), taxas: () => porcento('taxas'), caixa, massas: massasP, checklists, horarios, teste: testeP }[painel];
     if (f) $('ajCorpo').innerHTML = ['produtos', 'fornecedores', 'metas', 'taxas'].includes(painel) && !dados ? '' : f();
   }
 
@@ -94,6 +95,9 @@
   /* ---------- Caixa e horários ---------- */
   const testeP = () => form('<label for="ajTeste">O app está em teste?</label><select id="ajTeste" class="campo"><option value="sim">Sim, é teste</option><option value="nao"' + (aj().modoTeste ? '' : ' selected') + '>Não, a loja já usa de verdade</option></select>');
   const caixa = () => form(campo('ajMeta', 'Troco que deve ficar', txt(aj().trocoMinimo), 'meta, em R$') + campo('ajPiso', 'Mínimo para fechar', txt(aj().trocoPiso), 'com menos, o app não fecha') + campo('ajTol', 'Avisar diferença a partir de', txt(aj().tolerancia), 'R$') + campo('ajJust', 'Exigir explicação a partir de', txt(aj().justifica), 'R$'));
+  const plano = () => Object.assign({ venda: [110, 115, 115, 105, 115, 110, 115], balde: 70, folga: 60, max: 3 }, aj().massaPlano); // igual a Massas.gs
+  const SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  const massasP = () => { const p = plano(); return form(p.venda.map((v, i) => campo('ajV' + i, SEMANA[i], txt(v), 'massas vendidas')).join('') + campo('ajBalde', 'Massas por balde', txt(p.balde), '') + campo('ajFolga', 'Folga', txt(p.folga), 'massas de sobra') + campo('ajMax', 'Máximo de baldes por dia', txt(p.max), '')); };
   // Rotinas: hora com fração (20.5 = 20h30); null = não cobra. Regras em Rotinas.gs.
   const ROTS = [['abertura', 'Checklist de abertura'], ['horti', 'Hortifruti'], ['massas', 'Massas'], ['fechamento', 'Checklist de fechamento'], ['caixa', 'Fechamento de caixa'], ['limpeza', 'Limpeza do dia'], ['contagem', 'Contagem semanal']];
   // Tarefas a que um alerta novo pode ser ligado: as que o app sabe quando foram feitas. Mesma lista de AL_TAREFAS em Rotinas.gs.
@@ -218,6 +222,12 @@
     if (painel === 'caixa') {
       const n = { trocoMinimo: v('ajMeta'), trocoPiso: v('ajPiso'), tolerancia: v('ajTol'), justifica: v('ajJust') }, a = aj(); if (Object.values(n).some(x => !(x >= 0))) return ruim('Confira os números.'); if (n.trocoPiso > n.trocoMinimo) return ruim('O mínimo não pode ser maior que a meta.');
       if (await confirmar('Caixa', [['Troco que deve ficar', a.trocoMinimo, n.trocoMinimo], ['Mínimo para fechar', a.trocoPiso, n.trocoPiso], ['Avisar diferença', a.tolerancia, n.tolerancia], ['Exigir explicação', a.justifica, n.justifica]].map(x => [x[0], 'R$ ' + txt(x[1]), 'R$ ' + txt(x[2])]))) noApp({ op: 'ajustes', ajustes: n });
+    }
+    if (painel === 'massas') {
+      const p = plano(), n = { venda: SEMANA.map((x, i) => v('ajV' + i)), balde: v('ajBalde'), folga: v('ajFolga'), max: v('ajMax') };
+      if (!n.venda.every(x => x >= 0) || !(n.balde >= 10) || !(n.folga >= 0) || !(n.max >= 1)) return ruim('Confira os números.');
+      const m = SEMANA.map((x, i) => [x, p.venda[i], n.venda[i]]).concat([['Massas por balde', p.balde, n.balde], ['Folga', p.folga, n.folga], ['Máximo por dia', p.max, n.max]]).filter(x => x[1] !== x[2]);
+      if (await confirmar('Massas', m.map(x => [x[0], txt(x[1]), txt(x[2])]))) noApp({ op: 'ajustes', ajustes: { massaPlano: n } }); return;
     }
     if (painel === 'teste') { const s = $('ajTeste').value === 'sim'; if (await confirmar('Modo teste', [['Modo teste', aj().modoTeste ? 'Ligado' : 'Desligado', s ? 'Ligado' : 'Desligado']])) noApp({ op: 'ajustes', ajustes: { modoTeste: s } }); return; }
     if (painel === 'horarios') {

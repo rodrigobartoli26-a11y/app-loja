@@ -160,7 +160,7 @@
   const cartao = (av, html) => '<div class="av-cx' + (av.some(a => a.tipo === 'critico') ? ' urgente' : '') + '">' + html + '</div>';
   function umAviso(a, k) {
     const u = a.tipo === 'critico';
-    return a.recado || a.itens || a.contas || a.pix || a.precos || a.diferencas || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.ir ? 'href="#' + esc(a.ir) + '"' + (a.aba ? ' data-checklist="' + esc(a.aba) + '"' : '') : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(k)}
+    return a.recado || a.itens || a.contas || a.pix || a.precos || a.diferencas || a.marca || a.envelope || a.banco || a.aprova || (a.ciente && App.ehGestao()) ? informa(a, lista.indexOf(a), k) : `<a class="av-linha${u ? ' urgente' : ''}" ${a.horti ? 'data-horti="' + esc(a.horti) + '" ' : ''}${a.ir ? 'href="#' + esc(a.ir) + '"' + (a.aba ? ' data-checklist="' + esc(a.aba) + '"' : '') : 'role="button" tabindex="0" ' + (a.pin ? 'data-pin' : 'data-abre')}>${pontaE(k)}
         <span class="txt"><b>${esc(App.trocarNomes(a.titulo))}</b>${embaixo(u, a.sub)}</span>${SETA}</a>`;
   }
   const grupoAberto = x => grupoAb === x.k || !!aberto && x.av.some(a => chaveDe(a) === aberto);

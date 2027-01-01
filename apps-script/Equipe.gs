@@ -113,6 +113,7 @@ function equipeAdm_(d) {
     if (a.supHorti !== undefined) novo.supHorti = a.supHorti === true;
     if (a.supEmbalagens !== undefined) novo.supEmbalagens = a.supEmbalagens === true;
     if (a.modoTeste !== undefined) novo.modoTeste = a.modoTeste === true;
+    if (a.massaPlano !== undefined) { novo.massaPlano = planoNovo_(a.massaPlano); if (!novo.massaPlano) return { ok: false, erro: 'Confira os números das massas.' }; }
     if (a.escala !== undefined) {
       const x = a.escala || {}, t = v => String(v || '').replace(/[<>]/g, '').slice(0, 300).trim(), trocas = {};
       // só as trocas dos últimos dias e as que vêm: o ajuste não cresce para sempre
