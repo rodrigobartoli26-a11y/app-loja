@@ -197,10 +197,10 @@
   const POR_TRAS = ['limite', 'itens', 'avisos'], SEM_ESPERA = ['ciente', 'alertaFeito'], DA_LISTA = ['financeiro', 'vendas', 'resultado']; // avisos: js/inicio.js decide
   const calado = (acao, que) => acao !== 'ler' ? /^ler/.test(acao) || SEM_ESPERA.includes(acao) : POR_TRAS.includes(que) || (DA_LISTA.includes(que) && !$('fiMenu').hidden); // na lista do Financeiro ainda não se vê nada: espera só ao escolher (esperar)
   const BUSCA = { contagem: 'a lista de itens', dados: 'a lista de itens', checklists: 'os checklists de hoje', recebimento: 'os fornecedores', fechamento: 'os caixas anteriores', embalagens: 'as embalagens', entregas: 'as entregas', pedido: 'o pedido', historico: 'o histórico', pendencias: 'as pendências', rotina: 'a sua rotina',
-    banco: 'os depósitos', financeiro: 'as contas', vencimentos: 'as contas', vendas: 'as vendas', resultado: 'o resultado', caixa: 'o fluxo de caixa', conciliacao: 'a conferência', equipe: 'os ajustes', ajustes: 'os ajustes' };
+    banco: 'os depósitos', financeiro: 'as contas', vencimentos: 'as contas', vendas: 'as vendas', resultado: 'o resultado', relatorio: 'o relatório', caixa: 'o fluxo de caixa', conciliacao: 'a conferência', equipe: 'os ajustes', ajustes: 'os ajustes' };
   const buscar = que => Carrega.abrir('Buscando ' + (BUSCA[que] || 'os dados'), { modo: 'tela' });
   // Telas de consulta: o que foi lido há menos de 30 minutos, sem nada salvo depois, aparece na hora e é conferido por trás. Passou disso, espera o dado novo.
-  const DE_VER = ['historico', 'entregas', 'financeiro', 'vendas', 'resultado', 'caixa', 'conciliacao', 'rotina', 'banco', 'vencimentos', 'equipe'];
+  const DE_VER = ['historico', 'entregas', 'financeiro', 'vendas', 'resultado', 'relatorio', 'caixa', 'conciliacao', 'rotina', 'banco', 'vencimentos', 'equipe'];
   let vistos = {}, salvouEm = 0;
   const chaveDe = (que, x) => usuario() + '/' + que + '/' + ((x || {}).mes || (x || {}).data || '');
   const jaTem = (dados, tem) => !!tem && (!DE_VER.includes(dados.que) || Date.now() - (vistos[chaveDe(dados.que, dados)] || 0) < 18e5);

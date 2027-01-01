@@ -677,7 +677,7 @@ html { scroll-padding-top: calc(var(--cab, 122px) + 8px); }
 #fiOutras { margin-top: 18px; } #fiGuardadas { margin-top: 14px; }
 /* Gestão: avisos por assunto e entregas em uma linha */
 .en-item + .en-item { border-top: 1px solid rgba(255,255,255,.18); } .en-item .aj-item { min-height: 54px; padding: 6px 12px; } .en-item .aj-item small.alerta { color: var(--vermelho); font-weight: 700; } .en-item .cartao { margin: 0; border: 0; background: none; padding-top: 0; }
-#tela-financeiro .cab-tela .abas { grid-template-columns: 1fr 1fr; } #tela-financeiro .aba[hidden] { display: none; }
+#tela-financeiro .cab-tela .abas { grid-template-columns: 1fr 1fr; } #tela-financeiro .aba[hidden] { display: none; } #tela-financeiro .cab-tela .abas.tres { grid-template-columns: repeat(3, 1fr); } .rm-acao .btn-acao { margin-top: 8px; width: 100%; } .rm-acao .linha { align-items: flex-start; } .rm-acao .linha > span { font-weight: 800; } #rmCorpo .linha > b { white-space: nowrap; }
 /* Tela inicial (27/12): botões grandes em cima, avisos em cartões escuros embaixo. A cor fica só na faixa do lado, no ícone e no "⚠ Urgente", sempre com a palavra. */
 .btn-topo.ajuda[hidden] { display: none; } a.btn-topo { display: grid; place-items: center; box-sizing: border-box; text-decoration: none; }
 #tela-inicio { --alto: 84px; --topo: 70px; } #tela-inicio.folga { --alto: 96px; --topo: 76px; } #tela-inicio.aperto { --alto: 66px; --topo: 54px; }

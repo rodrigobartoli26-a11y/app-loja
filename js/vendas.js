@@ -112,22 +112,23 @@
     } catch (e) { if (meu !== pedido) return; buscando = ''; $('vdInfo').textContent = '⚠ Não consegui ' + (mes && meses[mes] ? 'atualizar' : 'carregar') + '. Motivo: ' + App.motivo(e) + '. Volte e abra de novo.'; }
   }
   // Financeiro abre numa lista de quatro, sem valores. CMV e DRE ficam juntos, Fluxo e Conferência também: aí aparecem as duas abas.
-  // k: '' = a lista, C = contas, V = vendas, R = CMV e D = DRE (resultado.js), F = Fluxo de caixa (caixa.js), X = Conferência (conferencia.js)
-  const MENU = [['C', 'dinheiro', 'Contas a pagar', 'Pix a fornecedores, boletos e fixas'], ['V', 'vendas', 'Vendas', 'por dia, semana e mês'], ['R', 'resultado', 'Resultado do mês', 'CMV e DRE'], ['F', 'bancos', 'Banco', 'fluxo de caixa e conferência']];
-  const PAR = { R: 'RD', D: 'RD', F: 'FX', X: 'FX' };
+  // k: '' = a lista, C = contas, V = vendas, R = CMV e D = DRE (resultado.js), F = Fluxo de caixa (caixa.js), X = Conferência (conferencia.js), M = Relatório do mês (relatorio-mes.js)
+  const MENU = [['C', 'dinheiro', 'Contas a pagar', 'Pix a fornecedores, boletos e fixas'], ['V', 'vendas', 'Vendas', 'por dia, semana e mês'], ['R', 'resultado', 'Resultado do mês', 'CMV, DRE e relatório'], ['F', 'bancos', 'Banco', 'fluxo de caixa e conferência']];
+  const PAR = { R: 'RDM', D: 'RDM', M: 'RDM', F: 'FX', X: 'FX' };
   $('fiMenu').className = gradeDe(MENU.length); $('fiMenu').innerHTML = MENU.map(([k, i, t, d]) => '<button type="button" class="botao" data-fi="' + k + '">' + icone(i) + '<b>' + t + '</b><small>' + d + '</small></button>').join('');
   function aba(k) {
     const par = PAR[k] || '', m = MENU.find(x => x[0] === (par || k)[0]);
-    $('fiMenu').hidden = !!k; $('fiSair').hidden = !!k; $('fiVoltarMenu').hidden = !k; $('fiTit').textContent = m ? m[2] : 'Financeiro'; $('fiAbas').hidden = !par;
-    ['R', 'D', 'F', 'X'].forEach(x => { $('fiAba' + x).hidden = !par.includes(x); $('fiAba' + x).setAttribute('aria-selected', x === k); });
-    $('fiContas').hidden = k !== 'C'; $('fiVendas').hidden = k !== 'V'; $('fiResultado').hidden = k !== 'R' && k !== 'D'; $('fiCaixa').hidden = k !== 'F'; $('fiConf').hidden = k !== 'X';
+    $('fiMenu').hidden = !!k; $('fiSair').hidden = !!k; $('fiVoltarMenu').hidden = !k; $('fiTit').textContent = m ? m[2] : 'Financeiro'; $('fiAbas').hidden = !par; $('fiAbas').classList.toggle('tres', par.length === 3);
+    ['R', 'D', 'M', 'F', 'X'].forEach(x => { $('fiAba' + x).hidden = !par.includes(x); $('fiAba' + x).setAttribute('aria-selected', x === k); });
+    $('fiContas').hidden = k !== 'C'; $('fiVendas').hidden = k !== 'V'; $('fiResultado').hidden = k !== 'R' && k !== 'D'; $('fiCaixa').hidden = k !== 'F'; $('fiConf').hidden = k !== 'X'; $('fiRelMes').hidden = k !== 'M';
     if (k) App.esperar({ C: 'financeiro', V: 'vendas', R: 'resultado', D: 'resultado' }[k]);
     if (k === 'C') document.dispatchEvent(new CustomEvent('abaContas'));
     if (k === 'R' || k === 'D') document.dispatchEvent(new CustomEvent('abaResultado', { detail: k }));
     if (k === 'F') document.dispatchEvent(new CustomEvent('abaCaixa'));
+    if (k === 'M') document.dispatchEvent(new CustomEvent('abaRelatorio'));
     if (k === 'X') document.dispatchEvent(new CustomEvent('abaConferencia'));
   }
-  ['R', 'D', 'F', 'X'].forEach(k => { $('fiAba' + k).onclick = () => aba(k); });
+  ['R', 'D', 'M', 'F', 'X'].forEach(k => { $('fiAba' + k).onclick = () => aba(k); });
   $('fiMenu').onclick = e => { const b = e.target.closest('[data-fi]'); if (b) { aba(b.dataset.fi); window.scrollTo(0, 0); } };
   $('fiVoltarMenu').onclick = () => { aba(''); window.scrollTo(0, 0); };
   document.addEventListener('tela', e => {
