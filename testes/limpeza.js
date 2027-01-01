@@ -25,6 +25,11 @@ const conf = vm.createContext({ window: {} }); vm.runInContext(fs.readFileSync(p
 const nomes = o => Object.keys(o).map(k => [k, o[k].map(x => x.t).join()]).join(';');
 assert.strictEqual(nomes(f('LIMPEZAS_PADRAO')), nomes(conf.window.CONFIG.CHECKLISTS.limpezas));
 
+// Lista de partida: dia que ganhou limpeza em 01/01 não conta os anteriores como não feitos.
+assert.deepStrictEqual([f('temLimpeza_(2, "2026-12-29")'), f('temLimpeza_(2, "2027-01-05")'), f('temLimpeza_(1, "2026-12-28")')], [null, true, true]);
+// O resto do teste usa uma lista própria, para não mudar quando a da loja mudar.
+props.CHECKLISTS = JSON.stringify({ abertura: [{ t: 'a' }], fechamento: [{ t: 'b' }], limpezas: { 0: [{ t: 'Limpeza do depósito' }], 1: [{ t: 'Limpeza do freezer' }, { t: 'Limpeza da geladeira' }] } });
+
 const pend = [['Limpeza do dia pendente', 'até as 20h: freezer, geladeira', '', 'limpeza']];
 assert.deepStrictEqual([ve('Equipe'), ve('Supervisora'), ve('Gestão')], [pend, pend, []], 'no prazo: só a equipe e a supervisora');
 agora = '2026-12-28T09:00:00Z'; assert.deepStrictEqual(ve('Equipe'), [], 'antes das 10h ainda não lembra');
@@ -62,10 +67,10 @@ assert.deepStrictEqual(f('(abaFech_ = () => sf, caixasAbertos_(ss))'), ['2026-12
 f('(abaFech_ = () => null, 0)'); delete props.AJUSTES; delete props.CHECKLISTS;
 const av = papel => { g.papel = papel; return f('avisos_ = () => avisosRotinas_(ss); avisosPara_({ papel })').map(a => a.titulo); }, tela = () => f('rotinasTela_(ss)');
 agora = '2027-01-04T16:30:00Z'; abas.Checklists.l.push(['y', new Dia('2027-01-04T10:42:00Z'), 'Ana', 'Abertura', 15, 15]);
-assert.deepStrictEqual(tela().map(x => x.k), ['abertura', 'limpeza', 'horti', 'massas', 'caixa', 'fechamento']); assert(tela()[0].ok && tela()[0].quem === 'Ana' && tela()[1].det === 'freezer, geladeira');
+assert.deepStrictEqual(tela().map(x => x.k), ['abertura', 'limpeza', 'horti', 'massas', 'caixa', 'fechamento']); assert(tela()[0].ok && tela()[0].quem === 'Ana' && tela()[1].det === 'freezer');
 assert.deepStrictEqual(av('Equipe'), ['Limpeza do dia pendente', 'Contagem do hortifruti pendente', 'Contagem das massas pendente', 'A seguir: Fechamento de caixa']);
 assert.deepStrictEqual(av('Gestão'), ['Contagem do hortifruti pendente', 'Contagem das massas pendente']);
-agora = '2027-01-05T10:15:00Z'; assert.deepStrictEqual(av('Equipe'), ['Checklist de abertura pendente', 'A seguir: Hortifruti']);
+agora = '2027-01-05T10:15:00Z'; assert.deepStrictEqual(av('Equipe'), ['Checklist de abertura pendente', 'Limpeza do dia pendente', 'A seguir: Hortifruti']);
 agora = '2027-01-03T15:00:00Z'; assert(tela().some(x => x.k === 'contagem' && x.lembra) && av('Equipe').includes('Contagem semanal: fazer hoje') && !av('Gestão').some(x => /semanal/.test(x)));
 agora = '2027-01-03T21:00:00Z'; assert(av('Gestão').includes('Contagem semanal não feita'));
 props.CONT_ULTIMA = JSON.stringify({ quando: Date.parse('2027-01-03T21:05:00Z'), quem: 'Ana' }); assert(tela().find(x => x.k === 'contagem').ok && !av('Gestão').some(x => /semanal/.test(x)));
