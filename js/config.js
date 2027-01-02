@@ -41,7 +41,7 @@ window.CONFIG = {
     fechamento: { nome: 'Fechamento', itens: [
       { t: 'Sobras e insumos fechados, com etiqueta, na geladeira', foto: true },
       { t: 'Massas do dia embaladas e etiquetadas' },
-      { t: 'Crepeiras, balcão e vidros limpos', foto: true },
+      { t: 'Crepeiras, balcão, caixa e vidros limpos', foto: true },
       { t: 'Cafeteira, micro-ondas e extrator limpos' },
       { t: 'Louças e cubas lavadas' },
       { t: 'Lixo retirado, mesas e piso limpos' },
@@ -50,13 +50,13 @@ window.CONFIG = {
     ] },
     // Limpeza do dia (0 = domingo). Mudou aqui, mude também LIMPEZAS_PADRAO em apps-script/Rotinas.gs.
     limpezas: {
-      0: [{ t: 'Limpeza do depósito e da parte externa', foto: true }],
-      1: [{ t: 'Limpeza dos armários e freezer', foto: true }],
-      2: [{ t: 'Limpeza da geladeira', foto: true }],
-      3: [{ t: 'Limpeza do expositor e montar as caixas de delivery', foto: true }],
-      4: [{ t: 'Limpeza das lixeiras', foto: true }],
+      0: [{ t: 'Limpeza e organização do depósito', foto: true }, { t: 'Limpeza externa do quiosque', foto: true }, { t: 'Montar as caixas de delivery', foto: true }],
+      1: [{ t: 'Limpeza dos armários (dentro e fora) e do freezer', foto: true }, { t: 'Limpeza do expositor', foto: true }],
+      2: [{ t: 'Limpeza da geladeira', foto: true }, { t: 'Higienização das lixeiras', foto: true }],
+      3: [{ t: 'Limpeza do expositor', foto: true }, { t: 'Montar as caixas de delivery', foto: true }],
+      4: [{ t: 'Limpeza dos armários (dentro e fora)', foto: true }, { t: 'Higienização das lixeiras', foto: true }],
       5: [{ t: 'Limpeza do expositor', foto: true }],
-      6: [{ t: 'Limpeza das lixeiras', foto: true }]
+      6: [{ t: 'Higienização das lixeiras', foto: true }]
     }
   },
   // Item comprado só em caixa fechada: pedido e entrega em caixas; estoque e contagem seguem na unidade do Cadastro.
@@ -65,7 +65,7 @@ window.CONFIG = {
   TROCO_MINIMO: 350,    // meta: quanto deve ficar no caixa para o dia seguinte (R$)
   TROCO_PISO: 250,      // menos que isso o app não deixa fechar (a não ser que não tenha isso na gaveta)
   FECH_JUSTIFICA: 50,   // diferença no caixa a partir da qual a explicação é obrigatória (R$)
-  VERSAO: '0.116.0'
+  VERSAO: '0.117.0'
 };
 
 // Quem trabalha no dia (data do celular): { equipe: 'A' ou 'B', trocada, pessoas: [linhas] }.

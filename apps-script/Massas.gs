@@ -44,7 +44,7 @@ function planoCalculo_(p, hoje, linhas) {
   if (d <= 4 && integral !== null && integral < 10) out.extra.push('Integral: rodar 1 receita.');
   const bd = n => n + (n === 1 ? ' balde' : ' baldes');
   out.hojeTxt = falta ? 'Hoje: rodar ' + (feito ? 'mais ' : '') + bd(falta) : feito ? 'Hoje: massa rodada ✓' : 'Hoje: não precisa rodar';
-  out.tardeTxt = bater ? 'À tarde: bater ' + bd(bater) + ' para amanhã' : 'À tarde: não precisa bater';
+  out.tardeTxt = bater ? 'À tarde: preparar ' + bd(bater) + ' para rodar amanhã' : 'À tarde: não precisa preparar massa para amanhã';
   return out;
 }
 // Massas por balde de verdade: média das últimas 30 rodadas reais (Mini vale meia), a partir de 5. Antes disso, o número de Ajustes › Massas.

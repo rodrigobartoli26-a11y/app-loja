@@ -22,7 +22,7 @@ function rotOrdenar_(l) {
   return l.slice().sort((x, y) => a(x) - a(y) || (y.antes || 0) - (x.antes || 0) || o(x) - o(y));
 }
 // Listas de quem nunca salvou os checklists nos Ajustes. Iguais às de js/config.js (CHECKLISTS.limpezas).
-const LIMPEZAS_PADRAO = { 0: [{ t: 'Limpeza do depósito e da parte externa' }], 1: [{ t: 'Limpeza dos armários e freezer' }], 2: [{ t: 'Limpeza da geladeira' }], 3: [{ t: 'Limpeza do expositor e montar as caixas de delivery' }], 4: [{ t: 'Limpeza das lixeiras' }], 5: [{ t: 'Limpeza do expositor' }], 6: [{ t: 'Limpeza das lixeiras' }] };
+const LIMPEZAS_PADRAO = { 0: [{ t: 'Limpeza e organização do depósito' }, { t: 'Limpeza externa do quiosque' }, { t: 'Montar as caixas de delivery' }], 1: [{ t: 'Limpeza dos armários (dentro e fora) e do freezer' }, { t: 'Limpeza do expositor' }], 2: [{ t: 'Limpeza da geladeira' }, { t: 'Higienização das lixeiras' }], 3: [{ t: 'Limpeza do expositor' }, { t: 'Montar as caixas de delivery' }], 4: [{ t: 'Limpeza dos armários (dentro e fora)' }, { t: 'Higienização das lixeiras' }], 5: [{ t: 'Limpeza do expositor' }], 6: [{ t: 'Higienização das lixeiras' }] };
 // Dias que ganharam limpeza nesta lista: não contam como não feita antes dela.
 const LIMPEZAS_PADRAO_DESDE = { 0: '2027-01-03', 2: '2027-01-01', 3: '2027-01-01', 4: '2027-01-01', 5: '2027-01-01', 6: '2027-01-02' };
 // Primeiro dia em que a limpeza é cobrada (v0.100.0). Dia da semana que ganhou limpeza depois tem a própria data em limpezasDesde (Equipe.gs), para não contar como não feita antes de existir.

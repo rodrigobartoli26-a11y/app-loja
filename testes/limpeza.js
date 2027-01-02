@@ -67,7 +67,7 @@ assert.deepStrictEqual(f('(abaFech_ = () => sf, caixasAbertos_(ss))'), ['2026-12
 f('(abaFech_ = () => null, 0)'); delete props.AJUSTES; delete props.CHECKLISTS;
 const av = papel => { g.papel = papel; return f('avisos_ = () => avisosRotinas_(ss); avisosPara_({ papel })').map(a => a.titulo); }, tela = () => f('rotinasTela_(ss)');
 agora = '2027-01-04T16:30:00Z'; abas.Checklists.l.push(['y', new Dia('2027-01-04T10:42:00Z'), 'Ana', 'Abertura', 15, 15]);
-assert.deepStrictEqual(tela().map(x => x.k), ['abertura', 'limpeza', 'horti', 'massas', 'caixa', 'fechamento']); assert(tela()[0].ok && tela()[0].quem === 'Ana' && tela()[1].det === 'armários e freezer');
+assert.deepStrictEqual(tela().map(x => x.k), ['abertura', 'limpeza', 'horti', 'massas', 'caixa', 'fechamento']); assert(tela()[0].ok && tela()[0].quem === 'Ana' && tela()[1].det === 'armários (dentro e fora) e do freezer, expositor');
 assert.deepStrictEqual(av('Equipe'), ['Limpeza do dia pendente', 'Contagem do hortifruti pendente', 'Contagem das massas pendente', 'A seguir: Fechamento de caixa']);
 assert.deepStrictEqual(av('Gestão'), ['Contagem do hortifruti pendente', 'Contagem das massas pendente']);
 agora = '2027-01-05T10:15:00Z'; assert.deepStrictEqual(av('Equipe'), ['Checklist de abertura pendente', 'Limpeza do dia pendente', 'A seguir: Hortifruti']);
