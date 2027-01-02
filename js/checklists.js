@@ -65,7 +65,15 @@
         <button type="button" class="btn-acao" data-foto="${i}">${r.fotos[i] ? '📷 Trocar' : '📷 Tirar foto'}</button></div>` : ''}
     </div>`).join('');
     $('cObsBloco').hidden = n === def.itens.length;
+    semana();
     erro('');
+  }
+  // Na aba Limpeza, a semana toda só para olhar: marca e foto são só as de hoje, lá em cima.
+  function semana() {
+    const L = CONFIG.CHECKLISTS.limpezas || {}, hoje = new Date().getDay(), nomes = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    $('cSemana').hidden = tipo !== 'limpeza';
+    $('cSemana').innerHTML = '<h2 class="secao">A semana toda</h2>' + [1, 2, 3, 4, 5, 6, 0].filter(d => (L[d] || []).length).map(d =>
+      `<div class="cartao${d === hoje ? ' destaque' : ''}"><b>${nomes[d]}${d === hoje ? ' • hoje' : ''}</b>${L[d].map(i => `<div>${esc(i.t)}</div>`).join('')}</div>`).join('');
   }
   $('cLista').addEventListener('click', e => {
     const f = e.target.closest('[data-foto]');
