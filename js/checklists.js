@@ -108,7 +108,7 @@
     const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     feitosHoje.push({ nome: def.nome, quem: App.usuario(), hora, feitos: def.itens.length - faltam.length, total: def.itens.length });
     $('cObs').value = '';
-    App.toast(navigator.onLine ? '✓ ' + def.nome + ' concluído.' : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
+    App.toast(navigator.onLine ? '✓ ' + def.nome + (tipo === 'fechamento' ? ' concluído.' : ' concluída.') : '✓ Guardado no celular. Vai sozinho quando voltar a internet.');
     location.hash = '#inicio';
   };
 
