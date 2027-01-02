@@ -31,6 +31,8 @@ assert.deepStrictEqual([q.rodar, q.bater > 0, /sexta/.test(q.alerta)], [3, true,
 assert(plano('2027-01-08', L('2027-01-08', 40)).alerta);
 assert.strictEqual(plano('2027-01-04', L('2027-01-04', 60).concat({ dia: '2027-01-04', item: 'Massa Tradicional Mini', rodei: 0, tem: 0 }, { dia: '2027-01-04', item: 'Massa Integral', rodei: 0, tem: 0 })).extra.length, 2);
 assert.strictEqual(g.planoNovo_({ venda: [1, 2], balde: 70, folga: 0, max: 3 }), null);
+// Uma instrução só: sem o que preparar, a linha da tarde não existe.
+for (let i = 0; i < 14; i++) for (const tem of [0, 100, 400]) { const p = plano(dia(i), L(dia(i), tem)); assert.strictEqual(!!p.tardeTxt, p.bater > 0); assert(!/preparar|bater/.test(p.hojeTxt + p.tardeTxt)); }
 console.log('ok');
 // Lendo a aba "Massas" de mentira, como a planilha manda.
 vm.runInContext(`var MASSAS_ABA = 'Massas', linhas_ = s => s.l, hoje_ = (ss, d) => d.toISOString().slice(0, 10), ajustes_ = () => ({ massaPlano: { balde: 70 } });`, g);

@@ -43,8 +43,9 @@ function planoCalculo_(p, hoje, linhas) {
   if (d <= 4 && mini !== null && mini < 10 && falta) out.extra.push('Fazer 1 pacote de Mini.');
   if (d <= 4 && integral !== null && integral < 10) out.extra.push('Integral: rodar 1 receita.');
   const bd = n => n + (n === 1 ? ' balde' : ' baldes');
-  out.hojeTxt = falta ? 'Hoje: rodar ' + (feito ? 'mais ' : '') + bd(falta) : feito ? 'Hoje: massa rodada ✓' : 'Hoje: não precisa rodar';
-  out.tardeTxt = bater ? 'À tarde: preparar ' + bd(bater) + ' para rodar amanhã' : 'À tarde: não precisa preparar massa para amanhã';
+  out.hojeTxt = falta ? 'Hoje: rodar ' + (feito ? 'mais ' : '') + bd(falta) : feito ? 'Hoje: massa rodada ✓' : 'Hoje: não precisa rodar massa';
+  // Só aparece quando há o que preparar: uma linha dizendo "não precisa" embaixo de "rodar" confundia (Rodrigo, 01/01).
+  out.tardeTxt = bater ? 'À tarde: deixar ' + bd(bater) + (bater === 1 ? ' pronto' : ' prontos') + ' para amanhã' : '';
   return out;
 }
 // Massas por balde de verdade: média das últimas 30 rodadas reais (Mini vale meia), a partir de 5. Antes disso, o número de Ajustes › Massas.
@@ -68,7 +69,7 @@ function planoMassas_(ss) {
 }
 function avisosMassas_(ss) {
   const p = planoMassas_(ss); if (p.semContagem) return []; // sem contagem, a rotina das massas já cobra
-  return [{ icone: 'M', titulo: 'Massas, ' + p.hojeTxt.replace('Hoje', 'hoje'), sub: [p.tardeTxt].concat(p.alerta ? '⚠ ' + p.alerta : [], p.extra).join(' · '), ir: 'hortifruti', horti: 'M' }];
+  return [{ icone: 'M', titulo: 'Massas, ' + p.hojeTxt.replace('Hoje', 'hoje'), sub: [p.tardeTxt].concat(p.alerta ? '⚠ ' + p.alerta : [], p.extra).filter(Boolean).join(' · '), ir: 'hortifruti', horti: 'M' }];
 }
 // Ajustes › Massas. Devolve null se algum número não servir.
 function planoNovo_(x) {

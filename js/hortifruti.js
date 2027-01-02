@@ -306,7 +306,7 @@
     $('mPlano').hidden = !dados;
     if (!dados) return;
     $('mPlano').innerHTML = !vale || p.semContagem ? '<b class="passo">Baldes de hoje</b><small class="nota">Envie a contagem das massas para o app calcular.</small>'
-      : '<b class="passo">' + esc(p.hojeTxt) + '</b><b class="passo">' + esc(p.tardeTxt) + '</b>' + (p.alerta ? '<small class="nota forte">⚠ ' + esc(p.alerta) + '</small>' : '') + p.extra.map(t => '<small class="nota">' + esc(t) + '</small>').join('');
+      : '<b class="passo">' + esc(p.hojeTxt) + '</b>' + (p.tardeTxt ? '<b class="passo">' + esc(p.tardeTxt) + '</b>' : '') + (p.alerta ? '<small class="nota forte">⚠ ' + esc(p.alerta) + '</small>' : '') + p.extra.map(t => '<small class="nota">' + esc(t) + '</small>').join('');
   }
   function desenharM() {
     if (!dados) return;
